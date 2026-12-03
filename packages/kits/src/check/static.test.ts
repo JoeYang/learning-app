@@ -63,11 +63,12 @@ async function problems(
 }
 
 describe("an item that passes", () => {
-  it("is a deck: it answers its manifest", async () => {
+  it("is a deck: it answers its manifest and its entry", async () => {
     const folder = await item({ "manifest.json": deck, "index.html": page });
     const result = await checkStatic(folder);
     expect(result.problems).toEqual([]);
     expect(result.manifest?.kind).toBe("deck");
+    expect(result.entryHtml).toBe(page);
   });
 
   it("is a quiz: a manifest alone", async () => {
@@ -75,6 +76,28 @@ describe("an item that passes", () => {
     const result = await checkStatic(await item({ "manifest.json": quiz }));
     expect(result.problems).toEqual([]);
     expect(result.manifest?.kind).toBe("quiz");
+    expect(result.entryHtml).toBeUndefined();
+  });
+
+  it("is a listen, with an mp3 that starts with an ID3 tag or a frame", async () => {
+    const listen = { ...deck, kind: "listen", entry: "talk.mp3" };
+    for (const head of [
+      Buffer.from("ID3\u0004\u0000"),
+      Buffer.from([0xff, 0xfb, 0x90, 0]),
+    ]) {
+      const folder = await item({ "manifest.json": listen, "talk.mp3": head });
+      expect(await problems(folder)).toEqual([]);
+    }
+  });
+
+  it("is a listen, with an m4a that holds an ftyp box", async () => {
+    const listen = { ...deck, kind: "listen", entry: "talk.m4a" };
+    const m4a = Buffer.concat([
+      Buffer.from([0, 0, 0, 0x20]),
+      Buffer.from("ftypM4A "),
+    ]);
+    const folder = await item({ "manifest.json": listen, "talk.m4a": m4a });
+    expect(await problems(folder)).toEqual([]);
   });
 });
 
@@ -274,5 +297,66 @@ describe("the size of the entry", () => {
     expect(await problems(folder)).toEqual(
       asRoot ? [] : ["entry: could not read index.html: EACCES."],
     );
+  });
+});
+
+describe("a listen entry", () => {
+  const listen = { ...deck, kind: "listen", entry: "talk.mp3" };
+
+  it.each([
+    ["text", Buffer.from("this is not audio")],
+    ["an empty file", Buffer.alloc(0)],
+    ["a png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+    [
+      "an m4a",
+      Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from("ftypM4A ")]),
+    ],
+  ])("refuses an .mp3 that holds %s", async (_name, bytes) => {
+    const folder = await item({ "manifest.json": listen, "talk.mp3": bytes });
+    expect(await problems(folder)).toEqual([
+      "entry: talk.mp3 is not audio: it does not start like an MP3 file (an ID3 tag or an MPEG frame).",
+    ]);
+  });
+
+  it("refuses an .m4a that holds an mp3", async () => {
+    const m4a = { ...listen, entry: "talk.m4a" };
+    const folder = await item({
+      "manifest.json": m4a,
+      "talk.m4a": Buffer.from("ID3\u0004\u0000\u0000"),
+    });
+    expect(await problems(folder)).toEqual([
+      'entry: talk.m4a is not audio: it does not start like an M4A file (an "ftyp" box).',
+    ]);
+  });
+});
+
+describe("an html entry", () => {
+  it("is scanned: each outside URL and each link to another file is refused, with its line", async () => {
+    const html = `<!doctype html>\n<script>fetch("https://api.x.com/a")</script>\n<img src="img/a.png">`;
+    const folder = await item({ "manifest.json": deck, "index.html": html });
+    expect(await problems(folder)).toEqual([
+      'urls: index.html:2: "https://api.x.com/a" is an outside URL. An item must work offline, so put the content inside the file or remove the link.',
+      'urls: index.html:3: <img src="img/a.png"> points at another file. An item is one file, so put the content inside it (an image or a sound can be a data: URL).',
+    ]);
+  });
+
+  it("is scanned for an html item, and under its own name", async () => {
+    const html = { ...deck, kind: "html", entry: "page.html" };
+    const folder = await item({
+      "manifest.json": html,
+      "page.html": '<link href="style.css">',
+    });
+    const [message] = await problems(folder);
+    expect(message?.startsWith("urls: page.html:1: ")).toBe(true);
+  });
+
+  it("is not scanned when it is over the size limit", async () => {
+    const folder = await item({
+      "manifest.json": deck,
+      "index.html": `<img src="a.png">${"x".repeat(100)}`,
+    });
+    expect(await problems(folder, { maxBytes: 100 })).toEqual([
+      "size: index.html is 117 bytes. The most allowed is 100 bytes.",
+    ]);
   });
 });
