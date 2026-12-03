@@ -10,7 +10,7 @@ import type {
 } from "@aws-sdk/client-ssm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DynamoClient } from "./dynamo-tries";
-import { createHandler } from "./lambda";
+import { createHandler, handler } from "./lambda";
 import { quickHash } from "./testing/quick-hash";
 import type { Answer, Request } from "./types";
 
@@ -100,6 +100,8 @@ function event(method: string, path: string, body?: unknown) {
 
 const logIn = (passcode: string) => event("POST", "/api/login", { passcode });
 
+const notReady = { error: "the site is not ready; try again in a moment" };
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -184,5 +186,93 @@ describe("the handler", () => {
     const out = await handle(logIn("blue42"));
     expect(out.statusCode).toBe(503);
     expect(out.cookies).toBeUndefined();
+  });
+});
+
+describe("the handler when it is not ready", () => {
+  it.each([
+    ["TABLE is missing", { PARAMETER_PREFIX: "/study-site" }],
+    ["TABLE is empty", { TABLE: "", PARAMETER_PREFIX: "/study-site" }],
+    ["PARAMETER_PREFIX is missing", { TABLE: "study-site" }],
+    [
+      "PARAMETER_PREFIX is empty",
+      { TABLE: "study-site", PARAMETER_PREFIX: "" },
+    ],
+    [
+      "PARAMETER_PREFIX is not a path",
+      { TABLE: "study-site", PARAMETER_PREFIX: "study site" },
+    ],
+    ["both are missing", {}],
+  ])("answers 503 when %s", async (_name, variables) => {
+    const { handle, log } = setup({ env: variables });
+    const out = await handle(logIn("blue42"));
+    expect(out.statusCode).toBe(503);
+    expect(JSON.parse(out.body)).toEqual(notReady);
+    expect(out.cookies).toBeUndefined();
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("makes no client when a variable is missing", async () => {
+    const { handle, makeClients } = setup({ env: { TABLE: "study-site" } });
+    await handle(logIn("blue42"));
+    expect(makeClients).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 for every kind of request, not only the login", async () => {
+    const { handle } = setup({ env: {} });
+    for (const request of [
+      event("GET", "/api/progress"),
+      event("GET", "/api/login"),
+      {},
+      null,
+    ]) {
+      expect((await handle(request)).statusCode).toBe(503);
+    }
+  });
+
+  it("answers 503, with the same headers as any answer, when Parameter Store cannot be read", async () => {
+    const { handle, ssm, log } = setup();
+    ssm.failWith = Object.assign(new Error("not allowed on arn:aws:ssm:x"), {
+      name: "AccessDeniedException",
+    });
+    const out = await handle(logIn("blue42"));
+    expect(out.statusCode).toBe(503);
+    expect(JSON.parse(out.body)).toEqual(notReady);
+    expect(out.body).not.toContain("arn:");
+    expect(out.headers).toEqual({
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    });
+    expect(log).toHaveBeenCalledWith(
+      "the settings could not be read",
+      ssm.failWith,
+    );
+  });
+
+  it("answers 503 when the settings are not valid", async () => {
+    const { handle, ssm } = setup();
+    ssm.values.set("/study-site/signing-key", "not a key");
+    expect((await handle(logIn("blue42"))).statusCode).toBe(503);
+  });
+
+  it("never keeps a failure: the next request asks again, and works once Parameter Store does", async () => {
+    const { handle, ssm } = setup();
+    ssm.failWith = new Error("down");
+    expect((await handle(logIn("blue42"))).statusCode).toBe(503);
+    ssm.failWith = undefined;
+    expect((await handle(logIn("blue42"))).statusCode).toBe(200);
+    expect(ssm.calls).toHaveLength(2);
+  });
+
+  it("reads the environment of the process by default, and is a 503 there when it is bare", async () => {
+    vi.stubEnv("TABLE", "");
+    vi.stubEnv("PARAMETER_PREFIX", "");
+    const written = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const out = await handler(logIn("blue42"));
+    expect([out.statusCode, JSON.parse(out.body)]).toEqual([503, notReady]);
+    expect(written).toHaveBeenCalledOnce();
   });
 });
