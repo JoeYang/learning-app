@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="en-AU" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joe's learning app: design</title>
+<link rel="stylesheet" href="preprint.css">
+<style>
+  html, body { margin: 0; background: var(--paper-shade); }
+  .pp-page { max-width: 1040px; margin: 0 auto; padding: var(--space-7) var(--space-6); }
+  .pp-page__inner { max-width: 960px; }
+  .muted { color: var(--ink-faint); }
+  .done { color: var(--green); white-space: nowrap; }
+  .miss { color: var(--red); white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  pre { white-space: pre; overflow-x: auto; font-size: 13px !important; line-height: 18px !important; }
+  code { overflow-wrap: anywhere; }
+  .wide table { width: 100%; font-size: 15px; line-height: 22px; }
+  .wide td, .wide th { vertical-align: top; }
+  .sans { font-family: var(--font-sans); }
+
+  /* ---------- phone mockups ---------- */
+  .phones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); margin: var(--space-4) 0; }
+  .screen, .desk, .term, .uc, .slide { text-align: left; }
+  @media (max-width: 600px) { .phones { grid-template-columns: minmax(0, 1fr); } }
+  .phones > * { min-width: 0; }
+  .phone { width: 100%; max-width: 300px; margin: 0 auto; box-sizing: border-box; border: var(--line-hair) solid var(--rule); border-radius: 28px; padding: 9px; background: var(--paper-shade); }
+  .screen { background: var(--paper); border-radius: 20px; min-height: 540px; display: flex; flex-direction: column; overflow: hidden; font-size: 14px; line-height: 20px; color: var(--ink); }
+  .scr-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 14px 8px; border-bottom: var(--line-hair) solid var(--rule-soft); font-family: var(--font-sans); font-size: 12px; line-height: 16px; }
+  .scr-top b { font-size: 13px; }
+  .scr-body { flex: 1; padding: 10px 14px; min-width: 0; }
+  .scr-bar { display: flex; justify-content: space-between; gap: 6px; padding: 8px 10px 12px; border-top: var(--line-hair) solid var(--rule-soft); font-family: var(--font-sans); font-size: 12px; line-height: 16px; }
+  .scr-bar > span { flex: 1; text-align: center; padding: 8px 0; border-radius: var(--radius-sm); min-width: 0; }
+  .scr-bar .on { background: var(--paper-shade); font-weight: 700; }
+  .btn { display: inline-block; font-family: var(--font-sans); font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: var(--radius-sm); background: var(--ink); color: var(--paper); }
+  .btn--ghost { background: transparent; color: var(--ink); border: var(--line-hair) solid var(--rule); }
+  .chip { font-family: var(--font-sans); font-size: 11px; line-height: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+  .feed-item { padding: 10px 0 11px; border-bottom: var(--line-hair) solid var(--rule-soft); }
+  .feed-item:last-child { border-bottom: 0; }
+  .feed-item h4 { margin: 0; font-size: 15px; line-height: 20px; display: flex; justify-content: space-between; gap: 8px; }
+  .feed-item h4 span:last-child { font-family: var(--font-sans); font-weight: 400; font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+  .feed-item .why { margin: 4px 0 0; font-style: italic; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+  .steps3 { display: flex; gap: 4px; margin: 6px 0 2px; font-family: var(--font-sans); font-size: 11px; line-height: 14px; }
+  .steps3 span { flex: 1; padding: 3px 4px; text-align: center; border: var(--line-hair) solid var(--rule-soft); border-radius: var(--radius-sm); min-width: 0; }
+  .steps3 .main { flex: 2.2; }
+  .steps3 .now { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+  .dots { display: flex; gap: 5px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--ink-muted); display: inline-block; }
+  .dots i.f { background: var(--ink); border-color: var(--ink); }
+  .slide { border: var(--line-hair) solid var(--rule-soft); padding: 10px 12px; margin: 6px 0 10px; font-size: 13px; line-height: 18px; }
+  .slide .hd { display: flex; justify-content: space-between; font-size: 10px; line-height: 12px; color: var(--ink-faint); font-family: var(--font-sans); margin-bottom: 6px; }
+  .slide h5 { margin: 0 0 6px; font-size: 15px; }
+  .slide .pp-env { margin: 6px 0; padding: 6px 8px; }
+  .slide pre { font-size: 11px !important; line-height: 14px !important; margin: 6px 0 0; padding: 6px; background: var(--paper-shade); }
+  .player { margin-top: 4px; font-family: var(--font-sans); font-size: 12px; }
+  .track { height: 3px; background: var(--rule-soft); margin: 8px 0 4px; position: relative; }
+  .track::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: var(--ink); }
+  .score { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin: 8px 0; font-size: 14px; }
+  .rate { display: flex; gap: 6px; margin: 6px 0 2px; }
+  .rate span { flex: 1; text-align: center; font-family: var(--font-sans); font-size: 12px; padding: 6px 2px; border: var(--line-hair) solid var(--rule-soft); border-radius: var(--radius-sm); }
+  .rate span.sel { border-color: var(--ink); font-weight: 700; }
+  .note-sync { font-family: var(--font-sans); font-size: 11px; line-height: 14px; color: var(--ink-muted); }
+  .phone-cap { text-align: center; font-family: var(--font-sans); font-size: 12px; color: var(--ink-muted); margin-top: 6px; }
+  .screen .pp-choices { margin: 8px 0; }
+  .screen .pp-choice { padding: 6px 6px; margin-bottom: 4px; }
+
+  /* ---------- desktop + terminal mocks ---------- */
+  .desk { border: var(--line-hair) solid var(--rule); border-radius: 10px; background: var(--paper); overflow: hidden; margin: var(--space-4) 0; }
+  .desk-top { padding: 6px 12px; border-bottom: var(--line-hair) solid var(--rule-soft); font-family: var(--font-sans); font-size: 12px; color: var(--ink-faint); }
+  .desk-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr); min-height: 260px; }
+  .desk-grid > * { min-width: 0; padding: 12px 16px; }
+  .desk-grid > aside { border-right: var(--line-hair) solid var(--rule-soft); font-size: 14px; line-height: 20px; }
+  .desk-grid .slide { font-size: 15px; line-height: 22px; padding: 16px 22px; }
+  .term { background: #1d1f21; color: #d8d8d0; font-family: var(--font-mono); font-size: 13px; line-height: 19px; padding: 14px 16px; border-radius: 8px; overflow-x: auto; white-space: pre; margin: var(--space-4) 0; }
+  .term .u { color: #f0c674; } .term .t { color: #81a2be; } .term .g { color: #b5bd68; } .term .d { color: #8a8a80; }
+
+  /* ---------- use cases ---------- */
+  .ucs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; }
+  .ucs > * { min-width: 0; }
+  .uc { background: var(--paper); border: var(--line-hair) solid var(--rule-soft); padding: var(--space-4); }
+  .uc h3 { margin: 0 0 var(--space-2); font-size: 17px; }
+  .uc ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 22px; }
+  .uc li { margin: 3px 0; }
+
+  /* ---------- figures ---------- */
+  svg.fig { width: 100%; height: auto; display: block; color: var(--ink); }
+  svg.fig .box { fill: var(--paper); stroke: currentColor; stroke-width: 1.2; }
+  svg.fig .box--soft { fill: var(--paper-shade); stroke: var(--ink-faint); stroke-width: 1; }
+  svg.fig .box--later { fill: none; stroke: var(--ink-faint); stroke-dasharray: 5 4; }
+  svg.fig .group { fill: none; stroke: var(--ink-faint); stroke-dasharray: 3 3; }
+  svg.fig text { fill: currentColor; font-family: var(--font-sans); font-size: 14px; }
+  svg.fig text.t { font-weight: 700; font-size: 15px; }
+  svg.fig text.s { fill: var(--ink-muted); font-size: 12.5px; }
+  svg.fig text.l { fill: var(--ink-muted); font-size: 12px; font-style: italic; }
+  svg.fig .arrow { stroke: currentColor; stroke-width: 1.3; fill: none; marker-end: url(#ah); }
+  svg.fig .arrow--later { stroke: var(--ink-faint); stroke-dasharray: 5 4; fill: none; marker-end: url(#ahf); }
+  svg.fig .now { fill: var(--ink); } svg.fig text.inv { fill: var(--paper); }
+
+  /* ---------- decision cards (as in amanda-study) ---------- */
+  .card { margin: var(--space-5) 0; padding: var(--space-4) var(--space-5); border: var(--line-hair) solid var(--rule); background: var(--paper); }
+  .card h3 { margin-top: 0; }
+  .card dl { margin: 0; }
+  .card dt { font-weight: 700; margin-top: var(--space-3); }
+  .card dd { margin: 0; }
+  .card ul { margin-bottom: var(--space-2); }
+  .card pre { background: var(--paper-shade); padding: var(--space-2) var(--space-3); }
+  .card table.type { border-collapse: collapse; margin: var(--space-2) 0; font-size: 15px; line-height: 22px; border-top: var(--line-heavy) solid var(--rule); border-bottom: var(--line-heavy) solid var(--rule); width: 100%; }
+  .card table.type th { text-align: left; padding: var(--space-1) var(--space-3); border-bottom: var(--line-hair) solid var(--rule); }
+  .card table.type td { padding: var(--space-1) var(--space-3); vertical-align: top; }
+  .card table.type td:first-child { white-space: nowrap; }
+  form.decide { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--paper-shade); font-family: var(--font-sans); font-size: 15px; line-height: 22px; }
+  form.decide fieldset { border: 0; margin: 0; padding: 0; }
+  form.decide legend { padding: 0; margin-bottom: var(--space-2); }
+  form.decide label { display: block; margin: var(--space-1) 0; cursor: pointer; }
+  form.decide textarea { display: block; width: 100%; box-sizing: border-box; min-height: 56px; margin: var(--space-2) 0; padding: var(--space-2); font: inherit; color: var(--ink); background: var(--paper); border: var(--line-hair) solid var(--rule-soft); border-radius: var(--radius-sm); }
+  form.decide button { font: inherit; font-weight: 700; min-height: 40px; padding: 0 var(--space-4); cursor: pointer; color: var(--paper); background: var(--ink); border: var(--line-hair) solid var(--rule); border-radius: var(--radius-sm); }
+  form.decide [role=status] { margin-left: var(--space-3); color: var(--ink-muted); }
+  .summary-table td:nth-child(1) { white-space: nowrap; font-family: var(--font-sans); font-weight: 700; }
+  .decided { margin-top: var(--space-4); padding: var(--space-2) var(--space-4); background: var(--green-tint); font-family: var(--font-sans); font-size: 15px; line-height: 22px; }
+  .decided b { color: var(--green); }
+  .reopened { margin-top: var(--space-2); padding: var(--space-2) var(--space-4); background: var(--amber-tint); font-family: var(--font-sans); font-size: 15px; line-height: 22px; }
+  .card table.stack { table-layout: fixed; }
+  .card table.stack td:first-child { white-space: normal; font-weight: 700; width: 16%; }
+  .card table.stack th:nth-child(2), .card table.stack td:nth-child(2) { background: var(--paper-shade); }
+  .card table.stack td, .card table.stack th { overflow-wrap: anywhere; }
+  .opt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+  .opt-grid > div { min-width: 0; border: var(--line-hair) solid var(--rule-soft); padding: var(--space-3); font-size: 15px; line-height: 22px; }
+  .opt-grid > div.rec { border-color: var(--ink); }
+  .opt-grid h4 { margin: 0 0 var(--space-2); font-size: 16px; }
+  .opt-grid ul { margin: 0 0 var(--space-2); padding-left: 18px; }
+  @media (max-width: 720px) { .opt-grid { grid-template-columns: minmax(0, 1fr); } .card table.stack { table-layout: auto; } }
+  details { margin: var(--space-5) 0; }
+  details summary { cursor: pointer; font-weight: 700; }
+  @media (max-width: 720px) {
+    .pp-page { padding: var(--space-5) var(--space-4); }
+    .desk-grid { grid-template-columns: minmax(0, 1fr); }
+    .desk-grid > aside { border-right: 0; border-bottom: var(--line-hair) solid var(--rule-soft); }
+    .card { padding: var(--space-3) var(--space-3); }
+    .card table.type td:first-child { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="pp pp-page"><div class="pp-page__inner">
+
+<header class="pp pp-title">
+  <h1 class="pp-title__title">A study feed for the train</h1>
+  <p class="pp-title__sub">joes-learning-app · design page · 3 December 2026</p>
+  <p class="pp-title__abstract"><b>Abstract. </b>A phone-first study app on AWS, built around 10–15 minute sessions. Each session opens with a 2-minute warm-up quiz on earlier material, then one piece of content (a narrated deck, a listen, a drill, or any HTML Claude makes), then a short check. It keeps working in a tunnel. Results come back to this Claude session through a local MCP server, and Claude orders the feed, with a one-line reason on each card. The AWS side, the Preprint look and the deck player are ported from amanda-study. <em>Section 5 holds eight decisions for you; Section 6 lists what to prove on your phone before the full build. Updated after an independent review: ten points, triaged at the end.</em></p>
+</header>
+
+<!-- ============================================================ 1 -->
+<h2 class="pp pp-h pp-h--1"><span class="pp-h__num">1</span>What it looks like</h2>
+<p>Four screens on a phone, one session from start to finish. Example content: Java design patterns, political science and Italian. Every screen has its main buttons at the bottom, in thumb reach; tap targets are at least 44&nbsp;px; Night is one tap.</p>
+
+<figure class="pp pp-fig wide" style="margin: var(--space-4) 0;">
+<div class="phones">
+
+  <!-- Phone A: Feed -->
+  <div>
+  <div class="phone" id="mock-feed"><div class="screen">
+    <div class="scr-top"><b>Today</b><span>Wed 3 Dec · ☾</span></div>
+    <div class="scr-body">
+      <p class="note-sync" style="margin: 0 0 2px;">Synced 08:12 · 3 sessions saved for offline</p>
+      <div class="feed-item">
+        <h4><span>1&nbsp; The Observer pattern, part&nbsp;1</span><span>14 min</span></h4>
+        <div class="chip">Java design patterns · deck</div>
+        <div class="steps3"><span>warm-up 3</span><span class="main">deck 10 min</span><span>check 3</span></div>
+        <p class="why">Builds on Strategy, 4 of 4 on Monday.</p>
+        <div class="row-between"><span class="btn">Start</span><span class="note-sync">⤓ saved for offline</span></div>
+      </div>
+      <div class="feed-item">
+        <h4><span>2&nbsp; The median voter theorem</span><span>11 min</span></h4>
+        <div class="chip">Political science · listen</div>
+        <p class="why">New. You asked for more politics.</p>
+      </div>
+      <div class="feed-item">
+        <h4><span>3&nbsp; Italian: avere or essere?</span><span>8 min</span></h4>
+        <div class="chip">Italian · drill</div>
+        <p class="why">3 of 5 missed on Monday; due again.</p>
+      </div>
+      <div class="feed-item">
+        <h4><span class="muted">Later this week (4)</span><span>›</span></h4>
+      </div>
+    </div>
+    <div class="scr-bar"><span class="on">Today</span><span>Library</span><span>Progress</span></div>
+  </div></div>
+  <p class="phone-cap"><b>A.</b> Feed: Claude's order, each with its reason</p>
+  </div>
+
+  <!-- Phone B: Warm-up -->
+  <div>
+  <div class="phone" id="mock-warmup"><div class="screen">
+    <div class="scr-top"><b>Warm-up · 2 of 3</b><span>✕</span></div>
+    <div class="scr-body">
+      <div class="steps3"><span class="now">warm-up</span><span class="main">deck</span><span>check</span></div>
+      <p style="margin: 10px 0 4px;">Which pattern lets a class swap its algorithm at run time, without changing the class that uses it?</p>
+      <ol class="pp-choices pp-choices--stacked">
+        <li class="pp-choice"><span class="pp-choice__letter">a</span><span>Observer</span></li>
+        <li class="pp-choice pp-choice--correct pp-choice--selected"><span class="pp-choice__letter">b</span><span>Strategy <span class="pp-choice__mark">✓</span></span></li>
+        <li class="pp-choice"><span class="pp-choice__letter">c</span><span>Singleton</span></li>
+        <li class="pp-choice"><span class="pp-choice__letter">d</span><span>Decorator</span></li>
+      </ol>
+      <p class="why" style="font-style: italic; color: var(--ink-muted); font-size: 13px; line-height: 18px;">Strategy hides each algorithm behind one interface; the caller holds whichever it is given.</p>
+      <p class="chip" style="margin-top: 10px;">From: Strategy pattern · seen 1 Dec</p>
+    </div>
+    <div class="scr-bar"><span>Skip</span><span class="on">Next ›</span></div>
+  </div></div>
+  <p class="phone-cap"><b>B.</b> Warm-up: 2–3 questions from earlier items</p>
+  </div>
+
+  <!-- Phone C: Deck -->
+  <div>
+  <div class="phone" id="mock-deck"><div class="screen">
+    <div class="scr-top"><b>Observer, part 1</b><span>4 of 12 · ✕</span></div>
+    <div class="scr-body">
+      <div class="steps3"><span>warm-up ✓</span><span class="main now">deck</span><span>check</span></div>
+      <div class="slide">
+        <div class="hd"><span>The Observer pattern</span><span>Java design patterns · 1</span></div>
+        <h5>4&nbsp; The subject keeps a list</h5>
+        <div class="pp-env pp-env--definition"><span class="pp-env__label">Definition.</span><span class="pp-env__body">An <i>observer</i> is told each time the subject changes.</span></div>
+<pre>subject.subscribe(o);
+subject.setPrice(42);
+// → o.onChange(42)</pre>
+      </div>
+      <div class="player">
+        <div class="track"></div>
+        <div class="row-between" style="margin-top: 0;"><span>0:14</span><span>0:41</span></div>
+      </div>
+      <p class="note-sync" style="margin-top: 8px;">Turn the phone sideways for a larger slide.</p>
+    </div>
+    <div class="scr-bar"><span>‹</span><span class="on">❚❚ Listen</span><span>Words</span><span>1.2×</span><span>›</span></div>
+  </div></div>
+  <p class="phone-cap"><b>C.</b> Main item: amanda-study's deck; its controls live inside the item</p>
+  </div>
+
+  <!-- Phone D: Done -->
+  <div>
+  <div class="phone" id="mock-done"><div class="screen">
+    <div class="scr-top"><b>Done · 13 min</b><span>✕</span></div>
+    <div class="scr-body">
+      <div class="steps3"><span>warm-up ✓</span><span class="main">deck ✓</span><span>check ✓</span></div>
+      <div class="score"><span>Warm-up</span><span class="done">3 of 3</span><span>Deck questions</span><span>3 of 4 first try</span><span>Check</span><span>2 of 3</span></div>
+      <p style="margin: 8px 0 2px;"><span class="miss">✕</span> When should an observer unsubscribe?</p>
+      <p style="margin: 0 0 10px;"><a href="#">Look again: slide 9</a></p>
+      <p class="chip">How was it?</p>
+      <div class="rate"><span>Too easy</span><span class="sel">About right</span><span>Too hard</span></div>
+      <p class="note-sync" style="margin: 10px 0;">↻ Saved on this phone. Sends next time the app is open with signal.</p>
+      <div class="feed-item" style="border-top: var(--line-hair) solid var(--rule-soft); margin-top: 6px;">
+        <p class="chip">Next</p>
+        <h4><span>The median voter theorem</span><span>11 min</span></h4>
+      </div>
+    </div>
+    <div class="scr-bar"><span>Today</span><span class="on">Start next ›</span></div>
+  </div></div>
+  <p class="phone-cap"><b>D.</b> Done: misses link back; one-tap rating</p>
+  </div>
+
+</div>
+<figcaption class="pp-fig__cap"><b>Figure 1</b> One session on a phone: feed → warm-up → deck → done. The strip under each title (warm-up · deck · check) is the same on every screen, so you always know how far through you are.</figcaption>
+</figure>
+
+<figure class="pp pp-fig wide" style="margin: var(--space-5) 0;">
+<div class="desk" id="mock-desktop">
+  <div class="desk-top">On a laptop: the same pages, the feed beside the player</div>
+  <div class="desk-grid">
+    <aside>
+      <p class="chip">Today</p>
+      <p style="margin: 6px 0;"><b>1 The Observer pattern, part 1</b><br><span class="muted">deck · 14 min · playing</span></p>
+      <p style="margin: 6px 0;">2 The median voter theorem<br><span class="muted">listen · 11 min</span></p>
+      <p style="margin: 6px 0;">3 Italian: avere or essere?<br><span class="muted">drill · 8 min</span></p>
+    </aside>
+    <div>
+      <div class="steps3" style="max-width: 420px;"><span>warm-up ✓</span><span class="main now">deck · 4 of 12</span><span>check</span></div>
+      <div class="slide">
+        <div class="hd"><span>The Observer pattern</span><span>Java design patterns · 1</span></div>
+        <h5 style="font-size: 20px;">4&nbsp; The subject keeps a list</h5>
+        <div class="pp-env pp-env--definition"><span class="pp-env__label">Definition.</span><span class="pp-env__body">An <i>observer</i> is told each time the subject changes.</span></div>
+      </div>
+      <p class="sans" style="font-size: 13px; color: var(--ink-muted); margin: 0;">← → move · Space plays · N for Night · the same controls as the phone</p>
+    </div>
+  </div>
+</div>
+<figcaption class="pp-fig__cap"><b>Figure 2</b> Wide screens. Below 720&nbsp;px wide the feed and the player become separate screens, as in Figure 1.</figcaption>
+</figure>
+
+<figure class="pp pp-fig wide" style="margin: var(--space-5) 0;">
+<div class="term" id="mock-claude"><span class="u">&gt; how did my week go?</span>
+<span class="t">⏺ study.sync_results()</span>  <span class="d">14 new events → results/events.jsonl</span>
+  12 sessions · 2 h 31 min · warm-ups 31 of 36
+  Weak:   Italian avere/essere 5 of 11 · Observer unsubscribe 1 of 3
+  Strong: Strategy, Factory, all first try → move to a monthly review
+  Rated "too easy" twice: the political science listens
+
+<span class="u">&gt; push Italian up, and make me a 6-minute drill on essere verbs</span>
+<span class="t">⏺ study.publish_item("content/italian-essere-drill")</span>  <span class="g">checked · uploaded</span>
+<span class="t">⏺ study.set_feed([...], version=41)</span>
+  Feed now: 1 Italian: essere verbs (new) · 2 Observer, part 2 · 3 Median voter, part 2
+  Each card says why. Your phone picks it up next time it has signal.</div>
+<figcaption class="pp-fig__cap"><b>Figure 3</b> This Claude session, at home. The MCP tools are in Decision 5.4.</figcaption>
+</figure>
+
+<!-- ============================================================ 2 -->
+<h2 class="pp pp-h pp-h--1"><span class="pp-h__num">2</span>Three use cases</h2>
+<div class="ucs">
+  <div class="uc" id="uc1">
+    <h3>UC1 · The train, 12 minutes</h3>
+    <ol>
+      <li>Each time the app opens with signal, it saves the top three sessions.</li>
+      <li>On the train: open, tap <i>Start</i>. Warm-up, deck with earbuds, check.</li>
+      <li>A tunnel mid-deck: nothing stops. Answers wait in the outbox.</li>
+      <li>Your stop: lock the phone. Next time, the top card says “Resume at slide 7”.</li>
+      <li>Open with signal: the outbox empties. Each event is stored once.</li>
+    </ol>
+  </div>
+  <div class="uc" id="uc2">
+    <h3>UC2 · The evening, with Claude</h3>
+    <ol>
+      <li>Open this repo. The start-of-session hook says “14 new results since Monday”.</li>
+      <li>Ask “how did my week go?”. Claude syncs, reads <code>results/</code>, finds weak spots.</li>
+      <li>Claude writes new items, publishes them and re-orders the feed, with a reason on each card (Figure 3).</li>
+    </ol>
+  </div>
+  <div class="uc" id="uc3">
+    <h3>UC3 · A new kind of content</h3>
+    <ol>
+      <li>You ask for something new: “an Observer playground where I wire up subscribers”.</li>
+      <li>Claude writes one HTML file that calls <code>study.answer()</code> and <code>study.done()</code>.</li>
+      <li>It is published like any item. The app needs no change; its results arrive like any other.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ============================================================ 3 -->
+<h2 class="pp pp-h pp-h--1"><span class="pp-h__num">3</span>How it fits together</h2>
+<p>The same AWS shape as amanda-study, with two additions: the app keeps working offline, and Claude has its own routes (the owner API) for results, the feed and publishing, behind the same login gate as the phone.</p>
+
+<figure class="pp pp-fig wide" style="margin: var(--space-4) 0;">
+<svg class="fig" viewBox="0 0 900 420" role="img" aria-labelledby="arch-title">
+  <title id="arch-title">Architecture: phone, CloudFront, S3, Lambda, DynamoDB, and the laptop with Claude and the MCP server</title>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    <marker id="ahf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink-faint)"/></marker>
+  </defs>
+  <g id="node-phone"><title>Phone or laptop browser: the app, a service worker, IndexedDB with saved items and the outbox</title>
+    <rect class="box" x="20" y="40" width="240" height="116" rx="6"/>
+    <text class="t" x="36" y="66">Phone or laptop</text>
+    <text class="s" x="36" y="90">app · service worker</text>
+    <text class="s" x="36" y="110">IndexedDB: saved items,</text>
+    <text class="s" x="36" y="128">outbox of answers</text>
+  </g>
+  <g id="node-cf"><title>CloudFront: the login gate with signed cookies, as in amanda-study</title>
+    <rect class="box" x="330" y="56" width="210" height="72" rx="6"/>
+    <text class="t" x="346" y="84">CloudFront</text>
+    <text class="s" x="346" y="108">login gate (signed cookies)</text>
+  </g>
+  <g id="node-s3"><title>S3, private: the app files, the items and their media</title>
+    <rect class="box" x="300" y="236" width="170" height="70" rx="6"/>
+    <text class="t" x="316" y="264">S3, private</text>
+    <text class="s" x="316" y="287">app · items · media</text>
+  </g>
+  <g id="node-lambda"><title>Lambda API: events in, feed out, and the owner API for Claude</title>
+    <rect class="box" x="510" y="236" width="170" height="70" rx="6"/>
+    <text class="t" x="526" y="264">Lambda API</text>
+    <text class="s" x="526" y="287">events · feed · owner</text>
+  </g>
+  <g id="node-dynamo"><title>DynamoDB: the event log (append only), the feed, the item index</title>
+    <rect class="box" x="510" y="346" width="170" height="62" rx="6"/>
+    <text class="t" x="526" y="372">DynamoDB</text>
+    <text class="s" x="526" y="394">events · feed · items</text>
+  </g>
+  <g id="group-laptop"><title>This laptop</title>
+    <rect class="group" x="706" y="16" width="186" height="320" rx="8"/>
+    <text class="l" x="720" y="36">this laptop</text>
+  </g>
+  <g id="node-claude"><title>Claude Code: this session</title>
+    <rect class="box" x="720" y="52" width="158" height="56" rx="6"/>
+    <text class="t" x="734" y="76">Claude Code</text>
+    <text class="s" x="734" y="96">this session</text>
+  </g>
+  <g id="node-mcp"><title>study MCP: a local stdio server Claude Code starts</title>
+    <rect class="box" x="720" y="150" width="158" height="56" rx="6"/>
+    <text class="t" x="734" y="174">study MCP</text>
+    <text class="s" x="734" y="194">local, stdio</text>
+  </g>
+  <g id="node-content"><title>content/: the source of every item, in git</title>
+    <rect class="box box--soft" x="720" y="252" width="158" height="62" rx="6"/>
+    <text class="t" x="734" y="276">content/</text>
+    <text class="s" x="734" y="297">decks, quizzes, any HTML</text>
+  </g>
+  <g id="node-voice"><title>Later: a voice agent that uses the same owner API</title>
+    <rect class="box--later" x="20" y="300" width="240" height="66" rx="6"/>
+    <text class="t" x="36" y="326" style="fill: var(--ink-faint);">Later: voice</text>
+    <text class="s" x="36" y="348">talks through the same API</text>
+  </g>
+  <g id="edge-phone-cf"><title>The phone talks HTTPS to CloudFront, with its signed cookies</title>
+    <path class="arrow" d="M260,92 L328,92"/><text class="l" x="266" y="84">HTTPS</text></g>
+  <g id="edge-cf-s3"><title>Pages and items come from S3</title>
+    <path class="arrow" d="M400,128 L388,234"/><text class="l" x="312" y="186">pages, items</text></g>
+  <g id="edge-cf-lambda"><title>/api goes to the Lambda</title>
+    <path class="arrow" d="M480,128 L580,234"/><text class="l" x="540" y="178">/api</text></g>
+  <g id="edge-lambda-dynamo"><title>The Lambda reads and writes DynamoDB</title>
+    <path class="arrow" d="M595,306 L595,344"/></g>
+  <g id="edge-lambda-s3"><title>For a publish, the Lambda hands out short-lived upload addresses to S3</title>
+    <path class="arrow" d="M510,271 L472,271"/><text class="l" x="440" y="326">upload URL</text></g>
+  <g id="edge-claude-mcp"><title>Claude Code starts the MCP server and talks to it over stdio</title>
+    <path class="arrow" d="M799,108 L799,148"/><text class="l" x="806" y="133">stdio</text></g>
+  <g id="edge-content-mcp"><title>The MCP server reads an item folder to publish it</title>
+    <path class="arrow" d="M799,252 L799,208"/><text class="l" x="806" y="235">publish</text></g>
+  <g id="edge-mcp-cf"><title>The MCP server calls /api/owner/* through the same gate: login cookies plus the owner token</title>
+    <path class="arrow" d="M720,176 L542,114"/><text class="l" x="598" y="112">/api/owner</text><text class="l" x="598" y="127">cookies + token</text></g>
+  <g id="edge-voice"><title>Later: a voice agent would call the same API</title>
+    <path class="arrow--later" d="M150,300 L350,130"/></g>
+</svg>
+<figcaption class="pp-fig__cap"><b>Figure 4</b> The parts. Solid: day one. Dashed: later. The owner API is the only way Claude changes anything. It passes the same gate as the phone, then checks an owner token; it never needs AWS keys or an MFA code day to day.</figcaption>
+</figure>
+
+<figure class="pp pp-fig wide" style="margin: var(--space-4) 0;">
+<svg class="fig" viewBox="0 0 900 250" role="img" aria-labelledby="loop-title">
+  <title id="loop-title">The study loop: feed, warm-up, main item, check, done, events synced, Claude re-ranks the feed</title>
+  <defs>
+    <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+  </defs>
+  <g id="loop-feed"><title>Feed card</title><rect class="box" x="10" y="26" width="150" height="66" rx="6"/><text class="t" x="24" y="52">Feed card</text><text class="s" x="24" y="74">tap Start</text></g>
+  <g id="loop-warm"><title>Warm-up: two or three questions from earlier items</title><rect class="box" x="190" y="26" width="150" height="66" rx="6"/><text class="t" x="204" y="52">Warm-up</text><text class="s" x="204" y="74">2–3 Q · 2 min</text></g>
+  <g id="loop-main"><title>Main item: deck, listen, watch, drill or any HTML</title><rect class="box" x="370" y="26" width="150" height="66" rx="6"/><text class="t" x="384" y="52">Main item</text><text class="s" x="384" y="74">8–12 min</text></g>
+  <g id="loop-check"><title>Check: two or three questions on what was just taught</title><rect class="box" x="550" y="26" width="150" height="66" rx="6"/><text class="t" x="564" y="52">Check</text><text class="s" x="564" y="74">2–3 Q · 2 min</text></g>
+  <g id="loop-done"><title>Done: misses link back to their slide; a one-tap rating</title><rect class="box" x="730" y="26" width="160" height="66" rx="6"/><text class="t" x="744" y="52">Done</text><text class="s" x="744" y="74">misses · rating</text></g>
+  <g id="loop-sync"><title>Events go to the outbox, then to the API when there is signal</title><rect class="box box--soft" x="560" y="160" width="330" height="62" rx="6"/><text class="t" x="576" y="186">Outbox → API, when online</text><text class="s" x="576" y="208">each event has its own id: stored once</text></g>
+  <g id="loop-claude"><title>Claude syncs results, finds weak spots, writes items and sets the feed</title><rect class="box box--soft" x="150" y="160" width="350" height="62" rx="6"/><text class="t" x="166" y="186">Claude: sync → analyse → set_feed</text><text class="s" x="166" y="208">whenever you open a session</text></g>
+  <path class="arrow" style="marker-end: url(#ah2);" d="M160,59 L188,59"/>
+  <path class="arrow" style="marker-end: url(#ah2);" d="M340,59 L368,59"/>
+  <path class="arrow" style="marker-end: url(#ah2);" d="M520,59 L548,59"/>
+  <path class="arrow" style="marker-end: url(#ah2);" d="M700,59 L728,59"/>
+  <path class="arrow" style="marker-end: url(#ah2);" d="M810,92 L810,158"/>
+  <path class="arrow" style="marker-end: url(#ah2);" d="M560,191 L502,191"/>
+  <path class="arrow" style="marker-end: url(#ah2);" d="M150,191 L85,191 L85,94"/>
+</svg>
+<figcaption class="pp-fig__cap"><b>Figure 5</b> The study loop. The top row runs on the phone with or without signal; the bottom row runs when you are online and when you talk to Claude.</figcaption>
+</figure>
+
+<p>Three small records carry everything:</p>
+<div class="pp pp-table wide">
+  <table>
+    <thead><tr><th scope="col">Record</th><th scope="col">Where</th><th scope="col">Shape</th></tr></thead>
+    <tbody>
+      <tr><td><b>Item</b></td><td>S3, one folder each; built from <code>content/</code></td><td><code>{id, version, title, track, kind, minutes, entry, questions?}</code></td></tr>
+      <tr><td><b>Event</b></td><td>DynamoDB, append only; mirrored to <code>results/events.jsonl</code></td><td><code>{id, type, item, session, at, received, data}</code>; <code>at</code> is the phone's time when it happened, <code>received</code> the server's</td></tr>
+      <tr><td><b>Feed entry</b></td><td>DynamoDB, one list with a version</td><td><code>{item, rank, why, warmup: [question ids]}</code>; the list also records when a phone last fetched it</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================================================ 4 -->
+<h2 class="pp pp-h pp-h--1"><span class="pp-h__num">4</span>Folder layout and how to test</h2>
+<div class="two" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4);">
+<pre id="folders">joes-learning-app/                     TypeScript, npm workspaces
+├── packages/
+│   ├── schema/     the one definition: manifest, bridge messages, events, feed
+│   ├── app/        React + Vite + Workbox: feed, session player, outbox, bridge host
+│   ├── api/        the Lambda: login gate, events, feed, owner routes, publish, speech
+│   ├── mcp/        the study MCP server Claude Code starts (stdio), in .mcp.json
+│   └── kits/       deck and quiz builders · new-item templates · check-item
+├── content/        one folder per item: manifest.json + index.html           (in git)
+├── e2e/            Playwright: Chromium and WebKit, iPhone size and desktop
+├── infra/          main.tf (Terraform)
+├── tools/          serve (local, --lan) · deploy (dry run, MFA once)
+├── results/        events.jsonl, every synced event                          (in git)
+├── docs/           one file per part, and content-format.md
+├── .claude/skills/make-study-item/   the content guide for any Claude session
+└── README.md
+Unit tests sit beside their code as *.test.ts.</pre>
+<div class="pp pp-table wide">
+  <div class="pp-table__cap"><b>Table 1</b> How to test. You type → it runs.</div>
+  <table>
+    <thead><tr><th scope="col">You type</th><th scope="col">It runs</th></tr></thead>
+    <tbody>
+      <tr><td><code>npm test</code></td><td>Vitest in every package: the schema; API rules and every refusal; the store against a fake DynamoDB; the login and try limits; the owner token; feed versions; MCP tools against a fake API; check-item; the outbox rules</td></tr>
+      <tr><td><code>npm run e2e</code></td><td>Playwright in Chromium and WebKit, at iPhone size (390 × 844) and desktop: a full session; signal lost and back; the app killed mid-deck and resumed; an item that tries to reach cookies or post as the app, and cannot</td></tr>
+      <tr><td><code>npm run check-item content/&lt;folder&gt;</code></td><td>The content check alone, as publish runs it</td></tr>
+      <tr><td><code>npm run serve -- --lan</code></td><td>The app on this laptop and on your iPhone over home Wi-Fi</td></tr>
+      <tr><td><code>npm run deploy -- --profile deploy --dry-run</code></td><td>Every AWS step, changing nothing</td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+<p><b>Failure tests</b>, each with a test that fails first: signal lost during a send (the outbox keeps it, sends again, stored once); API timeout and 5xx; DynamoDB down (the API answers 503 and the phone keeps its outbox); phone storage full (the item plays online and says it was not saved); a malformed or oversized item (publish refuses it, nothing half-uploaded); two devices saving the feed at once (the older version gets 409); a wrong or missing owner token (401, counted, rate-limited); the MCP with the API down (a clear error, nothing written to <code>results/</code>); the app killed mid-deck (it reopens at the same slide); an item opened directly at its address (still sandboxed, by its header); a message posted by anything but the item's own frame (ignored).</p>
+
+<!-- ============================================================ 5 -->
+<h2 class="pp pp-h pp-h--1"><span class="pp-h__num">5</span>Decisions</h2>
+<div class="pp pp-table wide">
+  <div class="pp-table__cap"><b>Table 2</b> The eight decisions, all decided on 3 December.</div>
+  <table class="summary-table">
+    <tbody>
+      <tr><td>5.1</td><td><span class="done">Go</span> · A feed of short sessions: warm-up → main item → check</td></tr>
+      <tr><td>5.2</td><td><span class="done">Go</span> · Any HTML can be an item: a manifest, a sandboxed frame, a small bridge</td></tr>
+      <tr><td>5.3</td><td><span class="done">Go</span> · Offline first, for the train</td></tr>
+      <tr><td>5.4</td><td><span class="done">Go</span> · One local MCP server for Claude: results in, feed and content out</td></tr>
+      <tr><td>5.5</td><td><span class="done">Go</span> · Claude orders the feed with a reason; a simple rule when it has not</td></tr>
+      <tr><td>5.6</td><td><span class="done">Go</span> · amanda-study's AWS shape, ported into this repo</td></tr>
+      <tr><td>5.7</td><td><span class="done">Go</span> · TypeScript everywhere (second round)</td></tr>
+      <tr><td>5.8</td><td><span class="done">Go</span> · Voice later: keep one door open, build nothing for it now</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- D1 -->
+<section class="card" id="d1">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.1</span>A feed of short sessions: warm-up → main item → check</h3>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>You want 10–15 minute sessions on any subject, and a quick quiz before each one.</li>
+      <li>amanda-study's Home is a table of one syllabus: topics, parts, explain-back, quiz (<code>amanda-study/docs/study-site.md:17</code>). Three unrelated tracks do not fit a table; a ranked list does.</li>
+    </ul></dd>
+    <dt>What we suggest.</dt>
+    <dd>The feed is a ranked list of sessions (Figure 1A). A session is always three steps; only the middle one changes.
+      <table class="type">
+        <thead><tr><th>Step</th><th>What</th><th>Comes from</th></tr></thead>
+        <tbody>
+          <tr><td>Warm-up</td><td>2–3 questions, about 2 min, marked at once with a one-line why</td><td>Earlier items' questions: chosen by Claude, else the rule in 5.5</td></tr>
+          <tr><td>Main</td><td>One item, 8–12 min</td><td>The feed card</td></tr>
+          <tr><td>Check</td><td>2–3 questions on this item</td><td>The item's own question list</td></tr>
+          <tr><td>Done</td><td>Scores, misses linked to their slide, “too easy · about right · too hard”</td><td>The app</td></tr>
+        </tbody>
+      </table>
+      Questions are marked on the phone: the key travels in the item. amanda-study marks on the server to keep the key from a child; here you are the only learner.</dd>
+    <dt>Pros.</dt>
+    <dd><ul><li>Retrieval before new material, every time, with no planning on your part.</li><li>Every session has the same shape, so any new kind of item fits in the middle.</li><li>The rating gives Claude a signal that scores alone do not.</li></ul></dd>
+    <dt>Cons.</dt>
+    <dd><ul><li>Every item needs a few check questions with a key; an item without them gets no check step.</li><li>Phone-side marking means the key can be read in the page. Fine for one learner, wrong if others ever use it.</li></ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>amanda-study's topic table.</em> Proven; not picked: built for one syllabus, not a mixed feed.</li>
+      <li><em>A free library with no feed.</em> Not picked: on a train you want one tap, not a choice.</li>
+      <li><em>Warm-up as its own feed card.</em> Not picked: easy to skip, and you asked for it before each session.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go.</p>
+</section>
+
+<!-- D2 -->
+<section class="card" id="d2">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.2</span>Any HTML can be an item: a manifest, a sandboxed frame, a small bridge</h3>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>You do not want to fix the content format today, and want room for audio, video and interactive pages.</li>
+      <li>amanda-study's site knows two fixed kinds. A new quiz means a new line of site code (<code>amanda-study/web/site_build.py:32</code>, <code>QUIZ_MODULES</code>).</li>
+    </ul></dd>
+    <dt>What we suggest.</dt>
+    <dd>An item is a folder: <code>manifest.json</code> plus one self-contained HTML file, served from S3. The app shows it in a sandboxed frame (scripts on, no access to the app's cookies or storage). A service worker cannot serve a sandboxed frame, so the app hands the frame its own saved copy as a <code>blob:</code> URL. That is why an item is one file, with its audio and pictures inside and no outside URLs; amanda-study's decks are already built this way. <code>/items/*</code> is also served with <code>Content-Security-Policy: sandbox allow-scripts</code>, so an item opened at its own address is sandboxed too. The item reports through <code>postMessage</code>; the app accepts messages only from the frame it made and turns each into an event.
+<pre>// manifest.json
+{ "id": "java-observer-1", "version": 3, "title": "The Observer pattern, part 1",
+  "track": "Java design patterns", "kind": "deck", "minutes": 10,
+  "entry": "index.html",
+  "questions": [{ "id": "obs-3", "prompt": "…", "options": ["…"], "answer": 1, "why": "…" }] }
+
+// inside any item
+study.progress({ at: 4, of: 12 });
+study.answer({ q: "obs-3", choice: 1, correct: true, firstTry: true });
+study.done();</pre>
+      Day one has three kinds. A <b>deck</b> is an HTML item (amanda-study's narrated Preprint deck, ported; its controls stay inside the item, so a tap there starts its sound). A <b>quiz</b> and a <b>listen</b> need no HTML: the app shows the manifest's questions itself, and plays a listen's audio file with lock-screen controls. Anything else is hand-made HTML, as in UC3. A content check refuses an item with a bad manifest, a missing entry, an outside URL, or a size over the limit.
+      <table class="type">
+        <thead><tr><th>Guide and checker</th><th>So that a future agent cannot make an item the app cannot use</th></tr></thead>
+        <tbody>
+          <tr><td>The guide</td><td><code>docs/content-format.md</code>: the manifest, the bridge calls, one file, size limits, what a question needs, a worked example per kind</td></tr>
+          <tr><td>One schema</td><td>The manifest and bridge messages defined once in code; the checker, the API and the app all use that one definition</td></tr>
+          <tr><td>The checker</td><td><code>check-item &lt;folder&gt;</code>: schema, entry present, no outside URLs, size, every question has a key and a why, the bridge version is known. It loads the item in a headless browser and checks that <code>study.done()</code> is called.</td></tr>
+          <tr><td>Run by publish</td><td><code>publish_item</code> runs the checker first and uploads nothing if it fails; the API checks the manifest again on its side</td></tr>
+          <tr><td>A project skill</td><td><code>.claude/skills/make-study-item</code>: any Claude session that makes content loads the guide, starts from a template, and runs the checker before it says done</td></tr>
+          <tr><td>Starter templates</td><td><code>new-item --kind deck|quiz|listen|html</code> writes a folder that already passes</td></tr>
+        </tbody>
+      </table></dd>
+    <dt>Pros.</dt>
+    <dd><ul><li>New kinds of content need no app change.</li><li>A broken or hostile item cannot touch the app, your login or your results.</li><li>The deck player's look and behaviour come over from amanda-study; its tests are the spec.</li></ul></dd>
+    <dt>Cons.</dt>
+    <dd><ul><li>The bridge is a contract: changing it later touches every item. It carries a version for that.</li><li>One file per item: a narrated deck is 5–20 MB, and a video cannot be an offline item.</li><li>Sandboxed frames still bring two unknowns on phones: offline playback and the first tap for sound (Section 6, R2 and R4).</li><li>An item that skips the bridge still plays but reports nothing.</li></ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>Fixed kinds only (deck, quiz).</em> Less to build. Not picked: every new idea becomes app work.</li>
+      <li><em>Unsandboxed items.</em> Simpler media and offline. Not picked: any item could read your cookies and post as you.</li>
+      <li><em>Items on their own domain.</em> Strongest isolation. Not picked for day one: a second certificate, origin and login.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go, with your note: a content-format guide and a checker, so no agent makes an item the app cannot use. See the new row “Guide and checker” above.</p>
+</section>
+
+<!-- D3 -->
+<section class="card" id="d3">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.3</span>Offline first, for the train</h3>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>Trains mean tunnels and patchy signal.</li>
+      <li>amanda-study keeps only an unsent part report on the device (<code>amanda-study/docs/study-site.md:94</code>); its pages, quiz and audio need the network.</li>
+      <li>Its decks are already single files that play with no network (<code>amanda-study/docs/lesson-decks.md:3</code>), so they can be saved whole.</li>
+    </ul></dd>
+    <dt>What we suggest.</dt>
+    <dd>
+      <table class="type">
+        <thead><tr><th>Part</th><th>Does</th></tr></thead>
+        <tbody>
+          <tr><td>Service worker</td><td>Keeps the app itself, so it opens with no signal</td></tr>
+          <tr><td>Saved items</td><td>Each time the app opens with signal, it saves the top 3 sessions and their warm-up questions. A setting turns this into a Save button, for days on mobile data (an iPhone cannot tell Wi-Fi from mobile data).</td></tr>
+          <tr><td>Outbox</td><td>Every event goes to IndexedDB first, then to the API: on open, when signal returns, and when the app comes back to the front. Sent again until the API says stored; the event id makes a resend harmless. Nothing runs while the app is closed: iPhones have no background sync.</td></tr>
+          <tr><td>Resume</td><td>The step, the slide and the answers are saved on every change. If the phone drops the app at your stop, the top card says “Resume at slide 7”.</td></tr>
+          <tr><td>Screen</td><td>A deck keeps the screen awake while it plays (Screen Wake Lock, where the phone has it)</td></tr>
+          <tr><td>Status line</td><td>“Synced 08:12 · 3 waiting to send”</td></tr>
+        </tbody>
+      </table>
+      Video is online-only on day one; its card says “needs signal”.</dd>
+    <dt>Pros.</dt>
+    <dd><ul><li>A tunnel never loses an answer or stops a session.</li><li>Opens instantly, even on a slow line.</li></ul></dd>
+    <dt>Cons.</dt>
+    <dd><ul><li>The service worker is the hardest part to get right: an old app version can stick. It carries a version and updates on the next open.</li><li>Phone storage: about 5–20 MB per narrated deck. Three saved sessions stay well under 100 MB.</li><li>Claude sees a session only after the app is next open with signal. The feed records when the phone last fetched, so Claude can tell.</li></ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>Online only, as amanda-study.</em> Simplest. Not picked: the train is the main place you will use it.</li>
+      <li><em>A native app.</em> Best offline and lock-screen audio. Not picked: app store, two code bases, slow to change.</li>
+      <li><em>A “download” button per session instead of automatic saving.</em> Less storage. Kept as a setting, not the default.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go.</p>
+</section>
+
+<!-- D4 -->
+<section class="card" id="d4">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.4</span>One local MCP server for Claude: results in, feed and content out</h3>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>You want results back in this session to analyse, and Claude to decide what shows up next.</li>
+      <li>amanda-study syncs one way with a script and a start-of-session hook (<code>amanda-study/docs/study-site.md:69</code>, <code>:73</code>). Claude can read results but has no way to change what the site shows.</li>
+      <li>Publishing there needs AWS keys and an MFA code each time. Fine for a deploy; too heavy for a daily feed change.</li>
+    </ul></dd>
+    <dt>What we suggest.</dt>
+    <dd>A small TypeScript MCP server in <code>packages/mcp/</code>, started by Claude Code over stdio and registered in this repo's <code>.mcp.json</code>. It talks only to the site's owner API (<code>/api/owner/*</code>), through the same CloudFront gate as the phone: it signs in once with the passcode and keeps the login cookies in a file only you can read. It also sends an owner token, read from an environment variable; the Lambda checks it, rate-limits and logs. No path is open without cookies, so internet scanners never reach the Lambda.
+      <table class="type">
+        <thead><tr><th>Tool</th><th>Does</th></tr></thead>
+        <tbody>
+          <tr><td><code>sync_results()</code></td><td>Appends new events to <code>results/events.jsonl</code>; returns a short summary</td></tr>
+          <tr><td><code>get_feed()</code></td><td>The feed as the phone shows it, with each reason and its version</td></tr>
+          <tr><td><code>set_feed(entries, version)</code></td><td>Replaces the feed: item, rank, why, warm-up questions. An old version is refused.</td></tr>
+          <tr><td><code>list_items(track?)</code></td><td>What is published, with each item's times and scores</td></tr>
+          <tr><td><code>publish_item(folder)</code></td><td>Runs the content check, uploads to <code>items/&lt;id&gt;/&lt;version&gt;/</code> through a short-lived S3 form with a size cap, then switches the index to the new version. A failed upload changes nothing; no CloudFront purge is needed.</td></tr>
+          <tr><td><code>retire_item(id)</code></td><td>Hides it from feed and library; keeps its results</td></tr>
+        </tbody>
+      </table>
+      A start-of-session hook calls the same code to print “14 new results since Monday”. It only reads.</dd>
+    <dt>Pros.</dt>
+    <dd><ul><li>Analysis works on a plain file in git, with any tool, offline.</li><li>No AWS keys or MFA for daily work; the token can do nothing to the infrastructure.</li><li>The same API is the door a voice agent would use later (5.8).</li></ul></dd>
+    <dt>Cons.</dt>
+    <dd><ul><li>Two long-lived secrets on this laptop: the login cookies and the owner token. Leaked together, they let someone read your results and change your feed (not AWS). <code>deploy.py new-owner-token</code> and <code>new-keys</code> replace them.</li><li>More API routes to test and keep safe.</li></ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>Scripts only, as amanda-study.</em> Less to build. Not picked: the feed needs a write path, and tools are clearer for Claude than flags.</li>
+      <li><em>A remote MCP server on Lambda.</em> Reachable from claude.ai and the phone. Not picked for day one: needs OAuth and a public endpoint. A natural step when voice comes.</li>
+      <li><em>Feed as a file in git, published with the deploy script.</em> No new API. Not picked: an MFA code for every feed change.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go.</p>
+</section>
+
+<!-- D5 -->
+<section class="card" id="d5">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.5</span>Claude orders the feed with a reason; a simple rule when it has not</h3>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>You want Claude to help prioritise what shows up.</li>
+      <li>But some weeks you will not open a session. The feed must still offer something sensible, and a warm-up still needs questions.</li>
+    </ul></dd>
+    <dt>What we suggest.</dt>
+    <dd>
+      <table class="type">
+        <thead><tr><th>When</th><th>The feed is</th></tr></thead>
+        <tbody>
+          <tr><td>Claude has set it</td><td>Exactly Claude's list, each card showing its <i>why</i>. Done sessions drop off; the rest move up.</td></tr>
+          <tr><td>The list is used up</td><td>The rule: unfinished parts of started tracks first, then new items, oldest first; the card says “picked by the app”</td></tr>
+          <tr><td>Warm-up not chosen</td><td>The rule: questions missed most recently, then those seen longest ago; never from today's main item</td></tr>
+        </tbody>
+      </table></dd>
+    <dt>Pros.</dt>
+    <dd><ul><li>Claude's judgement where it is there, a predictable rule where it is not.</li><li>The <i>why</i> on each card makes the order something you can disagree with.</li><li>The rule is a few lines, easy to test and to change.</li></ul></dd>
+    <dt>Cons.</dt>
+    <dd><ul><li>No real spaced-repetition schedule day one. The rule is a stand-in.</li><li>Two sources of order may surprise you; the card always says which one it is.</li></ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>A full spaced-repetition scheduler in the app (SM-2 or FSRS).</em> Not picked: Claude does the judging; add later if warm-ups feel random.</li>
+      <li><em>You order it by hand in the app.</em> Not picked as the default; a “pin to top” could come later.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go.</p>
+</section>
+
+<!-- D6 -->
+<section class="card" id="d6">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.6</span>amanda-study's AWS shape, ported into this repo</h3>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>amanda-study already has CloudFront with a signed-cookie gate, a private bucket, a Lambda API, DynamoDB, a scrypt-hashed passcode with try limits, and a deploy command with a dry run that handles this account's IAM guardrails (<code>amanda-study/docs/study-site.md</code>, “On AWS”). 700 tests pass on its <code>main</code>.</li>
+      <li>But it is not yet proven on AWS: its first real deploy stopped half-way on 30 November (<code>amanda-study/SESSION_STATUS.md</code>; <code>docs/study-site.md:4</code>).</li>
+    </ul></dd>
+    <dt>What we suggest.</dt>
+    <dd>Keep the same AWS services and the same behaviours, rebuilt in the stack 5.7 picks; amanda-study's tests become the checklist of what the gate, the login and the deploy must do. Do not share code between the two repos. New here: the owner API path, the feed and item tables, upload addresses for publish. Same region (Sydney), same <code>deploy</code> profile and MFA, same passcode login with long-lived cookies so the phone stays signed in.
+      Three changes the port needs:
+      <ul>
+        <li>The headers policy sends <code>X-Frame-Options: DENY</code> on every file (<code>amanda-study/web/infra/main.tf:249</code>). It becomes <code>SAMEORIGIN</code>, or the app cannot frame an item.</li>
+        <li>The Lambda's role has no S3 rights. It gains <code>s3:PutObject</code> on <code>items/</code> only; the account's <code>DeployRoleBoundary</code> must allow it (to check).</li>
+        <li>The MCP's POSTs carry <code>x-amz-content-sha256</code>, as amanda-study's pages do (<code>web/pages/site.js:64</code>).</li>
+      </ul>
+      Cost for one user: expected under US$2 a month inside the free tiers (an estimate, not measured); video traffic is the one thing that could raise it.</dd>
+    <dt>Pros.</dt>
+    <dd><ul><li>The riskiest work (the gate, the login, the deploy against the guardrails) is written and tested; only the last deploy steps are new ground.</li><li>The two apps can change on their own.</li></ul></dd>
+    <dt>Cons.</dt>
+    <dd><ul><li>A fix to the gate in one repo must be copied by hand to the other.</li><li>A second set of AWS resources to keep and pay for.</li><li>Whatever stopped amanda-study's first deploy may stop this one too.</li></ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>A shared package for both.</em> One fix in one place. Not picked: versioning between two personal repos costs more than it saves.</li>
+      <li><em>One site for both learners.</em> Not picked: two logins, two feeds and a privacy line inside one app.</li>
+      <li><em>Amplify Hosting with Cognito.</em> Less infra code. Not picked: new ground, and the existing gate already works in this account.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go, read with your note on 5.7: the same AWS services and behaviours, rebuilt in the stack 5.7 picks rather than copied as Python.</p>
+</section>
+
+<!-- D7 -->
+<section class="card" id="d7">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.7</span>The tech stack, second round</h3>
+  <p class="reopened"><b>Your note on round one:</b> “I don't think we need to stick to Python… open to all tech stack choices. I want to port the function, not the architecture.”</p>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>Round one kept Python only because amanda-study is Python. You want amanda-study's <i>behaviour</i> (the gate, the login, the deck, the quiz, the sync), not its code.</li>
+      <li>This app is mostly browser code: an offline shell, a service worker, IndexedDB, a frame bridge. Its hardest parts run on the phone, not on the server.</li>
+      <li>Your 5.2 note asks for one content format that every part checks. That is easiest when every part speaks one language.</li>
+    </ul></dd>
+    <dt>What we suggest: A, TypeScript everywhere.</dt>
+    <dd>
+      <table class="type stack">
+        <thead><tr><th>Layer</th><th>A · TypeScript everywhere</th><th>B · TS app, Python API</th><th>C · Full-stack framework</th></tr></thead>
+        <tbody>
+          <tr><td>App</td><td>React + Vite</td><td>React + Vite</td><td>SvelteKit or Next.js</td></tr>
+          <tr><td>Offline</td><td>Workbox (vite-plugin-pwa): app cache, versioned updates</td><td>Same as A</td><td>The framework's PWA plugin, fighting its server rendering</td></tr>
+          <tr><td>API</td><td>TypeScript on Lambda (Node.js)</td><td>Python on Lambda, ideas from amanda-study</td><td>The framework's routes, run on Lambda by SST</td></tr>
+          <tr><td>MCP</td><td>The official MCP TypeScript SDK, stdio</td><td>The official MCP Python SDK, stdio</td><td>TypeScript SDK</td></tr>
+          <tr><td>One schema (5.2)</td><td>Defined once (zod), used by app, API, MCP, checker</td><td>Written twice, Python and TS, kept in step by a test</td><td>Defined once</td></tr>
+          <tr><td>Kits + narration</td><td>Deck and quiz builders in TS; narration through Amazon Polly, called by the API</td><td>amanda-study's Python deck builder and edge-tts</td><td>As A</td></tr>
+          <tr><td>Infra</td><td>Terraform: it already works with this account's IAM guardrails</td><td>Terraform</td><td>SST, which makes its own IAM roles</td></tr>
+          <tr><td>Tests</td><td>Vitest + Playwright (Chromium and WebKit) · <code>npm test</code></td><td>pytest + Vitest + Playwright · two commands</td><td>Vitest + Playwright</td></tr>
+          <tr><td>Build</td><td>npm only; no Bazel (one language)</td><td>uv and npm; your rules say Bazel for two languages</td><td>npm only</td></tr>
+        </tbody>
+      </table>
+    </dd>
+    <dt>Pros of A.</dt>
+    <dd><ul>
+      <li>One language from phone to Lambda to MCP, one toolchain, one test command.</li>
+      <li>The manifest, events and feed are typed once. A change that breaks an item fails the build everywhere at once.</li>
+      <li>The MCP TypeScript SDK is the reference SDK; Playwright runs in its home language, with WebKit for the iPhone.</li>
+      <li>Polly is an official AWS service, in the same account, behind the same gate: no unofficial read-aloud client.</li>
+    </ul></dd>
+    <dt>Cons of A.</dt>
+    <dd><ul>
+      <li>The gate, the passcode with try limits and the signed cookies are written again. amanda-study's tests are the spec; its review's nine faults become nine tests on day one.</li>
+      <li>The deck builder is rewritten too; the narrated deck's look and controls must match the Preprint original.</li>
+      <li>A larger npm dependency tree: pinned versions, a lockfile, <code>npm audit</code> in the checks. Each dependency gets a maintenance and CVE check before it goes in.</li>
+      <li>Polly costs money: about US$0.15 for a 10-minute deck with neural voices, at AWS's list price (to confirm).</li>
+    </ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>B, TypeScript app with a Python API.</em> Keeps amanda-study's reviewed Python and its deck builder. Not picked: two languages, the schema written twice, and it ports the architecture you said you did not want.</li>
+      <li><em>C, a full-stack framework (SvelteKit or Next.js, deployed by SST).</em> Least glue code. Not picked: server rendering works against an offline-first shell, the cookie gate is not a framework idea, and SST's own IAM roles may hit the account's guardrails.</li>
+      <li><em>Svelte in place of React within A.</em> Smaller and simpler. A fair swap; React is picked for its larger ecosystem and the React agent you already have.</li>
+      <li><em>edge-tts in place of Polly.</em> Free. Not picked: an unofficial client, and its TypeScript ports are less proven than the Python one.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go: A, TypeScript everywhere.</p>
+</section>
+
+<!-- D8 -->
+<section class="card" id="d8">
+  <h3 class="pp pp-h pp-h--2"><span class="pp-h__num">5.8</span>Voice later: keep one door open, build nothing for it now</h3>
+  <dl>
+    <dt>Why.</dt>
+    <dd><ul>
+      <li>You want to talk to the app one day, not on day one.</li>
+      <li>What makes voice cheap later is one set of actions a voice agent can call, not code written now.</li>
+    </ul></dd>
+    <dt>What we suggest.</dt>
+    <dd>
+      <table class="type">
+        <thead><tr><th>Now</th><th>Later, when you say so</th></tr></thead>
+        <tbody>
+          <tr><td>Every action (answer, feed, results) is an API call, used by the app and by the MCP alike</td><td>A voice agent gets the same calls as its tools: “quiz me on yesterday”, “skip this one”</td></tr>
+          <tr><td>The bottom bar has room for one more button</td><td>A mic button there; nothing else in the layout moves</td></tr>
+          <tr><td>Nothing else</td><td>A design page of its own: which voice service, cost per minute, where the audio goes</td></tr>
+        </tbody>
+      </table></dd>
+    <dt>Pros.</dt>
+    <dd><ul><li>No cost or risk now.</li><li>The choice of voice service waits until the options are better known.</li></ul></dd>
+    <dt>Cons.</dt>
+    <dd><ul><li>Voice will still be a real project: a design page, a service, its own tests.</li></ul></dd>
+    <dt>Alternatives.</dt>
+    <dd><ul>
+      <li><em>Build voice day one.</em> Not picked: you said it is not needed yet.</li>
+      <li><em>Ignore it completely.</em> Not picked: a little care now (one API for everything) avoids a rewrite later.</li>
+    </ul></dd>
+  </dl>
+  <p class="decided"><b>Decided 3 Dec:</b> Go.</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<h2 class="pp pp-h pp-h--1"><span class="pp-h__num">6</span>Prove on your phone first</h2>
+<p>Four things a laptop test cannot settle. The first ticket is a proving run: one deck, one quiz and one listen, deployed, tried on the train. The full build starts only if they hold.</p>
+<div class="pp pp-table wide">
+  <div class="pp-table__cap"><b>Table 3</b> Risks and how each is checked.</div>
+  <table>
+    <thead><tr><th scope="col">#</th><th scope="col">Risk</th><th scope="col">Check</th><th scope="col">If it fails</th></tr></thead>
+    <tbody>
+      <tr id="r1"><td>R1</td><td>The screen locks. A deck needs a tap on Next per slide, so it can never run with the screen off; the phone's auto-lock may also cut a clip.</td><td>Play a listen with the screen off, earbuds in; play a deck and see the screen stay awake</td><td>A deck shows a “keep the screen on” hint; listens are the train-in-pocket kind</td></tr>
+      <tr id="r2"><td>R2</td><td>An item handed to a sandboxed frame as a <code>blob:</code> URL plays offline, sound included.</td><td>Playwright offline test; then flight mode on the phone</td><td>Hand it over as <code>srcdoc</code> instead</td></tr>
+      <tr id="r3"><td>R3</td><td>The Home Screen app has its own login and storage, apart from Safari.</td><td>Add to Home Screen; log in once inside it; a week later, open it in flight mode</td><td>Saved items are fetched again at the next open with signal; the app asks the phone to keep its storage (<code>navigator.storage.persist()</code>)</td></tr>
+      <tr id="r4"><td>R4</td><td>Sound inside a sandboxed frame is refused or needs a second tap.</td><td>Start a deck on the phone; count taps until sound</td><td>The app plays the audio and the item only shows the slide</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p class="decided"><b>Decided 3 Dec:</b> iPhone (Safari). Every check above is done on it, and the browser tests add Playwright’s WebKit engine, the nearest a laptop gets to iPhone Safari.</p>
+
+<p>Every decision is made. The work goes into jobcard next. You can still select any part of this page and comment on it.</p>
+
+<details>
+  <summary>Process, after a Go</summary>
+  <ul>
+    <li>An independent reviewer read this design; its ten points and what each changed are in the triage below.</li>
+    <li>Then the work goes into jobcard as tickets under one epic. The proving run (Section 6) comes first; the rest wait on it.</li>
+    <li>Rough order: repo skeleton (TypeScript workspaces) → the gate and login on AWS → item format, guide and checker → kits → session player and feed → offline → owner API and MCP → the proving run on your iPhone → the full build.</li>
+    <li>Tests first on every ticket, failure tests included. Feature branches, commits under 200 lines, docs in the same commit.</li>
+    <li>I ask before the first deploy and before anything that costs money.</li>
+  </ul>
+</details>
+<details>
+  <summary>Not in this design</summary>
+  <ul>
+    <li>Voice (5.8 keeps the door open).</li>
+    <li>More than one learner, sharing, or a parents' view.</li>
+    <li>Editing content in the app. Content is made here, with Claude, and published.</li>
+    <li>Push notifications and streaks.</li>
+    <li>Video offline.</li>
+  </ul>
+</details>
+<details id="triage">
+  <summary>Independent review: ten points, triaged</summary>
+  <p>A separate reviewer read this page cold, with amanda-study's code beside it. Each claim about amanda-study was checked against the file it names before it was taken.</p>
+  <div class="pp pp-table wide">
+    <table>
+      <thead><tr><th scope="col">#</th><th scope="col">Point</th><th scope="col">Verdict</th><th scope="col">What changed</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>A service worker never serves a sandboxed frame without <code>allow-same-origin</code>, so a whole item, not just its audio, fails offline; the frame's own requests also lose the cookies</td><td>Taken</td><td>5.2: the app hands its saved copy to the frame as a <code>blob:</code> URL; items are one file with no outside URLs. R2 now checks this.</td></tr>
+        <tr><td>2</td><td>iPhones run nothing in the background and cannot tell Wi-Fi from mobile data</td><td>Taken</td><td>5.3: save and send on open, on signal back, on return to the front; a Save-button setting; “Synced 08:12”; UC1 reworded</td></tr>
+        <tr><td>3</td><td>“The server's time” stamps a tunnel answer hours late</td><td>Taken</td><td>Events carry <code>at</code> (phone) and <code>received</code> (server)</td></tr>
+        <tr><td>4</td><td>amanda-study's AWS side was never fully deployed; three traps in the port</td><td>Taken</td><td>5.6 says so and lists the three changes (frame header, S3 right, body hash header). Verified at <code>main.tf:249</code> and the role's policy.</td></tr>
+        <tr><td>5</td><td>No resume when the phone drops the app at your stop</td><td>Taken</td><td>5.3 Resume row; UC1; a failure test</td></tr>
+        <tr><td>6</td><td>Keep the owner API behind the cookie gate; the MCP logs in once</td><td>Taken</td><td>5.4 and Figure 4; the cookie-less door and its risk (old R5) are gone</td></tr>
+        <tr><td>7</td><td>An item opened at its own address runs unsandboxed</td><td>Taken</td><td>5.2: <code>/items/*</code> served with a sandbox CSP header; the bridge checks the sender; two failure tests</td></tr>
+        <tr><td>8</td><td>A deck needs a tap per slide; audio inside the frame needs a tap inside the frame</td><td>Taken</td><td>5.2: deck controls stay in the item; listens play in the app with lock-screen controls. 5.3: wake lock. R1 reworded.</td></tr>
+        <tr><td>9</td><td>The 7-day storage limit does not hit Home Screen apps; they have their own login</td><td>Taken</td><td>R3 now checks the separate login; the app calls <code>navigator.storage.persist()</code></td></tr>
+        <tr><td>10</td><td>A presigned PUT cannot cap size; publish should switch versions in one step</td><td>Taken</td><td>5.4 <code>publish_item</code>: size-capped upload form, a folder per version, index switched last</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+
+</div></div>
+<script>
+function queueDecision(event, id, title) {
+  event.preventDefault();
+  var form = event.currentTarget, data = new FormData(form);
+  var choice = data.get('choice'), note = (data.get('note') || '').trim();
+  var status = form.querySelector('[role=status]');
+  if (!choice) { status.textContent = 'Choose one option first.'; return; }
+  var text = id + ' ' + title + ': ' + choice + (note ? ' (note: ' + note + ')' : '');
+  if (window.lavish && typeof window.lavish.queuePrompt === 'function') {
+    window.lavish.queuePrompt('Decision ' + text, { tag: 'decision', text: text, element: form, queueKey: 'D' + id,
+      data: { decision: id, choice: choice, note: note } });
+    status.textContent = 'Queued. Press Send to Agent when all are answered.';
+  } else {
+    status.textContent = 'Open this page through Lavish to send the answer.';
+  }
+}
+function queuePhone(event) {
+  event.preventDefault();
+  var form = event.currentTarget, phone = new FormData(form).get('phone');
+  var status = form.querySelector('[role=status]');
+  if (!phone) { status.textContent = 'Choose one first.'; return; }
+  if (window.lavish && typeof window.lavish.queuePrompt === 'function') {
+    window.lavish.queuePrompt('Phone for the train: ' + phone, { tag: 'choice', text: 'Phone: ' + phone, element: form, queueKey: 'phone',
+      data: { question: 'phone', answer: phone } });
+    status.textContent = 'Queued.';
+  } else {
+    status.textContent = 'Open this page through Lavish to send the answer.';
+  }
+}
+</script>
+</body>
+</html>
