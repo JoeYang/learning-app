@@ -512,4 +512,56 @@ describe("publish", () => {
       expect((failure as DeployError).message).toContain("publish again");
     });
   });
+
+  describe("a dry run", () => {
+    it("builds, reads the outputs, runs the sync with --dryrun, and changes nothing", async () => {
+      const s = setup({
+        sync: "(dryrun) upload: dist/index.html to s3://learning-app-123456789012/index.html\n",
+      });
+      const address = await publish(s.options({ dryRun: true }));
+      expect(address).toBe("https://d111111abcdef8.cloudfront.net/");
+      expect(s.lines()).toEqual([
+        "npm run build -w packages/app",
+        `terraform -chdir=${s.infraDir} output -json`,
+        `aws s3 sync ${s.distDir} s3://learning-app-123456789012 --delete --exclude items/* --cache-control no-cache --dryrun`,
+      ]);
+      const said = s.report.said.join("\n");
+      expect(said).toContain("(dryrun) upload: dist/index.html");
+      expect(said).toContain(
+        "would run: aws cloudfront create-invalidation --distribution-id E1ABCDEF234567 --paths /*",
+      );
+    });
+
+    it("says what it would upload when the resources are not there yet, and calls no aws", async () => {
+      const s = setup({ output: "{}" });
+      const address = await publish(s.options({ dryRun: true }));
+      expect(address).toBeUndefined();
+      expect(aws(s)).toEqual([]);
+      expect(s.report.said.join("\n")).toContain("would upload the built app");
+    });
+
+    it("notes a Terraform that cannot answer, and says what it would upload", async () => {
+      const s = setup({
+        output: failed("Error: Backend initialization required"),
+      });
+      const address = await publish(s.options({ dryRun: true }));
+      expect(address).toBeUndefined();
+      expect(s.report.noted[0]).toContain("Backend initialization required");
+      expect(aws(s)).toEqual([]);
+    });
+
+    it("notes a dry-run sync that cannot run (no way to sign in), and goes on", async () => {
+      const s = setup({ sync: failed("Unable to locate credentials") });
+      const address = await publish(s.options({ dryRun: true }));
+      expect(address).toBe("https://d111111abcdef8.cloudfront.net/");
+      expect(s.report.noted[0]).toContain("Unable to locate credentials");
+    });
+
+    it("still stops when the app does not build: that needs no AWS", async () => {
+      const s = setup({ built: failed("error during build") });
+      await expect(publish(s.options({ dryRun: true }))).rejects.toThrow(
+        /the app was not built/,
+      );
+    });
+  });
 });
