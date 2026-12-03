@@ -8,7 +8,7 @@ This repo holds the toolchain and the schema so far. There is no app feature yet
 
 ```
 packages/
-  schema/   one definition of the manifest, events and feed
+  schema/   one definition of the manifest, bridge messages, events and feed
   app/      the phone app
   api/      the Lambda
   mcp/      the study MCP server for Claude Code

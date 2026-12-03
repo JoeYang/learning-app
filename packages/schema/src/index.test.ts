@@ -15,6 +15,8 @@ describe("@joes-learning-app/schema", () => {
       "bridgeMessageSchema",
       "studyEventInputSchema",
       "studyEventSchema",
+      "feedEntrySchema",
+      "feedSchema",
     ] as const;
     for (const name of validators) {
       expect(typeof schema[name].safeParse).toBe("function");

@@ -22,3 +22,5 @@ export {
   studyEventSchema,
 } from "./event";
 export type { StudyEvent, StudyEventInput } from "./event";
+export { feedEntrySchema, feedSchema } from "./feed";
+export type { Feed, FeedEntry } from "./feed";

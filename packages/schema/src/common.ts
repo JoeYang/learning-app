@@ -14,6 +14,9 @@ export const LIMITS = {
   questionsMax: 30,
   minutesMin: 1,
   minutesMax: 60,
+  feedWhy: 280,
+  warmupMax: 5,
+  feedEntriesMax: 50,
 } as const;
 
 /** An id that is safe in a URL and in an S3 key: `java-observer-1`. */

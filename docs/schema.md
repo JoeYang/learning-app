@@ -20,20 +20,23 @@ Rules that hold for every record:
 
 ## Limits (`LIMITS`)
 
-| Key            | Value | Used for                         |
-| -------------- | ----- | -------------------------------- |
-| `slug`         | 64    | an item id, a question id        |
-| `entry`        | 100   | the entry file name              |
-| `title`        | 120   | the item title                   |
-| `track`        | 60    | the track name                   |
-| `prompt`       | 500   | a question prompt                |
-| `option`       | 200   | one answer option                |
-| `why`          | 500   | the reason shown after an answer |
-| `optionsMin`   | 2     | the fewest options in a question |
-| `optionsMax`   | 6     | the most options in a question   |
-| `questionsMax` | 30    | the most questions in an item    |
-| `minutesMin`   | 1     | the shortest item, in minutes    |
-| `minutesMax`   | 60    | the longest item, in minutes     |
+| Key              | Value | Used for                               |
+| ---------------- | ----- | -------------------------------------- |
+| `slug`           | 64    | an item id, a question id              |
+| `entry`          | 100   | the entry file name                    |
+| `title`          | 120   | the item title                         |
+| `track`          | 60    | the track name                         |
+| `prompt`         | 500   | a question prompt                      |
+| `option`         | 200   | one answer option                      |
+| `why`            | 500   | the reason shown after an answer       |
+| `optionsMin`     | 2     | the fewest options in a question       |
+| `optionsMax`     | 6     | the most options in a question         |
+| `questionsMax`   | 30    | the most questions in an item          |
+| `minutesMin`     | 1     | the shortest item, in minutes          |
+| `minutesMax`     | 60    | the longest item, in minutes           |
+| `feedWhy`        | 280   | the reason on a feed entry             |
+| `warmupMax`      | 5     | the most warm-up questions on an entry |
+| `feedEntriesMax` | 50    | the most entries in the feed           |
 
 ## Item manifest (`src/manifest.ts`)
 
@@ -120,3 +123,24 @@ Fields, in both:
 | `rating`   | `{ rating }`: one of `too-easy`, `about-right`, `too-hard` (`RATINGS`)                                                     |
 
 `data` is strict. Data that does not match its `type`, an unknown key in `data`, and a `data` that is not an object are refused.
+
+## Feed (`src/feed.ts`)
+
+The feed is the ranked list of sessions that Claude sets and the phone shows. `feedSchema` checks the whole list; `feedEntrySchema` checks one card. Types: `Feed`, `FeedEntry`.
+
+| Field           | Rule                                                                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`       | A whole number, 0 or more. A new feed has a higher version, so an older one can be refused.                                                           |
+| `entries`       | A list of entries, at most 50. It may be empty. No two entries have the same `rank`, and no two have the same `item` (refused on the `entries` path). |
+| `lastFetchedAt` | A `utcTimestamp`, or `null` when no phone has fetched the feed yet. The key is always present.                                                        |
+
+An entry:
+
+| Field    | Rule                                                                                                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`   | A `slugId`: the item to study.                                                                                                                                                               |
+| `rank`   | A whole number, 1 or more. Ranks need not be next to each other.                                                                                                                             |
+| `why`    | The reason shown on the card: not blank, at most 280.                                                                                                                                        |
+| `warmup` | At most 5 warm-up questions, each `{ item, q }` with both a `slugId`: the question `q` of an earlier item. It may be empty. None may come from the entry's own `item` (refused on `warmup`). |
+
+Every object is strict: an unknown key is refused.
