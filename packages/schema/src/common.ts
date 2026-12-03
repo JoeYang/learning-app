@@ -19,6 +19,12 @@ export const LIMITS = {
   feedEntriesMax: 50,
 } as const;
 
+/** The most bytes in one file of an item: its entry file. A narrated deck is 5 to 20 MB. */
+export const ITEM_MAX_BYTES = 25 * 1024 * 1024;
+
+/** The most bytes in `manifest.json`. A checker reads its size before it reads the file. */
+export const MANIFEST_MAX_BYTES = 256 * 1024;
+
 /** An id that is safe in a URL and in an S3 key: `java-observer-1`. */
 export const slugId = z
   .string()
