@@ -384,3 +384,190 @@ describe("deploy: a real run that stops", () => {
     ]);
   });
 });
+
+describe("deploy: a dry run", () => {
+  const dry = (options: Setup = {}) => setup({ ...options, dryRun: true });
+
+  it("names every step, and ends with the line that says nothing was changed", async () => {
+    const s = dry();
+    await s.go();
+    const headings = s.said.filter((line) => /^(Signing in|\d\.)/.test(line));
+    expect(headings.map((line) => line.slice(0, 12))).toEqual([
+      "Signing in w",
+      "1. Checks: n",
+      "2. The Lambd",
+      "3. The signi",
+      "4. The AWS r",
+      "5. The passc",
+      "6. Publish: ",
+      "7. Smoke che",
+    ]);
+    expect(s.said.at(-1)).toBe("Dry run: nothing was changed on AWS.");
+  });
+
+  it("runs no command that changes AWS, even with --yes", async () => {
+    const s = dry({ yes: true });
+    await s.go();
+    expect(s.changes()).toEqual([]);
+    expect(s.puts).toEqual([]);
+    expect(s.ask).not.toHaveBeenCalled();
+    const lines = s.lines().join("\n");
+    expect(lines).not.toContain(" apply ");
+    expect(lines).not.toContain("create-invalidation");
+    expect(lines).not.toMatch(/put-parameter/);
+  });
+
+  it("still plans, and lists with --dryrun what the upload would change", async () => {
+    const s = dry();
+    await s.go();
+    const lines = s.lines();
+    expect(lines.some((line) => line.includes(" plan "))).toBe(true);
+    expect(
+      lines.some(
+        (line) => line.includes("s3 sync") && line.endsWith("--dryrun"),
+      ),
+    ).toBe(true);
+    const said = s.said.join("\n");
+    expect(said).toContain(
+      "would run: aws ssm put-parameter --name /learning-app/signing-public",
+    );
+    expect(said).toContain(
+      "would run: terraform apply, for exactly the plan above",
+    );
+    expect(said).toContain("would run: aws cloudfront create-invalidation");
+  });
+
+  it("plans with a stand-in public key when there are no keys, and removes it", async () => {
+    const s = dry();
+    await s.go();
+    const plan = s.lines().find((line) => line.includes(" plan ")) ?? "";
+    expect(plan).toContain(
+      `signing_public_key_file=${join(root, ".deploy/standin-public.pem")}`,
+    );
+    expect(existsSync(join(root, ".deploy/standin-public.pem"))).toBe(false);
+  });
+
+  it("plans with the real public key when the keys exist", async () => {
+    const s = dry({ world: { existing: keyParameters } });
+    writeFileSync(join(root, ".deploy/signing-public.pem"), publicKey());
+    await s.go();
+    const plan = s.lines().find((line) => line.includes(" plan ")) ?? "";
+    expect(plan).toContain(
+      `signing_public_key_file=${join(root, ".deploy/signing-public.pem")}`,
+    );
+    expect(s.said.join("\n")).toContain("the keys exist and are kept");
+  });
+
+  it("leaves no plan file and no stand-in key", async () => {
+    const s = dry();
+    await s.go();
+    expect(readdirSync(join(root, ".deploy")).sort()).toEqual([
+      "lambda.zip",
+      "passcode.txt",
+    ]);
+  });
+
+  it("does it all with a profile that cannot sign in, and says so in its notes", async () => {
+    const s = dry({
+      profile: "no-such-profile",
+      world: {
+        fail: (call) =>
+          call.command === "aws" || /^terraform .* plan /.test(call.line)
+            ? broke("The config profile (no-such-profile) could not be found")
+            : undefined,
+      },
+    });
+    await s.go();
+    const said = s.said;
+    const end = said.indexOf("Dry run: nothing was changed on AWS.");
+    expect(end).toBeGreaterThan(0);
+    const notes = said.slice(end + 1);
+    expect(notes.every((line) => line.startsWith("Note: "))).toBe(true);
+    expect(notes[0]).toContain(
+      "could not sign in with the no-such-profile profile",
+    );
+    expect(notes.join("\n")).toContain(
+      "could not look for /learning-app/signing-key",
+    );
+    expect(notes.join("\n")).toContain("Terraform could not plan");
+    // No keys of any kind were found, so Terraform got the profile alone.
+    const terraform = s.calls.filter((call) => call.command === "terraform");
+    expect(terraform.length).toBeGreaterThan(0);
+    for (const call of terraform) {
+      expect(call.env).toMatchObject({ AWS_PROFILE: "no-such-profile" });
+      expect(call.env).not.toHaveProperty("AWS_ACCESS_KEY_ID");
+    }
+    expect(s.changes()).toEqual([]);
+    expect(readdirSync(join(root, ".deploy")).sort()).toEqual([
+      "lambda.zip",
+      "passcode.txt",
+    ]);
+  });
+
+  it("notes uncommitted files as the stop a real run would make, and goes on", async () => {
+    const s = dry({ world: { status: " M notes.txt\n" } });
+    await s.go();
+    const notes = s.said.filter((line) => line.startsWith("Note: "));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain("a real run would stop at the checks");
+    expect(notes[0]).toContain("notes.txt");
+    expect(s.said.at(-2)).toBe("Dry run: nothing was changed on AWS.");
+  });
+
+  it("says that there is no passcode yet, and notes where to put it", async () => {
+    const s = dry({ passcode: null });
+    await s.go();
+    expect(s.said.join("\n")).toContain("none yet (see the note at the end)");
+    expect(s.said.at(-1)).toBe(
+      `Note: no passcode yet: before a real run, put it on one line in ${join(root, ".deploy/passcode.txt")}`,
+    );
+  });
+
+  it("notes a passcode file that a real run would refuse, and goes on", async () => {
+    const s = dry({ passcode: "abc\n" });
+    await s.go();
+    expect(s.said.at(-1)).toMatch(
+      /^Note: a real run would stop at the passcode: .*6 to 200 characters/,
+    );
+    expect(s.said).toContain("Dry run: nothing was changed on AWS.");
+  });
+
+  it("keeps the passcode that is set, and says nothing changes when nothing would", async () => {
+    const s = dry({
+      passcode: null,
+      world: {
+        existing: [...keyParameters, "/learning-app/passcode-hash"],
+        plan: planWithoutChanges,
+      },
+    });
+    writeFileSync(join(root, ".deploy/signing-public.pem"), publicKey());
+    await s.go();
+    const said = s.said.join("\n");
+    expect(said).toContain("already set; kept");
+    expect(said).toContain("nothing to change");
+    expect(said).not.toContain("would run: terraform apply");
+    expect(s.said.at(-1)).toBe("Dry run: nothing was changed on AWS.");
+  });
+
+  it("says what it would upload when Terraform has made nothing yet", async () => {
+    const s = dry({ world: { outputs: {} } });
+    const address = await s.go();
+    expect(address).toBeUndefined();
+    expect(s.said.join("\n")).toContain("would upload the built app");
+    expect(s.said.at(-1)).toBe("Dry run: nothing was changed on AWS.");
+  });
+
+  it("still stops when the tests fail, and shows the notes it had by then", async () => {
+    const s = dry({
+      world: {
+        status: " M notes.txt\n",
+        fail: (call) =>
+          call.line === "npm test" ? broke("1 test failed") : undefined,
+      },
+    });
+    await expect(s.go()).rejects.toThrow(/checks: the tests do not pass/);
+    expect(s.said.at(-1)).toMatch(/^Note: a real run would stop at the checks/);
+    expect(s.said.join("\n")).not.toContain("Dry run: nothing was changed");
+    expect(s.changes()).toEqual([]);
+  });
+});
