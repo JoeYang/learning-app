@@ -8,19 +8,19 @@
 
 `check` says which part found the problem:
 
-| `check`     | The part                                                           |
-| ----------- | ------------------------------------------------------------------ |
-| `folder`    | the folder is missing, or is not a folder                          |
-| `manifest`  | `manifest.json` is missing, too big, not JSON, or fails the schema |
-| `questions` | a question has no key (`answer`) or no reason (`why`)              |
-| `files`     | the folder holds something other than the manifest and the entry   |
-| `entry`     | the entry file is missing, or a `listen` entry is not audio        |
-| `size`      | a file is over its byte limit                                      |
-| `urls`      | the entry points at something outside itself                       |
-| `bridge`    | a message has an unknown bridge version, or is malformed           |
-| `done`      | the item never called `study.done()`                               |
-| `runtime`   | the item threw an error, or asked for an outside URL, when it ran  |
-| `browser`   | Chromium would not start                                           |
+| `check`     | The part                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| `folder`    | the folder is missing, or is not a folder                                                                |
+| `manifest`  | `manifest.json` is missing, too big, not JSON, or fails the schema                                       |
+| `questions` | a question has no key (`answer`) or no reason (`why`)                                                    |
+| `files`     | the folder holds something other than the manifest and the entry                                         |
+| `entry`     | the entry file is missing, or a `listen` entry is not audio                                              |
+| `size`      | a file is over its byte limit                                                                            |
+| `urls`      | the entry points at something outside itself                                                             |
+| `bridge`    | a message has an unknown bridge version, is malformed, or answers a question that is not in the manifest |
+| `done`      | the item never called `study.done()` when the checker drove it                                           |
+| `runtime`   | the item threw an error, or asked for an outside URL, when it ran                                        |
+| `browser`   | Chromium would not start                                                                                 |
 
 `CheckOptions` are all optional. `maxBytes` (default `ITEM_MAX_BYTES`, 25 MiB), `timeoutMs` (default 30 000) and `maxClicks` (default 300) set the caps. `executablePath` points at another Chromium binary. Tests use them to set small caps and to make Chromium go missing.
 
@@ -83,3 +83,13 @@ Files are sorted by name, so the output is the same on every machine.
 | `study.done()`                                   | `{ bridge: 1, type: "done" }`                                 |
 
 The message goes to `window.parent` with the target origin `"*"`: the item runs in a frame with `sandbox="allow-scripts"` from a `blob:` URL, so its origin is opaque, and the messages hold no secret. `bridge` is `BRIDGE_VERSION` from the schema package. The script copies only the named fields, so a stray field cannot make the schema refuse a message. It does not check the values (the app and the checker do, with `bridgeMessageSchema`), and it does not catch an error: a call with no argument throws, as any script error does, and the headless run reports it.
+
+## The message check (`src/check/messages.ts`)
+
+`checkMessage(text, questionIds, report)` checks one message that an item posted. `text` is the message as JSON text, or `null` when it could not be written as JSON. `report(check, message)` receives each fault, always as a `bridge` problem. The schema (`bridgeMessageSchema`) decides what is valid. This words the faults for an author:
+
+- **An unknown or missing bridge version.** `a "done" message has bridge version 2. The known versions are 1. Embed the bridge script from a template (npm run new-item) and do not write the message by hand.` The known versions are `KNOWN_BRIDGE_VERSIONS` from the schema package.
+- **A malformed message.** It shows the message (cut at 100 characters) and every wrong field: `a message is malformed: {...}. at: must not be greater than of. Call study.progress(...) ...`. A message that is not an object, a type that does not exist (`type: must be "progress", "answer" or "done"`) and an extra field are all malformed. A message that could not be written as JSON (for example, one that holds a loop) is malformed too.
+- **An answer for a question that is not in the manifest.** `study.answer was called for "nope", which is not a question in manifest.json. Its questions are: obs-3, obs-4.` (`The manifest has no questions.` when it has none.)
+
+`isDone(text)` is true for a message of type `done`, whatever else is wrong with it. The checker stops driving the item at that message, and it reports the version or the field as the fault, not "never called done".
