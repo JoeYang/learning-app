@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bridgeClientScript,
   packageName,
   type CheckOptions,
   type CheckProblem,
@@ -17,5 +18,9 @@ describe("@joes-learning-app/kits", () => {
     const options: CheckOptions = { maxBytes: 10, timeoutMs: 1000 };
     expect(result.problems).toEqual([problem]);
     expect(options.maxClicks).toBeUndefined();
+  });
+
+  it("exports the bridge client", () => {
+    expect(bridgeClientScript()).toContain("window.study");
   });
 });

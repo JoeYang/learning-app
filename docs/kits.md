@@ -71,3 +71,15 @@ The reader goes through the text once, with no backtracking. It handles quoted v
 How a file is read: its size comes from the folder entry first (`lstat`), and a file over its limit is never opened. Then it is opened without following a link (`O_NOFOLLOW`), and its size is read again from the open file, so a file that grew in between is refused too. A file that cannot be read gives `could not read <name>: <code>.`, for example `EACCES`.
 
 Files are sorted by name, so the output is the same on every machine.
+
+## The bridge client (`src/bridge-client.ts`)
+
+`bridgeClientScript()` returns one inline `<script>` element, as a string. An item embeds it, so the item stays one file. The script defines `window.study`, a frozen object with three calls:
+
+| Call                                             | Posts                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `study.progress({ at, of })`                     | `{ bridge: 1, type: "progress", at, of }`                     |
+| `study.answer({ q, choice, correct, firstTry })` | `{ bridge: 1, type: "answer", q, choice, correct, firstTry }` |
+| `study.done()`                                   | `{ bridge: 1, type: "done" }`                                 |
+
+The message goes to `window.parent` with the target origin `"*"`: the item runs in a frame with `sandbox="allow-scripts"` from a `blob:` URL, so its origin is opaque, and the messages hold no secret. `bridge` is `BRIDGE_VERSION` from the schema package. The script copies only the named fields, so a stray field cannot make the schema refuse a message. It does not check the values (the app and the checker do, with `bridgeMessageSchema`), and it does not catch an error: a call with no argument throws, as any script error does, and the headless run reports it.
