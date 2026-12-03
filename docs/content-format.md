@@ -8,6 +8,8 @@ This guide is for anyone, person or agent, who makes study content for the app. 
 2. Edit the files. Keep the bridge script and the one-file rule (below).
 3. Check it: `npm run check-item content/my-deck`. Fix every `FAIL` line and run it again. It must print `check-item: content/my-deck: passed` and exit with 0.
 
+A Claude Code session in this repository gets these steps from the project skill `make-study-item` (`.claude/skills/make-study-item/SKILL.md`). It tells the session to read this guide, start from a template, and run the checker, and show its output, before it says the item is done.
+
 ## An item is a folder with one or two files
 
 ```text
