@@ -56,4 +56,4 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 
 ## Out of scope for now
 
-There is no app code, no React, no Workbox, no routes. The packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests.
+There is no app code, no React, no Workbox, no routes. Except `packages/schema` (see [schema.md](schema.md)), the packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests.
