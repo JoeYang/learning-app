@@ -1,20 +1,13 @@
-import { scryptSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { addressOf, limits, login } from "./login";
 import { hashPasscode } from "./passcode";
 import { MemoryTries } from "./testing/memory-tries";
+import { quickHash } from "./testing/quick-hash";
 import { statuses } from "./types";
 
 const now = new Date("2026-12-12T06:30:00Z");
 const later = (seconds: number) => new Date(now.getTime() + seconds * 1000);
 const home = "203.0.113.7";
-
-/** A hash made here at the lowest cost that is allowed, so that many tries stay quick. */
-function quickHash(passcode: string): string {
-  const salt = Buffer.from("0123456789abcdef");
-  const digest = scryptSync(passcode, salt, 32, { N: 1024, r: 8, p: 1 });
-  return `scrypt$1024$8$1$${salt.toString("base64")}$${digest.toString("base64")}`;
-}
 
 const stored = quickHash("blue42");
 
