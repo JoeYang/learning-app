@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { slugId } from "@joes-learning-app/schema";
@@ -11,15 +11,17 @@ Writes a new item folder that already passes npm run check-item. The id is a slu
 java-observer-1. The folder is content/<id>, or --dir. It must not exist yet.
 Exit code 0: the folder was written. 2: a usage error or a refusal, and nothing was written.`;
 
-/** What a test can change: the folder that relative paths start from. */
+/** What a test can change: the folder that relative paths start from, and how a file is written. */
 export interface Options {
   cwd?: string;
+  write?: (path: string, data: string | Buffer) => Promise<void>;
 }
 
 /**
  * The `new-item` command. It writes the files of a template into a new folder and answers the
  * exit code: 0 when it wrote them, 2 when it refused or could not write. A refusal writes
- * nothing.
+ * nothing. If a file cannot be written, the folder it made is removed again, so a half-written
+ * item is never left behind.
  */
 export async function main(
   argv: string[],
@@ -89,15 +91,23 @@ export async function main(
   try {
     await mkdir(dir);
   } catch (error) {
-    io.err(`new-item: could not make the folder ${shown}: ${code(error)}.`);
+    io.err(
+      code(error) === "EEXIST"
+        ? `new-item: ${shown} already exists. Nothing was written. Choose another --id or --dir.`
+        : `new-item: could not make the folder ${shown}: ${code(error)}.`,
+    );
     return 2;
   }
 
+  const write = options.write ?? ((path, data) => writeFile(path, data));
   for (const [name, content] of Object.entries(files)) {
     try {
-      await writeFile(join(dir, name), content);
+      await write(join(dir, name), content);
     } catch (error) {
-      io.err(`new-item: could not write ${join(shown, name)}: ${code(error)}.`);
+      await rm(dir, { recursive: true, force: true });
+      io.err(
+        `new-item: could not write ${join(shown, name)}: ${code(error)}. Nothing was left behind.`,
+      );
       return 2;
     }
   }

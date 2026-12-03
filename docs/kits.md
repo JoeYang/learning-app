@@ -126,14 +126,16 @@ A folder that does not exist is a refusal (1), with a `folder` problem, not a us
 
 ### `npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>]` (`src/cli/new-item.ts`)
 
-`main(argv, io, options)` writes the files of a template (see above) into a new folder. The folder is `content/<id>` under the working folder, or `--dir`. A path that is not absolute starts at the working folder. `options` lets a test set that folder (`cwd`).
+`main(argv, io, options)` writes the files of a template (see above) into a new folder. The folder is `content/<id>` under the working folder, or `--dir`. A path that is not absolute starts at the working folder. `options` lets a test set that folder (`cwd`) and replace the function that writes a file (`write`), to make the disk fail.
 
-It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the files, then run: npm run check-item <folder>`, and exits **0**. Everything else exits **2**:
+It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the files, then run: npm run check-item <folder>`, and exits **0**. Everything else exits **2** and writes nothing:
 
 - no `--kind` or no `--id`, an option that does not exist, or a stray argument (it also prints the usage);
 - a kind that is not `deck`, `quiz`, `listen` or `html` (it names the four);
 - an id that `slugId` from the schema refuses, with the schema's reason: `"Bad_Id" is not a valid id: must be lowercase letters and digits, joined by single hyphens.`;
-- a folder or file that cannot be made, or a file that cannot be written (it prints the error code, such as `EEXIST` for a folder that exists already).
+- a folder or file that exists already, with `already exists. Nothing was written.` What is in it is not touched. The folder is made with a plain `mkdir`, so two runs at the same time cannot both succeed;
+- a parent folder that cannot be made (`could not make the folder <parent>: ENOTDIR.`);
+- a file that cannot be written (`could not write <file>: ENOSPC. Nothing was left behind.`). The folder that was made is removed, so a half-written item is never left.
 
 `--help` prints the usage and exits 0.
 
