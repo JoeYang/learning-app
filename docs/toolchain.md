@@ -40,7 +40,7 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 - iPhone projects use the Playwright `iPhone 14` device with the viewport set to its screen size, 390 x 844. (The device's own viewport, 390 x 664, leaves out Safari's toolbars.)
 - Desktop projects use `Desktop Chrome` and `Desktop Safari` (1280 x 720).
 - `webServer` starts the app's dev server on the fixed port 5180 before the tests and never reuses a server that is already running.
-- Tests are in `e2e/`. `e2e/placeholder.spec.ts` checks the heading, the line that `main.ts` sets, and the viewport size of each project.
+- Tests are in `e2e/`. `e2e/placeholder.spec.ts` checks the heading, the line that `main.ts` sets, and the viewport size of each project. `e2e/login.spec.ts` drives the login page (`packages/app/public/login.html`) against a stand-in for `/api/login`.
 
 `npx playwright install chromium webkit` downloads the browsers. See `docs/dependencies.md` for what WebKit needs on Linux.
 
@@ -56,4 +56,4 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 
 ## Out of scope for now
 
-There is no app code, no React, no Workbox, no routes. Except `packages/schema` (see [schema.md](schema.md)), the packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests.
+There is no app feature, no React, no Workbox, no routes. Except `packages/schema` (see [schema.md](schema.md)) and `packages/api`, which holds the login gate (see [gate.md](gate.md)), the packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests, and the login page, `public/login.html`.

@@ -1,0 +1,126 @@
+# The login gate
+
+Only one person can open the site, and the phone stays signed in. This is amanda-study's gate rebuilt in TypeScript (design 5.6): the same behaviour, none of its code. amanda-study's tests were the checklist. The code is in `packages/api`, and the login page is `packages/app/public/login.html`.
+
+```
+phone ── HTTPS ──► CloudFront ── has the login cookies? ── no ──► /login.html (open to all)
+                       │ yes                                          │ POST /api/login {passcode}
+        pages, items   │            /api/*                            ▼
+                       ▼              ▼                  Lambda: hash matches, tries not used up
+                  S3 (private)    Lambda ──► DynamoDB       ──► four signed cookies, 400 days
+                                      └────► Parameter Store (passcode hash, signing key, site)
+```
+
+## How it works
+
+- **The gate is CloudFront's.** Without valid signed cookies CloudFront serves nothing but the login page and `/api/login`. None of our code runs for any other request without them.
+- **The Lambda sees two kinds of request:** a try at the passcode, and requests from a device that is already in.
+- **A right passcode gets four cookies** (`CloudFront-Policy`, `-Signature`, `-Key-Pair-Id`, `-Hash-Algorithm=SHA256`). They last 400 days. An ordinary 200 renews them once the policy cookie is over 30 days old, so a phone in use stays signed in.
+- **The API never answers 403.** CloudFront turns a 403 into the login page, so a 403 from the API would show a person the login page in place of the reason. `Status` in `types.ts` has no 403, and a line with `@ts-expect-error` in `types.test.ts` makes `npm run typecheck` fail if one is added.
+
+## The code
+
+| File              | Job                                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lambda.ts`       | The entry point. `createHandler()` reads `TABLE` and `PARAMETER_PREFIX`, makes the clients once, and answers through `respond()`. Export: `handler`. |
+| `respond.ts`      | One Lambda URL event in, one answer out: `/api/login`, the routes, cookie renewal, the plain 500, the headers.                                       |
+| `request.ts`      | Reads the event and applies the rules for a POST (below). A bad event never throws.                                                                  |
+| `login.ts`        | One try at the passcode with the two try limits, and the viewer's address.                                                                           |
+| `passcode.ts`     | `hashPasscode` and `passcodeMatches`: a salted scrypt hash.                                                                                          |
+| `cookies.ts`      | CloudFront's signed cookies, and whether a cookie is old enough to renew.                                                                            |
+| `dynamo-tries.ts` | The try counts on DynamoDB.                                                                                                                          |
+| `settings.ts`     | Reads the passcode hash, the signing key and the site from Parameter Store.                                                                          |
+| `types.ts`        | `Status`, `Answer`, `Request`, `Routes`, `Tries`, `Settings`. `testing/` holds fakes for tests only.                                                 |
+
+Other addresses go to `deps.routes` (404 when there are none). Later tickets add routes there; they do not touch the gate.
+
+## The rules
+
+**The passcode.** Only a salted scrypt hash is kept: `scrypt$16384$8$1$<salt in base64>$<digest in base64>`, with a fresh 16-byte salt. A passcode must have 6 to 200 characters. The digests are compared in constant time. A stored hash that is damaged, or that asks for a cost outside a fixed range (N 2^10 to 2^15, r 1 to 8, p 1 to 4), matches nothing, never throws, and does not run scrypt, so a bad value in Parameter Store cannot burn CPU.
+
+**Wrong tries.** At most 5 per address in 15 minutes, and at most 20 for the whole site in an hour. The windows are fixed: each starts at a multiple of 15 minutes or of an hour, counted from the epoch. The site cap is what lets a short passcode survive guessing, however many addresses guess.
+
+- A try is **reserved before the passcode is checked**: first for the address, then for the site, each as one conditional write under its cap. Tries that arrive at once cannot pass a cap (amanda-study counted after the check, so they could). If the site is full, the address's try is given back.
+- A right passcode gives both tries back. A wrong one keeps them.
+- A locked address is refused (429) even with the right passcode, until its window passes. A locked address does not keep counting, so the lock cannot be stretched.
+- A body with no string passcode is a 400 and is not counted.
+- If the store of counts cannot be read or written, nobody gets in (503).
+- The address is `CloudFront-Viewer-Address` without its port (IPv6 too), else the last `X-Forwarded-For` entry, which CloudFront adds and a viewer cannot set. A value that is not an address is `unknown`, and shares one count.
+
+**Every POST** (the login and any route) must pass these rules before it is read further. A POST that fails one gets no cookie.
+
+| Rule                                                                   | Refusal |
+| ---------------------------------------------------------------------- | ------- |
+| `Content-Type` is `application/json`                                   | 415     |
+| an `Origin`, when sent, is `https://<domain>`, the site's own          | 400     |
+| the body is at most 64 KiB (counted in bytes, after base64 is decoded) | 400     |
+| the body is valid base64 (when the event says so) and valid UTF-8      | 400     |
+| `x-amz-content-sha256`, when sent, equals the body's SHA-256 in hex    | 400     |
+| the body is a JSON object                                              | 400     |
+
+**Every POST client must send `x-amz-content-sha256`.** CloudFront's origin access signs each request to the Lambda function URL, and for a POST it needs the viewer to supply the hash of the body. Without it the Lambda URL refuses the request with a 403, which the edge turns into the login page, so the failure looks like a login page and not like an error. The login page sends it when `crypto.subtle` exists. The MCP server (a later ticket) must send it on every POST. The value is the lower-case hex SHA-256 of the exact bytes sent: in Node, `createHash("sha256").update(body).digest("hex")`.
+
+**Every answer** is JSON with `cache-control: no-store` and `x-content-type-options: nosniff`, and has no CORS header: the pages and the API share one origin, and no other site may call it.
+
+**A fault inside** is logged and answered with a plain 500 (`something went wrong here; try again in a moment`). It shows nothing of the fault and sets no cookie. A route that answers a status that is not on the list, or something that is not a JSON object, is a 500 too.
+
+## `/api/login`
+
+POST only. The body is `{"passcode": "<text>"}`.
+
+| Status | When                                                                                 | Cookies |
+| ------ | ------------------------------------------------------------------------------------ | ------- |
+| 200    | the passcode is right: `{"ok": true}`                                                | four    |
+| 400    | a POST rule failed, or the body has no string passcode (or one over 200 characters)  | none    |
+| 401    | the passcode is wrong (counted)                                                      | none    |
+| 405    | the method is not POST                                                               | none    |
+| 415    | the content type is not `application/json`                                           | none    |
+| 429    | the address or the site has used up its wrong tries                                  | none    |
+| 500    | a fault inside                                                                       | none    |
+| 503    | no passcode has been set yet; the counts cannot be reached; or the site is not ready | none    |
+
+"The site is not ready" is a 503 from `lambda.ts`, for every request: `TABLE` or `PARAMETER_PREFIX` is missing, or Parameter Store cannot be read or holds something that is not valid. It is never kept: the next request asks again.
+
+## Settings and environment
+
+The Lambda needs two environment variables:
+
+| Variable           | Holds                                                                     |
+| ------------------ | ------------------------------------------------------------------------- |
+| `TABLE`            | the name of the DynamoDB table                                            |
+| `PARAMETER_PREFIX` | the Parameter Store path of the three parameters, such as `/learning-app` |
+
+and three parameters, read in one call with decryption, and kept for 300 seconds, so a new passcode works within minutes:
+
+| Parameter                          | Holds                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `<PARAMETER_PREFIX>/passcode-hash` | the scrypt hash. Not there yet: no passcode is set and every login is a 503.                      |
+| `<PARAMETER_PREFIX>/signing-key`   | the RSA private key (PEM, PKCS#1 or PKCS#8) that signs the cookies. Only here, never in the repo. |
+| `<PARAMETER_PREFIX>/site`          | JSON: `{"domain": "<lower-case host name>", "keyPairId": "<CloudFront public key id>"}`           |
+
+`hashPasscode()` (exported by `packages/api`) makes the value of `passcode-hash`. Setting it is the deploy ticket's job: it passes the passcode to `hashPasscode()` and stores only the result.
+
+## What the infrastructure must provide
+
+This is the list for the Terraform ticket (T-4).
+
+- **A DynamoDB table** with string keys `pk` and `sk`, and TTL switched on for the attribute `expires`. The gate writes items `pk = TRY`, `sk = <scope>#<window>`, with `n` (the count) and `expires` (epoch seconds).
+- **The Lambda's environment:** `TABLE` and `PARAMETER_PREFIX`. Runtime `nodejs26.x`. The handler is the `handler` exported by `packages/api/src/lambda.ts`; the packaging step names it.
+- **The Lambda's rights:** `dynamodb:UpdateItem` on that table, `ssm:GetParameters` on the three parameters, and decryption of the key that protects them.
+- **The three parameters,** as above. The signing key's public half is the key CloudFront trusts (a key group with that key pair id).
+- **CloudFront forwards** to the Lambda: `CloudFront-Viewer-Address`, `Content-Type`, `Origin` and `x-amz-content-sha256`, and the cookies (at least `CloudFront-Policy`, so a cookie can be renewed).
+- **A 403 from the edge is shown as `/login.html`.** This is how a request with no cookies reaches the login page. It is also why the API must never answer 403.
+- **`/login.html` and `/api/login` open without cookies.** Every other path needs them.
+- **Origin access for the function URL,** with the viewer supplying the body hash (see above).
+
+## Not proven on AWS
+
+amanda-study's AWS side was never fully deployed, and nothing here has run against real AWS yet. The code is tested against fakes: a fake table that applies the two update expressions, a fake Parameter Store, and a public key for the cookies. What is not proven: that CloudFront accepts the cookies as made here, that the update expressions are accepted by DynamoDB, and that the edge shows the login page for a missing cookie. The first deploy (T-4) must check those three.
+
+## Tests
+
+`npm test -w packages/api` (over 300 tests) and `npm run e2e -- e2e/login.spec.ts` (the page, in Chromium and WebKit at iPhone and desktop size).
+
+- Every refusal of the login and of a POST has a test, and a sweep sends about thirty refusals and faults and checks that none is a 403.
+- Failures: a tries store that is down or fails half-way, Parameter Store that is down or answers badly, malformed bodies, a wrong origin, a damaged stored hash, a key that cannot sign, and wrong tries arriving at once (30 from one address count exactly 5; 30 from 30 addresses count at most 20).
+- Every hash and key in the tests is made at run time. None is kept in the repo.
