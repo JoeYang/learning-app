@@ -6,21 +6,27 @@ import {
   MANIFEST_MAX_BYTES,
   type Manifest,
 } from "@joes-learning-app/schema";
+import { scanHtml } from "./html-scan";
 import { checkManifest } from "./manifest-check";
 import type { CheckName, CheckOptions, CheckProblem } from "./types";
 
 const MANIFEST = "manifest.json";
+/** Enough bytes to tell an ID3 tag, an MPEG frame or an `ftyp` box. */
+const HEAD_BYTES = 12;
 
 export interface StaticResult {
   /** Every fault found. Empty when the item passes the static checks. */
   problems: CheckProblem[];
   /** The manifest, when it passed the schema. */
   manifest: Manifest | undefined;
+  /** The text of an `.html` entry, when it was read. The headless run uses the same text. */
+  entryHtml: string | undefined;
 }
 
 /**
- * The checks that do not run the item: the folder, the manifest, the files in the folder and
- * the size of the entry. It lists every fault. When the manifest is not valid, it checks no more, because
+ * The checks that do not run the item: the folder, the manifest, the files in the folder, the
+ * size of the entry, and what the entry holds (the scan of an `.html` entry, the first bytes
+ * of audio). It lists every fault. When the manifest is not valid, it checks no more, because
  * the other checks need the manifest to know the entry.
  */
 export async function checkStatic(
@@ -32,9 +38,10 @@ export async function checkStatic(
   const fail = (check: CheckName, message: string) => {
     problems.push({ check, message });
   };
-  const result = (manifest?: Manifest): StaticResult => ({
+  const result = (manifest?: Manifest, entryHtml?: string): StaticResult => ({
     problems,
     manifest,
+    entryHtml,
   });
 
   const listing = await listFolder(folder);
@@ -100,12 +107,24 @@ export async function checkStatic(
   }
   if (!entryFile.isFile()) return result(manifest); // already reported above
 
-  // The size is checked, as for any file. Nothing of the entry is read yet.
-  const entryRead = await readFile(folder, entry, maxBytes, 0);
+  const listen = manifest.kind === "listen";
+  const entryRead = await readFile(
+    folder,
+    entry,
+    maxBytes,
+    listen ? HEAD_BYTES : undefined,
+  );
   if (entryRead.kind !== "ok") {
     fail(entryRead.kind === "big" ? "size" : "entry", entryRead.message);
+    return result(manifest);
   }
-  return result(manifest);
+  if (listen) {
+    if (!looksLikeAudio(entry, entryRead.bytes)) fail("entry", notAudio(entry));
+    return result(manifest);
+  }
+  const entryHtml = entryRead.bytes.toString("utf8");
+  problems.push(...scanHtml(entryHtml, entry));
+  return result(manifest, entryHtml);
 }
 
 /** The folder's entries, sorted by name, or a message when it cannot be listed. */
@@ -178,6 +197,25 @@ async function readFile(
       message: `could not read ${name}: ${errorText(error)}.`,
     };
   }
+}
+
+/** An `.mp3` starts with an ID3 tag or an MPEG frame. An `.m4a` has an `ftyp` box at byte 4. */
+function looksLikeAudio(name: string, bytes: Buffer): boolean {
+  if (name.endsWith(".m4a")) {
+    return bytes.subarray(4, 8).toString("latin1") === "ftyp";
+  }
+  const [first, second] = bytes;
+  return (
+    bytes.subarray(0, 3).toString("latin1") === "ID3" ||
+    (first === 0xff && second !== undefined && (second & 0xe0) === 0xe0)
+  );
+}
+
+function notAudio(name: string): string {
+  const like = name.endsWith(".m4a")
+    ? 'an M4A file (an "ftyp" box)'
+    : "an MP3 file (an ID3 tag or an MPEG frame)";
+  return `${name} is not audio: it does not start like ${like}.`;
 }
 
 /** `26214400 bytes (25 MiB)`, `262144 bytes (256 KiB)` or `100 bytes`. */
