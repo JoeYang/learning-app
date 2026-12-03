@@ -6,7 +6,7 @@ Rules that hold for every record:
 
 - Objects are strict. An unknown key is refused.
 - A validator never changes its input. Nothing is trimmed or defaulted.
-- Every limit is in one constant, `LIMITS` in `src/common.ts`. A text of exactly the limit passes; one character over is refused. Lengths count UTF-16 code units (`String.length`).
+- Every text and count limit is in one constant, `LIMITS` in `src/common.ts`. A text of exactly the limit passes; one character over is refused. Lengths count UTF-16 code units (`String.length`). The two limits in bytes, for the files of an item, sit beside it (see "File size limits" below).
 - Only the current zod 4 API is used: `z.strictObject`, `z.uuid()`, `z.iso.datetime()` and the `error` option. No deprecated zod call is used.
 
 ## Shared pieces (`src/common.ts`)
@@ -37,6 +37,17 @@ Rules that hold for every record:
 | `feedWhy`        | 280   | the reason on a feed entry             |
 | `warmupMax`      | 5     | the most warm-up questions on an entry |
 | `feedEntriesMax` | 50    | the most entries in the feed           |
+
+## File size limits (`src/common.ts`)
+
+These are in bytes. They are not part of any schema: a schema checks a value that is already in memory, and these limits are checked on the size of a file before the file is read.
+
+| Name                 | Value               | Used for                                                                                       |
+| -------------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
+| `ITEM_MAX_BYTES`     | 26 214 400 (25 MiB) | one file of an item: its entry file. A narrated deck is 5 to 20 MB.                            |
+| `MANIFEST_MAX_BYTES` | 262 144 (256 KiB)   | `manifest.json`. The checker reads its size first, so it never parses a manifest that is huge. |
+
+A file of exactly the limit passes; one byte over is refused. The checker in `packages/kits` and the API use these two numbers.
 
 ## Item manifest (`src/manifest.ts`)
 

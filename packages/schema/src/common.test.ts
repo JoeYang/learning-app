@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { ZodType } from "zod";
 import { describe, expect, it } from "vitest";
-import { LIMITS, boundedText, slugId, utcTimestamp, uuid } from "./common";
+import {
+  ITEM_MAX_BYTES,
+  LIMITS,
+  MANIFEST_MAX_BYTES,
+  boundedText,
+  slugId,
+  utcTimestamp,
+  uuid,
+} from "./common";
 
 const accepts = (schema: ZodType, input: unknown) =>
   schema.safeParse(input).success;
@@ -99,5 +107,18 @@ describe("LIMITS", () => {
     expect(Object.values(LIMITS).every(Number.isInteger)).toBe(true);
     expect(LIMITS.optionsMin).toBeLessThanOrEqual(LIMITS.optionsMax);
     expect(LIMITS.minutesMin).toBeLessThanOrEqual(LIMITS.minutesMax);
+  });
+});
+
+describe("the byte limits for an item's files", () => {
+  it("are 25 MiB for a file of an item and 256 KiB for the manifest", () => {
+    expect(ITEM_MAX_BYTES).toBe(25 * 1024 * 1024);
+    expect(MANIFEST_MAX_BYTES).toBe(256 * 1024);
+  });
+
+  it("are whole numbers, and the manifest limit is the smaller", () => {
+    expect(Number.isInteger(ITEM_MAX_BYTES)).toBe(true);
+    expect(Number.isInteger(MANIFEST_MAX_BYTES)).toBe(true);
+    expect(MANIFEST_MAX_BYTES).toBeLessThan(ITEM_MAX_BYTES);
   });
 });
