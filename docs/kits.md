@@ -36,3 +36,15 @@ An outside URL is a network address anywhere in the file: in an attribute, a sty
 These are allowed: the namespace addresses that inline svg and xhtml use (`http://www.w3.org/2000/svg`, `.../1999/xlink`, `.../1999/xhtml`, `.../1998/Math/MathML`, `.../XML/1998/namespace`, `.../2000/xmlns`). They name a vocabulary and load nothing. HTML comments are not read.
 
 Each problem names the file and the line: `index.html:12: "https://cdn.example.com/a.js" is an outside URL. ...`. An address longer than 80 characters is cut in the message. The scan lists at most 20 problems and then says how many more there are.
+
+## The one-file rule (`src/check/one-file.ts`)
+
+An item runs from a `blob:` URL, so a link to another file is a link to nothing. `scanHtml` also refuses a value that points at another file. These places are read:
+
+- the attributes `src`, `href`, `poster`, `action`, `formaction`, `srcset` and `imagesrcset`, on any tag, with or without a prefix (`xlink:href` counts as `href`);
+- `data` on `<object>`;
+- CSS `url()` and `@import`, in a `<style>` and in a `style` attribute.
+
+Only a value that starts with `data:`, `blob:` or `#` is allowed. An empty value, a `mailto:` link and a relative path are refused. A network address in these places is reported once, by the outside-URL scan, not twice. The text of a `<script>` is code, not markup, so it is not read; a script that loads a file is caught by the headless run.
+
+The reader goes through the text once, with no backtracking. It handles quoted values that hold `>`, unquoted values, any letter case, a `srcset` with a `data:` address that holds commas, and a tag, quote, comment or script that is never closed. A 10 MB `data:` value is scanned in well under a second.
