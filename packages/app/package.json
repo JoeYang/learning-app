@@ -8,6 +8,10 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "vite": "8.4.0"
   }
 }
