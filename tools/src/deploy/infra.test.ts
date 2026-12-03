@@ -489,3 +489,38 @@ describe("Terraform: what may reach the bucket and the Lambda", () => {
     }
   });
 });
+
+describe("Terraform: the outputs and the site parameter", () => {
+  const outputs = read("infra/outputs.tf");
+
+  it("shows the four values that the deploy command reads", () => {
+    for (const name of ["domain", "distribution_id", "bucket", "table"]) {
+      expect(outputs).toMatch(new RegExp(`output "${name}"`));
+    }
+  });
+
+  it("writes the one parameter that is not a secret, in the form packages/api reads", () => {
+    const site = block(outputs, /resource "aws_ssm_parameter" "site"/);
+    expect(value(site, "name")).toBe('"${local.parameter_prefix}/site"');
+    expect(value(site, "type")).toBe('"String"');
+    expect(site).toMatch(
+      /domain\s*=\s*aws_cloudfront_distribution\.site\.domain_name/,
+    );
+    expect(site).toMatch(
+      /keyPairId\s*=\s*aws_cloudfront_public_key\.signing\.id/,
+    );
+    // packages/api must read the same name and the same two fields.
+    const reader = read("packages/api/src/settings.ts");
+    expect(reader).toContain("/site`");
+    expect(reader).toContain("keyPairId");
+  });
+
+  it("holds no secret: the key and the passcode's hash are never made by Terraform", () => {
+    const parameters = everything().match(
+      /resource "aws_ssm_parameter" "[^"]+"/g,
+    );
+    expect(parameters).toEqual(['resource "aws_ssm_parameter" "site"']);
+    expect(everything()).not.toContain("SecureString");
+    expect(everything()).not.toMatch(/passcode-hash|signing-key/);
+  });
+});
