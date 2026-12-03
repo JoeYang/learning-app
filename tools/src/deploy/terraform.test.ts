@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  failed,
   fakeReport,
   fakeRunner,
   type Answer,
@@ -281,5 +282,102 @@ describe("terraformStep: a real run", () => {
     expect(ask).not.toHaveBeenCalled();
     expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
     expect(existsSync(s.planFile)).toBe(false);
+  });
+});
+
+describe("terraformStep: a run that fails", () => {
+  it("stops at a failed init, and plans nothing", async () => {
+    const s = setup({
+      init: failed("Error: Failed to query available provider packages"),
+    });
+    const failure = await terraformStep(s.options()).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).message).toContain(
+      "Failed to query available provider",
+    );
+    expect(s.lines()).toHaveLength(1);
+  });
+
+  it("stops at a failed plan, asks nothing and applies nothing", async () => {
+    const s = setup({ plan: failed("Error: Invalid credentials") });
+    const ask = vi.fn(() => Promise.resolve("y"));
+    const failure = await terraformStep(s.options({ ask })).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("terraform");
+    expect((failure as DeployError).message).toContain("the plan failed");
+    expect((failure as DeployError).message).toContain("Invalid credentials");
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+    expect(existsSync(s.planFile)).toBe(false);
+  });
+
+  it("says that a failed apply may have made some of it, and that running again is safe", async () => {
+    const s = setup({
+      apply: failed("Error: creating CloudFront Distribution: AccessDenied"),
+    });
+    const failure = await terraformStep(s.options({ yes: true })).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(DeployError);
+    const { step, message } = failure as DeployError;
+    expect(step).toBe("terraform");
+    expect(message).toContain("the apply failed");
+    expect(message).toContain("AccessDenied");
+    expect(message).toContain("some of it may have been made");
+    expect(message).toContain("safe to run again");
+    expect(existsSync(s.planFile)).toBe(false);
+  });
+});
+
+describe("terraformStep: a dry run", () => {
+  it("plans, shows the plan, and never asks or applies, even with --yes", async () => {
+    const s = setup();
+    const ask = vi.fn(() => Promise.resolve("y"));
+    await terraformStep(s.options({ dryRun: true, yes: true, ask }));
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+    const said = s.report.said.join("\n");
+    expect(said).toContain("Plan: 1 to add");
+    expect(said).toContain(
+      "would run: terraform apply, for exactly the plan above",
+    );
+  });
+
+  it("leaves no plan file", async () => {
+    const s = setup();
+    await terraformStep(s.options({ dryRun: true }));
+    expect(existsSync(s.planFile)).toBe(false);
+  });
+
+  it("notes a failed plan, and goes on", async () => {
+    const s = setup({
+      plan: failed("Error: no valid credential sources found"),
+    });
+    await terraformStep(s.options({ dryRun: true }));
+    expect(s.report.noted).toHaveLength(1);
+    expect(s.report.noted[0]).toContain("Terraform could not plan");
+    expect(s.report.noted[0]).toContain("no valid credential sources");
+    expect(s.report.said.join("\n")).toContain("could not plan");
+    expect(existsSync(s.planFile)).toBe(false);
+  });
+
+  it("notes a failed init, and plans nothing", async () => {
+    const s = setup({ init: failed("Error: no network") });
+    await terraformStep(s.options({ dryRun: true }));
+    expect(s.report.noted[0]).toContain("Terraform could not start");
+    expect(s.lines()).toHaveLength(1);
+  });
+
+  it("says nothing changes when it would not", async () => {
+    const s = setup({ plan: noChanges });
+    await terraformStep(s.options({ dryRun: true }));
+    expect(s.report.said.join("\n")).toContain("nothing to change");
+    expect(s.report.said.join("\n")).not.toContain(
+      "would run: terraform apply",
+    );
   });
 });
