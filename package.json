@@ -1,0 +1,30 @@
+{
+  "name": "joes-learning-app",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0 <27.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p .",
+    "test": "vitest run",
+    "lint": "npm run typecheck && eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "e2e": "playwright test",
+    "audit": "npm audit"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

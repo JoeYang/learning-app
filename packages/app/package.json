@@ -1,0 +1,17 @@
+{
+  "name": "@joes-learning-app/app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "vite": "8.4.0"
+  }
+}
