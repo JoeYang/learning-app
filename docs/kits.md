@@ -23,3 +23,16 @@
 | `browser`   | Chromium would not start                                           |
 
 `CheckOptions` are all optional. `maxBytes` (default `ITEM_MAX_BYTES`, 25 MiB), `timeoutMs` (default 30 000) and `maxClicks` (default 300) set the caps. `executablePath` points at another Chromium binary. Tests use them to set small caps and to make Chromium go missing.
+
+## The outside-URL scan (`src/check/html-scan.ts`)
+
+`scanHtml(source, fileName)` reads the text of an `.html` entry and returns a `urls` problem for each outside URL. It does not run the page, so it cannot see an address that a script builds at run time. The headless run catches those.
+
+An outside URL is a network address anywhere in the file: in an attribute, a style or a script. These are found:
+
+- `http://`, `https://`, `ws://`, `wss://` and `ftp://` addresses, in any letter case;
+- a protocol-relative address (`//cdn.example.com/a.js`) straight after a quote, a bracket or `=`, with a host that has a dot or is `localhost`. Base64 text holds `//` too, but never a dot, so it is not taken for a host.
+
+These are allowed: the namespace addresses that inline svg and xhtml use (`http://www.w3.org/2000/svg`, `.../1999/xlink`, `.../1999/xhtml`, `.../1998/Math/MathML`, `.../XML/1998/namespace`, `.../2000/xmlns`). They name a vocabulary and load nothing. HTML comments are not read.
+
+Each problem names the file and the line: `index.html:12: "https://cdn.example.com/a.js" is an outside URL. ...`. An address longer than 80 characters is cut in the message. The scan lists at most 20 problems and then says how many more there are.
