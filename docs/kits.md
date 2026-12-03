@@ -84,7 +84,7 @@ Files are sorted by name, so the output is the same on every machine.
 
 The message goes to `window.parent` with the target origin `"*"`: the item runs in a frame with `sandbox="allow-scripts"` from a `blob:` URL, so its origin is opaque, and the messages hold no secret. `bridge` is `BRIDGE_VERSION` from the schema package. The script copies only the named fields, so a stray field cannot make the schema refuse a message. It does not check the values (the app and the checker do, with `bridgeMessageSchema`), and it does not catch an error: a call with no argument throws, as any script error does, and the headless run reports it.
 
-## The message check (`src/check/messages.ts`)
+## The message check (`src/check/messages.ts`, `src/check/findings.ts`)
 
 `checkMessage(text, questionIds, report)` checks one message that an item posted. `text` is the message as JSON text, or `null` when it could not be written as JSON. `report(check, message)` receives each fault, always as a `bridge` problem. The schema (`bridgeMessageSchema`) decides what is valid. This words the faults for an author:
 
@@ -93,3 +93,5 @@ The message goes to `window.parent` with the target origin `"*"`: the item runs 
 - **An answer for a question that is not in the manifest.** `study.answer was called for "nope", which is not a question in manifest.json. Its questions are: obs-3, obs-4.` (`The manifest has no questions.` when it has none.)
 
 `isDone(text)` is true for a message of type `done`, whatever else is wrong with it. The checker stops driving the item at that message, and it reports the version or the field as the fault, not "never called done".
+
+`Findings` collects what a run saw. `add(check, message)` keeps a problem once: the same fault, however often it happens, is one line. At most 30 problems are listed (`MAX_PROBLEMS`), and a last line counts the rest. `receive(text)` keeps a message and notes `done`; it keeps at most 1000 messages (`MAX_MESSAGES`) and says so once, but it still sees a `done` after the cap.
