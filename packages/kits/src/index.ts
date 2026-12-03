@@ -1,5 +1,6 @@
 export const packageName = "@joes-learning-app/kits";
 
+export { bridgeClientScript } from "./bridge-client";
 export type {
   CheckName,
   CheckOptions,
