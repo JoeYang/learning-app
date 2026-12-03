@@ -13,6 +13,8 @@ describe("@joes-learning-app/schema", () => {
       "answerMessageSchema",
       "doneMessageSchema",
       "bridgeMessageSchema",
+      "studyEventInputSchema",
+      "studyEventSchema",
     ] as const;
     for (const name of validators) {
       expect(typeof schema[name].safeParse).toBe("function");
@@ -24,5 +26,7 @@ describe("@joes-learning-app/schema", () => {
     expect(schema.ITEM_KINDS).toEqual(["deck", "quiz", "listen", "html"]);
     expect(schema.BRIDGE_VERSION).toBe(1);
     expect(schema.KNOWN_BRIDGE_VERSIONS).toContain(schema.BRIDGE_VERSION);
+    expect(schema.ANSWER_STEPS).toEqual(["warmup", "main", "check"]);
+    expect(schema.RATINGS).toEqual(["too-easy", "about-right", "too-hard"]);
   });
 });

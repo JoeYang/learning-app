@@ -15,3 +15,10 @@ export type {
   DoneMessage,
   ProgressMessage,
 } from "./bridge";
+export {
+  ANSWER_STEPS,
+  RATINGS,
+  studyEventInputSchema,
+  studyEventSchema,
+} from "./event";
+export type { StudyEvent, StudyEventInput } from "./event";

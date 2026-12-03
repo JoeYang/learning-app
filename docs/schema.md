@@ -88,3 +88,35 @@ An item reports to the app with `postMessage`. `study.progress`, `study.answer` 
 | `done`     | none                                                                                                          |                                                                |
 
 An unknown `type`, an unknown key and input that is not an object are refused.
+
+## Events (`src/event.ts`)
+
+An event is one thing that happened on the phone: progress, an answer, the end of an item, or a rating. The phone keeps events in its outbox and sends them. The server stores them and adds its own time. There are two schemas, so the phone can never set the server's time.
+
+| Schema                  | What it checks                                               | Types             |
+| ----------------------- | ------------------------------------------------------------ | ----------------- |
+| `studyEventInputSchema` | An event as the phone sends it. It has no `received`.        | `StudyEventInput` |
+| `studyEventSchema`      | An event as the server stores it: the input plus `received`. | `StudyEvent`      |
+
+Fields, in both:
+
+| Field      | Rule                                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | A UUID, made on the phone, so that an event sent twice can be told apart from two events.                                                                             |
+| `type`     | `progress`, `answer`, `done` or `rating`. The union is on this field.                                                                                                 |
+| `item`     | A `slugId`: the item the event is about.                                                                                                                              |
+| `session`  | A UUID: the session the event belongs to.                                                                                                                             |
+| `at`       | A `utcTimestamp`: the phone's time when it happened.                                                                                                                  |
+| `received` | A `utcTimestamp`: the server's time when it arrived. Stored events only; an input that has it is refused as an unknown key, and a stored event without it is refused. |
+| `data`     | An object that depends on `type` (below).                                                                                                                             |
+
+`at` and `received` are different on purpose. An answer given in a tunnel can reach the server hours later. No order between them is enforced, because phone clocks drift.
+
+| `type`     | `data`                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `progress` | `{ at, of }` as in the bridge: whole numbers, 1 or more, `at` not greater than `of` (refused on `data.at`)                 |
+| `answer`   | `{ q, choice, correct, firstTry, step }`: the bridge answer plus `step`, one of `warmup`, `main`, `check` (`ANSWER_STEPS`) |
+| `done`     | `{}`: no keys                                                                                                              |
+| `rating`   | `{ rating }`: one of `too-easy`, `about-right`, `too-hard` (`RATINGS`)                                                     |
+
+`data` is strict. Data that does not match its `type`, an unknown key in `data`, and a `data` that is not an object are refused.
