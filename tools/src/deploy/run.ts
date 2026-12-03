@@ -1,3 +1,9 @@
+import {
+  spawn as nodeSpawn,
+  type ChildProcess,
+  type SpawnOptions,
+} from "node:child_process";
+
 /** The environment a command runs in: exactly these variables. */
 export type Env = Readonly<Record<string, string | undefined>>;
 
@@ -72,4 +78,137 @@ export function tail(text: string): string {
   return trimmed.length <= tailLength
     ? trimmed
     : `…${trimmed.slice(-tailLength)}`;
+}
+
+/** The part of `spawn` that the runner uses; a test gives it a fake. */
+export type Spawn = (
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions,
+) => ChildProcess;
+
+export interface RunnerOptions {
+  /** The folder every program runs in. Default: this process's. */
+  readonly cwd?: string | undefined;
+  readonly spawn?: Spawn | undefined;
+  /** The most that one program may print on each of stdout and stderr, in bytes. */
+  readonly maxOutput?: number | undefined;
+}
+
+const defaultMaxOutput = 32 * 1024 * 1024;
+
+/**
+ * The real runner. stdin is the terminal's, so that a program that must ask something
+ * (the AWS command line asks for an MFA code) can; stdout and stderr are collected.
+ */
+export function createRunner(options: RunnerOptions = {}): Runner {
+  const spawn: Spawn = options.spawn ?? nodeSpawn;
+  const limit = options.maxOutput ?? defaultMaxOutput;
+
+  return (command, args, env) =>
+    new Promise<string>((resolve, reject) => {
+      let child: ChildProcess;
+      try {
+        const given = env ?? process.env;
+        const clean: Record<string, string> = {};
+        for (const [name, text] of Object.entries(given)) {
+          if (text !== undefined) {
+            clean[name] = text;
+          }
+        }
+        child = spawn(command, args, {
+          cwd: options.cwd,
+          env: clean,
+          stdio: ["inherit", "pipe", "pipe"],
+          shell: false,
+        });
+      } catch (error) {
+        reject(startFailure(command, args, error));
+        return;
+      }
+
+      let stdout = "";
+      let stderr = "";
+      let over = false;
+      let finished = false;
+      const finish = (action: () => void) => {
+        if (!finished) {
+          finished = true;
+          action();
+        }
+      };
+      const collect = (which: "out" | "err") => (chunk: Buffer | string) => {
+        if (over) {
+          return;
+        }
+        const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
+        if (which === "out") {
+          stdout += text;
+        } else {
+          stderr += text;
+        }
+        if (stdout.length > limit || stderr.length > limit) {
+          over = true;
+          child.kill();
+          finish(() => {
+            reject(
+              new CommandFailed(
+                command,
+                args,
+                {},
+                `${command} printed more than ${String(limit)} bytes and was stopped`,
+              ),
+            );
+          });
+        }
+      };
+      child.stdout?.on("data", collect("out"));
+      child.stderr?.on("data", collect("err"));
+      child.on("error", (error) => {
+        finish(() => {
+          reject(startFailure(command, args, error));
+        });
+      });
+      child.on("close", (code, signal) => {
+        finish(() => {
+          if (code === 0) {
+            resolve(stdout);
+          } else {
+            reject(
+              new CommandFailed(command, args, {
+                stdout,
+                stderr,
+                code: code ?? signal,
+              }),
+            );
+          }
+        });
+      });
+    });
+}
+
+function startFailure(
+  command: string,
+  args: readonly string[],
+  error: unknown,
+): CommandFailed {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String(error.code)
+      : "";
+  if (code === "ENOENT") {
+    return new CommandFailed(
+      command,
+      args,
+      { code },
+      `the program "${command}" was not found: install it and try again`,
+    );
+  }
+  const why = error instanceof Error ? error.message : String(error);
+  return new CommandFailed(
+    command,
+    args,
+    { code },
+    `the program "${command}" could not start: ${why}`,
+  );
 }
