@@ -1,26 +1,28 @@
 import { describe, expect, it } from "vitest";
-import {
-  ITEM_KINDS,
-  LIMITS,
-  manifestSchema,
-  questionSchema,
-  slugId,
-  utcTimestamp,
-  uuid,
-} from "./index";
+import * as schema from "./index";
 
 describe("@joes-learning-app/schema", () => {
-  it("exports the validators and the limits", () => {
-    for (const schema of [
-      manifestSchema,
-      questionSchema,
-      slugId,
-      utcTimestamp,
-      uuid,
-    ]) {
-      expect(typeof schema.safeParse).toBe("function");
+  it("exports every validator, each with safeParse", () => {
+    const validators = [
+      "slugId",
+      "uuid",
+      "utcTimestamp",
+      "questionSchema",
+      "manifestSchema",
+      "progressMessageSchema",
+      "answerMessageSchema",
+      "doneMessageSchema",
+      "bridgeMessageSchema",
+    ] as const;
+    for (const name of validators) {
+      expect(typeof schema[name].safeParse).toBe("function");
     }
-    expect(LIMITS.slug).toBe(64);
-    expect(ITEM_KINDS).toEqual(["deck", "quiz", "listen", "html"]);
+  });
+
+  it("exports the constants", () => {
+    expect(schema.LIMITS.slug).toBe(64);
+    expect(schema.ITEM_KINDS).toEqual(["deck", "quiz", "listen", "html"]);
+    expect(schema.BRIDGE_VERSION).toBe(1);
+    expect(schema.KNOWN_BRIDGE_VERSIONS).toContain(schema.BRIDGE_VERSION);
   });
 });

@@ -74,3 +74,17 @@ Example:
   ]
 }
 ```
+
+## Bridge messages (`src/bridge.ts`)
+
+An item reports to the app with `postMessage`. `study.progress`, `study.answer` and `study.done` each post one message. `bridgeMessageSchema` checks one message. It is a union on `type`. Types: `BridgeMessage`, `ProgressMessage`, `AnswerMessage`, `DoneMessage`. The three schemas are also exported on their own.
+
+**Bridge version.** `BRIDGE_VERSION` is `1`. `KNOWN_BRIDGE_VERSIONS` is `[1]`: the versions that the app and the checker accept. Every message carries `bridge`, a whole number from that list. A missing or non-numeric `bridge` is refused as a wrong type. A number that is not known is refused with its own message on the `bridge` path: `unknown bridge version; known versions: 1`. Changing a message later means a new version.
+
+| `type`     | Other fields                                                                                                  | Rules                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `progress` | `at`, `of`: whole numbers, 1 or more                                                                          | `at` is not greater than `of` (refused on the `at` path)       |
+| `answer`   | `q` (`slugId`: the question id), `choice` (a whole number, 0 to 5), `correct` (boolean), `firstTry` (boolean) | `q` is at most 64; `choice` is at most `LIMITS.optionsMax - 1` |
+| `done`     | none                                                                                                          |                                                                |
+
+An unknown `type`, an unknown key and input that is not an object are refused.
