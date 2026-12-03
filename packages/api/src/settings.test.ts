@@ -215,3 +215,79 @@ describe("settingsReader keeps what it read", () => {
     expect(store.calls).toHaveLength(2);
   });
 });
+
+describe("settingsReader when Parameter Store fails", () => {
+  const faults = [
+    [
+      "a refused connection",
+      Object.assign(new Error("connect ECONNREFUSED"), {
+        code: "ECONNREFUSED",
+      }),
+    ],
+    [
+      "a timeout",
+      Object.assign(new Error("timed out"), { name: "TimeoutError" }),
+    ],
+    [
+      "throttling",
+      Object.assign(new Error("slow down"), { name: "ThrottlingException" }),
+    ],
+    [
+      "a refusal of access",
+      Object.assign(new Error("not allowed"), {
+        name: "AccessDeniedException",
+      }),
+    ],
+    ["something that is not an Error", "boom"],
+  ] as const;
+
+  it.each(faults)("fails for %s", async (_name, fault) => {
+    const { store, read } = setup();
+    store.failWith = fault;
+    await expect(read()).rejects.toBeDefined();
+  });
+
+  it.each([
+    ["no parameters at all", []],
+    [
+      "parameters with no values",
+      [{ Name: "/study-site/signing-key" }, { Name: "/study-site/site" }],
+    ],
+    ["parameters with no names", [{ Value: pem }, { Value: site }]],
+  ])("fails for an answer with %s", async (_name, answer) => {
+    const { store, read } = setup();
+    store.answer = answer;
+    await expect(read()).rejects.toThrow("/study-site/");
+  });
+
+  it("fails for an answer that has no Parameters at all", async () => {
+    const { store, read } = setup();
+    store.send = () => Promise.resolve({ $metadata: {} });
+    await expect(read()).rejects.toThrow("/study-site/");
+  });
+
+  it("never keeps a failure: the next call asks again and can succeed", async () => {
+    const { store, read } = setup();
+    store.failWith = new Error("connect ECONNREFUSED");
+    await expect(read()).rejects.toThrow();
+    store.failWith = undefined;
+    expect((await read()).domain).toBe("d111.cloudfront.net");
+    expect(store.calls).toHaveLength(2);
+  });
+
+  it("never keeps a settings error either", async () => {
+    const { store, read } = setup();
+    store.values.set("/study-site/site", "{half");
+    await expect(read()).rejects.toThrow();
+    store.values.set("/study-site/site", site);
+    expect((await read()).keyPairId).toBe("K2ABC");
+  });
+
+  it("does not serve old settings when a refresh fails", async () => {
+    const { store, read, pass } = setup();
+    await read();
+    pass(301);
+    store.failWith = new Error("down");
+    await expect(read()).rejects.toThrow();
+  });
+});
