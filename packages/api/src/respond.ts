@@ -1,20 +1,26 @@
-import { signedCookies } from "./cookies";
+import { needsRenewal, signedCookies } from "./cookies";
 import { addressOf, login } from "./login";
 import { readRequest } from "./request";
-import type {
-  Answer,
-  LambdaUrlResponse,
-  Settings,
-  Status,
-  Tries,
+import {
+  statuses,
+  type Answer,
+  type LambdaUrlResponse,
+  type Routes,
+  type Settings,
+  type Status,
+  type Tries,
 } from "./types";
 
 /** What the gate needs to answer a request. */
 export interface Deps {
   readonly settings: Settings;
   readonly tries: Tries;
+  /** What answers every address except /api/login. Without it, they are 404. */
+  readonly routes?: Routes | undefined;
   /** The time, as a function so that a test can set it. */
   readonly now?: (() => Date) | undefined;
+  /** Where a fault is written. It is never sent to the caller. */
+  readonly log?: ((message: string, error: unknown) => void) | undefined;
 }
 
 /**
@@ -45,12 +51,23 @@ export function reply(
   };
 }
 
+const notFound: Routes = () => Promise.resolve(say(404, "no such address"));
+
 /**
- * One Lambda function URL event in, its answer out. `/api/login` checks the passcode
- * and, when it is right, sets CloudFront's signed cookies. CloudFront lets only this
- * address and the login page through without those cookies.
+ * What a route gave back must be something the gate can send: a status from the list
+ * (so never a 403, even from a route that was not type-checked) and a JSON object.
  */
-export async function respond(
+function isAnswer(value: unknown): value is Answer {
+  const { status, body } = (value ?? {}) as Partial<Record<string, unknown>>;
+  return (
+    (statuses as readonly unknown[]).includes(status) &&
+    typeof body === "object" &&
+    body !== null &&
+    !Array.isArray(body)
+  );
+}
+
+async function answerFor(
   event: unknown,
   deps: Deps,
 ): Promise<LambdaUrlResponse> {
@@ -61,7 +78,12 @@ export async function respond(
   }
   const { request } = read;
   if (request.path !== "/api/login") {
-    return reply(say(404, "no such address"));
+    const answer = await (deps.routes ?? notFound)(request);
+    if (!isAnswer(answer)) {
+      throw new Error("a route gave an answer that cannot be sent");
+    }
+    const renew = answer.status === 200 && needsRenewal(request.cookies, now);
+    return reply(answer, renew ? signedCookies(deps.settings, now) : []);
   }
   if (request.method !== "POST") {
     return reply(say(405, "this address takes POST only"));
@@ -81,4 +103,28 @@ export async function respond(
     answer,
     answer.status === 200 ? signedCookies(deps.settings, now) : [],
   );
+}
+
+function defaultLog(message: string, error: unknown): void {
+  console.error(message, error);
+}
+
+/**
+ * One Lambda function URL event in, its answer out. `/api/login` checks the passcode
+ * and, when it is right, sets CloudFront's signed cookies. CloudFront lets only this
+ * address and the login page through without those cookies. Every other address goes
+ * to `deps.routes`, and a 200 from one of them renews cookies that are over 30 days
+ * old. A fault is logged and answered with a plain 500 that shows nothing of it and
+ * sets no cookie.
+ */
+export async function respond(
+  event: unknown,
+  deps: Deps,
+): Promise<LambdaUrlResponse> {
+  try {
+    return await answerFor(event, deps);
+  } catch (error) {
+    (deps.log ?? defaultLog)("the request failed", error);
+    return reply(say(500, "something went wrong here; try again in a moment"));
+  }
 }

@@ -1,10 +1,10 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { signedCookies } from "./cookies";
 import { respond, type Deps } from "./respond";
 import { MemoryTries } from "./testing/memory-tries";
 import { quickHash } from "./testing/quick-hash";
-import type { Settings } from "./types";
+import type { Answer, Request, Settings } from "./types";
 
 const site = "https://d111.cloudfront.net";
 const now = new Date("2026-12-12T06:30:00Z");
@@ -55,8 +55,27 @@ function event(method: string, path: string, options: Options = {}): unknown {
 
 function world(changes: Partial<Deps> = {}) {
   const tries = new MemoryTries();
-  const deps: Deps = { settings, tries, now: () => now, ...changes };
-  return { tries, deps };
+  const log = vi.fn();
+  const deps: Deps = { settings, tries, now: () => now, log, ...changes };
+  return { tries, log, deps };
+}
+
+/** Routes that answer 200 to everything, and remember what they were asked. */
+function routesThatAnswer(answer: Answer = { status: 200, body: { ok: 1 } }) {
+  const seen: Request[] = [];
+  const routes = (request: Request) => {
+    seen.push(request);
+    return Promise.resolve(answer);
+  };
+  return { routes, seen };
+}
+
+/** The cookies a browser sends back from a login made `days` ago. */
+function cookiesFrom(days: number): string[] {
+  const then = new Date(now.getTime() - days * 86_400_000);
+  return signedCookies(settings, then).map(
+    (cookie) => cookie.split(";")[0] ?? "",
+  );
 }
 
 /** Sends one request and reads the answer. */
@@ -255,5 +274,129 @@ describe("every answer", () => {
         "x-content-type-options": "nosniff",
       });
     }
+  });
+});
+
+describe("every other address goes to the routes", () => {
+  it("hands over the request the gate has read, and sends back the route's answer", async () => {
+    const { routes, seen } = routesThatAnswer({
+      status: 200,
+      body: { parts: { T1: 3 } },
+    });
+    const { deps } = world({ routes });
+    const answer = await send(deps, "GET", "/api/progress", {
+      headers: { "X-Thing": "one" },
+      cookies: ["a=1"],
+    });
+    expect([answer.status, answer.body]).toEqual([200, { parts: { T1: 3 } }]);
+    expect(answer.cookies).toEqual([]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({
+      method: "GET",
+      path: "/api/progress",
+      cookies: ["a=1"],
+    });
+    expect(seen[0]?.headers["x-thing"]).toBe("one");
+    expect(seen[0]?.body).toBeUndefined();
+  });
+
+  it("hands over the JSON object of a POST, also when it arrives as base64", async () => {
+    const { routes, seen } = routesThatAnswer();
+    const { deps } = world({ routes });
+    const body = { id: "x", n: [1, 2] };
+    await send(deps, "POST", "/api/part-done", { body });
+    await send(deps, "POST", "/api/part-done", { body, base64: true });
+    expect(seen.map((request) => request.body)).toEqual([body, body]);
+  });
+
+  it("answers 404 for any address, when there are no routes", async () => {
+    const { deps } = world();
+    for (const [method, path] of [
+      ["GET", "/api/progress"],
+      ["DELETE", "/api/progress"],
+      ["GET", "/"],
+      ["GET", ""],
+      ["GET", "/api/login/"],
+    ] as const) {
+      const answer = await send(deps, method, path);
+      expect([answer.status, method, path]).toEqual([404, method, path]);
+    }
+  });
+
+  it("gives a route's refusal as it is, with no cookie, however old the cookies sent", async () => {
+    const { routes } = routesThatAnswer({
+      status: 400,
+      body: { error: "no lesson X" },
+    });
+    const { deps } = world({ routes });
+    const answer = await send(deps, "GET", "/api/x", {
+      cookies: cookiesFrom(45),
+    });
+    expect([answer.status, answer.cookies]).toEqual([400, []]);
+  });
+
+  it.each([
+    ["an Origin that is another site", { origin: "https://evil.example" }, 400],
+    ["a content type that is text", { "content-type": "text/plain" }, 415],
+    [
+      "a body hash that is not the body's",
+      { "x-amz-content-sha256": "0".repeat(64) },
+      400,
+    ],
+  ])(
+    "refuses a POST with %s before any route sees it",
+    async (_name, headers, status) => {
+      const { routes, seen } = routesThatAnswer();
+      const { deps } = world({ routes });
+      const answer = await send(deps, "POST", "/api/part-done", {
+        body: { id: "x" },
+        headers,
+      });
+      expect(answer.status).toBe(status);
+      expect(answer.cookies).toEqual([]);
+      expect(seen).toEqual([]);
+    },
+  );
+
+  it("refuses a POST over 64 KiB, or that is not a JSON object, before any route sees it", async () => {
+    const { routes, seen } = routesThatAnswer();
+    const { deps } = world({ routes });
+    const big = JSON.stringify({ note: "x".repeat(70_000) });
+    for (const text of [big, "{half", "[1]", ""]) {
+      expect(
+        (await send(deps, "POST", "/api/part-done", { text })).status,
+      ).toBe(400);
+    }
+    expect(seen).toEqual([]);
+  });
+});
+
+describe("cookies that are over 30 days old", () => {
+  it("are renewed by an ordinary answer, with the same four cookies a login gives", async () => {
+    const { routes } = routesThatAnswer();
+    const { deps } = world({ routes });
+    const answer = await send(deps, "GET", "/api/progress", {
+      cookies: cookiesFrom(45),
+    });
+    expect(answer.cookies).toEqual(signedCookies(settings, now));
+  });
+
+  it.each([
+    ["fresh", cookiesFrom(0)],
+    ["29 days old", cookiesFrom(29)],
+    ["not there", []],
+    ["not readable", ["CloudFront-Policy=not base64 at all"]],
+    ["not the policy", ["Other=1"]],
+  ])("are not renewed when they are %s", async (_name, cookies) => {
+    const { routes } = routesThatAnswer();
+    const { deps } = world({ routes });
+    const answer = await send(deps, "GET", "/api/progress", { cookies });
+    expect(answer.cookies).toEqual([]);
+  });
+
+  it("are not renewed by a login that fails", async () => {
+    const { deps } = world();
+    const answer = await login(deps, "nope42", { cookies: cookiesFrom(45) });
+    expect(answer.cookies).toEqual([]);
   });
 });
