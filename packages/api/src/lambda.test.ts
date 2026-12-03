@@ -1,0 +1,188 @@
+import { generateKeyPairSync } from "node:crypto";
+import type {
+  UpdateItemCommand,
+  UpdateItemCommandInput,
+  UpdateItemCommandOutput,
+} from "@aws-sdk/client-dynamodb";
+import type {
+  GetParametersCommand,
+  GetParametersCommandOutput,
+} from "@aws-sdk/client-ssm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DynamoClient } from "./dynamo-tries";
+import { createHandler } from "./lambda";
+import { quickHash } from "./testing/quick-hash";
+import type { Answer, Request } from "./types";
+
+const site = "https://d111.cloudfront.net";
+const now = new Date("2026-12-12T06:30:00Z");
+const env = { TABLE: "study-site", PARAMETER_PREFIX: "/study-site" };
+
+// A key made for this run: no key is kept in the repo.
+const pem = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+}).privateKey.export({
+  type: "pkcs8",
+  format: "pem",
+});
+
+/** A table that takes every update. The counting itself is tested with DynamoTries. */
+class FakeTable implements DynamoClient {
+  readonly updates: UpdateItemCommandInput[] = [];
+  failWith: Error | undefined;
+
+  send(command: UpdateItemCommand): Promise<UpdateItemCommandOutput> {
+    this.updates.push(command.input);
+    return this.failWith
+      ? Promise.reject(this.failWith)
+      : Promise.resolve({ $metadata: {} });
+  }
+}
+
+/** Parameter Store, as far as the gate uses it. */
+class FakeStore {
+  readonly values = new Map<string, string>([
+    ["/study-site/passcode-hash", quickHash("blue42")],
+    ["/study-site/signing-key", pem],
+    [
+      "/study-site/site",
+      JSON.stringify({ domain: "d111.cloudfront.net", keyPairId: "K2ABC" }),
+    ],
+  ]);
+  readonly calls: GetParametersCommand["input"][] = [];
+  failWith: Error | undefined;
+
+  send(command: GetParametersCommand): Promise<GetParametersCommandOutput> {
+    this.calls.push(command.input);
+    if (this.failWith) {
+      return Promise.reject(this.failWith);
+    }
+    const names = command.input.Names ?? [];
+    return Promise.resolve({
+      $metadata: {},
+      Parameters: names
+        .filter((name) => this.values.has(name))
+        .map((name) => ({ Name: name, Value: this.values.get(name) })),
+      InvalidParameters: names.filter((name) => !this.values.has(name)),
+    });
+  }
+}
+
+function setup(options: { env?: Record<string, string | undefined> } = {}) {
+  const dynamo = new FakeTable();
+  const ssm = new FakeStore();
+  const log = vi.fn();
+  const makeClients = vi.fn(() => ({ dynamo, ssm }));
+  const handle = createHandler({
+    env: options.env ?? env,
+    clients: makeClients,
+    now: () => now,
+    log,
+  });
+  return { dynamo, ssm, log, makeClients, handle };
+}
+
+/** A Lambda function URL event, as CloudFront would pass it on. */
+function event(method: string, path: string, body?: unknown) {
+  return {
+    requestContext: { http: { method } },
+    rawPath: path,
+    headers: {
+      "content-type": "application/json",
+      origin: site,
+      "x-forwarded-for": "203.0.113.7",
+    },
+    cookies: [],
+    isBase64Encoded: false,
+    body: body === undefined ? "" : JSON.stringify(body),
+  };
+}
+
+const logIn = (passcode: string) => event("POST", "/api/login", { passcode });
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("the handler", () => {
+  it("lets the right passcode in, through the whole stack, with the four cookies", async () => {
+    const { handle, dynamo, ssm } = setup();
+    const out = await handle(logIn("blue42"));
+    expect(out.statusCode).toBe(200);
+    expect(JSON.parse(out.body)).toEqual({ ok: true });
+    expect(out.cookies).toHaveLength(4);
+    expect(
+      dynamo.updates.every((update) => update.TableName === "study-site"),
+    ).toBe(true);
+    expect(dynamo.updates.length).toBeGreaterThan(0);
+    expect(ssm.calls[0]?.Names).toContain("/study-site/signing-key");
+  });
+
+  it("refuses a wrong passcode with a 401 and no cookie", async () => {
+    const { handle } = setup();
+    const out = await handle(logIn("nope42"));
+    expect(out.statusCode).toBe(401);
+    expect(out.cookies).toBeUndefined();
+  });
+
+  it("makes its clients once, and reads the settings once, for many requests", async () => {
+    const { handle, makeClients, ssm } = setup();
+    for (let n = 0; n < 5; n++) {
+      await handle(logIn("blue42"));
+    }
+    expect(makeClients).toHaveBeenCalledOnce();
+    expect(ssm.calls).toHaveLength(1);
+  });
+
+  it("sends other addresses to the routes it was given", async () => {
+    const seen: Request[] = [];
+    const routes = (request: Request): Promise<Answer> => {
+      seen.push(request);
+      return Promise.resolve({ status: 200, body: { here: true } });
+    };
+    const { dynamo, ssm, log } = setup();
+    const handle = createHandler({
+      env,
+      clients: () => ({ dynamo, ssm }),
+      routes,
+      now: () => now,
+      log,
+    });
+    const out = await handle(event("GET", "/api/progress"));
+    expect([out.statusCode, JSON.parse(out.body)]).toEqual([
+      200,
+      { here: true },
+    ]);
+    expect(seen[0]?.path).toBe("/api/progress");
+  });
+
+  it("answers 404 for other addresses when it has no routes", async () => {
+    const { handle } = setup();
+    expect((await handle(event("GET", "/api/progress"))).statusCode).toBe(404);
+  });
+
+  it("answers a fault of a route with a 500, not a 503", async () => {
+    const { dynamo, ssm, log } = setup();
+    const handle = createHandler({
+      env,
+      clients: () => ({ dynamo, ssm }),
+      routes: () => Promise.reject(new RangeError("boom")),
+      now: () => now,
+      log,
+    });
+    const out = await handle(event("GET", "/api/progress"));
+    expect(out.statusCode).toBe(500);
+    expect(out.body).not.toContain("boom");
+  });
+
+  it("answers 503 when the table is down, and lets nobody in", async () => {
+    const { handle, dynamo } = setup();
+    dynamo.failWith = Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    });
+    const out = await handle(logIn("blue42"));
+    expect(out.statusCode).toBe(503);
+    expect(out.cookies).toBeUndefined();
+  });
+});
