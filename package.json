@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "e2e": "playwright test",
     "audit": "npm audit",
-    "check-item": "tsx packages/kits/src/cli/check-item.ts"
+    "check-item": "tsx packages/kits/src/cli/check-item.ts",
+    "new-item": "tsx packages/kits/src/cli/new-item.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
