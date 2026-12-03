@@ -82,7 +82,7 @@ Example:
 
 An item reports to the app with `postMessage`. `study.progress`, `study.answer` and `study.done` each post one message. `bridgeMessageSchema` checks one message. It is a union on `type`. Types: `BridgeMessage`, `ProgressMessage`, `AnswerMessage`, `DoneMessage`. The three schemas are also exported on their own.
 
-**Bridge version.** `BRIDGE_VERSION` is `1`. `KNOWN_BRIDGE_VERSIONS` is `[1]`: the versions that the app and the checker accept. Every message carries `bridge`, a whole number from that list. A missing or non-numeric `bridge` is refused as a wrong type. A number that is not known is refused with its own message on the `bridge` path: `unknown bridge version; known versions: 1`. Changing a message later means a new version.
+**Bridge version.** `BRIDGE_VERSION` is `1`. `KNOWN_BRIDGE_VERSIONS` is `[1]`: the versions that the app and the checker accept. Every message carries `bridge`, a whole number from that list. A missing, non-numeric or fractional `bridge` is refused as a wrong type. A number that is not known is refused with its own message on the `bridge` path: `unknown bridge version; known versions: 1`. Changing a message later means a new version.
 
 | `type`     | Other fields                                                                                                  | Rules                                                          |
 | ---------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -130,7 +130,7 @@ The feed is the ranked list of sessions that Claude sets and the phone shows. `f
 
 | Field           | Rule                                                                                                                                                  |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`       | A whole number, 0 or more. A new feed has a higher version, so an older one can be refused.                                                           |
+| `version`       | A whole number, 0 or more. The schema only checks the number; the API compares versions.                                                              |
 | `entries`       | A list of entries, at most 50. It may be empty. No two entries have the same `rank`, and no two have the same `item` (refused on the `entries` path). |
 | `lastFetchedAt` | A `utcTimestamp`, or `null` when no phone has fetched the feed yet. The key is always present.                                                        |
 
