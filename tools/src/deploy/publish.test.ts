@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  failed,
   fakeReport,
   fakeRunner,
   type Answer,
@@ -15,6 +16,7 @@ import {
   type Fetcher,
   type Reply,
 } from "./publish";
+import { DeployError } from "./run";
 
 const domain = "d111111abcdef8.cloudfront.net";
 
@@ -363,6 +365,9 @@ describe("publish", () => {
     };
   }
 
+  const aws = (s: ReturnType<typeof setup>) =>
+    s.lines().filter((line) => line.startsWith("aws "));
+
   describe("a real run", () => {
     it("builds, reads the outputs, syncs without the items, then tells CloudFront", async () => {
       const s = setup();
@@ -401,6 +406,110 @@ describe("publish", () => {
       });
       await publish(s.options());
       expect(s.report.said.join("\n")).toContain("2 uploaded, 1 deleted");
+    });
+
+    it("stops, and uploads nothing, when the app does not build", async () => {
+      const s = setup({ built: failed("error during build: bad import") });
+      const failure = await publish(s.options()).catch(
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(DeployError);
+      expect((failure as DeployError).step).toBe("publish");
+      expect((failure as DeployError).message).toContain(
+        "the app was not built",
+      );
+      expect((failure as DeployError).message).toContain("bad import");
+      expect(aws(s)).toEqual([]);
+    });
+
+    it.each(["login.html", "index.html"])(
+      "stops, and uploads nothing, when the build has no %s",
+      async (missing) => {
+        const s = setup({
+          files: ["index.html", "login.html"].filter(
+            (name) => name !== missing,
+          ),
+        });
+        await expect(publish(s.options())).rejects.toThrow(
+          new RegExp(`publish: .*${missing.replace(".", "\\.")}`),
+        );
+        expect(aws(s)).toEqual([]);
+      },
+    );
+
+    it("says to run deploy first when Terraform has made nothing, and uploads nothing", async () => {
+      const s = setup({ output: "{}" });
+      const failure = await publish(s.options()).catch(
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(DeployError);
+      expect((failure as DeployError).message).toContain("run deploy first");
+      expect((failure as DeployError).message).toContain(
+        "no domain, distribution_id, bucket, table",
+      );
+      expect(aws(s)).toEqual([]);
+    });
+
+    it("names what is missing when only some outputs are there", async () => {
+      const s = setup({
+        output: outputs({ domain: made.domain, bucket: made.bucket }),
+      });
+      await expect(publish(s.options())).rejects.toThrow(
+        /no distribution_id, table/,
+      );
+      expect(aws(s)).toEqual([]);
+    });
+
+    it.each([
+      ["Terraform fails", failed("Error: no state")],
+      ["it answers text that is not JSON", "Terraform is not ready"],
+      ["it answers a list", "[]"],
+      ["it answers null", "null"],
+    ])("stops when %s", async (_name, output) => {
+      const s = setup({ output });
+      await expect(publish(s.options())).rejects.toThrow(/publish: /);
+      expect(aws(s)).toEqual([]);
+    });
+
+    it.each([
+      ["a bucket that reads as an option", { bucket: "--delete" }],
+      ["a bucket with a space", { bucket: "my bucket" }],
+      ["a bucket with a path in it", { bucket: "../elsewhere" }],
+      [
+        "a distribution that reads as an option",
+        { distribution_id: "--paths" },
+      ],
+      ["a domain that is not CloudFront's", { domain: "evil.example.com" }],
+    ])("refuses %s, and uploads nothing", async (_name, change) => {
+      const s = setup({ output: outputs({ ...made, ...change }) });
+      await expect(publish(s.options())).rejects.toThrow(/publish: .*not a /);
+      expect(aws(s)).toEqual([]);
+    });
+
+    it("stops at a failed sync, and does not tell CloudFront", async () => {
+      const s = setup({ sync: failed("AccessDenied: s3:PutObject") });
+      const failure = await publish(s.options()).catch(
+        (error: unknown) => error,
+      );
+      expect((failure as DeployError).message).toContain("the upload failed");
+      expect((failure as DeployError).message).toContain("AccessDenied");
+      expect(
+        s.lines().some((line) => line.includes("create-invalidation")),
+      ).toBe(false);
+    });
+
+    it("says that the files are up but CloudFront was not told, when the invalidation fails", async () => {
+      const s = setup({
+        invalidate: failed("AccessDenied: cloudfront:CreateInvalidation"),
+      });
+      const failure = await publish(s.options()).catch(
+        (error: unknown) => error,
+      );
+      expect((failure as DeployError).message).toContain("uploaded");
+      expect((failure as DeployError).message).toContain(
+        "CloudFront was not told",
+      );
+      expect((failure as DeployError).message).toContain("publish again");
     });
   });
 });
