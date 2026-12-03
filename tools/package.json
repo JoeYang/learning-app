@@ -1,0 +1,14 @@
+{
+  "name": "@joes-learning-app/tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "fflate": "0.8.3"
+  }
+}

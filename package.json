@@ -6,7 +6,8 @@
     "node": ">=26.0.0 <27.0.0"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "tools"
   ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p .",
