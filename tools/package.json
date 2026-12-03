@@ -8,6 +8,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@joes-learning-app/api": "0.0.0",
     "esbuild": "0.28.2",
     "fflate": "0.8.3"
   }

@@ -1,7 +1,8 @@
 import { createPublicKey, generateKeyPair } from "node:crypto";
 import * as fsp from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
+import { hashPasscode } from "@joes-learning-app/api";
 import {
   CommandFailed,
   DeployError,
@@ -32,7 +33,7 @@ const standInFile = "standin-public.pem";
 /** The file functions that the secrets use. A test gives it faults. */
 export type Files = Pick<
   typeof fsp,
-  "mkdir" | "readFile" | "rename" | "rm" | "writeFile"
+  "mkdir" | "readFile" | "rename" | "rm" | "stat" | "writeFile"
 >;
 
 export interface Aws {
@@ -278,4 +279,92 @@ export async function standInPublicKey(options: KeyFiles): Promise<string> {
 export async function removeStandIn(options: KeyFiles): Promise<void> {
   const files = options.files ?? fsp;
   await files.rm(join(options.dir, standInFile), { force: true });
+}
+
+/** A passcode file holds one line of at most 200 characters, which is 800 bytes in UTF-8. */
+const biggestPasscodeFile = 4096;
+
+/**
+ * The passcode in a file: one line, without its line end. Spaces are part of the passcode.
+ * A file that holds more, or is not UTF-8 text, is refused: a passcode read wrongly would
+ * be stored, and nobody could log in.
+ */
+async function readPasscode(file: string, files: Files): Promise<string> {
+  let info;
+  try {
+    info = await files.stat(file);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === "ENOENT") {
+      throw new Error(`the passcode file ${file} is not there`, {
+        cause: error,
+      });
+    }
+    throw error;
+  }
+  if (!info.isFile()) {
+    throw new Error(`${file} is not a file`);
+  }
+  if (info.size > biggestPasscodeFile) {
+    throw new Error(`${file} is too big for a passcode: it holds one line`);
+  }
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(
+      await files.readFile(file),
+    );
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(`${file} is not UTF-8 text`, { cause: error });
+    }
+    throw error;
+  }
+  const line = text.replace(/^\uFEFF/, "").replace(/\r?\n$/, "");
+  if (/[\r\n]/.test(line)) {
+    throw new Error(`${file} must hold one line: the passcode`);
+  }
+  return line;
+}
+
+export interface PasscodeOptions extends SecretsOptions {
+  /** The file that holds the passcode, on one line. */
+  readonly file: string;
+}
+
+/**
+ * Stores the passcode's hash, never the passcode: the file is read and checked first (one
+ * line, 6 to 200 characters), so that a refused file calls AWS not at all. The hash is
+ * the one packages/api checks a login against, and goes in as a SecureString through a
+ * private temporary file, as the keys do. The file is the person's to delete afterwards.
+ */
+export async function setPasscode(options: PasscodeOptions): Promise<void> {
+  const { file, report, dryRun } = options;
+  try {
+    const hash = await hashPasscode(
+      await readPasscode(file, options.files ?? fsp),
+    );
+    if (dryRun) {
+      report.say(
+        `   would store the hash of the passcode in ${basename(file)}`,
+      );
+      wouldPut(report, parameters.passcodeHash, "SecureString");
+      return;
+    }
+    await putParameter(
+      options,
+      parameters.passcodeHash,
+      "SecureString",
+      hash,
+      "passcode-hash.tmp",
+    );
+    report.say(`   the passcode in ${basename(file)} is stored, as a hash`);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new DeployError(
+      "passcode",
+      `the passcode was not set: ${tail(why)}`,
+      {
+        cause: error,
+      },
+    );
+  }
 }
