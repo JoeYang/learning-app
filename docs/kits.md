@@ -123,3 +123,15 @@ The root `package.json` has a script for each command. They run through `tsx`, s
 - An environment error exits **2**: Chromium would not start (a `browser` problem), or the check threw. A thrown error prints `check-item: error: <message>` to stderr.
 
 A folder that does not exist is a refusal (1), with a `folder` problem, not a usage error.
+
+## The templates (`src/templates`)
+
+`templateFiles(kind, id)` answers the files of a new item as a map from file name to content: `manifest.json`, and the entry for every kind except a quiz. Each folder passes `check-item` as it is, and the tests check that for every kind. The id is not checked here (the caller checks it with the schema). A kind that does not exist throws `unknown kind "slides". The kinds are deck, quiz, listen, html.`, and so does the name of an object property such as `constructor`.
+
+The manifest has the id, `version: 1`, a title made from the id (`try-deck` becomes `Try deck`), the track `My track` and 5 minutes. The author changes these. Each kind:
+
+- **quiz** (`quiz.ts`): `manifest.json` only, with two sample questions, `q-1` and `q-2`. Each has a prompt, options, a key (`answer`, the index of the right option) and a `why`.
+- **html** (`html.ts`): `index.html`, a page with a Finish button. The button has `data-study-next`. The page calls `study.progress({ at: 1, of: 1 })` and, on the click, `study.done()`. It embeds `bridgeClientScript()`.
+- **listen** (`listen.ts`): `audio.mp3`, a silent MP3 of about one second that `silent-mp3.ts` makes in code, so that no binary is kept in git. It is 39 frames of 417 bytes: each one a header (`FF FB 90 00`: MPEG-1 Layer III, 128 kbit/s, 44.1 kHz, stereo) and zeros.
+
+`common.ts` holds the parts they share: the type `ItemFiles`, the two sample questions, `titleFromId`, `manifestText` and `escapeHtml`.
