@@ -144,3 +144,13 @@ An entry:
 | `warmup` | At most 5 warm-up questions, each `{ item, q }` with both a `slugId`: the question `q` of an earlier item. It may be empty. None may come from the entry's own `item` (refused on `warmup`). |
 
 Every object is strict: an unknown key is refused.
+
+## Using it from another package
+
+`app`, `api`, `mcp` and `kits` list `@joes-learning-app/schema` in `dependencies` with the version `*`. npm has no `workspace:` protocol, and `*` is matched by the workspace itself, so `npm install` links `node_modules/@joes-learning-app/schema` to `packages/schema` and never takes it from the registry (`npm ls @joes-learning-app/schema` shows `-> ./packages/schema`). The package exports its source (`./src/index.ts`), so there is no build step.
+
+```ts
+import { manifestSchema, type Manifest } from "@joes-learning-app/schema";
+```
+
+Each of the four packages has a `src/schema-import.test.ts` that imports the package by name, parses one valid manifest and uses the `Manifest` type.
