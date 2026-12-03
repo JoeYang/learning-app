@@ -111,11 +111,11 @@ The same fault is reported once, however often it happens, and at most 30 proble
 
 ## The commands (`src/cli`)
 
-The root `package.json` has a script for each command. They run through `tsx`, so there is no build step, and they run from the repository root.
+The root `package.json` has a script for each command. They run through `tsx`, so there is no build step, and they run from the repository root. `src/cli/io.ts` holds what the commands share: the `Io` type (`out(line)` and `err(line)`, so that a test can read what was printed), `consoleIo` (the terminal), and `isMain(import.meta.url)`, which is true only when the file was started as a command, so that a command runs itself and a test that imports it does not.
 
 ### `npm run check-item <folder>` (`src/cli/check-item.ts`)
 
-`main(argv, io, check)` checks one item folder with `checkItem` and answers the exit code. `io` has `out(line)` and `err(line)`, so a test can read what was printed. `check` defaults to `checkItem`, and a test can pass another one (to make it throw, or to answer a `browser` problem). The file runs `main` itself only when it is started as a command, not when a test imports it.
+`main(argv, io, check)` checks one item folder with `checkItem` and answers the exit code. `check` defaults to `checkItem`, and a test can pass another one (to make it throw, or to answer a `browser` problem).
 
 - A pass prints `check-item: <folder>: passed` and exits **0**.
 - A refusal prints one line for each problem, `FAIL <check>: <message>`, with the message folded to one line, and exits **1**.
