@@ -1,13 +1,7 @@
-import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { checkItem } from "../check/check-item";
 import type { CheckResult } from "../check/types";
-
-/** Where `main` writes. A line has no newline at its end. */
-export interface Io {
-  out(line: string): void;
-  err(line: string): void;
-}
+import { consoleIo, isMain, type Io } from "./io";
 
 export const USAGE = `Usage: npm run check-item <folder>
 
@@ -88,16 +82,6 @@ function oneLine(message: string): string {
 }
 
 // Run as a command, not when a test imports `main`.
-if (
-  process.argv[1] !== undefined &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  process.exitCode = await main(process.argv.slice(2), {
-    out: (line) => {
-      console.log(line);
-    },
-    err: (line) => {
-      console.error(line);
-    },
-  });
+if (isMain(import.meta.url)) {
+  process.exitCode = await main(process.argv.slice(2), consoleIo);
 }
