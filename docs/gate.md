@@ -16,6 +16,7 @@ phone ── HTTPS ──► CloudFront ── has the login cookies? ── no 
 - **The gate is CloudFront's.** Without valid signed cookies CloudFront serves nothing but the login page and `/api/login`. None of our code runs for any other request without them.
 - **The Lambda sees two kinds of request:** a try at the passcode, and requests from a device that is already in.
 - **A right passcode gets four cookies** (`CloudFront-Policy`, `-Signature`, `-Key-Pair-Id`, `-Hash-Algorithm=SHA256`). They last 400 days. An ordinary 200 renews them once the policy cookie is over 30 days old, so a phone in use stays signed in.
+- **A page under `/items/*` has a sandbox,** so the login page that stands in for one may have an opaque origin (`window.origin` is `"null"`). It could not send its cookies or post to the login, so it moves to `/login.html`, which has none (`e2e/login.spec.ts` tests this).
 - **The API never answers 403.** CloudFront turns a 403 into the login page, so a 403 from the API would show a person the login page in place of the reason. `Status` in `types.ts` has no 403, and a line with `@ts-expect-error` in `types.test.ts` makes `npm run typecheck` fail if one is added.
 
 ## The code
@@ -102,7 +103,7 @@ and three parameters, read in one call with decryption, and kept for 300 seconds
 
 ## What the infrastructure must provide
 
-This is the list for the Terraform ticket (T-4).
+This is what the Terraform in `infra/` provides (see [deploy.md](deploy.md)); `tools/src/deploy/infra.test.ts` guards the parts that matter.
 
 - **A DynamoDB table** with string keys `pk` and `sk`, and TTL switched on for the attribute `expires`. The gate writes items `pk = TRY`, `sk = <scope>#<window>`, with `n` (the count) and `expires` (epoch seconds).
 - **The Lambda's environment:** `TABLE` and `PARAMETER_PREFIX`. Runtime `nodejs26.x`. The handler is the `handler` exported by `packages/api/src/lambda.ts`; the packaging step names it.
@@ -115,7 +116,7 @@ This is the list for the Terraform ticket (T-4).
 
 ## Not proven on AWS
 
-amanda-study's AWS side was never fully deployed, and nothing here has run against real AWS yet. The code is tested against fakes: a fake table that applies the two update expressions, a fake Parameter Store, and a public key for the cookies. What is not proven: that CloudFront accepts the cookies as made here, that the update expressions are accepted by DynamoDB, and that the edge shows the login page for a missing cookie. The first deploy (T-4) must check those three.
+amanda-study's AWS side was never fully deployed, and nothing here has run against real AWS yet. The code is tested against fakes: a fake table that applies the two update expressions, a fake Parameter Store, and a public key for the cookies. What is not proven: that CloudFront accepts the cookies as made here, that the update expressions are accepted by DynamoDB, and that the edge shows the login page for a missing cookie. The first real deploy must check those three ([deploy.md](deploy.md) lists what only the person can run).
 
 ## Tests
 
