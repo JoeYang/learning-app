@@ -13,7 +13,7 @@ One language (TypeScript) and one package manager (npm) from the phone to the La
 
 The root `package.json` is private and lists `packages/*` as workspaces. The five packages are `@joes-learning-app/schema`, `app`, `api`, `mcp` and `kits`. Each one:
 
-- exports `./src/index.ts` (the source, with no build step), so a package can import another one by name;
+- exports `./src/index.ts` (the source, with no build step), so a package can import another one by name (`app`, `api`, `mcp` and `kits` import `@joes-learning-app/schema` this way, with the version `*`; see [schema.md](schema.md));
 - has its own `typecheck` and `test` scripts, so `npm test -w packages/<name>` runs only that package;
 - has a `tsconfig.json` that extends `tsconfig.base.json`, and a `vitest.config.ts` that names its Vitest project.
 
@@ -56,4 +56,4 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 
 ## Out of scope for now
 
-There is no app code, no React, no Workbox, no routes. The packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests.
+There is no app code, no React, no Workbox, no routes. Except `packages/schema` (see [schema.md](schema.md)), the packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests.

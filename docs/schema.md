@@ -1,0 +1,156 @@
+# Schema
+
+`packages/schema` is the one definition of the content format and the data records. The app, the API, the MCP server and the checker import it by name (`@joes-learning-app/schema`), so they cannot drift apart. This follows decision 5.2 and Section 3 on the design page. It is written with zod (`zod` 4.6.7, see [dependencies.md](dependencies.md)). Each record has a validator (a zod schema) and a type inferred from it. Types and validators only: there is no API and no UI here.
+
+Rules that hold for every record:
+
+- Objects are strict. An unknown key is refused.
+- A validator never changes its input. Nothing is trimmed or defaulted.
+- Every limit is in one constant, `LIMITS` in `src/common.ts`. A text of exactly the limit passes; one character over is refused. Lengths count UTF-16 code units (`String.length`).
+- Only the current zod 4 API is used: `z.strictObject`, `z.uuid()`, `z.iso.datetime()` and the `error` option. No deprecated zod call is used.
+
+## Shared pieces (`src/common.ts`)
+
+| Name           | Rule                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slugId`       | Lowercase letters and digits, joined by single hyphens, at most 64 (`LIMITS.slug`). No leading or trailing hyphen. For example `obs-3`.     |
+| `uuid`         | A UUID (`z.uuid()`).                                                                                                                        |
+| `utcTimestamp` | An ISO 8601 time in UTC that ends in `Z`, such as `2026-12-04T09:30:00.123Z`. An offset (`+10:00`), a missing `Z` or a bad date is refused. |
+| bounded text   | A string of at most N characters that is not blank (not only spaces). Used for every title, prompt, option and reason.                      |
+
+## Limits (`LIMITS`)
+
+| Key              | Value | Used for                               |
+| ---------------- | ----- | -------------------------------------- |
+| `slug`           | 64    | an item id, a question id              |
+| `entry`          | 100   | the entry file name                    |
+| `title`          | 120   | the item title                         |
+| `track`          | 60    | the track name                         |
+| `prompt`         | 500   | a question prompt                      |
+| `option`         | 200   | one answer option                      |
+| `why`            | 500   | the reason shown after an answer       |
+| `optionsMin`     | 2     | the fewest options in a question       |
+| `optionsMax`     | 6     | the most options in a question         |
+| `questionsMax`   | 30    | the most questions in an item          |
+| `minutesMin`     | 1     | the shortest item, in minutes          |
+| `minutesMax`     | 60    | the longest item, in minutes           |
+| `feedWhy`        | 280   | the reason on a feed entry             |
+| `warmupMax`      | 5     | the most warm-up questions on an entry |
+| `feedEntriesMax` | 50    | the most entries in the feed           |
+
+## Item manifest (`src/manifest.ts`)
+
+`manifestSchema` checks `manifest.json`, the file that sits beside an item's entry file. It is a union on `kind`. Types: `Manifest`, `Question`, `ItemKind`. `ITEM_KINDS` lists the four kinds.
+
+Fields in every kind: `id` (`slugId`), `version` (a whole number, 1 or more), `title`, `track`, `kind`, and `minutes` (a whole number, 1 to 60).
+
+| Kind     | `entry`                                               | `questions`       |
+| -------- | ----------------------------------------------------- | ----------------- |
+| `deck`   | required: a bare file name ending in `.html`          | optional, 1 to 30 |
+| `html`   | required: a bare file name ending in `.html`          | optional, 1 to 30 |
+| `listen` | required: a bare file name ending in `.mp3` or `.m4a` | optional, 1 to 30 |
+| `quiz`   | not allowed (refused as an unknown key)               | required, 1 to 30 |
+
+A bare file name has lowercase letters, digits, `-` and `_` in its stem, one extension, at most 100 characters, and no folder, no URL and no leading dot. An optional `questions` list that is present must have 1 to 30 questions, so an empty list is refused. A question list is refused when two questions share an id.
+
+A question has `id` (`slugId`), `prompt` (at most 500), `options` (2 to 6 texts of at most 200), `answer` and `why` (at most 500). `answer` is the key: the index of the right option, a whole number from 0 to `options.length - 1`. `why` is its reason, shown after the answer.
+
+Example:
+
+```json
+{
+  "id": "java-observer-1",
+  "version": 3,
+  "title": "The Observer pattern, part 1",
+  "track": "Java design patterns",
+  "kind": "deck",
+  "minutes": 10,
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "obs-3",
+      "prompt": "Who is told when the subject changes?",
+      "options": ["The observers", "The subject"],
+      "answer": 0,
+      "why": "The subject notifies every observer it holds."
+    }
+  ]
+}
+```
+
+## Bridge messages (`src/bridge.ts`)
+
+An item reports to the app with `postMessage`. `study.progress`, `study.answer` and `study.done` each post one message. `bridgeMessageSchema` checks one message. It is a union on `type`. Types: `BridgeMessage`, `ProgressMessage`, `AnswerMessage`, `DoneMessage`. The three schemas are also exported on their own.
+
+**Bridge version.** `BRIDGE_VERSION` is `1`. `KNOWN_BRIDGE_VERSIONS` is `[1]`: the versions that the app and the checker accept. Every message carries `bridge`, a whole number from that list. A missing, non-numeric or fractional `bridge` is refused as a wrong type. A number that is not known is refused with its own message on the `bridge` path: `unknown bridge version; known versions: 1`. Changing a message later means a new version.
+
+| `type`     | Other fields                                                                                                  | Rules                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `progress` | `at`, `of`: whole numbers, 1 or more                                                                          | `at` is not greater than `of` (refused on the `at` path)       |
+| `answer`   | `q` (`slugId`: the question id), `choice` (a whole number, 0 to 5), `correct` (boolean), `firstTry` (boolean) | `q` is at most 64; `choice` is at most `LIMITS.optionsMax - 1` |
+| `done`     | none                                                                                                          |                                                                |
+
+An unknown `type`, an unknown key and input that is not an object are refused.
+
+## Events (`src/event.ts`)
+
+An event is one thing that happened on the phone: progress, an answer, the end of an item, or a rating. The phone keeps events in its outbox and sends them. The server stores them and adds its own time. There are two schemas, so the phone can never set the server's time.
+
+| Schema                  | What it checks                                               | Types             |
+| ----------------------- | ------------------------------------------------------------ | ----------------- |
+| `studyEventInputSchema` | An event as the phone sends it. It has no `received`.        | `StudyEventInput` |
+| `studyEventSchema`      | An event as the server stores it: the input plus `received`. | `StudyEvent`      |
+
+Fields, in both:
+
+| Field      | Rule                                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | A UUID, made on the phone, so that an event sent twice can be told apart from two events.                                                                             |
+| `type`     | `progress`, `answer`, `done` or `rating`. The union is on this field.                                                                                                 |
+| `item`     | A `slugId`: the item the event is about.                                                                                                                              |
+| `session`  | A UUID: the session the event belongs to.                                                                                                                             |
+| `at`       | A `utcTimestamp`: the phone's time when it happened.                                                                                                                  |
+| `received` | A `utcTimestamp`: the server's time when it arrived. Stored events only; an input that has it is refused as an unknown key, and a stored event without it is refused. |
+| `data`     | An object that depends on `type` (below).                                                                                                                             |
+
+`at` and `received` are different on purpose. An answer given in a tunnel can reach the server hours later. No order between them is enforced, because phone clocks drift.
+
+| `type`     | `data`                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `progress` | `{ at, of }` as in the bridge: whole numbers, 1 or more, `at` not greater than `of` (refused on `data.at`)                 |
+| `answer`   | `{ q, choice, correct, firstTry, step }`: the bridge answer plus `step`, one of `warmup`, `main`, `check` (`ANSWER_STEPS`) |
+| `done`     | `{}`: no keys                                                                                                              |
+| `rating`   | `{ rating }`: one of `too-easy`, `about-right`, `too-hard` (`RATINGS`)                                                     |
+
+`data` is strict. Data that does not match its `type`, an unknown key in `data`, and a `data` that is not an object are refused.
+
+## Feed (`src/feed.ts`)
+
+The feed is the ranked list of sessions that Claude sets and the phone shows. `feedSchema` checks the whole list; `feedEntrySchema` checks one card. Types: `Feed`, `FeedEntry`.
+
+| Field           | Rule                                                                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`       | A whole number, 0 or more. The schema only checks the number; the API compares versions.                                                              |
+| `entries`       | A list of entries, at most 50. It may be empty. No two entries have the same `rank`, and no two have the same `item` (refused on the `entries` path). |
+| `lastFetchedAt` | A `utcTimestamp`, or `null` when no phone has fetched the feed yet. The key is always present.                                                        |
+
+An entry:
+
+| Field    | Rule                                                                                                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`   | A `slugId`: the item to study.                                                                                                                                                               |
+| `rank`   | A whole number, 1 or more. Ranks need not be next to each other.                                                                                                                             |
+| `why`    | The reason shown on the card: not blank, at most 280.                                                                                                                                        |
+| `warmup` | At most 5 warm-up questions, each `{ item, q }` with both a `slugId`: the question `q` of an earlier item. It may be empty. None may come from the entry's own `item` (refused on `warmup`). |
+
+Every object is strict: an unknown key is refused.
+
+## Using it from another package
+
+`app`, `api`, `mcp` and `kits` list `@joes-learning-app/schema` in `dependencies` with the version `*`. npm has no `workspace:` protocol, and `*` is matched by the workspace itself, so `npm install` links `node_modules/@joes-learning-app/schema` to `packages/schema` and never takes it from the registry (`npm ls @joes-learning-app/schema` shows `-> ./packages/schema`). The package exports its source (`./src/index.ts`), so there is no build step.
+
+```ts
+import { manifestSchema, type Manifest } from "@joes-learning-app/schema";
+```
+
+Each of the four packages has a `src/schema-import.test.ts` that imports the package by name, parses one valid manifest and uses the `Manifest` type.

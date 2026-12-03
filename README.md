@@ -2,13 +2,13 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds only the toolchain so far. There is no app feature yet. Each package has a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page.
+This repo holds the toolchain and the schema so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page.
 
 ## Layout
 
 ```
 packages/
-  schema/   one definition of the manifest, events and feed
+  schema/   one definition of the manifest, bridge messages, events and feed
   app/      the phone app
   api/      the Lambda
   mcp/      the study MCP server for Claude Code
@@ -45,4 +45,5 @@ npx playwright install chromium webkit
 ## Docs
 
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
+- [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
 - [docs/dependencies.md](docs/dependencies.md): every dependency, with its version, its last release and its CVE check.

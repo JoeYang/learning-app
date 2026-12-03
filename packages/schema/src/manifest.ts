@@ -1,0 +1,88 @@
+import { z } from "zod";
+import { LIMITS, boundedText, slugId } from "./common";
+
+export const ITEM_KINDS = ["deck", "quiz", "listen", "html"] as const;
+
+/** One question. `answer` is the index of the right option; `why` is shown after the answer. */
+export const questionSchema = z
+  .strictObject({
+    id: slugId,
+    prompt: boundedText(LIMITS.prompt),
+    options: z
+      .array(boundedText(LIMITS.option))
+      .min(LIMITS.optionsMin)
+      .max(LIMITS.optionsMax),
+    answer: z.int().min(0),
+    why: boundedText(LIMITS.why),
+  })
+  .refine((q) => q.answer < q.options.length, {
+    error: "must be the index of one of the options",
+    path: ["answer"],
+  });
+
+const questionList = z
+  .array(questionSchema)
+  .min(1)
+  .max(LIMITS.questionsMax)
+  .refine(
+    (qs) => new Set(qs.map((q) => q.id)).size === qs.length,
+    "question ids must be unique",
+  );
+
+/** A bare file name next to manifest.json: no folder, no URL. */
+const htmlFile = z
+  .string()
+  .max(LIMITS.entry)
+  .regex(
+    /^[a-z0-9][a-z0-9_-]*\.html$/,
+    "must be a bare file name ending in .html",
+  );
+const audioFile = z
+  .string()
+  .max(LIMITS.entry)
+  .regex(
+    /^[a-z0-9][a-z0-9_-]*\.(?:mp3|m4a)$/,
+    "must be a bare file name ending in .mp3 or .m4a",
+  );
+
+const common = {
+  id: slugId,
+  version: z.int().min(1),
+  title: boundedText(LIMITS.title),
+  track: boundedText(LIMITS.track),
+  minutes: z.int().min(LIMITS.minutesMin).max(LIMITS.minutesMax),
+};
+
+/**
+ * The manifest of an item, a union on `kind`.
+ * A quiz has questions and no entry. The other kinds have an entry and may have questions.
+ */
+export const manifestSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...common,
+    kind: z.literal("deck"),
+    entry: htmlFile,
+    questions: questionList.optional(),
+  }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("html"),
+    entry: htmlFile,
+    questions: questionList.optional(),
+  }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("listen"),
+    entry: audioFile,
+    questions: questionList.optional(),
+  }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("quiz"),
+    questions: questionList,
+  }),
+]);
+
+export type Question = z.infer<typeof questionSchema>;
+export type Manifest = z.infer<typeof manifestSchema>;
+export type ItemKind = (typeof ITEM_KINDS)[number];

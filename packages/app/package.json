@@ -11,6 +11,9 @@
     "test": "vitest run",
     "dev": "vite"
   },
+  "dependencies": {
+    "@joes-learning-app/schema": "*"
+  },
   "devDependencies": {
     "vite": "8.4.0"
   }
