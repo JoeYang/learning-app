@@ -48,13 +48,26 @@ function block(source: string, header: RegExp): string {
   return source.slice(start, at - 1);
 }
 
-/** The text after `name =` on its line, trimmed. */
+/** A line without its `# comment`: a `#` inside quotes is not one. */
+function withoutComment(line: string): string {
+  let quoted = false;
+  for (let at = 0; at < line.length; at += 1) {
+    if (line[at] === '"') {
+      quoted = !quoted;
+    } else if (line[at] === "#" && !quoted) {
+      return line.slice(0, at);
+    }
+  }
+  return line;
+}
+
+/** The text after `name =` on its line, without a comment, trimmed. */
 function value(body: string, name: string): string {
   const found = new RegExp(`^\\s*${name}\\s*=\\s*(.+)$`, "m").exec(body);
   if (found?.[1] === undefined) {
     throw new Error(`no ${name} in the block`);
   }
-  return found[1].trim();
+  return withoutComment(found[1]).trim();
 }
 
 describe("Terraform: the provider and the region", () => {
@@ -145,5 +158,117 @@ describe("Terraform: the private bucket and the table", () => {
     );
     // Both keys are strings, as packages/api writes them.
     expect(table.match(/type\s*=\s*"S"/g)).toHaveLength(2);
+  });
+});
+
+/** Every action the role's policy allows, in the order written. */
+function allowedActions(api: string): string[] {
+  const policy = block(api, /resource "aws_iam_role_policy" "api"/);
+  const lists = [...policy.matchAll(/Action\s*=\s*(\[[^\]]*\]|"[^"]*")/g)];
+  return lists.flatMap((found) =>
+    [...(found[1] ?? "").matchAll(/"([^"]+)"/g)].map((one) => one[1] ?? ""),
+  );
+}
+
+describe("Terraform: the API role and the Lambda", () => {
+  const api = read("infra/api.tf");
+
+  it("puts the role under the account's path with its boundary", () => {
+    const role = block(api, /resource "aws_iam_role" "api"/);
+    expect(value(role, "path")).toContain("var.role_path");
+    expect(role).toMatch(
+      /permissions_boundary\s*=[\s\S]*?policy\/\$\{var\.permissions_boundary\}/,
+    );
+    // Either may be emptied for another account, and then it is not set.
+    expect(role).toMatch(/var\.role_path == ""/);
+    expect(role).toMatch(/var\.permissions_boundary == ""/);
+  });
+
+  it("lets only the Lambda service take the role", () => {
+    const role = block(api, /resource "aws_iam_role" "api"/);
+    expect(role).toContain('Service = "lambda.amazonaws.com"');
+  });
+
+  it("allows nothing but what the gate needs", () => {
+    expect(allowedActions(api).sort()).toEqual(
+      [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem",
+        "kms:Decrypt",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "s3:PutObject",
+        "ssm:GetParameters",
+      ].sort(),
+    );
+    expect(api).not.toMatch(/Action\s*=\s*"\*"/);
+    expect(api).not.toMatch(/"[a-z0-9]+:\*"/);
+  });
+
+  it("may write objects under items/ only: s3:PutObject is its one S3 right", () => {
+    const s3 = allowedActions(api).filter((action) => action.startsWith("s3:"));
+    expect(s3).toEqual(["s3:PutObject"]);
+    const policy = block(api, /resource "aws_iam_role_policy" "api"/);
+    const statement =
+      policy
+        .split(/(?=Effect\s*=)/)
+        .find((part) => part.includes("s3:PutObject")) ?? "";
+    expect(value(statement, "Resource")).toBe(
+      '"${aws_s3_bucket.files.arn}/items/*"',
+    );
+    // It is never given the bucket itself, nor a wildcard over the bucket.
+    expect(policy.match(/aws_s3_bucket\.files\.arn/g)).toHaveLength(1);
+  });
+
+  it("reads only the site's own parameters, and decrypts only through Parameter Store", () => {
+    const policy = block(api, /resource "aws_iam_role_policy" "api"/);
+    expect(policy).toContain("parameter${local.parameter_prefix}/*");
+    expect(policy).toMatch(
+      /"kms:ViaService"\s*=\s*"ssm\.\$\{data\.aws_region\.here\.region\}\.amazonaws\.com"/,
+    );
+  });
+
+  it("reaches only its own table and its own log group", () => {
+    const policy = block(api, /resource "aws_iam_role_policy" "api"/);
+    expect(policy).toMatch(/Resource\s*=\s*aws_dynamodb_table\.events\.arn/);
+    expect(policy).toContain("${aws_cloudwatch_log_group.api.arn}:*");
+  });
+
+  it("runs on the Node runtime that .nvmrc names", () => {
+    const major = /^v?(\d+)/.exec(read(".nvmrc").trim())?.[1];
+    expect(major).toBeDefined();
+    const lambda = block(api, /resource "aws_lambda_function" "api"/);
+    expect(value(lambda, "runtime")).toBe(`"nodejs${major ?? ""}.x"`);
+  });
+
+  it("names the handler that packages/api exports", () => {
+    const lambda = block(api, /resource "aws_lambda_function" "api"/);
+    expect(value(lambda, "handler")).toBe('"lambda.handler"');
+    // lambda.handler is the export `handler` of the file lambda.*
+    expect(read("packages/api/src/lambda.ts")).toMatch(
+      /^export const handler\b/m,
+    );
+  });
+
+  it("gives the Lambda the two variables that packages/api reads", () => {
+    const source = read("packages/api/src/lambda.ts");
+    const lambda = block(api, /resource "aws_lambda_function" "api"/);
+    const variables = block(lambda, /\s*environment/);
+    expect(variables).toMatch(/TABLE\s*=\s*aws_dynamodb_table\.events\.name/);
+    expect(variables).toMatch(/PARAMETER_PREFIX\s*=\s*local\.parameter_prefix/);
+    expect(source).toContain("env.TABLE");
+    expect(source).toContain("env.PARAMETER_PREFIX");
+  });
+
+  it("opens the function's address only to requests CloudFront has signed", () => {
+    const url = block(api, /resource "aws_lambda_function_url" "api"/);
+    expect(value(url, "authorization_type")).toBe('"AWS_IAM"');
+  });
+
+  it("keeps its logs for 30 days", () => {
+    const logs = block(api, /resource "aws_cloudwatch_log_group" "api"/);
+    expect(value(logs, "retention_in_days")).toBe("30");
   });
 });
