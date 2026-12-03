@@ -108,3 +108,18 @@ The message goes to `window.parent` with the target origin `"*"`: the item runs 
 6. **Errors.** An uncaught error or an unhandled promise rejection is a `runtime` problem: `the item threw an uncaught error: <message>. Fix it, then check again.` The wait of 100 ms after `study.done()` lets an error that follows it be found too. A crash of the page is a `runtime` problem. More than 1000 messages is a `runtime` problem; the rest are not kept.
 
 The same fault is reported once, however often it happens, and at most 30 problems are listed (see `Findings`).
+
+## The commands (`src/cli`)
+
+The root `package.json` has a script for each command. They run through `tsx`, so there is no build step, and they run from the repository root.
+
+### `npm run check-item <folder>` (`src/cli/check-item.ts`)
+
+`main(argv, io, check)` checks one item folder with `checkItem` and answers the exit code. `io` has `out(line)` and `err(line)`, so a test can read what was printed. `check` defaults to `checkItem`, and a test can pass another one (to make it throw, or to answer a `browser` problem). The file runs `main` itself only when it is started as a command, not when a test imports it.
+
+- A pass prints `check-item: <folder>: passed` and exits **0**.
+- A refusal prints one line for each problem, `FAIL <check>: <message>`, with the message folded to one line, and exits **1**.
+- A usage error exits **2**: no folder, more than one folder, or an option that does not exist. It prints the reason and the usage to stderr. `--help` prints the usage and exits 0.
+- An environment error exits **2**: Chromium would not start (a `browser` problem), or the check threw. A thrown error prints `check-item: error: <message>` to stderr.
+
+A folder that does not exist is a refusal (1), with a `folder` problem, not a usage error.
