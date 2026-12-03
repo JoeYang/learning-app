@@ -1,11 +1,25 @@
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { ITEM_KINDS } from "@joes-learning-app/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkStatic } from "../check/static";
 import { templateFiles } from "../templates";
 import { main, USAGE, type Options } from "./new-item";
+
+const run = promisify(execFile);
+/** Starting a process and Chromium takes a moment. */
+const TIMEOUT = 60_000;
 
 const temps: string[] = [];
 afterEach(async () => {
@@ -186,6 +200,98 @@ describe("new-item, what it refuses", () => {
     expect(stray.err[0]).toBe('new-item: unexpected argument "extra".');
     expect(await readdir(cwd)).toEqual([]);
   });
+
+  it("refuses a folder that exists, and does not touch what is in it", async () => {
+    const cwd = await temp();
+    const dir = join(cwd, "taken");
+    await mkdir(dir);
+    await writeFile(join(dir, "notes.txt"), "mine");
+    const { code, out, err } = await cli(
+      ["--kind", "deck", "--id", "try-item", "--dir", dir],
+      cwd,
+    );
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(err).toEqual([
+      `new-item: ${dir} already exists. Nothing was written. Choose another --id or --dir.`,
+    ]);
+    expect(await readdir(dir)).toEqual(["notes.txt"]);
+    expect(await readFile(join(dir, "notes.txt"), "utf8")).toBe("mine");
+  });
+
+  it("refuses a path that is a file", async () => {
+    const cwd = await temp();
+    const path = join(cwd, "a-file");
+    await writeFile(path, "x");
+    const { code, err } = await cli(
+      ["--kind", "quiz", "--id", "x", "--dir", path],
+      cwd,
+    );
+    expect(code).toBe(2);
+    expect(err[0]).toContain("already exists");
+    expect(await readFile(path, "utf8")).toBe("x");
+  });
+
+  it("refuses a second run for the same id, and keeps the first folder", async () => {
+    const cwd = await temp();
+    const argv = ["--kind", "quiz", "--id", "twice"];
+    expect((await cli(argv, cwd)).code).toBe(0);
+    const before = await readFile(
+      join(cwd, "content", "twice", "manifest.json"),
+      "utf8",
+    );
+    expect((await cli(argv, cwd)).code).toBe(2);
+    expect(
+      await readFile(join(cwd, "content", "twice", "manifest.json"), "utf8"),
+    ).toBe(before);
+  });
+
+  it("says so, and leaves nothing, when a parent folder cannot be made", async () => {
+    const cwd = await temp();
+    const file = join(cwd, "blocker");
+    await writeFile(file, "x");
+    const { code, out, err } = await cli(
+      ["--kind", "quiz", "--id", "x", "--dir", join(file, "sub", "item")],
+      cwd,
+    );
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(err).toEqual([
+      expect.stringMatching(
+        /^new-item: could not make the folder .*: ENOTDIR\.$/,
+      ),
+    ]);
+    expect(await readdir(cwd)).toEqual(["blocker"]);
+  });
+});
+
+describe("new-item, when writing fails", () => {
+  it("removes the folder it made, so that a half-written item is not left", async () => {
+    const cwd = await temp();
+    const dir = join(cwd, "item");
+    let calls = 0;
+    const { code, out, err } = await cli(
+      ["--kind", "deck", "--id", "try-item", "--dir", dir],
+      cwd,
+      {
+        write: async (path, data) => {
+          calls += 1;
+          if (calls === 2)
+            throw Object.assign(new Error("full"), { code: "ENOSPC" });
+          await writeFile(path, data);
+        },
+      },
+    );
+    expect(calls).toBe(2);
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(err).toEqual([
+      expect.stringMatching(
+        /^new-item: could not write .*: ENOSPC\. Nothing was left behind\.$/,
+      ),
+    ]);
+    expect(await exists(dir)).toBe(false);
+  });
 });
 
 describe("new-item, help", () => {
@@ -200,3 +306,71 @@ describe("new-item, help", () => {
     expect(await readdir(cwd)).toEqual([]);
   });
 });
+
+describe(
+  "the new-item command, then check-item, as npm runs them",
+  { timeout: TIMEOUT },
+  () => {
+    const root = resolve(import.meta.dirname, "../../../..");
+    const tsx = join(root, "node_modules", ".bin", "tsx");
+    const cliDir = join(root, "packages", "kits", "src", "cli");
+
+    async function command(script: string, args: string[]) {
+      try {
+        const { stdout, stderr } = await run(
+          tsx,
+          [join(cliDir, script), ...args],
+          {
+            cwd: root,
+          },
+        );
+        return { code: 0, stdout, stderr };
+      } catch (error) {
+        const failed = error as {
+          code: number;
+          stdout: string;
+          stderr: string;
+        };
+        return {
+          code: failed.code,
+          stdout: failed.stdout,
+          stderr: failed.stderr,
+        };
+      }
+    }
+
+    for (const kind of ITEM_KINDS) {
+      it(`makes a ${kind} that check-item passes with exit code 0`, async () => {
+        const dir = join(await temp(), `try-${kind}`);
+        const made = await command("new-item.ts", [
+          "--kind",
+          kind,
+          "--id",
+          `try-${kind}`,
+          "--dir",
+          dir,
+        ]);
+        expect(made.code).toBe(0);
+        const checked = await command("check-item.ts", [dir]);
+        expect(checked.code).toBe(0);
+        expect(checked.stdout).toBe(`check-item: ${dir}: passed\n`);
+      });
+    }
+
+    it("exits 2 for an unknown kind, and writes nothing", async () => {
+      const cwd = await temp();
+      const dir = join(cwd, "item");
+      const result = await command("new-item.ts", [
+        "--kind",
+        "slides",
+        "--id",
+        "x",
+        "--dir",
+        dir,
+      ]);
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain('unknown kind "slides"');
+      expect(await exists(dir)).toBe(false);
+    });
+  },
+);
