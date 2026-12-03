@@ -1,5 +1,10 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { maxBody, readRequest } from "./request";
+
+const site = "https://d111.cloudfront.net";
+const sha256 = (data: string | Buffer) =>
+  createHash("sha256").update(data).digest("hex");
 
 interface Options {
   method?: string;
@@ -23,7 +28,7 @@ function event(options: Options = {}): unknown {
 }
 
 function refusal(options: Options) {
-  const result = readRequest(event(options));
+  const result = readRequest(event(options), site);
   if (!("refusal" in result)) {
     throw new Error("the request was not refused");
   }
@@ -31,7 +36,7 @@ function refusal(options: Options) {
 }
 
 function accepted(options: Options) {
-  const result = readRequest(event(options));
+  const result = readRequest(event(options), site);
   if (!("request" in result)) {
     throw new Error(`the request was refused: ${JSON.stringify(result)}`);
   }
@@ -74,7 +79,7 @@ describe("reading the event", () => {
   it.each([null, undefined, 42, "text", [], {}])(
     "reads %j as a request for nothing, and does not throw",
     (value) => {
-      const result = readRequest(value);
+      const result = readRequest(value, site);
       expect(result).toEqual({
         request: { method: "", path: "", headers: {}, cookies: [] },
       });
@@ -152,5 +157,122 @@ describe("the body of a POST", () => {
     const encode = (text: string) => Buffer.from(text).toString("base64");
     expect(accepted({ body: encode(small), base64: true }).body).toBeDefined();
     expect(refusal({ body: encode(big), base64: true }).status).toBe(400);
+  });
+});
+
+describe("a POST must be JSON from the site's own pages", () => {
+  const body = '{"passcode":"blue42"}';
+
+  it.each([
+    "application/json",
+    "application/json; charset=utf-8",
+    "Application/JSON",
+    " application/json ;charset=UTF-8",
+  ])("takes the content type %j", (type) => {
+    const headers = { "content-type": type };
+    expect(accepted({ headers, body }).body).toEqual({ passcode: "blue42" });
+  });
+
+  it.each([
+    undefined,
+    "",
+    "text/plain",
+    "application/x-www-form-urlencoded",
+    "multipart/form-data; boundary=x",
+    "application/jsonx",
+    "application/json-patch+json",
+    "text/html; application/json",
+  ])("refuses the content type %j with a 415", (type) => {
+    const answer = refusal({ headers: { "content-type": type }, body });
+    expect(answer.status).toBe(415);
+    expect(JSON.stringify(answer.body)).toContain("application/json");
+  });
+
+  it("takes an Origin that is the site's, and no Origin at all", () => {
+    expect(accepted({ headers: { origin: site }, body }).body).toBeDefined();
+    expect(accepted({ body }).body).toBeDefined();
+  });
+
+  it.each([
+    "https://evil.example",
+    "null",
+    "",
+    `${site}/`,
+    "http://d111.cloudfront.net",
+    "https://d111.cloudfront.net.evil.example",
+    "https://D111.cloudfront.net",
+  ])("refuses the Origin %j with a 400", (origin) => {
+    const answer = refusal({ headers: { Origin: origin }, body });
+    expect(answer.status).toBe(400);
+    expect(JSON.stringify(answer.body)).toContain("origin");
+  });
+
+  it("reads a content type and an Origin whatever the case of the header names", () => {
+    expect(
+      refusal({ headers: { "Content-Type": "text/plain" }, body }).status,
+    ).toBe(415);
+    expect(
+      refusal({ headers: { ORIGIN: "https://evil.example" }, body }).status,
+    ).toBe(400);
+  });
+
+  it("checks the content type before the Origin", () => {
+    const headers = {
+      "content-type": "text/plain",
+      origin: "https://evil.example",
+    };
+    expect(refusal({ headers, body }).status).toBe(415);
+  });
+
+  it("does not ask a GET for either", () => {
+    const headers = {
+      "content-type": undefined,
+      origin: "https://evil.example",
+    };
+    expect(accepted({ method: "GET", headers }).method).toBe("GET");
+  });
+});
+
+describe("the body hash that CloudFront's origin access needs", () => {
+  const body = '{"passcode":"blue42 é"}';
+
+  it("is not needed, but is checked when sent", () => {
+    expect(accepted({ body }).body).toBeDefined();
+    const headers = { "x-amz-content-sha256": sha256(body) };
+    expect(accepted({ headers, body }).body).toBeDefined();
+  });
+
+  it("may be in capitals", () => {
+    const headers = { "X-Amz-Content-Sha256": sha256(body).toUpperCase() };
+    expect(accepted({ headers, body }).body).toBeDefined();
+  });
+
+  it.each([
+    ["is another body's hash", sha256("{}")],
+    ["is empty", ""],
+    ["is not a hash", "UNSIGNED-PAYLOAD"],
+    ["has a letter changed", `0${sha256(body).slice(1)}`],
+    ["is cut short", sha256(body).slice(0, 63)],
+  ])("refuses a hash that %s with a 400", (_name, hash) => {
+    const answer = refusal({ headers: { "x-amz-content-sha256": hash }, body });
+    expect(answer.status).toBe(400);
+    expect(JSON.stringify(answer.body)).toContain("x-amz-content-sha256");
+  });
+
+  it("is the hash of the bytes, also when the event carries them as base64", () => {
+    const encoded = Buffer.from(body).toString("base64");
+    const good = { "x-amz-content-sha256": sha256(Buffer.from(body)) };
+    const ofTheText = { "x-amz-content-sha256": sha256(encoded) };
+    expect(
+      accepted({ headers: good, body: encoded, base64: true }).body,
+    ).toBeDefined();
+    expect(
+      refusal({ headers: ofTheText, body: encoded, base64: true }).status,
+    ).toBe(400);
+  });
+
+  it("is not asked of a GET", () => {
+    const headers = { "x-amz-content-sha256": sha256("something else") };
+    expect(accepted({ method: "GET", headers }).method).toBe("GET");
   });
 });

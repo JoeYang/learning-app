@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Answer, Request, Status } from "./types";
 
 /** The largest body a POST may have, in bytes. */
@@ -74,11 +75,42 @@ function jsonObjectOf(bytes: Buffer): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
+/** A POST must be JSON, and an Origin it names must be the site's own. */
+function checkSource(
+  headers: Readonly<Record<string, string>>,
+  siteOrigin: string,
+): void {
+  const type = headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
+  if (type !== "application/json") {
+    throw new Refusal(415, "send the request as application/json");
+  }
+  if (headers.origin !== undefined && headers.origin !== siteOrigin) {
+    throw new Refusal(400, "this request came from another origin");
+  }
+}
+
+/** CloudFront's origin access signs the body: when its hash is sent, it must be right. */
+function checkBodyHash(
+  headers: Readonly<Record<string, string>>,
+  bytes: Buffer,
+): void {
+  const sent = headers["x-amz-content-sha256"];
+  if (
+    sent !== undefined &&
+    sent.trim().toLowerCase() !==
+      createHash("sha256").update(bytes).digest("hex")
+  ) {
+    throw new Refusal(400, "the body does not match its x-amz-content-sha256");
+  }
+}
+
 /**
- * Reads a Lambda function URL event and applies the rules for a POST. A bad event
- * never throws: a missing part is read as empty.
+ * Reads a Lambda function URL event and applies the rules for a POST: JSON from the
+ * site's own origin (`siteOrigin`, such as https://d111.cloudfront.net), a body of at
+ * most 64 KiB that is a JSON object, and a body hash that is right. A bad event never
+ * throws: a missing part is read as empty.
  */
-export function readRequest(event: unknown): ReadResult {
+export function readRequest(event: unknown, siteOrigin: string): ReadResult {
   const fields = recordOf(event);
   const http = recordOf(recordOf(fields.requestContext).http);
   const cookies = fields.cookies;
@@ -94,7 +126,10 @@ export function readRequest(event: unknown): ReadResult {
     return { request };
   }
   try {
-    const body = jsonObjectOf(bytesOf(fields));
+    checkSource(request.headers, siteOrigin);
+    const bytes = bytesOf(fields);
+    checkBodyHash(request.headers, bytes);
+    const body = jsonObjectOf(bytes);
     return { request: { ...request, body } };
   } catch (error) {
     if (error instanceof Refusal) {
