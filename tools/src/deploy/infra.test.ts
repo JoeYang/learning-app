@@ -283,6 +283,29 @@ describe("Terraform: the API role and the Lambda", () => {
   });
 });
 
+/** The distribution's behaviours: the default one first, then the ordered ones. */
+function behaviours(edge: string): { path: string; body: string }[] {
+  const site = block(edge, /resource "aws_cloudfront_distribution" "site"/);
+  return [
+    ...blocks(site, /\s*default_cache_behavior/).map((body) => ({
+      path: "default",
+      body,
+    })),
+    ...blocks(site, /\s*ordered_cache_behavior/).map((body) => ({
+      path: JSON.parse(value(body, "path_pattern")) as string,
+      body,
+    })),
+  ];
+}
+
+function behaviourFor(edge: string, path: string): string {
+  const found = behaviours(edge).find((one) => one.path === path);
+  if (found === undefined) {
+    throw new Error(`no behaviour for ${path}`);
+  }
+  return found.body;
+}
+
 describe("Terraform: the headers", () => {
   const edge = read("infra/edge.tf");
   const policy = (name: string) =>
@@ -329,10 +352,73 @@ describe("Terraform: the headers", () => {
     expect(value(csp, "override")).toBe("true");
     expect(policy("site")).not.toContain("content_security_policy");
   });
+
+  it("uses the items policy for /items/* and the site policy for the rest", () => {
+    for (const { path, body } of behaviours(edge)) {
+      const wanted = path === "/items/*" ? "items" : "site";
+      expect(value(body, "response_headers_policy_id")).toBe(
+        `aws_cloudfront_response_headers_policy.${wanted}.id`,
+      );
+    }
+  });
 });
 
-describe("Terraform: the cookies' key and the signed calls", () => {
+describe("Terraform: who gets in", () => {
   const edge = read("infra/edge.tf");
+
+  it("has a behaviour for every address that this design names", () => {
+    expect(behaviours(edge).map((one) => one.path)).toEqual([
+      "default",
+      "/login.html",
+      "/api/login",
+      "/api/*",
+      "/items/*",
+    ]);
+  });
+
+  it("opens only /login.html and /api/login: every other behaviour needs the cookies", () => {
+    const open = behaviours(edge)
+      .filter((one) => !one.body.includes("trusted_key_groups"))
+      .map((one) => one.path);
+    expect(open).toEqual(["/login.html", "/api/login"]);
+    for (const { body } of behaviours(edge)) {
+      if (body.includes("trusted_key_groups")) {
+        expect(value(body, "trusted_key_groups")).toBe(
+          "[aws_cloudfront_key_group.signing.id]",
+        );
+      }
+    }
+  });
+
+  it("serves the files from the private bucket, to GET and HEAD only", () => {
+    for (const path of ["default", "/login.html", "/items/*"]) {
+      const body = behaviourFor(edge, path);
+      expect(value(body, "target_origin_id")).toBe('"files"');
+      expect(value(body, "allowed_methods")).toBe('["GET", "HEAD"]');
+    }
+  });
+
+  it("sends the API calls to the Lambda, never cached, with every header but Host", () => {
+    for (const path of ["/api/login", "/api/*"]) {
+      const body = behaviourFor(edge, path);
+      expect(value(body, "target_origin_id")).toBe('"api"');
+      expect(value(body, "cache_policy_id")).toBe("local.cache_nothing");
+      expect(value(body, "origin_request_policy_id")).toBe(
+        "local.pass_all_but_host",
+      );
+      expect(value(body, "viewer_protocol_policy")).toBe('"https-only"');
+      expect(value(body, "allowed_methods")).toBe("local.every_method");
+    }
+  });
+
+  it("shows /login.html in place of a refusal, and does not keep it", () => {
+    const answer = block(edge, /\s*custom_error_response/);
+    expect(value(answer, "error_code")).toBe("403");
+    expect(value(answer, "response_page_path")).toBe('"/login.html"');
+    expect(value(answer, "error_caching_min_ttl")).toBe("0");
+    // Only 403 is turned into the login page: a missing file stays a 404.
+    expect(edge.match(/custom_error_response\s*\{/g)).toHaveLength(1);
+  });
 
   it("makes the cookies' key group from the public key, with the new key in place first", () => {
     const key = block(edge, /resource "aws_cloudfront_public_key" "signing"/);
@@ -358,6 +444,48 @@ describe("Terraform: the cookies' key and the signed calls", () => {
       );
       expect(value(body, "signing_behavior")).toBe('"always"');
       expect(value(body, "signing_protocol")).toBe('"sigv4"');
+    }
+  });
+
+  it("uses CloudFront's own certificate and no other site's names", () => {
+    const site = block(edge, /resource "aws_cloudfront_distribution" "site"/);
+    expect(site).toMatch(/cloudfront_default_certificate\s*=\s*true/);
+    expect(site).not.toContain("aliases");
+  });
+});
+
+describe("Terraform: what may reach the bucket and the Lambda", () => {
+  const edge = read("infra/edge.tf");
+  const distribution = "aws_cloudfront_distribution.site.arn";
+
+  it("lets only this distribution read or list the bucket", () => {
+    const policy = block(edge, /resource "aws_s3_bucket_policy" "files"/);
+    expect(policy).toContain(
+      'Principal = { Service = "cloudfront.amazonaws.com" }',
+    );
+    expect(policy).toMatch(/Action\s*=\s*\["s3:GetObject", "s3:ListBucket"\]/);
+    expect(policy).toContain(
+      `Condition = { StringEquals = { "AWS:SourceArn" = ${distribution} } }`,
+    );
+    expect(policy.match(/Statement\s*=\s*\[\{/g)).toHaveLength(1);
+  });
+
+  it("lets only this distribution call the function's address and the function", () => {
+    const wanted = [
+      ["edge_url", "lambda:InvokeFunctionUrl", "AWS_IAM"],
+      ["edge_invoke", "lambda:InvokeFunction", undefined],
+    ] as const;
+    for (const [name, action, auth] of wanted) {
+      const body = block(
+        edge,
+        new RegExp(`resource "aws_lambda_permission" "${name}"`),
+      );
+      expect(value(body, "action")).toBe(`"${action}"`);
+      expect(value(body, "principal")).toBe('"cloudfront.amazonaws.com"');
+      expect(value(body, "source_arn")).toBe(distribution);
+      if (auth !== undefined) {
+        expect(value(body, "function_url_auth_type")).toBe(`"${auth}"`);
+      }
     }
   });
 });
