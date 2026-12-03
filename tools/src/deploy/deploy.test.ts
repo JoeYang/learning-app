@@ -1,11 +1,26 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { made, world, type WorldOptions } from "../testing/world";
+import {
+  made,
+  planWithoutChanges,
+  publicKey,
+  world,
+  broke,
+  type WorldOptions,
+} from "../testing/world";
 import { deploy } from "./deploy";
 import type { packageLambda } from "./lambda";
 import type { Fetcher, Reply } from "./publish";
+import { DeployError } from "./run";
 
 let root: string;
 
@@ -19,6 +34,10 @@ afterEach(() => {
 
 const profile = "deploy";
 const signInLine = `aws configure export-credentials --profile ${profile} --format process`;
+const keyParameters = [
+  "/learning-app/signing-public",
+  "/learning-app/signing-key",
+];
 
 const loginPage = "<label>Passcode</label>";
 const healthy: Record<string, Reply> = {
@@ -162,5 +181,206 @@ describe("deploy: a real run", () => {
       "set from passcode.txt; delete that file now",
     );
     expect(s.changes().map((call) => call.command)).toContain("terraform");
+  });
+
+  it("shows no passcode and no key on any command line or in any line", async () => {
+    const s = setup({ passcode: "very-secret-pass\n" });
+    await s.go();
+    const shown = [...s.lines(), ...s.said].join("\n");
+    expect(shown).not.toContain("very-secret-pass");
+    expect(shown).not.toContain("BEGIN");
+    expect(shown).not.toContain("scrypt$");
+    expect(shown).not.toContain("wJalrXUtnFEMI");
+    expect(shown).not.toContain("IQoJb3JpZ2luX2Vj");
+  });
+
+  it("asks nothing with --yes", async () => {
+    const s = setup({ yes: true });
+    await s.go();
+    expect(s.ask).not.toHaveBeenCalled();
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(true);
+  });
+
+  it("is safe to run again: what is done is kept, and nothing is applied when nothing changes", async () => {
+    const s = setup({
+      passcode: null,
+      world: {
+        existing: [...keyParameters, "/learning-app/passcode-hash"],
+        plan: planWithoutChanges,
+      },
+    });
+    writeFileSync(join(root, ".deploy/signing-public.pem"), publicKey());
+    await s.go();
+    expect(s.puts).toEqual([]);
+    expect(s.ask).not.toHaveBeenCalled();
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+    const said = s.said.join("\n");
+    expect(said).toContain("the keys exist and are kept");
+    expect(said).toContain("nothing to change");
+    expect(said).toContain("already set; kept");
+    expect(s.lines().some((line) => line.includes("create-invalidation"))).toBe(
+      true,
+    );
+  });
+
+  it("fetches the public key when this laptop lacks it, and makes no new keys", async () => {
+    const s = setup({ world: { existing: keyParameters }, yes: true });
+    await s.go();
+    expect(s.lines()).toContain(
+      "aws ssm get-parameter --name /learning-app/signing-public --query Parameter.Value --output text",
+    );
+    expect(s.puts).toEqual(["/learning-app/passcode-hash"]);
+    expect(existsSync(join(root, ".deploy/signing-public.pem"))).toBe(true);
+  });
+
+  it("does not fetch the public key when it has it", async () => {
+    const s = setup({ world: { existing: keyParameters }, yes: true });
+    writeFileSync(join(root, ".deploy/signing-public.pem"), publicKey());
+    await s.go();
+    expect(s.lines().some((line) => line.includes("Parameter.Value"))).toBe(
+      false,
+    );
+  });
+});
+
+describe("deploy: a real run that stops", () => {
+  /** Each failure: which call fails, and the step the stop names. */
+  const stops: [string, RegExp, string][] = [
+    ["sign-in", /^aws configure export-credentials/, "sign in"],
+    ["git", /^git status/, "checks"],
+    ["the tests", /^npm test$/, "checks"],
+    [
+      "the look for the keys",
+      /get-parameter --name \/learning-app\/signing-key/,
+      "keys",
+    ],
+    [
+      "the public key's upload",
+      /put-parameter --name \/learning-app\/signing-public/,
+      "keys",
+    ],
+    [
+      "the private key's upload",
+      /put-parameter --name \/learning-app\/signing-key/,
+      "keys",
+    ],
+    ["terraform init", /^terraform .* init /, "terraform"],
+    ["terraform plan", /^terraform .* plan /, "terraform"],
+    ["terraform apply", /^terraform .* apply /, "terraform"],
+    [
+      "the passcode's upload",
+      /put-parameter --name \/learning-app\/passcode-hash/,
+      "passcode",
+    ],
+    ["the app's build", /^npm run build/, "publish"],
+    ["terraform output", /^terraform .* output /, "publish"],
+    ["the sync", /^aws s3 sync/, "publish"],
+    ["the invalidation", /create-invalidation/, "publish"],
+  ];
+
+  it.each(stops)(
+    "stops at a failed %s, names the step, and runs nothing after it",
+    async (_name, pattern, step) => {
+      const s = setup({
+        yes: true,
+        world: {
+          fail: (call) =>
+            pattern.test(call.line) ? broke("boom: it failed") : undefined,
+        },
+      });
+      const failure = await s.go().catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(DeployError);
+      expect((failure as DeployError).step).toBe(step);
+      expect((failure as DeployError).message).toContain("boom: it failed");
+      expect(pattern.test(s.calls.at(-1)?.line ?? "")).toBe(true);
+      expect(s.said.join("\n")).not.toContain("Done:");
+    },
+  );
+
+  it("stops at uncommitted files before anything else", async () => {
+    const s = setup({ world: { status: " M packages/api/src/lambda.ts\n" } });
+    await expect(s.go()).rejects.toThrow(/checks: .*not committed/);
+    expect(s.lines()).toEqual([signInLine, "git status --porcelain"]);
+  });
+
+  it("stops at a failed package, before it touches AWS", async () => {
+    const s = setup({
+      package: () =>
+        Promise.reject(
+          new DeployError("package", "the Lambda was not packaged: nope"),
+        ),
+    });
+    await expect(s.go()).rejects.toThrow(
+      /package: the Lambda was not packaged/,
+    );
+    expect(s.lines()).toEqual([
+      signInLine,
+      "git status --porcelain",
+      "npm test",
+    ]);
+  });
+
+  it("stops when the plan is not confirmed, with nothing applied and no passcode stored", async () => {
+    const s = setup({ answer: "n" });
+    await expect(s.go()).rejects.toThrow(
+      /stopped before applying; nothing was created/,
+    );
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+    expect(s.puts).toEqual(keyParameters);
+  });
+
+  it("stops at the end of input, with nothing applied", async () => {
+    const s = setup({ answer: null });
+    await expect(s.go()).rejects.toThrow(/stopped before applying/);
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+  });
+
+  it("stops after Terraform, and says what to do, when no passcode is set and there is no file", async () => {
+    const s = setup({ passcode: null, yes: true });
+    const failure = await s.go().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("passcode");
+    expect((failure as DeployError).message).toContain("no passcode is set");
+    expect((failure as DeployError).message).toContain(
+      join(root, ".deploy/passcode.txt"),
+    );
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(true);
+    expect(s.lines().some((line) => line.includes("npm run build"))).toBe(
+      false,
+    );
+  });
+
+  it("stops before anything is stored when the passcode file is not a good passcode", async () => {
+    const s = setup({ passcode: "abc\n", yes: true });
+    await expect(s.go()).rejects.toThrow(/passcode: .*6 to 200 characters/);
+    expect(s.puts).toEqual(keyParameters);
+  });
+
+  it("stops, and does not say Done, when the smoke check finds a problem", async () => {
+    const open: Fetcher = (url) =>
+      Promise.resolve({
+        status: url.endsWith("/api/ping")
+          ? 200
+          : (healthy[url.replace(`https://${made.domain}`, "")]?.status ?? 404),
+        frameOptions: "SAMEORIGIN",
+        body: loginPage,
+      });
+    const s = setup({ yes: true, fetcher: open });
+    const failure = await s.go().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("smoke check");
+    expect((failure as DeployError).message).toContain("1 problem(s)");
+    expect(s.said.join("\n")).toContain("PROBLEM /api/ping");
+    expect(s.said.join("\n")).not.toContain("Done:");
+  });
+
+  it("leaves no plan file and no stand-in key behind, whatever stops it", async () => {
+    const s = setup({ answer: "n" });
+    await s.go().catch(() => undefined);
+    expect(readdirSync(join(root, ".deploy")).sort()).toEqual([
+      "lambda.zip",
+      "passcode.txt",
+      "signing-public.pem",
+    ]);
   });
 });
