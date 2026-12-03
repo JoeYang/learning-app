@@ -124,6 +124,19 @@ The root `package.json` has a script for each command. They run through `tsx`, s
 
 A folder that does not exist is a refusal (1), with a `folder` problem, not a usage error.
 
+### `npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>]` (`src/cli/new-item.ts`)
+
+`main(argv, io, options)` writes the files of a template (see above) into a new folder. The folder is `content/<id>` under the working folder, or `--dir`. A path that is not absolute starts at the working folder. `options` lets a test set that folder (`cwd`).
+
+It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the files, then run: npm run check-item <folder>`, and exits **0**. Everything else exits **2**:
+
+- no `--kind` or no `--id`, an option that does not exist, or a stray argument (it also prints the usage);
+- a kind that is not `deck`, `quiz`, `listen` or `html` (it names the four);
+- an id that `slugId` from the schema refuses, with the schema's reason: `"Bad_Id" is not a valid id: must be lowercase letters and digits, joined by single hyphens.`;
+- a folder or file that cannot be made, or a file that cannot be written (it prints the error code, such as `EEXIST` for a folder that exists already).
+
+`--help` prints the usage and exits 0.
+
 ## The templates (`src/templates`)
 
 `templateFiles(kind, id)` answers the files of a new item as a map from file name to content: `manifest.json`, and the entry for every kind except a quiz. Each folder passes `check-item` as it is, and the tests check that for every kind. The id is not checked here (the caller checks it with the schema). A kind that does not exist throws `unknown kind "slides". The kinds are deck, quiz, listen, html.`, and so does the name of an object property such as `constructor`.
