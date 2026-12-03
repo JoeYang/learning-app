@@ -14,7 +14,8 @@
     "lint": "npm run typecheck && eslint . && prettier --check .",
     "format": "prettier --write .",
     "e2e": "playwright test",
-    "audit": "npm audit"
+    "audit": "npm audit",
+    "check-item": "tsx packages/kits/src/cli/check-item.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
