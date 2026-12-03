@@ -400,3 +400,80 @@ describe("cookies that are over 30 days old", () => {
     expect(answer.cookies).toEqual([]);
   });
 });
+
+describe("a fault inside", () => {
+  const detail = "secret detail of the key";
+
+  async function failing(
+    deps: Deps,
+    method: string,
+    path: string,
+    options: Options = {},
+  ) {
+    const answer = await send(deps, method, path, options);
+    expect(answer.status).toBe(500);
+    expect(answer.cookies).toEqual([]);
+    expect(answer.out.body).not.toContain("secret");
+    expect(answer.body).toEqual({
+      error: "something went wrong here; try again in a moment",
+    });
+    return answer;
+  }
+
+  it("is a plain 500 with nothing of it shown, no cookie, and one log line", async () => {
+    const fault = new RangeError(detail);
+    const routes = () => Promise.reject(fault);
+    const { deps, log } = world({ routes });
+    await failing(deps, "GET", "/api/progress", { cookies: cookiesFrom(45) });
+    expect(log).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith("the request failed", fault);
+  });
+
+  it("is a plain 500 when a route throws something that is not an Error", async () => {
+    // A fault that is not an Error object is the case under test.
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+    const routes = () => Promise.reject("boom");
+    await failing(world({ routes }).deps, "GET", "/api/progress");
+  });
+
+  it("is a plain 500, with no cookie, when the cookies cannot be signed", async () => {
+    const broken = { ...settings, signingKey: `not a key: ${detail}` };
+    const { deps, log } = world({ settings: broken });
+    await failing(deps, "POST", "/api/login", { body: { passcode: "blue42" } });
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("is a plain 500 when the tries store fails in a way that is not its own", async () => {
+    const { deps, tries } = world();
+    tries.failWhen = () => {
+      throw new RangeError(detail);
+    };
+    await failing(deps, "POST", "/api/login", { body: { passcode: "blue42" } });
+  });
+
+  it("is written to the console when no log is given, and not sent", async () => {
+    const written = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    try {
+      const routes = () => Promise.reject(new RangeError(detail));
+      const { deps } = world({ routes, log: undefined });
+      await failing(deps, "GET", "/api/progress");
+      expect(written).toHaveBeenCalledOnce();
+    } finally {
+      written.mockRestore();
+    }
+  });
+
+  it.each([
+    ["a status that is not allowed, 403", { status: 403, body: {} }],
+    ["a status that is not a number", { status: "200", body: {} }],
+    ["no body", { status: 200 }],
+    ["a body that is a list", { status: 200, body: [1] }],
+    ["a body that is null", { status: 200, body: null }],
+    ["nothing", undefined],
+  ])("is a plain 500 when a route gives %s", async (_name, answer) => {
+    const routes = () => Promise.resolve(answer as unknown as Answer);
+    await failing(world({ routes }).deps, "GET", "/api/progress");
+  });
+});
