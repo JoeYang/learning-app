@@ -1,5 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { realFetcher, smoke, type Fetcher, type Reply } from "./publish";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  fakeReport,
+  fakeRunner,
+  type Answer,
+  type Call,
+} from "../testing/fakes";
+import {
+  publish,
+  realFetcher,
+  smoke,
+  type Fetcher,
+  type Reply,
+} from "./publish";
 
 const domain = "d111111abcdef8.cloudfront.net";
 
@@ -263,5 +278,129 @@ describe("realFetcher", () => {
     vi.stubGlobal("fetch", stub);
     await realFetcher()("https://x.example/");
     expect(stub).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("publish", () => {
+  let work: string;
+
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), "publish-test-"));
+  });
+
+  afterEach(() => {
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  const outputs = (values: Record<string, string>) =>
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(values).map(([name, value]) => [
+          name,
+          { value, type: "string", sensitive: false },
+        ]),
+      ),
+    );
+
+  const made = {
+    domain: "d111111abcdef8.cloudfront.net",
+    distribution_id: "E1ABCDEF234567",
+    bucket: "learning-app-123456789012",
+    table: "learning-app",
+  };
+
+  interface Setup {
+    readonly built?: Error;
+    readonly files?: string[];
+    readonly output?: string | Error;
+    readonly sync?: string | Error;
+    readonly invalidate?: string | Error;
+  }
+
+  function setup(options: Setup = {}) {
+    const distDir = join(work, "dist");
+    const infraDir = join(work, "infra");
+    const fake = fakeRunner((call: Call): Answer => {
+      if (call.line === "npm run build -w packages/app") {
+        if (options.built !== undefined) {
+          return options.built;
+        }
+        mkdirSync(distDir, { recursive: true });
+        for (const name of options.files ?? ["index.html", "login.html"]) {
+          writeFileSync(join(distDir, name), "<html></html>");
+        }
+        return "built";
+      }
+      if (call.args.includes("output")) {
+        return options.output ?? outputs(made);
+      }
+      if (call.args.includes("sync")) {
+        return (
+          options.sync ??
+          "upload: dist/index.html to s3://learning-app-123456789012/index.html\nupload: dist/login.html to s3://learning-app-123456789012/login.html\n"
+        );
+      }
+      if (call.args.includes("create-invalidation")) {
+        return options.invalidate ?? "{}";
+      }
+      return "";
+    });
+    const report = fakeReport();
+    return {
+      ...fake,
+      report,
+      distDir,
+      infraDir,
+      options: (extra: { dryRun?: boolean } = {}) => ({
+        run: fake.run,
+        env: { AWS_ACCESS_KEY_ID: "ASIATESTONLY" },
+        report,
+        dryRun: false,
+        infraDir,
+        distDir,
+        ...extra,
+      }),
+    };
+  }
+
+  describe("a real run", () => {
+    it("builds, reads the outputs, syncs without the items, then tells CloudFront", async () => {
+      const s = setup();
+      const address = await publish(s.options());
+      expect(address).toBe("https://d111111abcdef8.cloudfront.net/");
+      expect(s.lines()).toEqual([
+        "npm run build -w packages/app",
+        `terraform -chdir=${s.infraDir} output -json`,
+        `aws s3 sync ${s.distDir} s3://learning-app-123456789012 --delete --exclude items/* --cache-control no-cache`,
+        "aws cloudfront create-invalidation --distribution-id E1ABCDEF234567 --paths /*",
+      ]);
+    });
+
+    it("never deletes what is under items/: its sync excludes items/*", async () => {
+      const s = setup();
+      await publish(s.options());
+      const sync = s.calls.find((call) => call.args.includes("sync"));
+      const args = sync?.args ?? [];
+      expect(args).toContain("--delete");
+      expect(args[args.indexOf("--exclude") + 1]).toBe("items/*");
+      expect(args).not.toContain("--include");
+      expect(args).not.toContain("--dryrun");
+    });
+
+    it("gives every program the signed-in environment", async () => {
+      const s = setup();
+      await publish(s.options());
+      for (const call of s.calls.slice(1)) {
+        expect(call.env).toEqual({ AWS_ACCESS_KEY_ID: "ASIATESTONLY" });
+      }
+    });
+
+    it("says how many files were uploaded and deleted", async () => {
+      const s = setup({
+        sync: "upload: a to s3://b/a\nupload: c to s3://b/c\ndelete: s3://b/old\n",
+      });
+      await publish(s.options());
+      expect(s.report.said.join("\n")).toContain("2 uploaded, 1 deleted");
+    });
   });
 });

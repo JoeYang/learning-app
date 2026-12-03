@@ -1,3 +1,7 @@
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { DeployError, tail, type Env, type Report, type Runner } from "./run";
+
 /** What the smoke check needs of an answer. */
 export interface Reply {
   readonly status: number;
@@ -117,4 +121,212 @@ export async function smoke(
     }
   }
   return lines;
+}
+
+// ---------- publish: build the app, upload it, tell CloudFront ----------
+
+export interface PublishOptions {
+  readonly run: Runner;
+  /** The signed-in environment (see signin.ts). */
+  readonly env: Env;
+  readonly report: Report;
+  readonly dryRun: boolean;
+  /** The folder of the Terraform files (infra/): its outputs say where to upload. */
+  readonly infraDir: string;
+  /** The built app (packages/app/dist). */
+  readonly distDir: string;
+}
+
+/** What Terraform must have made before anything can be published. */
+const outputNames = ["domain", "distribution_id", "bucket", "table"] as const;
+type OutputName = (typeof outputNames)[number];
+
+/** The shapes of the values that go on a command line: none may read as an option. */
+const shapes = {
+  bucket: {
+    what: "a bucket name",
+    test: /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/,
+  },
+  distribution_id: {
+    what: "a distribution id",
+    test: /^[A-Z0-9]{8,20}$/,
+  },
+  domain: {
+    what: "a CloudFront address",
+    test: /^[a-z0-9]+\.cloudfront\.net$/,
+  },
+} as const;
+
+function reasonOf(error: unknown): string {
+  return tail(error instanceof Error ? error.message : String(error));
+}
+
+/** Reads `terraform output -json`: the value of each output, by name. */
+function readOutputs(text: string): Partial<Record<OutputName, string>> {
+  const found: unknown = JSON.parse(text);
+  if (typeof found !== "object" || found === null || Array.isArray(found)) {
+    throw new Error("Terraform's outputs are not a JSON object");
+  }
+  const outputs: Partial<Record<OutputName, string>> = {};
+  for (const name of outputNames) {
+    const entry = (found as Record<string, unknown>)[name];
+    const value =
+      typeof entry === "object" && entry !== null
+        ? (entry as { value?: unknown }).value
+        : undefined;
+    if (typeof value === "string" && value !== "") {
+      outputs[name] = value;
+    }
+  }
+  return outputs;
+}
+
+const listLimit = 30;
+
+/** The lines that `aws s3 sync` printed, as much as is useful to read. */
+function showChanges(report: Report, text: string): void {
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  for (const line of lines.slice(0, listLimit)) {
+    report.say(`   ${line}`);
+  }
+  if (lines.length > listLimit) {
+    report.say(`   ... and ${String(lines.length - listLimit)} more`);
+  }
+}
+
+/**
+ * Step 6. Builds the app, uploads it to the bucket and tells CloudFront. The upload
+ * deletes what the app no longer has, but never what is under items/, which is where the
+ * features' own pages go (the sync excludes items/*). Answers the site's address, or
+ * undefined when a dry run finds that the resources are not made yet.
+ *
+ * A real run stops at the first failure. A dry run still builds (that needs no AWS), runs
+ * the sync with --dryrun to list what would change, and notes what it cannot do.
+ */
+export async function publish(
+  options: PublishOptions,
+): Promise<string | undefined> {
+  const { run, env, report, dryRun, infraDir, distDir } = options;
+  report.say("6. Publish: build the app, upload it, tell CloudFront");
+
+  try {
+    await run("npm", ["run", "build", "-w", "packages/app"]);
+  } catch (error) {
+    throw new DeployError(
+      "publish",
+      `the app was not built: ${reasonOf(error)}`,
+      { cause: error },
+    );
+  }
+  // Every refusal shows /login.html, so a bucket without it shows a visitor nothing.
+  for (const name of ["index.html", "login.html"]) {
+    try {
+      await stat(join(distDir, name));
+    } catch (error) {
+      throw new DeployError(
+        "publish",
+        `the build has no ${name} in ${distDir}, so nothing was published`,
+        { cause: error },
+      );
+    }
+  }
+  report.say("   built");
+
+  let outputs: Partial<Record<OutputName, string>> = {};
+  try {
+    outputs = readOutputs(
+      await run("terraform", [`-chdir=${infraDir}`, "output", "-json"], env),
+    );
+  } catch (error) {
+    const trouble = `Terraform could not say what exists: ${reasonOf(error)}`;
+    if (!dryRun) {
+      throw new DeployError("publish", `${trouble}\nRun deploy first.`, {
+        cause: error,
+      });
+    }
+    report.note(trouble);
+  }
+
+  const missing = outputNames.filter((name) => outputs[name] === undefined);
+  if (missing.length > 0) {
+    if (!dryRun) {
+      throw new DeployError(
+        "publish",
+        `the AWS resources are not all there yet (no ${missing.join(", ")}), so nothing was published; run deploy first`,
+      );
+    }
+    report.say(
+      "   would upload the built app to the site's bucket, then tell CloudFront (the bucket does not exist yet)",
+    );
+    return undefined;
+  }
+  const { domain = "", distribution_id: id = "", bucket = "" } = outputs;
+  for (const [name, text] of [
+    ["bucket", bucket],
+    ["distribution_id", id],
+    ["domain", domain],
+  ] as const) {
+    if (!shapes[name].test.test(text)) {
+      throw new DeployError(
+        "publish",
+        `"${text.slice(0, 60)}" is not ${shapes[name].what}, so nothing was published`,
+      );
+    }
+  }
+
+  const address = `https://${domain}/`;
+  const sync = [
+    "s3",
+    "sync",
+    distDir,
+    `s3://${bucket}`,
+    "--delete",
+    "--exclude",
+    "items/*",
+    "--cache-control",
+    "no-cache",
+  ];
+  const invalidate = [
+    "cloudfront",
+    "create-invalidation",
+    "--distribution-id",
+    id,
+    "--paths",
+    "/*",
+  ];
+
+  if (dryRun) {
+    report.say("   would upload (the list is what would change):");
+    try {
+      showChanges(report, await run("aws", [...sync, "--dryrun"], env));
+    } catch (error) {
+      report.note(`the dry-run upload could not run: ${reasonOf(error)}`);
+    }
+    report.say(`   would run: aws ${invalidate.join(" ")}`);
+    return address;
+  }
+
+  let changes: string;
+  try {
+    changes = await run("aws", sync, env);
+  } catch (error) {
+    throw new DeployError("publish", `the upload failed: ${reasonOf(error)}`, {
+      cause: error,
+    });
+  }
+  const lines = changes.split("\n");
+  const uploaded = lines.filter((line) => line.startsWith("upload:")).length;
+  const deleted = lines.filter((line) => line.startsWith("delete:")).length;
+  report.say(`   ${String(uploaded)} uploaded, ${String(deleted)} deleted`);
+  try {
+    await run("aws", invalidate, env);
+  } catch (error) {
+    throw new DeployError(
+      "publish",
+      `the files are uploaded, but CloudFront was not told, so it may show the old ones for a while: ${reasonOf(error)}\nRun publish again.`,
+      { cause: error },
+    );
+  }
+  report.say("   CloudFront was told to drop what it kept");
+  return address;
 }
