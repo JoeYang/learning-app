@@ -151,3 +151,15 @@ The manifest has the id, `version: 1`, a title made from the id (`try-deck` beco
 - **listen** (`listen.ts`): `audio.mp3`, a silent MP3 of about one second that `silent-mp3.ts` makes in code, so that no binary is kept in git. It is 39 frames of 417 bytes: each one a header (`FF FB 90 00`: MPEG-1 Layer III, 128 kbit/s, 44.1 kHz, stereo) and zeros.
 
 `common.ts` holds the parts they share: the type `ItemFiles`, the two sample questions, `titleFromId`, `manifestText` and `escapeHtml`.
+
+## The project skill (`.claude/skills/make-study-item`)
+
+`SKILL.md` is a Claude Code project skill. A Claude Code session started in this repository lists it, and loads it when it is asked to make or change an item under `content/`. Its description says that. The body tells the session to:
+
+1. read [content-format.md](content-format.md);
+2. start from a template with `npm run new-item -- --kind <kind> --id <id>`;
+3. keep the bridge script and the one-file rule, give every question a key and a `why`, and give every screen of a deck or html item a `[data-study-next]` button;
+4. run `npm run check-item content/<id>` until it passes, and show its output before it says the item is done;
+5. not change the checker, the schema or the templates to make an item pass.
+
+`src/skill.test.ts` keeps it true: the name matches the folder, the description is set (at most 1024 characters, and it starts with `Use when`), the body names the guide and both commands, and the guide and both root scripts exist.

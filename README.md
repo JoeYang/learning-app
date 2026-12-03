@@ -49,5 +49,6 @@ npx playwright install chromium webkit
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
 - [docs/content-format.md](docs/content-format.md): how to make a study item that the app accepts: the manifest, the bridge, the one-file rule, the limits and the checker. Read it before you make content.
+- [.claude/skills/make-study-item/SKILL.md](.claude/skills/make-study-item/SKILL.md): the project skill that tells a Claude Code session to read the guide, start from a template and run the checker before it says an item is done.
 - [docs/kits.md](docs/kits.md): the code in `packages/kits`: the checker, the bridge script, the templates and the two commands.
 - [docs/dependencies.md](docs/dependencies.md): every dependency, with its version, its last release and its CVE check.
