@@ -10,7 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { failed, fakeRunner, type Answer, type Call } from "../testing/fakes";
-import { newKeysAction, setPasscodeAction } from "./deploy";
+import { made, world } from "../testing/world";
+import { newKeysAction, publishAction, setPasscodeAction } from "./deploy";
+import type { Fetcher, Reply } from "./publish";
 import { DeployError } from "./run";
 
 let root: string;
@@ -204,5 +206,102 @@ describe("new-keys", () => {
     expect(existsSync(join(root, ".deploy"))).toBe(false);
     expect(m.said).toContain("Dry run: nothing was changed on AWS.");
     expect(m.said.join("\n")).toContain("would make a new signing key pair");
+  });
+});
+
+describe("publish", () => {
+  const loginPage = "<label>Passcode</label>";
+  const answers: Record<string, Reply> = {
+    "/": { status: 403, frameOptions: "SAMEORIGIN", body: loginPage },
+    "/login.html": { status: 200, frameOptions: "SAMEORIGIN", body: loginPage },
+    "/api/ping": { status: 403, frameOptions: null, body: "" },
+    "/items/probe.html": { status: 403, frameOptions: null, body: "" },
+  };
+  const fetcher =
+    (change: Record<string, Reply> = {}): Fetcher =>
+    (url) => {
+      const path = url.replace(`https://${made.domain}`, "");
+      return Promise.resolve(
+        change[path] ??
+          answers[path] ?? { status: 404, frameOptions: null, body: "" },
+      );
+    };
+
+  function pretend(extra: Parameters<typeof world>[1] = {}) {
+    const w = world(root, extra);
+    const said: string[] = [];
+    const options = (more: { dryRun?: boolean; fetcher?: Fetcher } = {}) => ({
+      profile: "deploy",
+      dryRun: false,
+      root,
+      run: w.run,
+      say: (line: string) => said.push(line),
+      base: { PATH: "/usr/bin" },
+      fetcher: fetcher(),
+      ...more,
+    });
+    return { ...w, said, options };
+  }
+
+  it("signs in first, builds, uploads, tells CloudFront, checks the gate, and says where", async () => {
+    const p = pretend();
+    const address = await publishAction(p.options());
+    expect(address).toBe(`https://${made.domain}/`);
+    expect(p.calls[0]?.line).toBe(signInLine);
+    expect(
+      p
+        .lines()
+        .slice(1)
+        .map((line) => line.split(" ").slice(0, 2).join(" ")),
+    ).toEqual([
+      "npm run",
+      "terraform -chdir=" + join(root, "infra"),
+      "aws s3",
+      "aws cloudfront",
+    ]);
+    expect(p.said.at(-1)).toBe(`Published: https://${made.domain}/`);
+    expect(p.said.join("\n")).toContain("ok      /login.html");
+  });
+
+  it("does not run checks, tests, Terraform's plan or the keys: it only publishes", async () => {
+    const p = pretend();
+    await publishAction(p.options());
+    const lines = p.lines().join("\n");
+    expect(lines).not.toContain("git status");
+    expect(lines).not.toContain("npm test");
+    expect(lines).not.toContain(" plan ");
+    expect(lines).not.toContain("ssm");
+  });
+
+  it("stops, and does not say Published, when the gate is not as it should be", async () => {
+    const p = pretend();
+    const open = fetcher({
+      "/items/probe.html": { status: 200, frameOptions: null, body: "an item" },
+    });
+    const failure = await publishAction(p.options({ fetcher: open })).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("smoke check");
+    expect(p.said.join("\n")).not.toContain("Published:");
+  });
+
+  it("stops, and uploads nothing, when Terraform has made nothing", async () => {
+    const p = pretend({ outputs: {} });
+    await expect(publishAction(p.options())).rejects.toThrow(
+      /run deploy first/,
+    );
+    expect(p.changes()).toEqual([]);
+  });
+
+  it("in a dry run, changes nothing and ends with the line that says so", async () => {
+    const p = pretend();
+    await publishAction(p.options({ dryRun: true }));
+    expect(p.changes()).toEqual([]);
+    expect(p.said).toContain("Dry run: nothing was changed on AWS.");
+    expect(p.said.join("\n")).not.toContain("Published:");
+    expect(p.said.join("\n")).not.toContain(
+      "What a browser with no cookies gets",
+    );
   });
 });
