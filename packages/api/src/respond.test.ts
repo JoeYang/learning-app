@@ -4,7 +4,7 @@ import { signedCookies } from "./cookies";
 import { respond, type Deps } from "./respond";
 import { MemoryTries } from "./testing/memory-tries";
 import { quickHash } from "./testing/quick-hash";
-import type { Answer, Request, Settings } from "./types";
+import { statuses, type Answer, type Request, type Settings } from "./types";
 
 const site = "https://d111.cloudfront.net";
 const now = new Date("2026-12-12T06:30:00Z");
@@ -475,5 +475,169 @@ describe("a fault inside", () => {
   ])("is a plain 500 when a route gives %s", async (_name, answer) => {
     const routes = () => Promise.resolve(answer as unknown as Answer);
     await failing(world({ routes }).deps, "GET", "/api/progress");
+  });
+});
+
+describe("the API never answers 403, because the edge would swallow it", () => {
+  /** Every kind of refusal and fault the gate has, each as a request and the world it meets. */
+  const cases: [string, unknown, Partial<Deps>?][] = [
+    // Events that are not events.
+    ["null", null],
+    ["undefined", undefined],
+    ["a number", 42],
+    ["a string", "text"],
+    ["a list", []],
+    ["an empty object", {}],
+    ["a path and nothing else", { rawPath: "/api/login" }],
+    ["a method with no path", { requestContext: { http: { method: "POST" } } }],
+    // Addresses and methods.
+    ["an unknown address", event("GET", "/api/none")],
+    ["the site's root", event("GET", "/")],
+    ["a DELETE", event("DELETE", "/api/progress")],
+    ["a GET on the login", event("GET", "/api/login")],
+    ["an OPTIONS on the login", event("OPTIONS", "/api/login")],
+    [
+      "cookies that are garbage",
+      event("GET", "/api/progress", { cookies: ["CloudFront-Policy=!!"] }),
+    ],
+    // A POST that the rules refuse.
+    [
+      "another origin",
+      event("POST", "/api/login", {
+        body: { passcode: "blue42" },
+        headers: { origin: "https://evil.example" },
+      }),
+    ],
+    [
+      "an Origin of null",
+      event("POST", "/api/login", {
+        body: { passcode: "blue42" },
+        headers: { origin: "null" },
+      }),
+    ],
+    [
+      "text, not JSON",
+      event("POST", "/api/login", {
+        body: { passcode: "blue42" },
+        headers: { "content-type": "text/plain" },
+      }),
+    ],
+    [
+      "no content type",
+      event("POST", "/api/login", {
+        body: { passcode: "blue42" },
+        headers: { "content-type": undefined },
+      }),
+    ],
+    [
+      "a wrong body hash",
+      event("POST", "/api/login", {
+        body: { passcode: "blue42" },
+        headers: { "x-amz-content-sha256": "0".repeat(64) },
+      }),
+    ],
+    ["half a JSON text", event("POST", "/api/login", { text: '{"passcode":' })],
+    ["a JSON list", event("POST", "/api/login", { text: "[1]" })],
+    [
+      "a huge body",
+      event("POST", "/api/login", { body: { passcode: "x".repeat(70_000) } }),
+    ],
+    [
+      "bytes that are not UTF-8",
+      event("POST", "/api/login", { bytes: Buffer.from([0xff, 0xfe]) }),
+    ],
+    ["no passcode", event("POST", "/api/login", { body: {} })],
+    [
+      "a passcode that is a number",
+      event("POST", "/api/login", { body: { passcode: 7 } }),
+    ],
+    [
+      "a route's POST from another origin",
+      event("POST", "/api/part-done", {
+        body: {},
+        headers: { origin: "https://evil.example" },
+      }),
+    ],
+    // The login itself.
+    [
+      "a wrong passcode",
+      event("POST", "/api/login", { body: { passcode: "nope42" } }),
+    ],
+    [
+      "the right passcode",
+      event("POST", "/api/login", { body: { passcode: "blue42" } }),
+    ],
+    [
+      "no passcode set",
+      event("POST", "/api/login", { body: { passcode: "blue42" } }),
+      { settings: { ...settings, passcodeHash: null } },
+    ],
+    // Faults.
+    [
+      "a route that throws",
+      event("GET", "/api/progress"),
+      { routes: () => Promise.reject(new RangeError("boom")) },
+    ],
+    [
+      "a route that answers 403",
+      event("GET", "/api/progress"),
+      {
+        routes: () =>
+          Promise.resolve({ status: 403, body: {} } as unknown as Answer),
+      },
+    ],
+    [
+      "a key that cannot sign",
+      event("POST", "/api/login", { body: { passcode: "blue42" } }),
+      { settings: { ...settings, signingKey: "not a key" } },
+    ],
+  ];
+
+  it("answers none of them with a 403, and every answer is one of the listed statuses", async () => {
+    const seen = new Map<number, string[]>();
+    const note = (status: number, label: string) => {
+      seen.set(status, [...(seen.get(status) ?? []), label]);
+    };
+    for (const [label, request, changes] of cases) {
+      const { deps } = world(changes);
+      note((await respond(request, deps)).statusCode, label);
+    }
+    // A locked address and a full site, and a store that is down.
+    const locked = world();
+    for (let n = 0; n < 6; n++) {
+      note(
+        (await login(locked.deps, n < 5 ? "nope42" : "blue42")).status,
+        "a locked address",
+      );
+    }
+    const full = world();
+    for (let n = 0; n < 21; n++) {
+      const headers = { "x-forwarded-for": `198.51.100.${String(n)}` };
+      note(
+        (await login(full.deps, n < 20 ? "nope42" : "blue42", { headers }))
+          .status,
+        "a full site",
+      );
+    }
+    const down = world();
+    down.tries.down = true;
+    note((await login(down.deps)).status, "a store that is down");
+    const broken = world();
+    broken.tries.failWhen = () => {
+      throw new RangeError("a bug");
+    };
+    note(
+      (await login(broken.deps)).status,
+      "a store that fails in a way of its own",
+    );
+
+    expect(seen.has(403)).toBe(false);
+    for (const status of seen.keys()) {
+      expect(statuses).toContain(status);
+    }
+    // The sweep reached each refusal and fault, so that this is not an empty pass.
+    expect([...seen.keys()].sort((a, b) => a - b)).toEqual([
+      200, 400, 401, 404, 405, 415, 429, 500, 503,
+    ]);
   });
 });
