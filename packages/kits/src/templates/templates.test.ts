@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { manifestSchema } from "@joes-learning-app/schema";
+import { ITEM_KINDS, manifestSchema } from "@joes-learning-app/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { bridgeClientScript } from "../bridge-client";
 import { checkItem } from "../check/check-item";
@@ -12,8 +12,6 @@ import { silentMp3 } from "./silent-mp3";
 
 /** Starting Chromium takes a moment. */
 const TIMEOUT = 60_000;
-
-const KINDS = ["quiz", "listen", "html"] as const;
 
 const folders: string[] = [];
 afterEach(async () => {
@@ -40,7 +38,7 @@ function manifestOf(files: ItemFiles) {
 
 describe("templateFiles", () => {
   it("makes a manifest that the schema accepts, with the id and the kind asked for", () => {
-    for (const kind of KINDS) {
+    for (const kind of ITEM_KINDS) {
       const manifest = manifestOf(templateFiles(kind, "try-item"));
       expect(manifest.id).toBe("try-item");
       expect(manifest.kind).toBe(kind);
@@ -48,7 +46,7 @@ describe("templateFiles", () => {
   });
 
   it("holds only the manifest and the entry, as plain file names", () => {
-    for (const kind of KINDS) {
+    for (const kind of ITEM_KINDS) {
       const files = templateFiles(kind, "try-item");
       const manifest = manifestOf(files);
       const entry = manifest.kind === "quiz" ? [] : [manifest.entry];
@@ -71,7 +69,7 @@ describe("templateFiles", () => {
   });
 
   it("makes the same files for the same input", () => {
-    for (const kind of KINDS) {
+    for (const kind of ITEM_KINDS) {
       expect(templateFiles(kind, "try-item")).toEqual(
         templateFiles(kind, "try-item"),
       );
@@ -81,13 +79,13 @@ describe("templateFiles", () => {
   it("works for the longest id the schema allows", () => {
     const id = `a${"-b".repeat(31)}`;
     expect(id).toHaveLength(63);
-    for (const kind of KINDS) {
+    for (const kind of ITEM_KINDS) {
       expect(manifestOf(templateFiles(kind, id)).id).toBe(id);
     }
   });
 
   it("embeds the bridge script in each html entry, unchanged", () => {
-    for (const kind of ["html"] as const) {
+    for (const kind of ["deck", "html"] as const) {
       expect(templateFiles(kind, "try-item")["index.html"]).toContain(
         bridgeClientScript(),
       );
@@ -95,7 +93,7 @@ describe("templateFiles", () => {
   });
 
   it("has no outside URL and no link to another file in an html entry", () => {
-    for (const kind of ["html"] as const) {
+    for (const kind of ["deck", "html"] as const) {
       const html = templateFiles(kind, "try-item")["index.html"];
       expect(typeof html).toBe("string");
       expect(scanHtml(String(html), "index.html")).toEqual([]);
@@ -147,10 +145,62 @@ describe("the silent MP3", () => {
 });
 
 describe("every template passes check-item", { timeout: TIMEOUT }, () => {
-  for (const kind of KINDS) {
+  for (const kind of ITEM_KINDS) {
     it(`passes for a ${kind}`, async () => {
       const folder = await write(templateFiles(kind, "try-item"));
       expect(await checkItem(folder)).toEqual({ ok: true, problems: [] });
     });
   }
+});
+
+describe("the deck template", { timeout: TIMEOUT }, () => {
+  const files = templateFiles("deck", "try-deck");
+  const html = String(files["index.html"]);
+
+  it("has three slides, each with a next button, and a choice for each option", () => {
+    expect(html.match(/<section data-slide/g)).toHaveLength(3);
+    expect(html.match(/<button[^>]* data-study-next/g)).toHaveLength(3);
+    expect(html.match(/<button[^>]* data-study-choice/g)).toHaveLength(3);
+  });
+
+  it("makes the same question in the manifest and on the slide", () => {
+    const manifest = manifestOf(files);
+    const question = manifest.questions?.[0];
+    expect(manifest.questions).toHaveLength(1);
+    expect(question?.id).toBe("q-1");
+    expect(html).toContain(escapeHtml(question?.prompt ?? "?"));
+    for (const option of question?.options ?? []) {
+      expect(html).toContain(escapeHtml(option));
+    }
+  });
+
+  it("calls study.answer for q-1: another question id in the manifest is refused", async () => {
+    const manifest = manifestOf(files);
+    const folder = await write({
+      ...files,
+      "manifest.json": JSON.stringify({
+        ...manifest,
+        questions: [{ ...manifest.questions?.[0], id: "other-1" }],
+      }),
+    });
+    const result = await checkItem(folder);
+    expect(result.problems.map((p) => p.check)).toEqual(["bridge"]);
+    expect(result.problems[0]?.message).toContain(
+      'study.answer was called for "q-1"',
+    );
+    expect(result.problems[0]?.message).toContain(
+      "Its questions are: other-1.",
+    );
+  });
+
+  it("finishes only through study.done(): a deck without the call is refused", async () => {
+    expect(html).toContain("study.done();");
+    const folder = await write({
+      ...files,
+      "index.html": html.replace("study.done();", "/* removed */"),
+    });
+    const result = await checkItem(folder, { maxClicks: 10 });
+    expect(result.problems.map((p) => p.check)).toEqual(["done"]);
+    expect(result.problems[0]?.message).toContain("after 10 clicks");
+  });
 });
