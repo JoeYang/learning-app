@@ -1,3 +1,8 @@
+import { realpathSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import type { Readable, Writable } from "node:stream";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import {
   deploy,
@@ -8,7 +13,7 @@ import {
   type DeployOptions,
 } from "./deploy";
 import type { Fetcher } from "./publish";
-import { DeployError, type Env, type Runner } from "./run";
+import { createRunner, DeployError, type Env, type Runner } from "./run";
 
 const usage = `Usage:
   npm run deploy -- --profile NAME [--dry-run] [--yes] [--passcode-file FILE]
@@ -176,4 +181,69 @@ export async function cli(argv: string[], deps: CliDeps): Promise<number> {
     }
     return 1;
   }
+}
+
+/**
+ * Asks a question on the terminal, one line. Answers what was typed, or null when the
+ * input ends (a closed terminal, a pipe with nothing in it), so that nothing is taken for
+ * a yes.
+ */
+export function createAsk(
+  input: Readable,
+  output: Writable,
+): (question: string) => Promise<string | null> {
+  return async (question) => {
+    if (input.readableEnded || input.destroyed) {
+      return null;
+    }
+    const lines = createInterface({ input, output });
+    try {
+      return await new Promise<string | null>((resolveAnswer) => {
+        lines.once("close", () => {
+          resolveAnswer(null);
+        });
+        lines.question(question, resolveAnswer);
+      });
+    } finally {
+      lines.close();
+    }
+  };
+}
+
+/** The root of the repository: tools/src/deploy/ is three folders down. */
+function repositoryRoot(): string {
+  return resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+}
+
+/** Run as a program: `tsx tools/src/deploy/cli.ts`, which `npm run deploy` does. */
+async function main(): Promise<void> {
+  const root = repositoryRoot();
+  process.exitCode = await cli(process.argv.slice(2), {
+    root,
+    run: createRunner({ cwd: root }),
+    say: (line) => {
+      console.log(line);
+    },
+    complain: (line) => {
+      console.error(line);
+    },
+    ask: createAsk(process.stdin, process.stdout),
+  });
+}
+
+/** Whether this file is the program that was started, and not something that imports it. */
+function isEntry(): boolean {
+  const entry = process.argv[1];
+  try {
+    return (
+      entry !== undefined &&
+      import.meta.url === pathToFileURL(realpathSync(entry)).href
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (isEntry()) {
+  await main();
 }

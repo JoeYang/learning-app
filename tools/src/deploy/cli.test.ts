@@ -1,5 +1,6 @@
+import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { cli, type Actions } from "./cli";
+import { createAsk, cli, type Actions } from "./cli";
 import { DeployError } from "./run";
 
 /** Every action, replaced by one that writes down how it was called. */
@@ -210,5 +211,57 @@ describe("cli: exit codes", () => {
     const c = pretend();
     await c.go("--profile", "p", "--yes", "publish");
     expect(c.err[0]).toBe("--yes is only for the deploy.");
+  });
+});
+
+describe("createAsk", () => {
+  function streams() {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let shown = "";
+    output.on("data", (chunk: Buffer) => {
+      shown += chunk.toString("utf8");
+    });
+    return { input, output, shown: () => shown };
+  }
+
+  it("shows the question, and answers what was typed", async () => {
+    const s = streams();
+    const pending = createAsk(s.input, s.output)("   Apply this plan? [y/N] ");
+    s.input.write("yes\n");
+    await expect(pending).resolves.toBe("yes");
+    expect(s.shown()).toContain("Apply this plan? [y/N] ");
+  });
+
+  it("answers an empty string for an empty line", async () => {
+    const s = streams();
+    const pending = createAsk(s.input, s.output)("? ");
+    s.input.write("\n");
+    await expect(pending).resolves.toBe("");
+  });
+
+  it("answers null at the end of input, with nothing typed", async () => {
+    const s = streams();
+    const pending = createAsk(s.input, s.output)("? ");
+    s.input.end();
+    await expect(pending).resolves.toBeNull();
+  });
+
+  it("answers null at once when the input has already ended", async () => {
+    const s = streams();
+    s.input.end();
+    await new Promise((resolve) => setImmediate(resolve));
+    const ask = createAsk(s.input, s.output);
+    await ask("first? ");
+    await expect(ask("second? ")).resolves.toBeNull();
+  });
+
+  it("does not leave the input open for the process to wait on", async () => {
+    const s = streams();
+    const pending = createAsk(s.input, s.output)("? ");
+    s.input.write("y\n");
+    await pending;
+    expect(s.input.listenerCount("data")).toBe(0);
+    expect(s.input.listenerCount("keypress")).toBe(0);
   });
 });
