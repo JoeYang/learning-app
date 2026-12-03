@@ -1,20 +1,26 @@
-import { createPublicKey, generateKeyPairSync } from "node:crypto";
+import {
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+} from "node:crypto";
 import {
   existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import * as fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { failed, fakeRunner } from "../testing/fakes";
-import { CommandFailed, DeployError } from "./run";
+import { failed, fakeReport, fakeRunner, type Call } from "../testing/fakes";
+import { CommandFailed, DeployError, type Runner } from "./run";
 import {
   fetchPublicKey,
+  newKeys,
   parameterExists,
   parameters,
   standInPublicKey,
@@ -212,5 +218,201 @@ describe("standInPublicKey", () => {
       "signing-public.pem",
       "standin-public.pem",
     ]);
+  });
+});
+
+/** What each `aws ssm put-parameter` was given, read from its file at the moment of the call. */
+interface Put {
+  readonly name: string;
+  readonly type: string;
+  readonly overwrite: boolean;
+  readonly value: string;
+  readonly mode: number;
+  readonly path: string;
+}
+
+/** A fake aws that reads the file named by `--value file://...` while the call is on. */
+function awsThatStores(
+  answer: (put: Put, number: number) => Error | undefined = () => undefined,
+) {
+  const puts: Put[] = [];
+  const fake = fakeRunner((call) => {
+    if (call.args[1] !== "put-parameter") {
+      return "";
+    }
+    const at = (flag: string) => call.args[call.args.indexOf(flag) + 1] ?? "";
+    const target = at("--value");
+    const isFile = target.startsWith("file://");
+    const path = target.replace(/^file:\/\//, "");
+    const put: Put = {
+      name: at("--name"),
+      type: at("--type"),
+      overwrite: call.args.includes("--overwrite"),
+      value: isFile ? readFileSync(path, "utf8") : target,
+      mode: isFile ? statSync(path).mode & 0o777 : 0,
+      path,
+    };
+    puts.push(put);
+    return answer(put, puts.length);
+  });
+  return { ...fake, puts };
+}
+
+/** Everything the code showed or ran, as lines: none may hold a secret. */
+function everythingShown(
+  calls: Call[],
+  report: ReturnType<typeof fakeReport>,
+): string {
+  return [
+    ...calls.map((call) => call.line),
+    ...report.said,
+    ...report.noted,
+  ].join("\n");
+}
+
+describe("newKeys", () => {
+  const options = (run: Runner, report = fakeReport(), dryRun = false) => ({
+    run,
+    env,
+    dir: join(dir, ".deploy"),
+    report,
+    dryRun,
+  });
+
+  it("stores the public half as a String, then the private half as a SecureString", async () => {
+    const { run, puts } = awsThatStores();
+    await newKeys(options(run));
+    expect(puts.map((put) => [put.name, put.type, put.overwrite])).toEqual([
+      ["/learning-app/signing-public", "String", true],
+      ["/learning-app/signing-key", "SecureString", true],
+    ]);
+  });
+
+  it("makes a real RSA 2048 pair, and the two halves belong together", async () => {
+    const { run, puts } = awsThatStores();
+    await newKeys(options(run));
+    const [publicPart, privatePart] = puts;
+    const key = createPrivateKey(privatePart?.value ?? "");
+    expect(key.asymmetricKeyType).toBe("rsa");
+    expect(key.asymmetricKeyDetails?.modulusLength).toBe(2048);
+    expect(createPublicKey(key).export({ type: "spki", format: "pem" })).toBe(
+      publicPart?.value,
+    );
+    expect(publicPart?.value).toMatch(/^-----BEGIN PUBLIC KEY-----/);
+  });
+
+  it("hands each value over in a file that only this user can read, by file://", async () => {
+    const { run, puts, calls } = awsThatStores();
+    await newKeys(options(run));
+    for (const [at, put] of puts.entries()) {
+      expect(put.mode).toBe(0o600);
+      expect(put.path.startsWith(join(dir, ".deploy"))).toBe(true);
+      expect(calls[at]?.args).toContain(`file://${put.path}`);
+    }
+  });
+
+  it("puts no key on any command line or in any line it shows", async () => {
+    const { run, calls, puts } = awsThatStores();
+    const report = fakeReport();
+    await newKeys(options(run, report));
+    const shown = everythingShown(calls, report);
+    expect(shown).not.toContain("BEGIN");
+    expect(shown).not.toContain("PRIVATE");
+    for (const put of puts) {
+      const body = put.value.split("\n")[1] ?? "";
+      expect(body.length).toBeGreaterThan(30);
+      expect(shown).not.toContain(body);
+    }
+  });
+
+  it("keeps the public key as .deploy/signing-public.pem, and the private key nowhere on disk", async () => {
+    const { run, puts } = awsThatStores();
+    await newKeys(options(run));
+    const where = join(dir, ".deploy");
+    expect(readdirSync(where)).toEqual(["signing-public.pem"]);
+    expect(readFileSync(join(where, "signing-public.pem"), "utf8")).toBe(
+      puts[0]?.value,
+    );
+  });
+
+  it("removes its temporary files after success", async () => {
+    const { run, puts } = awsThatStores();
+    await newKeys(options(run));
+    for (const put of puts) {
+      expect(existsSync(put.path)).toBe(false);
+    }
+  });
+
+  it("makes new keys each time", async () => {
+    const first = awsThatStores();
+    await newKeys(options(first.run));
+    const second = awsThatStores();
+    await newKeys(options(second.run));
+    expect(first.puts[1]?.value).not.toBe(second.puts[1]?.value);
+  });
+
+  it.each([
+    ["the public key", 1],
+    ["the private key", 2],
+  ])(
+    "removes its temporary files, writes no public key, and says to run it again, when aws fails on %s",
+    async (_name, which) => {
+      const { run, puts } = awsThatStores((_put, number) =>
+        number === which
+          ? failed("An error occurred (AccessDeniedException)")
+          : undefined,
+      );
+      const failure = await newKeys(options(run)).catch(
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(DeployError);
+      const { step, message } = failure as DeployError;
+      expect(step).toBe("keys");
+      expect(message).toContain("AccessDeniedException");
+      expect(message).toContain("run new-keys again");
+      expect(message).not.toContain("BEGIN");
+      for (const put of puts) {
+        expect(existsSync(put.path)).toBe(false);
+      }
+      expect(readdirSync(join(dir, ".deploy"))).toEqual([]);
+    },
+  );
+
+  it("removes its temporary files when a write fails half-way, and calls aws no more", async () => {
+    const { run, calls } = awsThatStores();
+    const failure = await newKeys({
+      ...options(run),
+      files: failingWrite,
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).message).toContain("ENOSPC");
+    expect(calls).toEqual([]);
+    expect(readdirSync(join(dir, ".deploy"))).toEqual([]);
+  });
+
+  it("stops when aws is not installed", async () => {
+    const { run } = fakeRunner(
+      () => new CommandFailed("aws", [], {}, 'the program "aws" was not found'),
+    );
+    await expect(newKeys(options(run))).rejects.toThrow(/keys: .*not found/);
+    expect(readdirSync(join(dir, ".deploy"))).toEqual([]);
+  });
+
+  describe("in a dry run", () => {
+    it("runs nothing and writes nothing, and shows the commands with … for the values", async () => {
+      const { run, calls } = awsThatStores();
+      const report = fakeReport();
+      await newKeys(options(run, report, true));
+      expect(calls).toEqual([]);
+      expect(existsSync(join(dir, ".deploy"))).toBe(false);
+      const said = report.said.join("\n");
+      expect(said).toContain(
+        "would run: aws ssm put-parameter --name /learning-app/signing-public --type String --overwrite --value …",
+      );
+      expect(said).toContain(
+        "would run: aws ssm put-parameter --name /learning-app/signing-key --type SecureString --overwrite --value …",
+      );
+      expect(said).not.toContain("BEGIN");
+    });
   });
 });

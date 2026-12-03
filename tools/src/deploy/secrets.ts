@@ -2,7 +2,14 @@ import { createPublicKey, generateKeyPair } from "node:crypto";
 import * as fsp from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { CommandFailed, DeployError, type Env, type Runner, tail } from "./run";
+import {
+  CommandFailed,
+  DeployError,
+  type Env,
+  type Report,
+  type Runner,
+  tail,
+} from "./run";
 
 /**
  * The Parameter Store prefix of the site: the Lambda's PARAMETER_PREFIX (set in
@@ -91,8 +98,6 @@ function checkPublicKey(pem: string): void {
  */
 export async function fetchPublicKey(options: Aws & KeyFiles): Promise<string> {
   const files = options.files ?? fsp;
-  const path = join(options.dir, publicKeyFile);
-  const temporary = `${path}.new`;
   try {
     const pem = (
       await options.run(
@@ -119,18 +124,133 @@ export async function fetchPublicKey(options: Aws & KeyFiles): Promise<string> {
         { cause: error },
       );
     }
-    await files.mkdir(options.dir, { recursive: true, mode: 0o700 });
-    try {
-      await files.writeFile(temporary, `${pem}\n`, { mode: 0o600 });
-      await files.rename(temporary, path);
-    } finally {
-      await files.rm(temporary, { force: true }).catch(() => undefined);
-    }
-    return path;
+    return await keepPublicKey(files, options.dir, pem);
   } catch (error) {
     throw new DeployError(
       "keys",
       `the public key could not be fetched: ${tail(error instanceof Error ? error.message : String(error))}`,
+      { cause: error },
+    );
+  }
+}
+
+/** Keeps the public key as `<dir>/signing-public.pem`, through a temporary name and a rename. */
+async function keepPublicKey(
+  files: Files,
+  dir: string,
+  pem: string,
+): Promise<string> {
+  const path = join(dir, publicKeyFile);
+  const temporary = `${path}.new`;
+  await files.mkdir(dir, { recursive: true, mode: 0o700 });
+  try {
+    await files.writeFile(temporary, `${pem.trim()}\n`, { mode: 0o600 });
+    await files.rename(temporary, path);
+  } finally {
+    await files.rm(temporary, { force: true }).catch(() => undefined);
+  }
+  return path;
+}
+
+/**
+ * Puts a value into a parameter. The value goes through `file://` of a temporary file
+ * that only this user can read, never on the command line, where `ps` and shell history
+ * would show it. The file is removed again, whether or not the call worked.
+ */
+async function putParameter(
+  options: Aws & KeyFiles,
+  name: string,
+  type: "SecureString" | "String",
+  text: string,
+  temporary: string,
+): Promise<void> {
+  const files = options.files ?? fsp;
+  const path = join(options.dir, temporary);
+  try {
+    await files.mkdir(options.dir, { recursive: true, mode: 0o700 });
+    await files.rm(path, { force: true });
+    await files.writeFile(path, text, { mode: 0o600, flag: "wx" });
+    await options.run(
+      "aws",
+      [
+        "ssm",
+        "put-parameter",
+        "--name",
+        name,
+        "--type",
+        type,
+        "--overwrite",
+        "--value",
+        `file://${path}`,
+      ],
+      options.env,
+    );
+  } finally {
+    await files.rm(path, { force: true }).catch(() => undefined);
+  }
+}
+
+/** What the deploy says and does while it stores a secret. */
+export interface SecretsOptions extends Aws, KeyFiles {
+  readonly report: Report;
+  readonly dryRun: boolean;
+}
+
+/** What a dry run says it would run, with … in place of the value. */
+function wouldPut(report: Report, name: string, type: string): void {
+  report.say(
+    `   would run: aws ssm put-parameter --name ${name} --type ${type} --overwrite --value …`,
+  );
+}
+
+/**
+ * Makes a new signing key pair (RSA 2048) on this laptop. The public half goes to
+ * Parameter Store and is kept as `.deploy/signing-public.pem`, where Terraform reads it
+ * for CloudFront. The private half goes only to Parameter Store, as a SecureString: it is
+ * on no disk but a temporary file that is removed at once.
+ *
+ * The public half goes first and the private half last, so that the private parameter,
+ * which the deploy takes as "the keys exist", is there only when both are.
+ */
+export async function newKeys(options: SecretsOptions): Promise<void> {
+  const { report, dryRun } = options;
+  if (dryRun) {
+    report.say(
+      "   would make a new signing key pair (RSA 2048) on this laptop",
+    );
+    wouldPut(report, parameters.signingPublic, "String");
+    wouldPut(report, parameters.signingKey, "SecureString");
+    return;
+  }
+  try {
+    const { publicKey, privateKey } = await promisify(generateKeyPair)("rsa", {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    });
+    await putParameter(
+      options,
+      parameters.signingPublic,
+      "String",
+      publicKey,
+      "signing-public.tmp",
+    );
+    await putParameter(
+      options,
+      parameters.signingKey,
+      "SecureString",
+      privateKey,
+      "signing-key.tmp",
+    );
+    await keepPublicKey(options.files ?? fsp, options.dir, publicKey);
+    report.say(
+      "   a new signing key pair is stored (the private key only in Parameter Store)",
+    );
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new DeployError(
+      "keys",
+      `the new keys were not stored: ${tail(why)}\nIf this stopped halfway, run new-keys again before anything else.`,
       { cause: error },
     );
   }
