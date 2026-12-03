@@ -102,7 +102,7 @@ The passcode is never on a command line or in a printed line. It goes to Paramet
 
 ## New keys
 
-`npm run deploy -- new-keys --profile deploy` makes a new signing key pair. **Every device is logged out** once `deploy` has given CloudFront the new public key, and the passcode must be typed again. The new public key is added before the old one is removed. If `new-keys` stops half way, run it again before anything else.
+`npm run deploy -- new-keys --profile deploy` makes a new signing key pair. **Every device is logged out** once `deploy` has given CloudFront the new public key, and the passcode must be typed again. The new public key is added before the old one is removed. If `new-keys` stops half way, run it again before anything else. If you deploy from more than one laptop, delete `.deploy/signing-public.pem` on the others after `new-keys`: a laptop that has the file keeps it, and Terraform would put the old public key back. Without the file, the deploy fetches the new one.
 
 ## State and secrets
 
