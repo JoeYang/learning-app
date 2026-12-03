@@ -56,3 +56,12 @@ The reader goes through the text once, with no backtracking. It handles quoted v
 - A schema issue becomes a `manifest` problem: `manifest.json: <path>: <message>`. The path is the field (`title`, `questions.0.options`), or `(whole file)`. Every issue is listed, not only the first.
 - A question needs a key and a `why`. The key is `answer`: the index, from 0, of the right option. The schema words a missing one as a type error. The checker words it for an author and names the question by its place and its id: `question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.` These are `questions` problems. They are made for a missing or null value, a value of the wrong type, a blank `why`, and a key that is not a whole number from 0 or is past the last option. The same fault is not reported a second time from the schema. A `why` that is too long is left to the schema.
 - The question check reads the raw JSON, so it still runs when another part of the manifest is wrong.
+
+## The static check (`src/check/static.ts`)
+
+`checkStatic(folder)` runs the checks that do not run the item. It answers `{ problems, manifest }`. It lists every fault it finds, in this order, and it checks no more after a fault that makes the next check meaningless:
+
+1. **folder.** The path must exist and be a folder. Otherwise it stops.
+2. **manifest.** `manifest.json` must be there, a regular file, at most `MANIFEST_MAX_BYTES` (256 KiB), valid JSON, and pass `checkManifest`. The size is read before the file is, so an oversize manifest is never parsed. If the manifest is not valid, the check stops: without it the entry is not known.
+
+How a file is read: its size comes from the folder entry first (`lstat`), and a file over its limit is never opened. Then it is opened without following a link (`O_NOFOLLOW`), and its size is read again from the open file, so a file that grew in between is refused too. A file that cannot be read gives `could not read <name>: <code>.`, for example `EACCES`.

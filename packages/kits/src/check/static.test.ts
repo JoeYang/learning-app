@@ -1,0 +1,153 @@
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MANIFEST_MAX_BYTES } from "@joes-learning-app/schema";
+import { afterEach, describe, expect, it } from "vitest";
+import { checkStatic } from "./static";
+
+const question = {
+  id: "obs-3",
+  prompt: "Who is told when the subject changes?",
+  options: ["The observers", "The subject"],
+  answer: 0,
+  why: "The subject notifies every observer it holds.",
+};
+const deck = {
+  id: "java-observer-1",
+  version: 1,
+  title: "The Observer pattern, part 1",
+  track: "Java design patterns",
+  kind: "deck",
+  minutes: 10,
+  entry: "index.html",
+  questions: [question],
+};
+const page = "<!doctype html><title>x</title><p>Hello</p>";
+
+const folders: string[] = [];
+afterEach(async () => {
+  await Promise.all(
+    folders.splice(0).map((f) => rm(f, { recursive: true, force: true })),
+  );
+});
+
+/** A temp folder that holds these files. A manifest object is written as JSON. */
+async function item(files: Record<string, unknown>): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), "check-static-"));
+  folders.push(folder);
+  for (const [name, content] of Object.entries(files)) {
+    const data =
+      name === "manifest.json" && typeof content === "object"
+        ? JSON.stringify(content)
+        : (content as string | Buffer);
+    await writeFile(join(folder, name), data);
+  }
+  return folder;
+}
+
+/** The messages for a folder, each with its check name in front. */
+async function problems(folder: string): Promise<string[]> {
+  const result = await checkStatic(folder);
+  return result.problems.map((p) => `${p.check}: ${p.message}`);
+}
+
+describe("an item that passes", () => {
+  it("is a deck: it answers its manifest", async () => {
+    const folder = await item({ "manifest.json": deck, "index.html": page });
+    const result = await checkStatic(folder);
+    expect(result.problems).toEqual([]);
+    expect(result.manifest?.kind).toBe("deck");
+  });
+
+  it("is a quiz: a manifest alone", async () => {
+    const quiz = { ...deck, kind: "quiz", entry: undefined };
+    const result = await checkStatic(await item({ "manifest.json": quiz }));
+    expect(result.problems).toEqual([]);
+    expect(result.manifest?.kind).toBe("quiz");
+  });
+});
+
+describe("the folder", () => {
+  it("refuses a folder that is missing", async () => {
+    const folder = join(tmpdir(), "check-static-no-such-folder");
+    expect(await problems(folder)).toEqual([
+      `folder: ${folder} does not exist. Give the path of an item folder, such as content/java-observer-1.`,
+    ]);
+  });
+
+  it("refuses a path that is a file", async () => {
+    const folder = await item({ "manifest.json": deck });
+    const file = join(folder, "manifest.json");
+    expect(await problems(file)).toEqual([
+      `folder: ${file} is not a folder. Give the path of an item folder, such as content/java-observer-1.`,
+    ]);
+  });
+});
+
+describe("manifest.json", () => {
+  it("refuses a folder with no manifest, and checks nothing else", async () => {
+    const folder = await item({ "index.html": page, "other.txt": "x" });
+    expect(await problems(folder)).toEqual([
+      "manifest: manifest.json is missing. Every item folder has one.",
+    ]);
+  });
+
+  it.each([
+    ["not JSON", "{ nope", "manifest: manifest.json is not valid JSON: "],
+    ["empty", "", "manifest: manifest.json is not valid JSON: "],
+  ])("refuses a manifest that is %s", async (_name, text, start) => {
+    const [message, ...more] = await problems(
+      await item({ "manifest.json": text }),
+    );
+    expect(message?.startsWith(start)).toBe(true);
+    expect(more).toEqual([]);
+  });
+
+  it("refuses a manifest that the schema refuses, and checks no more", async () => {
+    const bad = { ...deck, title: undefined };
+    const folder = await item({ "manifest.json": bad, "notes.txt": "x" });
+    expect(await problems(folder)).toEqual([
+      "manifest: manifest.json: title: Invalid input: expected string, received undefined",
+    ]);
+  });
+
+  it("refuses a question with no why, and names it", async () => {
+    const bad = { ...deck, questions: [{ ...question, why: undefined }] };
+    const folder = await item({ "manifest.json": bad, "index.html": page });
+    expect(await problems(folder)).toEqual([
+      'questions: manifest.json: question 1 ("obs-3") has no why. Add a "why": the reason that is shown after the answer.',
+    ]);
+  });
+
+  it("refuses a manifest that is a symbolic link", async () => {
+    const folder = await item({
+      "real.json": JSON.stringify(deck),
+      "index.html": page,
+    });
+    await symlink(join(folder, "real.json"), join(folder, "manifest.json"));
+    expect(await problems(folder)).toEqual([
+      "files: manifest.json is a symbolic link, not a regular file. An item holds only regular files, with no symbolic links or subfolders.",
+    ]);
+  });
+
+  it("passes a manifest of exactly the byte limit, and refuses one byte more", async () => {
+    const json = JSON.stringify({ ...deck, questions: undefined });
+    const at = json + " ".repeat(MANIFEST_MAX_BYTES - json.length);
+    const folder = await item({ "manifest.json": at, "index.html": page });
+    expect(await problems(folder)).toEqual([]);
+
+    const over = await item({ "manifest.json": at + " ", "index.html": page });
+    expect(await problems(over)).toEqual([
+      `size: manifest.json is ${String(MANIFEST_MAX_BYTES + 1)} bytes. The most allowed is ${String(MANIFEST_MAX_BYTES)} bytes (256 KiB).`,
+    ]);
+  });
+
+  it("does not parse a manifest that is over the limit", async () => {
+    const folder = await item({
+      "manifest.json": "{".repeat(MANIFEST_MAX_BYTES + 1),
+    });
+    expect(await problems(folder)).toEqual([
+      `size: manifest.json is ${String(MANIFEST_MAX_BYTES + 1)} bytes. The most allowed is ${String(MANIFEST_MAX_BYTES)} bytes (256 KiB).`,
+    ]);
+  });
+});
