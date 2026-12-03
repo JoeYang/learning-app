@@ -108,9 +108,55 @@ describe("an item that passes", { timeout: TIMEOUT }, () => {
     );
     expect(await run(html)).toEqual([]);
   });
+
+  it("walks a second screen after the first", async () => {
+    const html = item(
+      `<div id="a"><button data-study-next id="n1">Next</button></div>
+<div id="b" hidden><button data-study-next id="n2">Finish</button></div>`,
+      `document.getElementById("n1").onclick = function () {
+         document.getElementById("a").hidden = true;
+         document.getElementById("b").hidden = false;
+       };
+       document.getElementById("n2").onclick = function () { study.done(); };`,
+    );
+    expect(await run(html)).toEqual([]);
+  });
+
+  it("waits for a button that is shown after a delay", async () => {
+    const html = item(
+      `<button data-study-next id="n" hidden>Finish</button>`,
+      `setTimeout(function () { document.getElementById("n").hidden = false; }, 600);
+       document.getElementById("n").onclick = function () { study.done(); };`,
+    );
+    expect(await run(html)).toEqual([]);
+  });
 });
 
 describe("an item that never finishes", { timeout: TIMEOUT }, () => {
+  it("refuses an item that never calls study.done(), after the click cap", async () => {
+    const html = item(`<button data-study-next>Next</button>`);
+    expect(messages(await run(html, { maxClicks: 4 }))).toEqual([
+      "done: study.done() was not called after 4 clicks. The checker clicks only [data-study-choice] and [data-study-next]. Call study.done() when the last screen is finished.",
+    ]);
+  });
+
+  it("refuses an item with no [data-study-next]", async () => {
+    const html = item(`<p>No button here.</p>`);
+    expect(messages(await run(html))).toEqual([
+      "done: study.done() was not called, and the checker found nothing to click for 2 s. On each screen it clicks the first visible, enabled [data-study-choice], then the first visible, enabled [data-study-next]. Give each screen a [data-study-next] button, and call study.done() on the last one.",
+    ]);
+  });
+
+  it("does not click a button that is hidden or disabled", async () => {
+    const html = item(
+      `<button data-study-next hidden onclick="study.done()">Hidden</button>
+<button data-study-next disabled onclick="study.done()">Disabled</button>
+<button data-study-next aria-disabled="true" onclick="study.done()">Aria</button>`,
+    );
+    const result = await run(html);
+    expect(result.map((p) => p.check)).toEqual(["done"]);
+  });
+
   it("stops an item that loops forever when the time cap fires, and closes the browser", async () => {
     const launch = vi.spyOn(chromium, "launch");
     const started = Date.now();
@@ -139,6 +185,13 @@ describe("the messages an item sends", { timeout: TIMEOUT }, () => {
     ]);
   });
 
+  it("refuses a message with a wrong field, and names the field", async () => {
+    const html = press(`study.progress({ at: 6, of: 5 }); study.done();`);
+    expect(messages(await run(html))).toEqual([
+      'bridge: a message is malformed: {"bridge":1,"type":"progress","at":6,"of":5}. at: must not be greater than of. Call study.progress({ at, of }), study.answer({ q, choice, correct, firstTry }) or study.done(), and send nothing else.',
+    ]);
+  });
+
   it("refuses an answer for a question that is not in the manifest", async () => {
     const html = press(
       `study.answer({ q: "nope", choice: 0, correct: true, firstTry: true }); study.done();`,
@@ -148,13 +201,22 @@ describe("the messages an item sends", { timeout: TIMEOUT }, () => {
     ]);
   });
 
+  it("refuses a message that cannot be written as JSON", async () => {
+    const html = press(
+      `var loop = {}; loop.self = loop; parent.postMessage(loop, "*"); study.done();`,
+    );
+    expect(messages(await run(html))).toEqual([
+      "bridge: a message is malformed: it cannot be written as JSON. Call study.progress({ at, of }), study.answer({ q, choice, correct, firstTry }) or study.done(), and send nothing else.",
+    ]);
+  });
+
   it("ignores a message that did not come from the item's frame", async () => {
     // A frame inside the item posts "done" to the page on top. The checker must not count it.
     const html = item(
       `<iframe srcdoc="<script>top.postMessage({ bridge: 1, type: 'done' }, '*')</script>"></iframe>
 <p>No button.</p>`,
     );
-    const result = await run(html, { timeoutMs: 3000 });
+    const result = await run(html);
     expect(result.map((p) => p.check)).toEqual(["done"]);
   });
 });
@@ -175,6 +237,25 @@ describe("the browser", { timeout: TIMEOUT }, () => {
   it("closes the browser after a run that passes", async () => {
     const launch = vi.spyOn(chromium, "launch");
     expect(await run(item(FINISH))).toEqual([]);
+    expect((await launched(launch)).isConnected()).toBe(false);
+  });
+
+  it("closes the browser after a run that is refused", async () => {
+    const launch = vi.spyOn(chromium, "launch");
+    expect((await run(item("<p>none</p>"))).length).toBeGreaterThan(0);
+    expect((await launched(launch)).isConnected()).toBe(false);
+  });
+
+  it("closes the browser when the run itself fails", async () => {
+    const launch = vi.spyOn(chromium, "launch");
+    // A manifest that makes the run throw: its questions are read as a list.
+    const broken = { ...manifest, questions: 7 } as unknown as Manifest;
+    const html = item(
+      FINISH,
+      `study.answer({ q: "obs-3", choice: 0, correct: true, firstTry: true });`,
+    );
+    const result = await runHeadless(html, broken, { timeoutMs: 20_000 });
+    expect(result.length).toBeGreaterThan(0);
     expect((await launched(launch)).isConnected()).toBe(false);
   });
 });

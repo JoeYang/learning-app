@@ -5,6 +5,9 @@ import { checkMessage, show } from "./messages";
 import type { CheckOptions, CheckProblem } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_MAX_CLICKS = 300;
+/** How long the checker waits for something to click, once the item has loaded. */
+const IDLE_MS = 2000;
 const POLL_MS = 50;
 /** How long one click may wait for its element to be ready (visible, stable, not covered). */
 const CLICK_TIMEOUT_MS = 1000;
@@ -43,6 +46,8 @@ window.${LOAD} = function (html) {
 };
 </script></body></html>`;
 
+type Ending = "done" | "clicks" | "idle" | "timeout";
+
 /**
  * Runs an item in headless Chromium, as the app would, and returns every problem it finds. It
  * checks that the item calls `study.done()` when it is driven by the click rule, and that every
@@ -50,8 +55,9 @@ window.${LOAD} = function (html) {
  * for a question of the manifest). Every request that is not the page itself is aborted.
  *
  * The click rule: on each screen, click the first visible, enabled `[data-study-choice]` once,
- * then the first visible, enabled `[data-study-next]`. Repeat until `study.done()` arrives or
- * `timeoutMs` passes. The browser is always closed.
+ * then the first visible, enabled `[data-study-next]`. Repeat until `study.done()` arrives, or
+ * `maxClicks` clicks were made, or nothing could be clicked for two seconds, or `timeoutMs`
+ * passed. The browser is always closed.
  */
 export async function runHeadless(
   entryHtml: string,
@@ -97,6 +103,7 @@ async function runIn(
   findings: Findings,
 ): Promise<void> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxClicks = options.maxClicks ?? DEFAULT_MAX_CLICKS;
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     serviceWorkers: "block",
@@ -125,14 +132,17 @@ async function runIn(
   });
 
   let timer: NodeJS.Timeout | undefined;
-  const timedOut = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, timeoutMs);
+  const timedOut = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => {
+      resolve("timeout");
+    }, timeoutMs);
   });
-  const driving = drive(page, entryHtml, findings);
+  const driving = drive(page, entryHtml, findings, maxClicks);
   // If the time cap wins, a hung page may fail this later. Nobody is waiting for it then.
   driving.catch(() => undefined);
+  let ending: Ending;
   try {
-    await Promise.race([driving, timedOut]);
+    ending = await Promise.race([driving, timedOut]);
   } finally {
     clearTimeout(timer);
   }
@@ -145,16 +155,17 @@ async function runIn(
     });
   }
   if (!findings.doneSeen) {
-    findings.add("done", notDone(timeoutMs));
+    findings.add("done", notDone(ending, maxClicks, timeoutMs));
   }
 }
 
-/** Loads the item, then clicks through it until it finishes or the run is over. */
+/** Loads the item, then clicks through it until it finishes or a cap is reached. */
 async function drive(
   page: Page,
   entryHtml: string,
   findings: Findings,
-): Promise<void> {
+  maxClicks: number,
+): Promise<Ending> {
   await page.goto(HOST_URL);
   const loaded = page.waitForEvent("framenavigated", {
     predicate: (frame) =>
@@ -168,16 +179,24 @@ async function drive(
   const screen = page.frameLocator("#item");
   const choice = screen.locator(CHOICE).first();
   const next = screen.locator(NEXT).first();
+  let clicks = 0;
   let choiceClicked = false;
+  let idleSince = Date.now();
   for (;;) {
-    if (findings.doneSeen || findings.over) return;
+    if (findings.doneSeen) return "done";
+    if (findings.over) return "timeout";
+    if (clicks >= maxClicks) return "clicks";
+    if (Date.now() - idleSince >= IDLE_MS) return "idle";
     if (!choiceClicked && (await click(choice))) {
       choiceClicked = true;
     } else if (await click(next)) {
       choiceClicked = false;
     } else {
       await sleep(POLL_MS);
+      continue;
     }
+    clicks += 1;
+    idleSince = Date.now();
   }
 }
 
@@ -192,8 +211,15 @@ async function click(locator: Locator): Promise<boolean> {
   }
 }
 
-function notDone(timeoutMs: number): string {
-  return `study.done() was not called within ${String(timeoutMs / 1000)} s. The item may be stuck in a loop, or it may need more time than the checker gives.`;
+function notDone(ending: Ending, maxClicks: number, timeoutMs: number): string {
+  switch (ending) {
+    case "clicks":
+      return `study.done() was not called after ${String(maxClicks)} clicks. The checker clicks only [data-study-choice] and [data-study-next]. Call study.done() when the last screen is finished.`;
+    case "idle":
+      return `study.done() was not called, and the checker found nothing to click for ${String(IDLE_MS / 1000)} s. On each screen it clicks the first visible, enabled [data-study-choice], then the first visible, enabled [data-study-next]. Give each screen a [data-study-next] button, and call study.done() on the last one.`;
+    default:
+      return `study.done() was not called within ${String(timeoutMs / 1000)} s. The item may be stuck in a loop, or it may need more time than the checker gives.`;
+  }
 }
 
 /** The first line of an error, as one short line with no final full stop. */
