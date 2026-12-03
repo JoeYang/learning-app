@@ -1,5 +1,11 @@
 import type { Manifest } from "@joes-learning-app/schema";
-import { chromium, type Browser, type Locator, type Page } from "playwright";
+import {
+  chromium,
+  type Browser,
+  type Locator,
+  type Page,
+  type Request,
+} from "playwright";
 import { Findings } from "./findings";
 import { checkMessage, show } from "./messages";
 import type { CheckOptions, CheckProblem } from "./types";
@@ -50,9 +56,10 @@ type Ending = "done" | "clicks" | "idle" | "timeout";
 
 /**
  * Runs an item in headless Chromium, as the app would, and returns every problem it finds. It
- * checks that the item calls `study.done()` when it is driven by the click rule, and that every
+ * checks that the item calls `study.done()` when it is driven by the click rule, that every
  * message it posts is one the schema accepts (with a known bridge version, and an answer only
- * for a question of the manifest). Every request that is not the page itself is aborted.
+ * for a question of the manifest), that it throws no error, and that it asks for nothing
+ * outside itself. Every request that is not the page itself is aborted and reported.
  *
  * The click rule: on each screen, click the first visible, enabled `[data-study-choice]` once,
  * then the first visible, enabled `[data-study-next]`. Repeat until `study.done()` arrives, or
@@ -116,19 +123,36 @@ async function runIn(
     findings.receive(typeof text === "string" ? text : null);
   });
   await context.route("**/*", async (route) => {
+    const request = route.request();
     try {
-      if (route.request().url() === HOST_URL) {
+      if (request.url() === HOST_URL) {
         await route.fulfill({
           status: 200,
           contentType: "text/html; charset=utf-8",
           body: HOST_PAGE,
         });
-      } else {
-        await route.abort();
+        return;
       }
+      if (!fromHostPage(request, page)) {
+        findings.add("runtime", outsideRequest(request.url()));
+      }
+      await route.abort();
     } catch {
       // The page closed while the request was in flight. Nothing is left to answer.
     }
+  });
+  await context.routeWebSocket(/.*/, (socket) => {
+    findings.add("runtime", outsideRequest(socket.url()));
+    socket.close().catch(() => undefined);
+  });
+  page.on("pageerror", (error) => {
+    findings.add(
+      "runtime",
+      `the item threw an uncaught error: ${firstLine(error)}. Fix it, then check again.`,
+    );
+  });
+  page.on("crash", () => {
+    findings.add("runtime", "the page crashed while the item ran.");
   });
 
   let timer: NodeJS.Timeout | undefined;
@@ -209,6 +233,19 @@ async function click(locator: Locator): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** True for a request that the host page itself makes, such as its icon. */
+function fromHostPage(request: Request, page: Page): boolean {
+  try {
+    return request.frame() === page.mainFrame();
+  } catch {
+    return false;
+  }
+}
+
+function outsideRequest(url: string): string {
+  return `the item asked for ${show(url, 120)} while it ran. An item must work offline and from one file, so remove the request.`;
 }
 
 function notDone(ending: Ending, maxClicks: number, timeoutMs: number): string {

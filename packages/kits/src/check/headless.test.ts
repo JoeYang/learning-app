@@ -221,6 +221,88 @@ describe("the messages an item sends", { timeout: TIMEOUT }, () => {
   });
 });
 
+describe("what an item does while it runs", { timeout: TIMEOUT }, () => {
+  it("blocks and reports a request to an outside URL", async () => {
+    const html = item(
+      `<button data-study-next id="n" hidden onclick="study.done()">Go</button>`,
+      `fetch("https://example.com/data.json")
+         .catch(function () {})
+         .then(function () { document.getElementById("n").hidden = false; });`,
+    );
+    expect(messages(await run(html))).toEqual([
+      "runtime: the item asked for https://example.com/data.json while it ran. An item must work offline and from one file, so remove the request.",
+    ]);
+  });
+
+  it("blocks and reports an outside image that a script builds", async () => {
+    const html = item(
+      `<button data-study-next id="n" hidden onclick="study.done()">Go</button>`,
+      `var img = new Image();
+       img.onload = img.onerror = function () { document.getElementById("n").hidden = false; };
+       img.src = "https://" + "images.example.org/a.png";`,
+    );
+    const result = messages(await run(html));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toContain("https://images.example.org/a.png");
+  });
+
+  it("blocks and reports an outside web socket", async () => {
+    const html = item(
+      `<button data-study-next id="n" hidden onclick="study.done()">Go</button>`,
+      `var ws = new WebSocket("wss://socket.example.net/live");
+       ws.onclose = ws.onerror = function () { document.getElementById("n").hidden = false; };`,
+    );
+    const result = messages(await run(html));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toContain("wss://socket.example.net/live");
+  });
+
+  it("allows a data: and a blob: URL", async () => {
+    const html = item(
+      `<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+<button data-study-next id="n" hidden onclick="study.done()">Go</button>`,
+      `var url = URL.createObjectURL(new Blob(["x"], { type: "text/plain" }));
+       fetch(url).then(function (r) { return r.text(); }).then(function () {
+         document.getElementById("n").hidden = false;
+       });`,
+    );
+    expect(await run(html)).toEqual([]);
+  });
+
+  it("reports an uncaught error", async () => {
+    const html = item(
+      `<button data-study-next id="n" hidden onclick="study.done()">Go</button>`,
+      `setTimeout(function () { throw new Error("boom in the item"); }, 0);
+       setTimeout(function () { document.getElementById("n").hidden = false; }, 400);`,
+    );
+    const result = messages(await run(html));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatch(
+      /^runtime: the item threw an uncaught error: .*boom in the item.* Fix it, then check again\.$/,
+    );
+  });
+
+  it("reports an unhandled promise rejection", async () => {
+    const html = item(
+      `<button data-study-next id="n" hidden onclick="study.done()">Go</button>`,
+      `Promise.reject(new Error("rejected in the item"));
+       setTimeout(function () { document.getElementById("n").hidden = false; }, 400);`,
+    );
+    const result = messages(await run(html));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toContain("rejected in the item");
+  });
+
+  it("reports an error that is thrown by the click that calls done", async () => {
+    const html = item(
+      `<button data-study-next onclick="study.done(); throw new Error('after done');">Go</button>`,
+    );
+    const result = messages(await run(html));
+    expect(result).toHaveLength(1);
+    expect(result[0]).toContain("after done");
+  });
+});
+
 describe("the browser", { timeout: TIMEOUT }, () => {
   it("says to install Chromium when it will not start", async () => {
     const result = await run(item(FINISH), {
