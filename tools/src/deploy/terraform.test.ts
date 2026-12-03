@@ -1,13 +1,20 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fakeReport,
   fakeRunner,
   type Answer,
   type Call,
 } from "../testing/fakes";
+import { DeployError } from "./run";
 import { summarisePlan, terraformStep } from "./terraform";
 
 let work: string;
@@ -183,5 +190,96 @@ describe("terraformStep: a real run", () => {
     expect(said).not.toContain("bucket = ");
     expect(said).not.toContain("known after apply");
     expect(asked).toEqual(["   Apply this plan? [y/N] "]);
+  });
+
+  it.each(["y", "Y", "yes", "YES", "Yes", "  yes  ", "y\n"])(
+    "applies after the answer %j",
+    async (answer) => {
+      const s = setup();
+      await terraformStep(s.options({ ask: () => Promise.resolve(answer) }));
+      expect(s.lines().some((line) => line.includes(" apply "))).toBe(true);
+    },
+  );
+
+  it.each([
+    "n",
+    "N",
+    "no",
+    "",
+    "   ",
+    "yep",
+    "ye",
+    "yes please",
+    "yess",
+    "1",
+    "true",
+    "ok",
+    "y y",
+    "yes\u0000",
+  ])("stops, with nothing applied, after the answer %j", async (answer) => {
+    const s = setup();
+    const failure = await terraformStep(
+      s.options({ ask: () => Promise.resolve(answer) }),
+    ).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("terraform");
+    expect((failure as DeployError).message).toContain(
+      "stopped before applying; nothing was created",
+    );
+    expect((failure as DeployError).message).toContain("--yes");
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+    expect(existsSync(s.planFile)).toBe(false);
+  });
+
+  it("stops, with nothing applied, at the end of input", async () => {
+    const s = setup();
+    await expect(
+      terraformStep(s.options({ ask: () => Promise.resolve(null) })),
+    ).rejects.toThrow(/stopped before applying; nothing was created/);
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+  });
+
+  it("stops, with nothing applied, when reading the answer fails", async () => {
+    const s = setup();
+    await expect(
+      terraformStep(
+        s.options({ ask: () => Promise.reject(new Error("stdin closed")) }),
+      ),
+    ).rejects.toThrow(/stopped before applying; nothing was created/);
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+  });
+
+  it("applies without asking when --yes is given", async () => {
+    const s = setup();
+    const ask = vi.fn(() => Promise.resolve("n"));
+    await terraformStep(s.options({ yes: true, ask }));
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(true);
+  });
+
+  it("asks nothing and applies nothing when there is nothing to change", async () => {
+    const s = setup({ plan: noChanges });
+    const ask = vi.fn(() => Promise.resolve("y"));
+    await terraformStep(s.options({ ask }));
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.lines()).toHaveLength(2);
+    expect(s.report.said.join("\n")).toContain("nothing to change");
+  });
+
+  it("removes the plan file when it is done, applied or not", async () => {
+    const s = setup();
+    await terraformStep(s.options());
+    expect(existsSync(s.planFile)).toBe(false);
+  });
+
+  it("stops at a plan whose output it cannot read, rather than apply what the person cannot see", async () => {
+    const s = setup({ plan: "something unexpected\n" });
+    const ask = vi.fn(() => Promise.resolve("y"));
+    await expect(terraformStep(s.options({ ask }))).rejects.toThrow(
+      /terraform: .*does not say what it would change/,
+    );
+    expect(ask).not.toHaveBeenCalled();
+    expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
+    expect(existsSync(s.planFile)).toBe(false);
   });
 });
