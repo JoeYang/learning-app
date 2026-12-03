@@ -241,3 +241,90 @@ describe("login", () => {
     }
   });
 });
+
+describe("login when the store of tries fails", () => {
+  it("lets nobody in when the counts cannot be read, not even with the right passcode", async () => {
+    const tries = new MemoryTries();
+    tries.down = true;
+    const answer = await attempt(tries);
+    expect(answer.status).toBe(503);
+    expect(JSON.stringify(answer.body)).toContain("try again");
+    expect(JSON.stringify(answer.body)).not.toContain("table");
+  });
+
+  it("gives the address's try back when the site's count cannot be reserved", async () => {
+    const tries = new MemoryTries();
+    tries.failWhen = (call, key) => call === "take" && key.startsWith("all#");
+    expect((await attempt(tries, "wrong1")).status).toBe(503);
+    expect(tries.used()).toEqual({});
+  });
+
+  it("lets nobody in when a try cannot be given back, so a right passcode is a 503 too", async () => {
+    const tries = new MemoryTries();
+    tries.failWhen = (call) => call === "give";
+    expect((await attempt(tries)).status).toBe(503);
+  });
+
+  it("answers 503 and not 429 when the store fails while a full site's try is given back", async () => {
+    const tries = new MemoryTries();
+    for (let n = 0; n < limits.siteWide; n++) {
+      await attempt(tries, "wrong1", { address: `198.51.100.${String(n)}` });
+    }
+    tries.failWhen = (call) => call === "give";
+    expect(
+      (await attempt(tries, "blue42", { address: "203.0.113.200" })).status,
+    ).toBe(503);
+  });
+
+  it("does not hide a fault that is not the store's", async () => {
+    const tries = new MemoryTries();
+    tries.failWhen = () => {
+      throw new RangeError("a bug");
+    };
+    await expect(attempt(tries)).rejects.toThrow("a bug");
+  });
+});
+
+describe("login when tries arrive at once", () => {
+  it("counts exactly 5 from one address, however many are sent together", async () => {
+    const tries = new MemoryTries();
+    const answers = await Promise.all(
+      Array.from({ length: 30 }, () => attempt(tries, "wrong1")),
+    );
+    const codes = answers.map((answer) => answer.status);
+    expect(codes.filter((status) => status === 401)).toHaveLength(5);
+    expect(codes.filter((status) => status === 429)).toHaveLength(25);
+    const window = Math.floor(now.getTime() / 1000 / limits.addressWindow);
+    expect(tries.counts.get(`address#${home}#${String(window)}`)).toBe(5);
+  });
+
+  it("counts at most 20 for the site, however many addresses are sending together", async () => {
+    const tries = new MemoryTries();
+    const answers = await Promise.all(
+      Array.from({ length: 30 }, (_, n) =>
+        attempt(tries, "wrong1", { address: `198.51.100.${String(n)}` }),
+      ),
+    );
+    const codes = answers.map((answer) => answer.status);
+    expect(codes.filter((status) => status === 401)).toHaveLength(20);
+    expect(codes.filter((status) => status === 429)).toHaveLength(10);
+    const hour = Math.floor(now.getTime() / 1000 / limits.siteWindow);
+    expect(tries.counts.get(`all#${String(hour)}`)).toBe(20);
+    const kept = Object.keys(tries.used()).filter((key) =>
+      key.startsWith("address#"),
+    );
+    expect(kept).toHaveLength(20);
+  });
+
+  it("does not let a right passcode through a full address while wrong ones are in flight", async () => {
+    const tries = new MemoryTries();
+    const wrong = Array.from({ length: limits.perAddress }, () =>
+      attempt(tries, "wrong1"),
+    );
+    const right = attempt(tries);
+    expect((await right).status).toBe(429);
+    expect(
+      (await Promise.all(wrong)).every((answer) => answer.status === 401),
+    ).toBe(true);
+  });
+});
