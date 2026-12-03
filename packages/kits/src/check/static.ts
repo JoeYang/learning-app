@@ -1,9 +1,13 @@
 import { constants, type Dirent } from "node:fs";
 import { lstat, open, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { MANIFEST_MAX_BYTES, type Manifest } from "@joes-learning-app/schema";
+import {
+  ITEM_MAX_BYTES,
+  MANIFEST_MAX_BYTES,
+  type Manifest,
+} from "@joes-learning-app/schema";
 import { checkManifest } from "./manifest-check";
-import type { CheckName, CheckProblem } from "./types";
+import type { CheckName, CheckOptions, CheckProblem } from "./types";
 
 const MANIFEST = "manifest.json";
 
@@ -15,10 +19,15 @@ export interface StaticResult {
 }
 
 /**
- * The checks that do not run the item: the folder and the manifest. It lists every fault. When the manifest is not valid, it checks no more, because
+ * The checks that do not run the item: the folder, the manifest, the files in the folder and
+ * the size of the entry. It lists every fault. When the manifest is not valid, it checks no more, because
  * the other checks need the manifest to know the entry.
  */
-export async function checkStatic(folder: string): Promise<StaticResult> {
+export async function checkStatic(
+  folder: string,
+  options: CheckOptions = {},
+): Promise<StaticResult> {
+  const maxBytes = options.maxBytes ?? ITEM_MAX_BYTES;
   const problems: CheckProblem[] = [];
   const fail = (check: CheckName, message: string) => {
     problems.push({ check, message });
@@ -63,6 +72,39 @@ export async function checkStatic(folder: string): Promise<StaticResult> {
   const manifest = checked.manifest;
   if (manifest === undefined) return result();
 
+  const entry = manifest.kind === "quiz" ? undefined : manifest.entry;
+  const holds =
+    entry === undefined
+      ? MANIFEST
+      : `${MANIFEST} and its entry file (${entry})`;
+  for (const file of listing) {
+    if (file.name === MANIFEST) continue;
+    if (!file.isFile()) {
+      fail("files", notRegular(file));
+    } else if (file.name !== entry) {
+      fail(
+        "files",
+        `${file.name} is not part of the item. An item holds only ${holds}. Remove it.`,
+      );
+    }
+  }
+  if (entry === undefined) return result(manifest);
+
+  const entryFile = listing.find((f) => f.name === entry);
+  if (entryFile === undefined) {
+    fail(
+      "entry",
+      `${entry} is missing. The manifest names it as the entry, so put it in the folder.`,
+    );
+    return result(manifest);
+  }
+  if (!entryFile.isFile()) return result(manifest); // already reported above
+
+  // The size is checked, as for any file. Nothing of the entry is read yet.
+  const entryRead = await readFile(folder, entry, maxBytes, 0);
+  if (entryRead.kind !== "ok") {
+    fail(entryRead.kind === "big" ? "size" : "entry", entryRead.message);
+  }
   return result(manifest);
 }
 

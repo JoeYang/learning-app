@@ -1,7 +1,15 @@
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  truncate,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MANIFEST_MAX_BYTES } from "@joes-learning-app/schema";
+import { ITEM_MAX_BYTES, MANIFEST_MAX_BYTES } from "@joes-learning-app/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkStatic } from "./static";
 
@@ -46,8 +54,11 @@ async function item(files: Record<string, unknown>): Promise<string> {
 }
 
 /** The messages for a folder, each with its check name in front. */
-async function problems(folder: string): Promise<string[]> {
-  const result = await checkStatic(folder);
+async function problems(
+  folder: string,
+  options?: Parameters<typeof checkStatic>[1],
+): Promise<string[]> {
+  const result = await checkStatic(folder, options);
   return result.problems.map((p) => `${p.check}: ${p.message}`);
 }
 
@@ -149,5 +160,119 @@ describe("manifest.json", () => {
     expect(await problems(folder)).toEqual([
       `size: manifest.json is ${String(MANIFEST_MAX_BYTES + 1)} bytes. The most allowed is ${String(MANIFEST_MAX_BYTES)} bytes (256 KiB).`,
     ]);
+  });
+});
+
+describe("the files in the folder", () => {
+  const files = { "manifest.json": deck, "index.html": page };
+
+  it("refuses an extra file, and says what an item holds", async () => {
+    const folder = await item({ ...files, "notes.txt": "x", ".DS_Store": "x" });
+    expect(await problems(folder)).toEqual([
+      "files: .DS_Store is not part of the item. An item holds only manifest.json and its entry file (index.html). Remove it.",
+      "files: notes.txt is not part of the item. An item holds only manifest.json and its entry file (index.html). Remove it.",
+    ]);
+  });
+
+  it("refuses an extra file in a quiz, which has no entry file", async () => {
+    const quiz = { ...deck, kind: "quiz", entry: undefined };
+    const folder = await item({ "manifest.json": quiz, "index.html": page });
+    expect(await problems(folder)).toEqual([
+      "files: index.html is not part of the item. An item holds only manifest.json. Remove it.",
+    ]);
+  });
+
+  it("refuses a subfolder", async () => {
+    const folder = await item(files);
+    await mkdir(join(folder, "img"));
+    expect(await problems(folder)).toEqual([
+      "files: img is a folder, not a regular file. An item holds only regular files, with no symbolic links or subfolders.",
+    ]);
+  });
+
+  it("refuses a symbolic link, also when it points at a good file", async () => {
+    const folder = await item(files);
+    await symlink(join(folder, "index.html"), join(folder, "copy.html"));
+    expect(await problems(folder)).toEqual([
+      "files: copy.html is a symbolic link, not a regular file. An item holds only regular files, with no symbolic links or subfolders.",
+    ]);
+  });
+
+  it("refuses an entry that is a symbolic link, and does not read it", async () => {
+    const folder = await item({ "manifest.json": deck, "real.html": page });
+    await symlink(join(folder, "real.html"), join(folder, "index.html"));
+    expect(await problems(folder)).toEqual([
+      "files: index.html is a symbolic link, not a regular file. An item holds only regular files, with no symbolic links or subfolders.",
+      "files: real.html is not part of the item. An item holds only manifest.json and its entry file (index.html). Remove it.",
+    ]);
+  });
+
+  it("refuses an entry that is missing", async () => {
+    const folder = await item({ "manifest.json": deck });
+    expect(await problems(folder)).toEqual([
+      "entry: index.html is missing. The manifest names it as the entry, so put it in the folder.",
+    ]);
+  });
+});
+
+describe("the size of the entry", () => {
+  it("passes a file of exactly the limit and refuses one byte more", async () => {
+    const folder = await item({
+      "manifest.json": deck,
+      "index.html": "x".repeat(100),
+    });
+    expect(await problems(folder, { maxBytes: 100 })).toEqual([]);
+
+    const over = await item({
+      "manifest.json": deck,
+      "index.html": "x".repeat(101),
+    });
+    expect(await problems(over, { maxBytes: 100 })).toEqual([
+      "size: index.html is 101 bytes. The most allowed is 100 bytes.",
+    ]);
+  });
+
+  it("uses 25 MiB as the default limit, shown to the byte", async () => {
+    const at = await item({ "manifest.json": deck, "index.html": "" });
+    await truncate(join(at, "index.html"), ITEM_MAX_BYTES);
+    expect(await problems(at)).toEqual([]);
+
+    const over = await item({ "manifest.json": deck, "index.html": "" });
+    await truncate(join(over, "index.html"), ITEM_MAX_BYTES + 1);
+    expect(await problems(over)).toEqual([
+      `size: index.html is ${String(ITEM_MAX_BYTES + 1)} bytes. The most allowed is ${String(ITEM_MAX_BYTES)} bytes (25 MiB).`,
+    ]);
+  });
+
+  it("reads the size before the file: a file over the limit that cannot be opened is still refused for its size", async () => {
+    const folder = await item({
+      "manifest.json": deck,
+      "index.html": "x".repeat(101),
+    });
+    await chmod(join(folder, "index.html"), 0o000);
+    expect(await problems(folder, { maxBytes: 100 })).toEqual([
+      "size: index.html is 101 bytes. The most allowed is 100 bytes.",
+    ]);
+  });
+
+  it("applies to a listen entry too", async () => {
+    const listen = { ...deck, kind: "listen", entry: "talk.mp3" };
+    const folder = await item({
+      "manifest.json": listen,
+      "talk.mp3": Buffer.alloc(101, 0xff),
+    });
+    expect(await problems(folder, { maxBytes: 100 })).toEqual([
+      "size: talk.mp3 is 101 bytes. The most allowed is 100 bytes.",
+    ]);
+  });
+
+  it("says what went wrong when a file cannot be read", async () => {
+    const folder = await item({ "manifest.json": deck, "index.html": page });
+    await chmod(join(folder, "index.html"), 0o000);
+    // A process that runs as root can read a file that has no permissions.
+    const asRoot = process.getuid?.() === 0;
+    expect(await problems(folder)).toEqual(
+      asRoot ? [] : ["entry: could not read index.html: EACCES."],
+    );
   });
 });

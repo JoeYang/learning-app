@@ -59,9 +59,14 @@ The reader goes through the text once, with no backtracking. It handles quoted v
 
 ## The static check (`src/check/static.ts`)
 
-`checkStatic(folder)` runs the checks that do not run the item. It answers `{ problems, manifest }`. It lists every fault it finds, in this order, and it checks no more after a fault that makes the next check meaningless:
+`checkStatic(folder, options)` runs the checks that do not run the item. It answers `{ problems, manifest }`. It lists every fault it finds, in this order, and it checks no more after a fault that makes the next check meaningless:
 
 1. **folder.** The path must exist and be a folder. Otherwise it stops.
 2. **manifest.** `manifest.json` must be there, a regular file, at most `MANIFEST_MAX_BYTES` (256 KiB), valid JSON, and pass `checkManifest`. The size is read before the file is, so an oversize manifest is never parsed. If the manifest is not valid, the check stops: without it the entry is not known.
+3. **files.** The folder holds only `manifest.json` and the entry, both regular files. A symbolic link, a subfolder, a special file and any extra file (`.DS_Store` too) are each reported by name. A quiz has no entry, so its folder holds only `manifest.json`.
+4. **entry.** The file the manifest names must be there.
+5. **size.** The entry is at most `maxBytes` (default `ITEM_MAX_BYTES`, 25 MiB). A file of exactly the limit passes; one byte over is refused. A file over the limit is not read, so its content is not checked.
 
 How a file is read: its size comes from the folder entry first (`lstat`), and a file over its limit is never opened. Then it is opened without following a link (`O_NOFOLLOW`), and its size is read again from the open file, so a file that grew in between is refused too. A file that cannot be read gives `could not read <name>: <code>.`, for example `EACCES`.
+
+Files are sorted by name, so the output is the same on every machine.
