@@ -1,10 +1,15 @@
+import { findFileLinks } from "./one-file";
 import type { CheckProblem } from "./types";
 
 /**
  * The static scan of an `.html` entry. An item is one file that runs offline from a `blob:` URL,
- * so the scan refuses an outside URL: a network address anywhere in the file, in an attribute,
- * a style or a script. It reads the text, not the page, so a script that builds an address at
- * run time is not seen here. The headless run blocks and reports those.
+ * so the scan refuses two faults:
+ *
+ * - an outside URL: a network address anywhere in the file, in an attribute, a style or a script;
+ * - a link to another file, such as `<img src="a.png">` (the one-file rule, see `one-file.ts`).
+ *
+ * It reads the text, not the page, so a script that builds an address at run time is not seen
+ * here. The headless run blocks and reports those.
  */
 
 const LISTED_MAX = 20;
@@ -28,6 +33,12 @@ const NETWORK_URL = new RegExp(`(?:https?|wss?|ftp):\\/\\/${REST}`, "gi");
 /** `//x.com/a` straight after a quote, a bracket or `=`. Base64 text has no dot, so it is not a host. */
 const PROTOCOL_RELATIVE = new RegExp(`(?<=["'\`(=])\\/\\/${HOST}${REST}`, "gi");
 
+/** A value that the two scans for outside URLs report, so the one-file rule leaves it alone. */
+const IS_NETWORK = new RegExp(
+  `^\\s*(?:(?:https?|wss?|ftp):\\/\\/|\\/\\/${HOST})`,
+  "i",
+);
+
 interface Finding {
   index: number;
   message: (line: number) => string;
@@ -47,11 +58,22 @@ export function scanHtml(source: string, fileName: string): CheckProblem[] {
       message: (line) =>
         `${fileName}:${String(line)}: "${shorten(url)}" is an outside URL. An item must work offline, so put the content inside the file or remove the link.`,
     });
+  const another = (index: number, what: string) =>
+    findings.push({
+      index,
+      message: (line) =>
+        `${fileName}:${String(line)}: ${what} points at another file. An item is one file, so put the content inside it (an image or a sound can be a data: URL).`,
+    });
 
   for (const m of text.matchAll(NETWORK_URL)) {
     if (!NAMESPACES.has(namespaceKey(m[0]))) outside(m.index, m[0]);
   }
   for (const m of text.matchAll(PROTOCOL_RELATIVE)) outside(m.index, m[0]);
+  for (const link of findFileLinks(text)) {
+    if (!IS_NETWORK.test(link.value)) {
+      another(link.index, link.describe(shorten(link.value)));
+    }
+  }
 
   findings.sort((a, b) => a.index - b.index);
   const lineOf = lineLookup(text);
