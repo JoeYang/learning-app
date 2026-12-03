@@ -21,31 +21,41 @@ function everything(): string {
 }
 
 /**
- * The body of the first block whose opening line matches `header` (a regular
- * expression, matched from the start of a line). The braces are counted, so a nested
- * block or a `${...}` does not end it early.
+ * The body of every block whose opening line matches `header` (a regular expression,
+ * matched from the start of a line), in order. The braces are counted, so a nested
+ * block or a `${...}` does not end one early.
  */
+function blocks(source: string, header: RegExp): string[] {
+  const opening = new RegExp(`^${header.source}[^\\n]*\\{`, "gm");
+  const bodies: string[] = [];
+  for (const found of source.matchAll(opening)) {
+    let depth = 1;
+    let at = found.index + found[0].length;
+    const start = at;
+    while (depth > 0 && at < source.length) {
+      const char = source[at];
+      if (char === "{") {
+        depth += 1;
+      } else if (char === "}") {
+        depth -= 1;
+      }
+      at += 1;
+    }
+    if (depth !== 0) {
+      throw new Error(`the block like ${String(header)} is not closed`);
+    }
+    bodies.push(source.slice(start, at - 1));
+  }
+  return bodies;
+}
+
+/** The body of the first block that matches, or an error. */
 function block(source: string, header: RegExp): string {
-  const found = new RegExp(`^${header.source}[^\\n]*\\{`, "m").exec(source);
-  if (found === null) {
+  const [first] = blocks(source, header);
+  if (first === undefined) {
     throw new Error(`no block like ${String(header)}`);
   }
-  let depth = 1;
-  let at = found.index + found[0].length;
-  const start = at;
-  while (depth > 0 && at < source.length) {
-    const char = source[at];
-    if (char === "{") {
-      depth += 1;
-    } else if (char === "}") {
-      depth -= 1;
-    }
-    at += 1;
-  }
-  if (depth !== 0) {
-    throw new Error(`the block like ${String(header)} is not closed`);
-  }
-  return source.slice(start, at - 1);
+  return first;
 }
 
 /** A line without its `# comment`: a `#` inside quotes is not one. */
@@ -270,5 +280,84 @@ describe("Terraform: the API role and the Lambda", () => {
   it("keeps its logs for 30 days", () => {
     const logs = block(api, /resource "aws_cloudwatch_log_group" "api"/);
     expect(value(logs, "retention_in_days")).toBe("30");
+  });
+});
+
+describe("Terraform: the headers", () => {
+  const edge = read("infra/edge.tf");
+  const policy = (name: string) =>
+    block(
+      edge,
+      new RegExp(`resource "aws_cloudfront_response_headers_policy" "${name}"`),
+    );
+
+  it("lets the app frame its own pages, and DENY is nowhere", () => {
+    for (const name of ["site", "items"]) {
+      const frame = block(policy(name), /\s*frame_options/);
+      expect(value(frame, "frame_option")).toBe('"SAMEORIGIN"');
+      expect(value(frame, "override")).toBe("true");
+    }
+    expect(everything()).not.toContain("DENY");
+  });
+
+  it.each(["site", "items"])(
+    "the %s policy has the other safe headers",
+    (name) => {
+      const body = policy(name);
+      expect(value(block(body, /\s*content_type_options/), "override")).toBe(
+        "true",
+      );
+      expect(value(block(body, /\s*referrer_policy/), "referrer_policy")).toBe(
+        '"no-referrer"',
+      );
+      expect(
+        value(
+          block(body, /\s*strict_transport_security/),
+          "access_control_max_age_sec",
+        ),
+      ).toBe("31536000");
+      expect(body).toMatch(/header\s*=\s*"X-Robots-Tag"/);
+      expect(body).toMatch(/value\s*=\s*"noindex, nofollow"/);
+    },
+  );
+
+  it("serves the items with a sandbox that still runs their scripts, and no page without it", () => {
+    const csp = block(policy("items"), /\s*content_security_policy/);
+    expect(value(csp, "content_security_policy")).toBe(
+      '"sandbox allow-scripts"',
+    );
+    expect(value(csp, "override")).toBe("true");
+    expect(policy("site")).not.toContain("content_security_policy");
+  });
+});
+
+describe("Terraform: the cookies' key and the signed calls", () => {
+  const edge = read("infra/edge.tf");
+
+  it("makes the cookies' key group from the public key, with the new key in place first", () => {
+    const key = block(edge, /resource "aws_cloudfront_public_key" "signing"/);
+    expect(value(key, "encoded_key")).toBe("file(var.signing_public_key_file)");
+    expect(key).toMatch(/create_before_destroy\s*=\s*true/);
+    const group = block(edge, /resource "aws_cloudfront_key_group" "signing"/);
+    expect(value(group, "items")).toBe(
+      "[aws_cloudfront_public_key.signing.id]",
+    );
+  });
+
+  it("signs its calls to the bucket and to the Lambda", () => {
+    for (const [name, kind] of [
+      ["files", "s3"],
+      ["api", "lambda"],
+    ] as const) {
+      const body = block(
+        edge,
+        new RegExp(`resource "aws_cloudfront_origin_access_control" "${name}"`),
+      );
+      expect(value(body, "origin_access_control_origin_type")).toBe(
+        `"${kind}"`,
+      );
+      expect(value(body, "signing_behavior")).toBe('"always"');
+      expect(value(body, "signing_protocol")).toBe('"sigv4"');
+    }
   });
 });
