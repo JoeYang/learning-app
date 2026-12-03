@@ -183,3 +183,28 @@ test("the page that CloudFront shows in place of another page reloads that page"
     .toBe(2);
   expect(new URL(page.url()).pathname).toBe("/lessons/one");
 });
+
+test("the page that a sandbox gives no origin moves to /login.html, where it can post", async ({
+  page,
+  request,
+}) => {
+  const html = await (await request.get("/login.html")).text();
+  // The items policy of infra/edge.tf puts this header on everything under /items/*.
+  await page.route("**/items/probe.html", (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "text/html",
+      headers: { "content-security-policy": "sandbox allow-scripts" },
+      body: html,
+    }),
+  );
+  const seen = await watch(page);
+  await page.goto("/items/probe.html");
+  await expect(page).toHaveURL(/\/login\.html$/);
+  // Now it is the page that is not in a sandbox, and it has the origin of the site.
+  expect(await page.evaluate(() => location.origin)).toBe(
+    new URL(page.url()).origin,
+  );
+  expect(seen.requests).toEqual(["GET /items/probe.html", "GET /login.html"]);
+  await expect(page.getByLabel("Passcode")).toBeVisible();
+});
