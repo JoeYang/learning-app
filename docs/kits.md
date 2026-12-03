@@ -4,7 +4,7 @@
 
 ## The checker (`src/check`)
 
-`checkItem(folder)` decides whether an item folder is one that the app can use. It answers a `CheckResult`: `{ ok, problems }`. `ok` is true exactly when `problems` is empty. Each problem is a `CheckProblem`: `{ check, message }`. The checker reports every problem it finds, not only the first.
+`checkItem(folder)` decides whether an item folder is one that the app can use. It answers a `CheckResult`: `{ ok, problems }`. `ok` is true exactly when `problems` is empty. Each problem is a `CheckProblem`: `{ check, message }`. The checker reports every problem it finds in the part it ran, not only the first. It runs the static check first (see below). Only when that finds nothing, and the entry is an `.html` file (a `deck` or an `html` item), does it run the item in headless Chromium. A `quiz` and a `listen` have no page to run. `checkItem(folder, options)` is exported from `@joes-learning-app/kits`: the `check-item` command and `publish_item` call it.
 
 `check` says which part found the problem:
 
