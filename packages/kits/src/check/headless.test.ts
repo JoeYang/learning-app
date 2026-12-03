@@ -2,7 +2,7 @@ import { manifestSchema, type Manifest } from "@joes-learning-app/schema";
 import { chromium, type Browser } from "playwright";
 import { afterEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { bridgeClientScript } from "../bridge-client";
-import { runHeadless } from "./headless";
+import { NO_DNS, runHeadless } from "./headless";
 import type { CheckProblem } from "./types";
 
 /** Starting Chromium takes a moment, and some tests wait for a cap to fire. */
@@ -314,6 +314,15 @@ describe("the browser", { timeout: TIMEOUT }, () => {
       /^Chromium would not start: .+\. Run "npx playwright install chromium", then check again\.$/,
     );
     expect(result[0]?.message).not.toContain("\n");
+  });
+
+  it("starts Chromium so that no host name resolves", async () => {
+    const launch = vi.spyOn(chromium, "launch");
+    expect(await run(item(FINISH))).toEqual([]);
+    expect(NO_DNS).toBe("--host-resolver-rules=MAP * ~NOTFOUND");
+    expect(launch).toHaveBeenCalledWith(
+      expect.objectContaining({ headless: true, args: [NO_DNS] }),
+    );
   });
 
   it("closes the browser after a run that passes", async () => {

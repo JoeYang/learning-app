@@ -20,6 +20,9 @@ const CLICK_TIMEOUT_MS = 1000;
 /** After `study.done()`, how long to wait for an error that follows it. */
 const GRACE_MS = 100;
 
+/** A Chromium switch that makes every host name fail to resolve. */
+export const NO_DNS = "--host-resolver-rules=MAP * ~NOTFOUND";
+
 /** The page that the item runs under. It is served from an address that never resolves. */
 const HOST_URL = "https://item-check.invalid/";
 const REPORT = "__studyCheckReport";
@@ -75,6 +78,9 @@ export async function runHeadless(
   try {
     browser = await chromium.launch({
       headless: true,
+      // Every request is aborted by a route. This is a second wall: no name resolves, so a
+      // connection that a route does not see (a preconnect, say) has nowhere to go.
+      args: [NO_DNS],
       ...(options.executablePath === undefined
         ? {}
         : { executablePath: options.executablePath }),
