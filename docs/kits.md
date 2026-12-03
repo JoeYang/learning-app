@@ -48,3 +48,11 @@ An item runs from a `blob:` URL, so a link to another file is a link to nothing.
 Only a value that starts with `data:`, `blob:` or `#` is allowed. An empty value, a `mailto:` link and a relative path are refused. A network address in these places is reported once, by the outside-URL scan, not twice. The text of a `<script>` is code, not markup, so it is not read; a script that loads a file is caught by the headless run.
 
 The reader goes through the text once, with no backtracking. It handles quoted values that hold `>`, unquoted values, any letter case, a `srcset` with a `data:` address that holds commas, and a tag, quote, comment or script that is never closed. A 10 MB `data:` value is scanned in well under a second.
+
+## The manifest check (`src/check/manifest-check.ts`)
+
+`checkManifest(raw)` takes the parsed JSON of `manifest.json` and answers `{ problems, manifest }`. `manifest` is set only when there is no problem. The schema in `packages/schema` decides what is valid. This turns its issues into messages. It does no file work.
+
+- A schema issue becomes a `manifest` problem: `manifest.json: <path>: <message>`. The path is the field (`title`, `questions.0.options`), or `(whole file)`. Every issue is listed, not only the first.
+- A question needs a key and a `why`. The key is `answer`: the index, from 0, of the right option. The schema words a missing one as a type error. The checker words it for an author and names the question by its place and its id: `question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.` These are `questions` problems. They are made for a missing or null value, a value of the wrong type, a blank `why`, and a key that is not a whole number from 0 or is past the last option. The same fault is not reported a second time from the schema. A `why` that is too long is left to the schema.
+- The question check reads the raw JSON, so it still runs when another part of the manifest is wrong.
