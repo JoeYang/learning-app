@@ -16,6 +16,7 @@ Node.js 26, set as `engines.node` (`>=26.0.0 <27.0.0`) in `package.json` and in 
 
 - Why: it is the newest LTS that AWS Lambda runs. The AWS Lambda runtimes page lists `nodejs26.x` as supported (checked 3 Dec 2026). nodejs.org lists Node 26 "Lithium" as the Latest LTS.
 - Maintenance: the latest release is v26.14.0 (30 Nov 2026). The nodejs/node repository was pushed on 3 Dec 2026.
+- Verified on Node 26: `nvm install 26` installed v26.14.0 (nvm checked the sha256 of the download). `npm ci` with `engine-strict=true`, `npm test`, `npm run lint` and `npm run audit` ran on it (3 Dec 2026).
 - CVE check (3 Dec 2026): **open item.** nodejs.org announced a security release for the 26.x, 24.x and 22.x lines on or shortly after 9 Dec 2026. The highest severity is HIGH. No CVE ids are published yet. Take the new 26.x release when it is out. Lambda patches its own `nodejs26.x` runtime.
 
 ## Packages
