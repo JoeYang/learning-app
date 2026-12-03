@@ -34,3 +34,43 @@ Rules that hold for every record:
 | `questionsMax` | 30    | the most questions in an item    |
 | `minutesMin`   | 1     | the shortest item, in minutes    |
 | `minutesMax`   | 60    | the longest item, in minutes     |
+
+## Item manifest (`src/manifest.ts`)
+
+`manifestSchema` checks `manifest.json`, the file that sits beside an item's entry file. It is a union on `kind`. Types: `Manifest`, `Question`, `ItemKind`. `ITEM_KINDS` lists the four kinds.
+
+Fields in every kind: `id` (`slugId`), `version` (a whole number, 1 or more), `title`, `track`, `kind`, and `minutes` (a whole number, 1 to 60).
+
+| Kind     | `entry`                                               | `questions`       |
+| -------- | ----------------------------------------------------- | ----------------- |
+| `deck`   | required: a bare file name ending in `.html`          | optional, 1 to 30 |
+| `html`   | required: a bare file name ending in `.html`          | optional, 1 to 30 |
+| `listen` | required: a bare file name ending in `.mp3` or `.m4a` | optional, 1 to 30 |
+| `quiz`   | not allowed (refused as an unknown key)               | required, 1 to 30 |
+
+A bare file name has lowercase letters, digits, `-` and `_` in its stem, one extension, at most 100 characters, and no folder, no URL and no leading dot. An optional `questions` list that is present must have 1 to 30 questions, so an empty list is refused. A question list is refused when two questions share an id.
+
+A question has `id` (`slugId`), `prompt` (at most 500), `options` (2 to 6 texts of at most 200), `answer` and `why` (at most 500). `answer` is the key: the index of the right option, a whole number from 0 to `options.length - 1`. `why` is its reason, shown after the answer.
+
+Example:
+
+```json
+{
+  "id": "java-observer-1",
+  "version": 3,
+  "title": "The Observer pattern, part 1",
+  "track": "Java design patterns",
+  "kind": "deck",
+  "minutes": 10,
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "obs-3",
+      "prompt": "Who is told when the subject changes?",
+      "options": ["The observers", "The subject"],
+      "answer": 0,
+      "why": "The subject notifies every observer it holds."
+    }
+  ]
+}
+```
