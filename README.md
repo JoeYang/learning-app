@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds the toolchain, the schema and the tools for study content so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page.
+This repo holds the toolchain, the schema, the tools for study content and the login gate so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
 
 ## Layout
 
@@ -10,7 +10,7 @@ This repo holds the toolchain, the schema and the tools for study content so far
 packages/
   schema/   one definition of the manifest, bridge messages, events and feed
   app/      the phone app
-  api/      the Lambda
+  api/      the Lambda: the login gate (docs/gate.md)
   mcp/      the study MCP server for Claude Code
   kits/     item checker, bridge script, starter templates (the deck builder comes later)
 e2e/        Playwright tests: Chromium and WebKit, iPhone size and desktop size
@@ -46,6 +46,7 @@ npx playwright install chromium webkit
 
 ## Docs
 
+- [docs/gate.md](docs/gate.md): how the login gate works, its rules, and what the infrastructure must provide.
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
 - [docs/content-format.md](docs/content-format.md): how to make a study item that the app accepts: the manifest, the bridge, the one-file rule, the limits and the checker. Read it before you make content.
