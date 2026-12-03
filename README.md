@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds the toolchain and the schema so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page.
+This repo holds the toolchain, the schema and the tools for study content so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page.
 
 ## Layout
 
@@ -12,7 +12,7 @@ packages/
   app/      the phone app
   api/      the Lambda
   mcp/      the study MCP server for Claude Code
-  kits/     deck and quiz builders
+  kits/     item checker, bridge script, starter templates (the deck builder comes later)
 e2e/        Playwright tests: Chromium and WebKit, iPhone size and desktop size
 docs/       one file per part
 ```
@@ -31,19 +31,23 @@ npx playwright install chromium webkit
 
 ## Commands
 
-| Command                       | What it does                                                         |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `npm test`                    | Vitest in every package                                              |
-| `npm test -w packages/<name>` | Vitest in one package                                                |
-| `npm run e2e`                 | Playwright in Chromium and WebKit, at iPhone (390 x 844) and desktop |
-| `npm run lint`                | Typecheck, ESLint and a Prettier check                               |
-| `npm run typecheck`           | `tsc` in every package, in `e2e/` and on the root config files       |
-| `npm run format`              | Prettier rewrites every file                                         |
-| `npm run audit`               | `npm audit`; fails on any finding                                    |
-| `npm run dev -w packages/app` | The placeholder page at http://127.0.0.1:5173                        |
+| Command                                                         | What it does                                                                                                                |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                                                      | Vitest in every package                                                                                                     |
+| `npm test -w packages/<name>`                                   | Vitest in one package                                                                                                       |
+| `npm run e2e`                                                   | Playwright in Chromium and WebKit, at iPhone (390 x 844) and desktop                                                        |
+| `npm run lint`                                                  | Typecheck, ESLint and a Prettier check                                                                                      |
+| `npm run typecheck`                                             | `tsc` in every package, in `e2e/` and on the root config files                                                              |
+| `npm run format`                                                | Prettier rewrites every file                                                                                                |
+| `npm run audit`                                                 | `npm audit`; fails on any finding                                                                                           |
+| `npm run dev -w packages/app`                                   | The placeholder page at http://127.0.0.1:5173                                                                               |
+| `npm run new-item -- --kind deck\|quiz\|listen\|html --id <id>` | Writes `content/<id>`, a new item that already passes `check-item`                                                          |
+| `npm run check-item <folder>`                                   | Checks an item folder, in headless Chromium for a deck or html item. Exit 0 passed, 1 refused, 2 usage or environment error |
 
 ## Docs
 
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
+- [docs/content-format.md](docs/content-format.md): how to make a study item that the app accepts: the manifest, the bridge, the one-file rule, the limits and the checker. Read it before you make content.
+- [docs/kits.md](docs/kits.md): the code in `packages/kits`: the checker, the bridge script, the templates and the two commands.
 - [docs/dependencies.md](docs/dependencies.md): every dependency, with its version, its last release and its CVE check.
