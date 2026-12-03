@@ -10,10 +10,10 @@ import { Findings } from "./findings";
 import { checkMessage, show } from "./messages";
 import type { CheckOptions, CheckProblem } from "./types";
 
-const DEFAULT_TIMEOUT_MS = 30_000;
-const DEFAULT_MAX_CLICKS = 300;
+export const DEFAULT_TIMEOUT_MS = 30_000;
+export const DEFAULT_MAX_CLICKS = 300;
 /** How long the checker waits for something to click, once the item has loaded. */
-const IDLE_MS = 2000;
+export const IDLE_MS = 2000;
 const POLL_MS = 50;
 /** How long one click may wait for its element to be ready (visible, stable, not covered). */
 const CLICK_TIMEOUT_MS = 1000;

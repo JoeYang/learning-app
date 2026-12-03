@@ -1,0 +1,330 @@
+# Content format
+
+This guide is for anyone, person or agent, who makes study content for the app. It follows decision 5.2 on the design page. The app accepts an item only if `npm run check-item` passes on it, and publishing runs the same check. The code that the guide describes is in [kits.md](kits.md). The schemas are in [schema.md](schema.md).
+
+## Make an item
+
+1. Start from a template: `npm run new-item -- --kind deck --id my-deck`. The kinds are `deck`, `quiz`, `listen` and `html`. The folder is `content/<id>`. It already passes the checker.
+2. Edit the files. Keep the bridge script and the one-file rule (below).
+3. Check it: `npm run check-item content/my-deck`. Fix every `FAIL` line and run it again. It must print `check-item: content/my-deck: passed` and exit with 0.
+
+## An item is a folder with one or two files
+
+```text
+content/my-deck/
+  manifest.json   what the item is
+  index.html      the entry: the page, the audio file, or no entry at all for a quiz
+```
+
+| Kind     | Entry                | What it is                                                         |
+| -------- | -------------------- | ------------------------------------------------------------------ |
+| `deck`   | one `.html` file     | slides, drawn by the page. May have questions.                     |
+| `html`   | one `.html` file     | any page of your own. May have questions.                          |
+| `listen` | one `.mp3` or `.m4a` | audio to listen to. May have questions.                            |
+| `quiz`   | none                 | questions only. The app asks them. It needs at least one question. |
+
+The folder holds `manifest.json` and the entry and nothing else: no other file, no subfolder, no symbolic link, no `.DS_Store`. Both are regular files. By convention the folder is named after the item's `id`.
+
+### Why one file
+
+The app runs a deck or an html item in an `<iframe sandbox="allow-scripts">` that loads the file from a `blob:` URL. The frame has no address of its own, so it cannot find another file, and it must work offline. Everything the page needs is inside the one file: its styles, its script, and its images and sounds as `data:` URLs.
+
+## The manifest
+
+`manifest.json` is one JSON object. These are all its fields, and every limit is checked by the schema in `packages/schema`. Text lengths count characters as JavaScript does (UTF-16 code units).
+
+| Field       | Needed for                         | Rule                                                                                                                                                        |
+| ----------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | all                                | a slug: lowercase letters and digits, joined by single hyphens, at most 64 characters                                                                       |
+| `version`   | all                                | a whole number, 1 or more. Raise it when you change a published item                                                                                        |
+| `title`     | all                                | text, not blank, at most 120 characters                                                                                                                     |
+| `track`     | all                                | text, not blank, at most 60 characters. The learning track the item belongs to                                                                              |
+| `kind`      | all                                | `deck`, `quiz`, `listen` or `html`                                                                                                                          |
+| `minutes`   | all                                | a whole number from 1 to 60                                                                                                                                 |
+| `entry`     | deck, html, listen                 | a bare file name, at most 100 characters: `.html` for deck and html, `.mp3` or `.m4a` for listen. Lowercase letters, digits, `_` and `-`. No folder, no URL |
+| `questions` | quiz (required), others (optional) | 1 to 30 questions, with unique ids                                                                                                                          |
+
+A field that is not in the table is refused. A quiz has no `entry`.
+
+## A question needs a key and a why
+
+| Field     | Rule                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------ |
+| `id`      | a slug, as above. Unique in the item. A deck or html item uses it in `study.answer`        |
+| `prompt`  | the question, not blank, at most 500 characters                                            |
+| `options` | 2 to 6 answers, each not blank and at most 200 characters                                  |
+| `answer`  | **the key**: the index, from 0, of the right option. It must be less than the option count |
+| `why`     | **the reason** that is shown after the answer. Not blank, at most 500 characters           |
+
+The checker words a missing or wrong key and a missing or blank `why` for an author, and names the question by its place and id: `manifest.json: question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.`
+
+## The bridge
+
+An item tells the app what the learner does by posting messages to its parent window. The script that does this is `bridgeClientScript()` in `packages/kits`. It is one inline `<script>`, and every template already has it. Keep it in your item, unchanged, and do not write the messages by hand. It defines `window.study` with three calls:
+
+| Call                                             | Use it                                                                                                                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `study.progress({ at, of })`                     | when the learner reaches step `at` of `of` (both whole numbers, 1 or more, `at` at most `of`)                                                                         |
+| `study.answer({ q, choice, correct, firstTry })` | when the learner answers. `q` is the `id` of a question in `manifest.json`. `choice` is the index chosen, from 0 to 5. `correct` and `firstTry` are `true` or `false` |
+| `study.done()`                                   | once, when the item is finished                                                                                                                                       |
+
+Each call posts `{ bridge: 1, type, ...fields }`. The **bridge version** is 1, and the known bridge versions are 1. The version is in every message, not in the manifest. A message with another version, a missing field or an extra field is refused. An answer for a question that is not in the manifest is refused too.
+
+A `listen` item has no page, so it has no bridge: the app plays the file. A `quiz` has none either.
+
+## No outside URLs
+
+An item works offline, so it must not name or ask for anything on the network. The check reads the text of the page, and then it runs the page and blocks every request.
+
+- A network address anywhere in the file is refused: `http://`, `https://`, `ws://`, `wss://`, `ftp://`, and a protocol-relative `//host.example/a.js`. It is found in an attribute, in a style and in a script. Each problem has the file name and the line.
+- The namespace addresses of inline svg and xhtml are allowed (`http://www.w3.org/2000/svg` and the like). They load nothing.
+- At run time, a request, a web socket or a service worker is blocked and reported with its address. A script that builds an address is caught this way. `data:` and `blob:` URLs are not requests, so they are fine.
+
+## The one-file rule in the page
+
+A value that points at another file is refused, because there is no other file to find. These places are read: the attributes `src`, `href`, `poster`, `action`, `formaction` and `srcset` on any tag, `data` on `<object>`, and CSS `url()` and `@import` in a `<style>` and in a `style` attribute. Only a value that starts with `data:`, `blob:` or `#` is allowed. An empty value, a `mailto:` link and a relative path such as `a.png` are refused.
+
+Put an image in as `<img src="data:image/png;base64,...">`. Put a font in a `@font-face` with a `data:` URL. Link inside the page with `href="#section"`.
+
+## Size limits
+
+| What            | Limit                   |
+| --------------- | ----------------------- |
+| the entry file  | 26214400 bytes (25 MiB) |
+| `manifest.json` | 262144 bytes (256 KiB)  |
+
+The limit is exact: a file of exactly that size passes, and one byte more is refused. The size is read before the file is, so a file that is too big is never opened, parsed or scanned. Base64 makes data about a third bigger, so a `data:` audio file of 18 MB is already near the limit.
+
+## How the checker runs the item
+
+For a deck or an html item whose other checks pass, the checker loads the page in headless Chromium at phone size (390 x 844), in the same kind of frame as the app. It then clicks through it with a fixed rule, the **click rule**. On each screen:
+
+1. It clicks the **first visible, enabled `[data-study-choice]`**, once. (Put `data-study-choice` on each answer button of a question.)
+2. It clicks the **first visible, enabled `[data-study-next]`**. (Put `data-study-next` on the button that moves on, and on the button that finishes.)
+
+It repeats this until the item calls `study.done()`. "Enabled" means no `disabled` attribute and no `aria-disabled="true"`. The rule has these caps, and it reports the one that stopped it:
+
+- 300 clicks;
+- 2 seconds in which nothing could be clicked, once the page has loaded;
+- 30 seconds in all. This also stops a page that loops forever.
+
+So every screen must have a visible, enabled `[data-study-next]` once the learner has answered, and the last one must lead to `study.done()`. The checker does not type, scroll, drag or use the keyboard. A `quiz` and a `listen` are not run.
+
+## The output of check-item
+
+`npm run check-item <folder>` prints one line for each problem, `FAIL <check>: <message>`, or `check-item: <folder>: passed`. The exit code is **0** for a pass, **1** when the item is refused, and **2** for a usage or environment error (no folder given, or Chromium would not start).
+
+It runs the static checks first. It runs the page only when they find nothing. Each problem has a `check` name. This is what each one means and how to fix it.
+
+### `folder`
+
+The path does not exist, or is not a folder (`... does not exist. Give the path of an item folder, such as content/java-observer-1.`). Fix the path.
+
+### `manifest`
+
+`manifest.json is missing`, `is not valid JSON`, or `manifest.json: <field>: <reason>` for each field that the schema refuses. The field is named, for example `kind`, `entry` or `questions.0.options`. Fix the field. `(whole file)` means the file is not an object.
+
+### `questions`
+
+`manifest.json: question 1 ("obs-3") has no key`, `has the key 5, but it has 2 options`, `has no why`, `has a blank why`. Add the `answer` (the index of the right option) or the `why`.
+
+### `files`
+
+`<name> is not part of the item`, or `<name> is a folder` or `a symbolic link`. Remove everything but `manifest.json` and the entry.
+
+### `entry`
+
+`<name> is missing`: put the file the manifest names in the folder, or fix `entry`. `<name> is not audio`: a listen entry must start like an MP3 (an ID3 tag or an MPEG frame) or an M4A (an `ftyp` box).
+
+### `size`
+
+`<name> is N bytes. The most allowed is 26214400 bytes (25 MiB).` Make the file smaller: compress images, shorten audio. The same message with 262144 bytes is for `manifest.json`.
+
+### `urls`
+
+`index.html:12: "https://cdn.example.com/a.js" is an outside URL`, or `... points at another file`. Put the content inside the file, as a `data:` URL, or remove the link.
+
+### `bridge`
+
+`a "done" message has bridge version 2` (use the bridge script from a template), `a message is malformed: {...}. at: must not be greater than of` (fix the call), `study.answer was called for "nope", which is not a question in manifest.json` (use an id from `questions`).
+
+### `done`
+
+`study.done() was not called after 300 clicks`, `... found nothing to click for 2 s`, or `... was not called within 30 s`. Read the click rule above. Give each screen a `[data-study-next]` button, and call `study.done()` on the last one.
+
+### `runtime`
+
+`the item threw an uncaught error: ...` (fix the error: it also covers an unhandled promise rejection and an error right after `study.done()`), `the item asked for https://... while it ran` (remove the request), `the item sent more than 1000 messages`, or `the page crashed`.
+
+### `browser`
+
+`Chromium would not start: ...`. Run `npx playwright install chromium`, then check again. This is an environment error, so the exit code is 2.
+
+## Worked examples
+
+Each example is what `npm run new-item -- --kind <kind> --id my-<kind>` writes. The tests keep them equal to the templates.
+
+### A quiz
+
+`manifest.json` only. The app asks the questions.
+
+```json manifest quiz
+{
+  "id": "my-quiz",
+  "version": 1,
+  "title": "My quiz",
+  "track": "My track",
+  "minutes": 5,
+  "kind": "quiz",
+  "questions": [
+    {
+      "id": "q-1",
+      "prompt": "Who is told when the subject changes?",
+      "options": ["The observers", "The subject", "Nobody"],
+      "answer": 0,
+      "why": "The subject keeps a list of observers and tells each one when it changes."
+    },
+    {
+      "id": "q-2",
+      "prompt": "What does an observer do when it is told?",
+      "options": [
+        "It asks the subject for the new state",
+        "It deletes the subject"
+      ],
+      "answer": 0,
+      "why": "The observer reads the new state from the subject, or from the message it was sent."
+    }
+  ]
+}
+```
+
+### A listen item
+
+`manifest.json` and `audio.mp3` (the template's file is one second of silence: replace it with your recording, and keep the name or change `entry`).
+
+```json manifest listen
+{
+  "id": "my-listen",
+  "version": 1,
+  "title": "My listen",
+  "track": "My track",
+  "minutes": 5,
+  "kind": "listen",
+  "entry": "audio.mp3"
+}
+```
+
+### An html item
+
+`manifest.json` and `index.html`. The page has the bridge script, one step of progress, and a Finish button that has `data-study-next` and calls `study.done()`.
+
+```json manifest html
+{
+  "id": "my-html",
+  "version": 1,
+  "title": "My html",
+  "track": "My track",
+  "minutes": 5,
+  "kind": "html",
+  "entry": "index.html"
+}
+```
+
+The whole `index.html`. The comment stands for the bridge script, which is one inline `<script>` that the template writes in for you:
+
+```text entry html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My html</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; }
+  button { font: inherit; padding: 12px 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>My html</h1>
+  <p>Replace this page with your lesson. Keep everything in this one file.</p>
+  <button type="button" id="finish" data-study-next>Finish</button>
+</main>
+<!-- the bridge script: bridgeClientScript() -->
+<script>
+  study.progress({ at: 1, of: 1 });
+  document.getElementById("finish").addEventListener("click", function () {
+    study.done();
+  });
+</script>
+</body>
+</html>
+```
+
+### A deck
+
+`manifest.json` and `index.html`: three slides, made by hand. Its manifest has one question, `q-1`, which the page asks on slide 2.
+
+```json manifest deck
+{
+  "id": "my-deck",
+  "version": 1,
+  "title": "My deck",
+  "track": "My track",
+  "minutes": 5,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "q-1",
+      "prompt": "Who is told when the subject changes?",
+      "options": ["The observers", "The subject", "Nobody"],
+      "answer": 0,
+      "why": "The subject keeps a list of observers and tells each one when it changes."
+    }
+  ]
+}
+```
+
+Slide 2 has one `[data-study-choice]` button for each option, and a next button that stays disabled until the learner has answered. Every slide has a `[data-study-next]` button:
+
+```text excerpt deck
+  <section data-slide hidden>
+    <h2>Who is told when the subject changes?</h2>
+    <div id="choices">
+      <button type="button" data-study-choice data-index="0">The observers</button>
+      <button type="button" data-study-choice data-index="1">The subject</button>
+      <button type="button" data-study-choice data-index="2">Nobody</button>
+    </div>
+    <p id="feedback" hidden></p>
+    <button type="button" id="after-answer" data-study-next disabled>Next</button>
+  </section>
+```
+
+The script reports progress when a slide is shown, and calls `study.done()` from the next button of the last slide:
+
+```text excerpt deck
+  function show(index) {
+    current = index;
+    slides.forEach(function (slide, i) {
+      slide.hidden = i !== index;
+    });
+    study.progress({ at: index + 1, of: slides.length });
+  }
+
+  document.querySelectorAll("[data-study-next]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (current === slides.length - 1) {
+        study.done();
+      } else {
+        show(current + 1);
+      }
+    });
+  });
+```
+
+A click on a choice answers the question that is in the manifest:
+
+```text excerpt deck
+      study.answer({ q: QUESTION.id, choice: choice, correct: correct, firstTry: true });
+```
