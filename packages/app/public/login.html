@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- The browser itself refuses any file, address or script that is not on this page. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="data:," />
+    <title>Joe's Learning App</title>
+    <!--
+      This page stands alone. CloudFront serves it to anyone without the login cookies,
+      and it is the only page it serves them, so it loads no other file and no outside
+      address. Its only call is the POST to /api/login.
+    -->
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f4f3ee;
+        color: #1b1b1b;
+        font:
+          18px/1.5 Georgia,
+          "Times New Roman",
+          serif;
+      }
+      main {
+        width: min(22rem, 86vw);
+      }
+      h1 {
+        font-size: 1.7rem;
+        font-weight: normal;
+        text-align: center;
+        margin: 0 0 1.6rem;
+      }
+      label {
+        display: block;
+        margin-bottom: 0.4rem;
+      }
+      input,
+      button {
+        font: inherit;
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 48px;
+        padding: 0 0.8rem;
+        border: 1px solid #1b1b1b;
+        border-radius: 3px;
+      }
+      input {
+        background: #fff;
+        color: #1b1b1b;
+      }
+      button {
+        margin-top: 0.9rem;
+        background: #1b1b1b;
+        color: #fff;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      p {
+        min-height: 1.5em;
+        margin: 0.9rem 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Joe's Learning App</h1>
+      <form id="form">
+        <label for="passcode">Passcode</label>
+        <input
+          id="passcode"
+          name="passcode"
+          type="password"
+          autocomplete="current-password"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          maxlength="200"
+          required
+        />
+        <button id="open" type="submit">Open</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+    </main>
+    <script>
+      (function () {
+        "use strict";
+        var form = document.getElementById("form");
+        var input = document.getElementById("passcode");
+        var button = document.getElementById("open");
+        var status = document.getElementById("status");
+        var SAID = {
+          401: "That is not the passcode.",
+          429: "Too many wrong tries. Wait a while and try again.",
+        };
+        var OTHER = "The login is not working just now. Try again in a moment.";
+
+        // CloudFront's origin access signs a POST and needs the hash of its body.
+        // crypto.subtle exists only on a secure page, so without it no hash is sent.
+        function hashOf(text) {
+          var subtle = window.crypto && window.crypto.subtle;
+          if (!subtle) {
+            return Promise.resolve(null);
+          }
+          return subtle
+            .digest("SHA-256", new TextEncoder().encode(text))
+            .then(function (buffer) {
+              return Array.prototype.map
+                .call(new Uint8Array(buffer), function (byte) {
+                  return ("0" + byte.toString(16)).slice(-2);
+                })
+                .join("");
+            });
+        }
+
+        function send(text) {
+          return hashOf(text).then(function (hash) {
+            var headers = { "Content-Type": "application/json" };
+            if (hash) {
+              headers["x-amz-content-sha256"] = hash;
+            }
+            return fetch("/api/login", {
+              method: "POST",
+              credentials: "same-origin",
+              cache: "no-store",
+              headers: headers,
+              body: text,
+            });
+          });
+        }
+
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          button.disabled = true;
+          status.textContent = "";
+          send(JSON.stringify({ passcode: input.value }))
+            .then(function (answer) {
+              if (answer.status === 200) {
+                // This page may be standing in for the page that was asked for.
+                if (/login\.html$/.test(location.pathname)) {
+                  location.href = "/";
+                } else {
+                  location.reload();
+                }
+                return;
+              }
+              button.disabled = false;
+              status.textContent = SAID[answer.status] || OTHER;
+              input.select();
+            })
+            .catch(function () {
+              button.disabled = false;
+              status.textContent = "No connection. Try again.";
+            });
+        });
+        input.focus();
+      })();
+    </script>
+  </body>
+</html>
