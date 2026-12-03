@@ -22,3 +22,5 @@ Node.js 26, set as `engines.node` (`>=26.0.0 <27.0.0`) in `package.json` and in 
 
 | Package | Version | Where | Purpose | Last release | Maintenance | CVE check |
 | ------- | ------- | ----- | ------- | ------------ | ----------- | --------- |
+| `typescript` | 6.0.3 (released 2026-04-16) | root, dev | Strict type checking (`tsc`) for every package. | 7.0.2, 2026-07-08 | 3 stable releases in 12 months; microsoft/TypeScript pushed 2026-12-03. Pinned to 6.0.3, not 7.0.2: `typescript-eslint` 8.74.0 declares the peer range `typescript >=4.8.4 <6.1.0`. Move to 7.x when it supports it. | 2026-12-03: OSV none for 6.0.3; `npm audit` 0 vulnerabilities. |
+| `@types/node` | 26.6.11 (released 2026-11-26) | root, dev | Node.js types for every package except `app`. Matches the Node 26 runtime. | 26.6.11, 2026-11-26 | 147 stable releases in 12 months; DefinitelyTyped pushed 2026-12-02. | 2026-12-03: OSV none for 26.6.11; `npm audit` 0 vulnerabilities. |

@@ -1,0 +1,18 @@
+{
+  "name": "joes-learning-app",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0 <27.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3"
+  }
+}
