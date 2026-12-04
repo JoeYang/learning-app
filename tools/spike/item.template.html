@@ -122,13 +122,19 @@
           return blobAddress;
         }
 
+        function load(how) {
+          mode = how;
+          clip.src = how === "blob" ? blobOf() : dataAddress;
+        }
+
         function start(how) {
           taps += 1;
           tapsLabel.textContent = String(taps);
           report({ type: "tap", count: taps });
-          if (mode !== how) {
-            mode = how;
-            clip.src = how === "blob" ? blobOf() : dataAddress;
+          // A sound that failed to load stays failed until it is loaded again, so a second
+          // tap loads it again.
+          if (mode !== how || clip.error) {
+            load(how);
           }
           // The sound is refused (NotAllowedError) or cannot be played: R4.
           clip.play().catch(function (error) {
@@ -166,6 +172,10 @@
             how: mode,
           });
         });
+
+        // Made ready before the first tap, as a deck would: the blob: address is made at
+        // once, so that it is long known to the browser when the sound is asked for.
+        load("blob");
       })();
     </script>
   </body>

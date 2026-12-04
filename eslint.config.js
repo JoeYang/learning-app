@@ -40,8 +40,10 @@ export default defineConfig(
       globals: {
         Blob: "readonly",
         MediaMetadata: "readonly",
+        MessageChannel: "readonly",
         URL: "readonly",
         caches: "readonly",
+        clearTimeout: "readonly",
         console: "readonly",
         document: "readonly",
         fetch: "readonly",
@@ -49,6 +51,7 @@ export default defineConfig(
         localStorage: "readonly",
         location: "readonly",
         navigator: "readonly",
+        setTimeout: "readonly",
         window: "readonly",
       },
     },

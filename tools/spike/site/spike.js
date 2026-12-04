@@ -257,6 +257,109 @@
     reports[kind](data, event);
   });
 
+  // ---------- the service worker: the page works with no network ----------
+
+  function setStatus(text) {
+    $("status").textContent = text;
+  }
+
+  function withTimeout(promise, ms, message) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        reject(new Error(message));
+      }, ms);
+      promise.then(
+        function (value) {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        function (error) {
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
+    });
+  }
+
+  // Asks the worker which of its files it has. The page may say "Offline ready" only when
+  // the worker controls it and has them all.
+  function askWorker() {
+    return new Promise(function (resolve) {
+      var channel = new MessageChannel();
+      channel.port1.onmessage = function (event) {
+        resolve(event.data);
+      };
+      navigator.serviceWorker.controller.postMessage({ type: "status" }, [
+        channel.port2,
+      ]);
+    });
+  }
+
+  function startWorker() {
+    if (!("serviceWorker" in navigator)) {
+      setStatus("Not offline ready: this browser has no service worker");
+      log("SW: not supported");
+      return;
+    }
+    // Listened for before the worker is registered, so that the change cannot be missed.
+    var controlled = new Promise(function (resolve) {
+      if (navigator.serviceWorker.controller) {
+        resolve();
+      } else {
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          function () {
+            resolve();
+          },
+          { once: true },
+        );
+      }
+    });
+    navigator.serviceWorker
+      .register("sw.js", { scope: "./" })
+      .then(function (registration) {
+        log("SW: registered, scope " + registration.scope);
+        var worker =
+          registration.installing ||
+          registration.waiting ||
+          registration.active;
+        if (worker) {
+          worker.addEventListener("statechange", function () {
+            log("SW: " + worker.state);
+            if (
+              worker.state === "redundant" &&
+              !navigator.serviceWorker.controller
+            ) {
+              setStatus(
+                "Not offline ready: the worker did not install (a file was refused?)",
+              );
+            }
+          });
+        }
+        return withTimeout(
+          Promise.all([navigator.serviceWorker.ready, controlled]),
+          20000,
+          "the worker did not take over in 20 s (a hard reload skips it)",
+        );
+      })
+      .then(function () {
+        return withTimeout(askWorker(), 5000, "the worker did not answer");
+      })
+      .then(function (status) {
+        if (status.missing.length > 0) {
+          setStatus("Not offline ready: missing " + status.missing.join(", "));
+          log("SW: missing " + status.missing.join(", "));
+        } else {
+          setStatus("Offline ready");
+          log("SW: offline ready, cache " + status.cache);
+        }
+      })
+      .catch(function (error) {
+        setStatus("Not offline ready: " + error.message);
+        log("SW: " + error.name + ": " + error.message);
+      });
+  }
+
   // ---------- start ----------
 
   // Something of the page's own for the frame to be refused: the frame looks for it.
@@ -266,6 +369,7 @@
     log("the page could not set its probe cookie (" + error.name + ")");
   }
   log("---- opened: " + navigator.userAgent);
+  startWorker();
   loadItem().then(showFrame, function (error) {
     setReport("item-state", "Item not saved");
     log("item: not saved, and not fetched: " + error.message);
