@@ -8,7 +8,6 @@ import { checkOwner, type OwnerGate } from "./token";
 
 // Spies on the comparison, and keeps the real one behind it.
 const compared = vi.hoisted(() => [] as [number, number][]);
-
 vi.mock("node:crypto", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:crypto")>();
   return {
@@ -22,12 +21,9 @@ vi.mock("node:crypto", async (importOriginal) => {
 
 // Made for these tests: nothing of the real token is kept in the repo.
 const token = "k3Zp-9LqX2vB7rTn_Wm4sYhD0aUeJcGf1oIiNx5bQ8E";
-
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
-
 const hash = sha256(token);
-
 const now = new Date("2026-12-12T06:30:00Z");
 
 const settings = (over: Partial<Settings> = {}): Settings => ({
@@ -75,6 +71,12 @@ function setup(over: Partial<Settings> = {}) {
     },
   };
 }
+
+/** Everything that was logged, as one text. */
+const logged = (log: ReturnType<typeof vi.fn>): string =>
+  JSON.stringify(log.mock.calls, (_key, part) =>
+    part instanceof Error ? part.message : (part as unknown),
+  );
 
 beforeEach(() => {
   compared.length = 0;
@@ -230,6 +232,50 @@ describe("a wrong or missing token", () => {
   });
 });
 
+describe("the limits", () => {
+  it("count exactly 5 of 30 wrong tokens that arrive at once from one address, and refuse the rest with a 429", async () => {
+    const { gate, tries } = setup();
+    const answers = await Promise.all(
+      Array.from({ length: 30 }, () => checkOwner(withToken("wrong"), gate)),
+    );
+    const statuses = answers.map((answer) => answer?.status);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(25);
+    expect(statuses).not.toContain(403);
+    expect(Object.values(tries.used()).sort()).toEqual([5, 5]);
+  });
+
+  it("allow 20 wrong tokens an hour for the whole site, and refuse the 21st from another address with a 429", async () => {
+    const { gate, tries } = setup();
+    const statuses: (number | undefined)[] = [];
+    for (let n = 0; n < 21; n++) {
+      statuses.push(
+        (await checkOwner(withToken("wrong", `198.51.100.${String(n)}`), gate))
+          ?.status,
+      );
+    }
+    expect(statuses.slice(0, 20)).toEqual(Array<number>(20).fill(401));
+    expect(statuses[20]).toBe(429);
+    // The 21st gave its address's try back, so that the full site did not also lock it.
+    const used = tries.used();
+    expect(
+      Object.keys(used).filter((key) => key.includes("198.51.100.20")),
+    ).toEqual([]);
+    expect(
+      used[`owner#all#${String(Math.floor(now.getTime() / 3_600_000))}`],
+    ).toBe(20);
+  });
+
+  it("keep the owner's counts apart from the login's", async () => {
+    const { gate, tries } = setup();
+    await tries.take("address#203.0.113.7#1", 5, 1);
+    for (let n = 0; n < limits.perAddress; n++) {
+      await checkOwner(withToken("wrong"), gate);
+    }
+    expect(tries.used()["address#203.0.113.7#1"]).toBe(1);
+  });
+});
+
 describe("no token is set", () => {
   it("is a 503 for any request, with no count and a log line", async () => {
     const { gate, tries, log } = setup({ ownerTokenHash: null });
@@ -251,5 +297,97 @@ describe("no token is set", () => {
       const { gate } = setup({ ownerTokenHash: bad });
       expect((await checkOwner(withToken(token), gate))?.status).toBe(503);
     }
+  });
+});
+
+describe("a store of counts that fails", () => {
+  it("is a 503 for a wrong token, and gives back the tries it had taken", async () => {
+    const { gate, tries } = setup();
+    tries.failWhen = (call, key) =>
+      call === "take" && key.startsWith("owner#all#");
+    const answer = await checkOwner(withToken("wrong"), gate);
+    expect(answer?.status).toBe(503);
+    expect(tries.used()).toEqual({});
+  });
+
+  it("is a 503 when the store is down for every call", async () => {
+    const { gate, tries } = setup();
+    tries.down = true;
+    expect((await checkOwner(withToken("wrong"), gate))?.status).toBe(503);
+    expect((await checkOwner(request(), gate))?.status).toBe(503);
+  });
+
+  it("passes on a fault that is not the store's, to be a plain 500 up the line", async () => {
+    const { gate, tries } = setup();
+    tries.failWhen = () => {
+      throw new RangeError("a bug");
+    };
+    await expect(checkOwner(withToken("wrong"), gate)).rejects.toThrow(
+      RangeError,
+    );
+  });
+
+  it("is a rejection when the settings cannot be read, for the caller to make a 500", async () => {
+    const { gate } = setup();
+    const broken: OwnerGate = {
+      ...gate,
+      settings: () => Promise.reject(new Error("parameter store is down")),
+    };
+    await expect(checkOwner(withToken(token), broken)).rejects.toThrow(
+      "parameter store is down",
+    );
+  });
+});
+
+describe("what is logged", () => {
+  it("is one line for each refusal, with its reason, the address and the path", async () => {
+    const { gate, log } = setup();
+    await checkOwner(
+      withToken("wrong", "198.51.100.9", "/api/owner/items"),
+      gate,
+    );
+    await checkOwner(request({}, "/api/owner/results", "198.51.100.8"), gate);
+    expect(log).toHaveBeenCalledTimes(2);
+    const [wrong, missing] = log.mock.calls.map((call) => String(call[0]));
+    expect(wrong).toContain("wrong token");
+    expect(wrong).toContain("198.51.100.9");
+    expect(wrong).toContain("/api/owner/items");
+    expect(missing).toContain("no token");
+    expect(missing).toContain("198.51.100.8");
+    expect(missing).toContain("/api/owner/results");
+    expect(wrong).not.toContain("\n");
+  });
+
+  it("says why a try was refused when a cap is reached", async () => {
+    const { gate, log } = setup();
+    for (let n = 0; n < limits.perAddress + 1; n++) {
+      await checkOwner(withToken("wrong"), gate);
+    }
+    expect(String(log.mock.calls.at(-1)?.[0])).toContain("too many");
+  });
+
+  it("never holds a token, right or wrong, nor the stored hash, nor a hash of what was sent", async () => {
+    const { gate, tries, log } = setup();
+    const wrongOnes = ["wrong-token-1", "tökén-日本", hash, "x".repeat(300)];
+    for (const text of wrongOnes) {
+      await checkOwner(withToken(text), gate);
+    }
+    await checkOwner(withToken(token), gate);
+    tries.down = true;
+    await checkOwner(withToken("another wrong one"), gate);
+    const written = logged(log);
+    expect(written.length).toBeGreaterThan(0);
+    for (const secret of [...wrongOnes, "another wrong one", token, hash]) {
+      expect(written).not.toContain(secret);
+    }
+    for (const text of [...wrongOnes, token, "another wrong one"]) {
+      expect(written).not.toContain(sha256(text));
+    }
+  });
+
+  it("never holds the token in the answer either", async () => {
+    const { gate } = setup();
+    const answer = await checkOwner(withToken("a-wrong-token-text"), gate);
+    expect(JSON.stringify(answer)).not.toContain("a-wrong-token-text");
   });
 });
