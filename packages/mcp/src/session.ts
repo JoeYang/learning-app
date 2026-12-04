@@ -1,5 +1,6 @@
-import { open } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { mkdir, open, rename, rm } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
 import { utcTimestamp } from "@joes-learning-app/schema";
 import { z } from "zod";
 import { cookieNameSchema, cookieValueSchema } from "./cookies";
@@ -130,4 +131,42 @@ export async function readSession(file: string): Promise<Session> {
     throw damaged(file);
   }
   return parsed.data;
+}
+
+/**
+ * Writes the session so that only its owner can read it: the folder is made with mode 0700
+ * when it is missing, the text goes to a temporary file with mode 0600 next to the session
+ * file, and the temporary file is renamed over it. The old file is whole until the rename,
+ * and the temporary file is removed when anything fails.
+ */
+export async function writeSession(
+  file: string,
+  session: Session,
+): Promise<void> {
+  checkSite(session.site);
+  const checked = sessionSchema.safeParse(session);
+  if (!checked.success) {
+    throw new StudyError(
+      "local-file",
+      "the session to save has a cookie that is not safe to send, so nothing was saved.",
+    );
+  }
+  const temporary = `${file}.${String(process.pid)}.${randomBytes(4).toString("hex")}.tmp`;
+  try {
+    await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+    const handle = await open(temporary, "wx", 0o600);
+    try {
+      await handle.writeFile(`${JSON.stringify(checked.data, null, 2)}\n`);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw new StudyError(
+      "local-file",
+      `could not save the session file ${file} (${codeOf(error)}); nothing was changed.`,
+    );
+  }
 }

@@ -1,8 +1,16 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readSession, sessionPath } from "./session";
+import { readSession, sessionPath, writeSession } from "./session";
 import { StudyError, type Session } from "./types";
 
 let dir: string;
@@ -80,6 +88,80 @@ describe("sessionPath", () => {
     expect(sessionPath({}, "/home/me")).toBe(
       "/home/me/.config/joes-learning-app/session.json",
     );
+  });
+});
+
+const modeOf = async (path: string) => (await stat(path)).mode & 0o777;
+
+describe("writeSession", () => {
+  it("round-trips a session", async () => {
+    const file = join(dir, "s.json");
+    await writeSession(file, session);
+    expect(await readSession(file)).toEqual(session);
+  });
+
+  it("writes the file with mode 0600 in a new folder with mode 0700", async () => {
+    const file = join(dir, "new", "folder", "s.json");
+    await writeSession(file, session);
+    expect(await modeOf(file)).toBe(0o600);
+    expect(await modeOf(join(dir, "new", "folder"))).toBe(0o700);
+  });
+
+  it("does not change the mode of a folder that is already there", async () => {
+    await chmod(dir, 0o755);
+    await writeSession(join(dir, "s.json"), session);
+    expect(await modeOf(dir)).toBe(0o755);
+  });
+
+  it("replaces an old session and leaves no temporary file", async () => {
+    const file = join(dir, "s.json");
+    await writeSession(file, session);
+    await writeSession(file, {
+      ...session,
+      savedAt: "2026-12-05T00:00:00.000Z",
+    });
+    expect((await readSession(file)).savedAt).toBe("2026-12-05T00:00:00.000Z");
+    expect(await readdir(dir)).toEqual(["s.json"]);
+    expect(await modeOf(file)).toBe(0o600);
+  });
+
+  it("tightens a file that was loose before", async () => {
+    const file = join(dir, "s.json");
+    await put(file, "{}", 0o644);
+    await writeSession(file, session);
+    expect(await modeOf(file)).toBe(0o600);
+  });
+
+  it("removes its temporary file when the write fails, and says so", async () => {
+    // A folder in the place of the file: the rename cannot work.
+    const file = join(dir, "s.json");
+    await mkdir(join(file, "inner"), { recursive: true });
+    const error = await failureOf(writeSession(file, session));
+    expect(error.kind).toBe("local-file");
+    expect(error.message).toContain("could not save the session");
+    expect(await readdir(dir)).toEqual(["s.json"]);
+  });
+
+  it("refuses to write a session whose site is not allowed", async () => {
+    const error = await failureOf(
+      writeSession(join(dir, "s.json"), {
+        ...session,
+        site: "http://example.com",
+      }),
+    );
+    expect(error.kind).toBe("config");
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it("refuses to write a cookie that could break the header", async () => {
+    const error = await failureOf(
+      writeSession(join(dir, "s.json"), {
+        ...session,
+        cookies: { "CloudFront-Policy": "a; other=b" },
+      }),
+    );
+    expect(error.kind).toBe("local-file");
+    expect(await readdir(dir)).toEqual([]);
   });
 });
 
