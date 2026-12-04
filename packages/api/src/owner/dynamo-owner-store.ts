@@ -43,7 +43,7 @@ export interface OwnerClient {
 }
 
 /** The part of the owner store that is done: results, the feed and the items. Retiring is next. */
-type WithoutRetire = Omit<OwnerStore, "retireItem" | "listAllItems">;
+type WithoutRetire = Omit<OwnerStore, "retireItem">;
 
 /**
  * The owner store on the site's one DynamoDB table, over the layout that `DynamoStore`
@@ -193,6 +193,39 @@ export class DynamoOwnerStore implements WithoutRetire {
     }
     const current = await this.read("FEED", "current");
     return { result: "conflict", version: Number(current?.version?.N ?? 0) };
+  }
+
+  /**
+   * Every ITEM record, page by page, retired ones too. A record that is damaged is
+   * logged by id and left out, as the phone's index leaves it out.
+   */
+  async listAllItems(): Promise<ItemRecord[]> {
+    const items: ItemRecord[] = [];
+    let start: Row | undefined;
+    do {
+      let page: QueryCommandOutput;
+      try {
+        page = await this.client.send(
+          new QueryCommand({
+            TableName: this.table,
+            KeyConditionExpression: "pk = :pk",
+            ExpressionAttributeValues: { ":pk": { S: "ITEM" } },
+            ExclusiveStartKey: start,
+            ConsistentRead: true,
+          }),
+        );
+      } catch (error) {
+        throw fault(error);
+      }
+      for (const row of page.Items ?? []) {
+        const item = this.recordOf(row);
+        if (item !== undefined) {
+          items.push(item);
+        }
+      }
+      start = page.LastEvaluatedKey;
+    } while (start !== undefined);
+    return items;
   }
 
   async readItem(id: string): Promise<ItemRecord | undefined> {

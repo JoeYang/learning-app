@@ -7,7 +7,6 @@ import { sampleManifest } from "../testing/sample";
 import { DynamoOwnerStore } from "./dynamo-owner-store";
 
 const table = "study-site";
-
 const at = "2026-12-05T01:00:00.000Z";
 
 function setup() {
@@ -250,5 +249,74 @@ describe("DynamoOwnerStore.readItem", () => {
     expect(fake.sent).toEqual(["GetItemCommand"]);
     fake.failWith = new Error("down");
     await expect(store.readItem("a-1")).rejects.toBeInstanceOf(StoreError);
+  });
+});
+
+describe("DynamoOwnerStore.listAllItems", () => {
+  it("is empty before anything is published", async () => {
+    const { store } = setup();
+    expect(await store.listAllItems()).toEqual([]);
+  });
+
+  it("lists live and retired items, each with its manifest and times", async () => {
+    const { store, fake } = setup();
+    await store.putLiveItem(manifest("a-1", 1), at);
+    await store.putLiveItem(manifest("b-1", 3), "2026-12-06T00:00:00.000Z");
+    setItem(fake, "b-1", {
+      ...fake.rows.get("ITEM|b-1"),
+      retired: { BOOL: true },
+      retiredAt: { S: "2026-12-07T00:00:00.000Z" },
+    });
+    const items = await store.listAllItems();
+    expect(items.map((i) => i.manifest.id).sort()).toEqual(["a-1", "b-1"]);
+    expect(items.find((i) => i.manifest.id === "a-1")).toEqual({
+      manifest: manifest("a-1", 1),
+      publishedAt: at,
+      retiredAt: null,
+    });
+    expect(items.find((i) => i.manifest.id === "b-1")?.retiredAt).toBe(
+      "2026-12-07T00:00:00.000Z",
+    );
+  });
+
+  it("reads every page of items, and nothing but items", async () => {
+    const { store, fake } = setup();
+    for (let n = 0; n < 12; n++) {
+      await store.putLiveItem(manifest(`item-${String(n)}`, 1), at);
+    }
+    setItem(fake, "x", {});
+    fake.rows.set("FEED|current", { pk: { S: "FEED" }, sk: { S: "current" } });
+    fake.pageSize = 5;
+    const items = await store.listAllItems();
+    expect(items).toHaveLength(12);
+    expect(
+      fake.sent.filter((name) => name === "QueryCommand").length,
+    ).toBeGreaterThan(2);
+  });
+
+  it("leaves out a damaged record, logs its id, and lists the rest", async () => {
+    const { store, fake, log } = setup();
+    await store.putLiveItem(manifest("a-1", 1), at);
+    setItem(fake, "broken", {
+      manifest: { S: "{oops" },
+      publishedAt: { S: at },
+    });
+    expect((await store.listAllItems()).map((i) => i.manifest.id)).toEqual([
+      "a-1",
+    ]);
+    expect(String(log.mock.calls[0]?.[0])).toContain("broken");
+  });
+
+  it("is a StoreError when the table is down, and when it fails on a later page", async () => {
+    const { store, fake } = setup();
+    for (let n = 0; n < 6; n++) {
+      await store.putLiveItem(manifest(`item-${String(n)}`, 1), at);
+    }
+    fake.failWith = new Error("down");
+    await expect(store.listAllItems()).rejects.toBeInstanceOf(StoreError);
+    fake.failWith = undefined;
+    fake.pageSize = 2;
+    fake.failAfter = 1;
+    await expect(store.listAllItems()).rejects.toBeInstanceOf(StoreError);
   });
 });
