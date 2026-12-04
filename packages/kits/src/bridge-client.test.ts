@@ -5,10 +5,16 @@ import {
   bridgeMessageSchema,
   doneMessageSchema,
   progressMessageSchema,
+  startMessageSchema,
 } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { bridgeClientScript } from "./bridge-client";
 import { scanHtml } from "./check/html-scan";
+
+interface Start {
+  at: number;
+  theme: string;
+}
 
 interface Study {
   progress(p: { at: number; of: number }): void;
@@ -19,6 +25,7 @@ interface Study {
     firstTry: boolean;
   }): void;
   done(): void;
+  onStart(handler: (start: Start) => void): void;
 }
 
 interface Posted {
@@ -27,7 +34,9 @@ interface Posted {
 }
 
 interface FakeWindow {
-  parent: { postMessage: (message: unknown, targetOrigin: unknown) => void };
+  parent: unknown;
+  postMessage: (message: unknown, targetOrigin: unknown) => void;
+  addEventListener: (type: string, listener: (event: unknown) => void) => void;
   study?: Study;
 }
 
@@ -38,26 +47,40 @@ function scriptBody(html: string): string {
   return match[1];
 }
 
-/** Runs the script in a fresh context whose `window` is fake. `fail` makes postMessage throw. */
-function load(fail?: Error) {
+/**
+ * Runs the script in a fresh context whose `window` is fake. `fail` makes postMessage throw.
+ * `top` makes the window its own parent, as a page that is not in a frame is. `deliver` hands
+ * a message event to the listeners the script registered, with the source the test names.
+ */
+function load(fail?: Error, top = false) {
   const posted: Posted[] = [];
+  const listeners: ((event: unknown) => void)[] = [];
+  const postMessage = (message: unknown, targetOrigin: unknown) => {
+    if (fail) throw fail;
+    // A real postMessage copies the message, so take the copy the same way.
+    posted.push({
+      message: JSON.parse(JSON.stringify(message)),
+      targetOrigin,
+    });
+  };
   const window: FakeWindow = {
-    parent: {
-      postMessage(message, targetOrigin) {
-        if (fail) throw fail;
-        // A real postMessage copies the message, so take the copy the same way.
-        posted.push({
-          message: JSON.parse(JSON.stringify(message)),
-          targetOrigin,
-        });
-      },
+    parent: undefined,
+    postMessage,
+    addEventListener(type, listener) {
+      if (type === "message") listeners.push(listener);
     },
+  };
+  window.parent = top ? window : { postMessage };
+  const other = { postMessage };
+  const deliver = (data: unknown, ...from: [source?: unknown]) => {
+    const source = from.length > 0 ? from[0] : window.parent;
+    for (const listener of listeners) listener({ data, source });
   };
   vm.runInContext(
     scriptBody(bridgeClientScript()),
     vm.createContext({ window }),
   );
-  return { posted, window };
+  return { posted, window, deliver, other };
 }
 
 function study(window: FakeWindow): Study {
@@ -79,11 +102,12 @@ describe("bridgeClientScript", () => {
     expect(bridgeClientScript()).toBe(bridgeClientScript());
   });
 
-  it("defines window.study with progress, answer and done", () => {
+  it("defines window.study with progress, answer, done and onStart", () => {
     const { window } = load();
     expect(Object.keys(study(window)).sort()).toEqual([
       "answer",
       "done",
+      "onStart",
       "progress",
     ]);
   });
@@ -189,5 +213,162 @@ describe("bridgeClientScript", () => {
     }).toThrow(TypeError);
     s.done();
     expect(posted).toHaveLength(1);
+  });
+});
+
+const start = { bridge: BRIDGE_VERSION, type: "start", at: 3, theme: "night" };
+
+describe("study.onStart", () => {
+  it("hands a start that comes from the parent to the handler, as {at, theme}", () => {
+    const { window, deliver } = load();
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    expect(got).toEqual([]);
+    deliver(start);
+    expect(got).toEqual([{ at: 3, theme: "night" }]);
+  });
+
+  it("hands every start to every handler, in the order they were registered", () => {
+    const { window, deliver } = load();
+    const calls: string[] = [];
+    study(window).onStart((s) => calls.push(`a${String(s.at)}`));
+    study(window).onStart((s) => calls.push(`b${String(s.at)}`));
+    deliver({ ...start, at: 1 });
+    deliver({ ...start, at: 2 });
+    expect(calls).toEqual(["a1", "b1", "a2", "b2"]);
+  });
+
+  it("ignores a start that comes from any other source", () => {
+    const { window, deliver, other } = load();
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    deliver(start, other.postMessage);
+    deliver(start, other);
+    deliver(start, null);
+    deliver(start, undefined);
+    expect(got).toEqual([]);
+  });
+
+  it("does not keep a start that came from another source", () => {
+    const { window, deliver, other } = load();
+    deliver(start, other);
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    expect(got).toEqual([]);
+  });
+
+  it.each([
+    ["no at", { ...start, at: undefined }],
+    ["at 0", { ...start, at: 0 }],
+    ["a negative at", { ...start, at: -2 }],
+    ["a fractional at", { ...start, at: 1.5 }],
+    ["at as a string", { ...start, at: "3" }],
+    ["at that is not a number", { ...start, at: Number.NaN }],
+    ["an unknown theme", { ...start, theme: "dark" }],
+    ["no theme", { ...start, theme: undefined }],
+    ["a theme that is not text", { ...start, theme: 1 }],
+    ["an unknown bridge version", { ...start, bridge: 2 }],
+    ["no bridge version", { ...start, bridge: undefined }],
+    ["another type", { ...start, type: "progress" }],
+    ["no type", { ...start, type: undefined }],
+    ["an extra key", { ...start, extra: 1 }],
+    ["null", null],
+    ["a string", "start"],
+    ["a number", 3],
+    ["an array", [start]],
+  ])("ignores a start with %s", (_name, data) => {
+    const { window, deliver } = load();
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    deliver(data);
+    expect(got).toEqual([]);
+  });
+
+  it("gives a handler that is registered later the last start that was accepted", () => {
+    const { window, deliver } = load();
+    deliver({ ...start, at: 2 });
+    deliver({ ...start, at: 5, theme: "day" });
+    deliver({ ...start, at: 0 });
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    expect(got).toEqual([{ at: 5, theme: "day" }]);
+  });
+
+  it("gives nothing to a handler that is registered before any start arrived", () => {
+    const { window } = load();
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    expect(got).toEqual([]);
+  });
+
+  it("hands a copy of only at and theme, so a handler cannot change what a later one gets", () => {
+    const { window, deliver } = load();
+    deliver(start);
+    study(window).onStart((s) => {
+      expect(Object.keys(s).sort()).toEqual(["at", "theme"]);
+      s.at = 99;
+    });
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    expect(got).toEqual([{ at: 3, theme: "night" }]);
+  });
+
+  it("agrees with the schema about what a start is", () => {
+    const { window, deliver } = load();
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    const inputs: unknown[] = [
+      start,
+      { ...start, at: 0 },
+      { ...start, theme: "dark" },
+      { ...start, extra: true },
+      { ...start, bridge: 2 },
+      { ...start, at: 1, theme: "day" },
+    ];
+    for (const input of inputs) {
+      const before = got.length;
+      deliver(input);
+      expect(got.length - before === 1).toBe(
+        startMessageSchema.safeParse(input).success,
+      );
+    }
+  });
+
+  it("at top level (no parent frame) hands {at: 1, theme: day} at once, to every handler", () => {
+    const { window } = load(undefined, true);
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    study(window).onStart((s) => got.push(s));
+    expect(got).toEqual([
+      { at: 1, theme: "day" },
+      { at: 1, theme: "day" },
+    ]);
+  });
+
+  it("at top level ignores a start from the window itself", () => {
+    const { window, deliver } = load(undefined, true);
+    const got: Start[] = [];
+    study(window).onStart((s) => got.push(s));
+    got.length = 0;
+    deliver(start);
+    expect(got).toEqual([]);
+  });
+
+  it("refuses a handler that is not a function", () => {
+    const { window } = load();
+    const s = study(window) as unknown as { onStart(h?: unknown): void };
+    expect(() => {
+      s.onStart();
+    }).toThrow(/function/);
+    expect(() => {
+      s.onStart("start");
+    }).toThrow(/function/);
+  });
+
+  it("posts nothing by itself", () => {
+    const { window, posted, deliver } = load();
+    study(window).onStart(() => undefined);
+    deliver(start);
+    expect(posted).toEqual([]);
   });
 });

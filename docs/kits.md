@@ -74,13 +74,16 @@ Files are sorted by name, so the output is the same on every machine.
 
 ## The bridge client (`src/bridge-client.ts`)
 
-`bridgeClientScript()` returns one inline `<script>` element, as a string. An item embeds it, so the item stays one file. The script defines `window.study`, a frozen object with three calls:
+`bridgeClientScript()` returns one inline `<script>` element, as a string. An item embeds it, so the item stays one file. The script defines `window.study`, a frozen object with four calls:
 
 | Call                                             | Posts                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------- |
 | `study.progress({ at, of })`                     | `{ bridge: 1, type: "progress", at, of }`                     |
 | `study.answer({ q, choice, correct, firstTry })` | `{ bridge: 1, type: "answer", q, choice, correct, firstTry }` |
 | `study.done()`                                   | `{ bridge: 1, type: "done" }`                                 |
+| `study.onStart(fn)`                              | nothing: it receives the `start` message of the app           |
+
+**`study.onStart(fn)`.** The app posts `{ bridge: 1, type: "start", at, theme }` to the frame when it has loaded (see [schema.md](schema.md) and [app.md](app.md)). The script takes a start only when `event.source` is `window.parent` and the data has exactly the four fields of `startMessageSchema`: a known `bridge`, `type: "start"`, a whole `at` of 1 or more, and a `theme` of `"day"` or `"night"`. Anything else is ignored. It hands `fn` a new object `{ at, theme }` for each start (so a handler cannot change what another one gets), and it keeps the last start: a handler that is registered later gets it at once. A page that is not in a frame (`window.parent === window`) has no app, so each handler gets `{ at: 1, theme: "day" }` at once, and no listener is added. A `fn` that is not a function throws a `TypeError`. The call posts nothing.
 
 The message goes to `window.parent` with the target origin `"*"`: the item runs in a frame with `sandbox="allow-scripts"` from a `blob:` URL, so its origin is opaque, and the messages hold no secret. `bridge` is `BRIDGE_VERSION` from the schema package. The script copies only the named fields, so a stray field cannot make the schema refuse a message. It does not check the values (the app and the checker do, with `bridgeMessageSchema`), and it does not catch an error: a call with no argument throws, as any script error does, and the headless run reports it.
 
