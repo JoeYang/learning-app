@@ -1,17 +1,13 @@
 import { generateKeyPairSync } from "node:crypto";
 import type {
-  UpdateItemCommand,
-  UpdateItemCommandInput,
-  UpdateItemCommandOutput,
-} from "@aws-sdk/client-dynamodb";
-import type {
   GetParametersCommand,
   GetParametersCommandOutput,
 } from "@aws-sdk/client-ssm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DynamoClient } from "./dynamo-tries";
 import { createHandler, handler } from "./lambda";
+import { FakeDynamo } from "./testing/fake-dynamo";
 import { quickHash } from "./testing/quick-hash";
+import { answerInput } from "./testing/sample";
 import type { Answer, Request } from "./types";
 
 const site = "https://d111.cloudfront.net";
@@ -25,19 +21,6 @@ const pem = generateKeyPairSync("rsa", {
   type: "pkcs8",
   format: "pem",
 });
-
-/** A table that takes every update. The counting itself is tested with DynamoTries. */
-class FakeTable implements DynamoClient {
-  readonly updates: UpdateItemCommandInput[] = [];
-  failWith: Error | undefined;
-
-  send(command: UpdateItemCommand): Promise<UpdateItemCommandOutput> {
-    this.updates.push(command.input);
-    return this.failWith
-      ? Promise.reject(this.failWith)
-      : Promise.resolve({ $metadata: {} });
-  }
-}
 
 /** Parameter Store, as far as the gate uses it. */
 class FakeStore {
@@ -69,7 +52,7 @@ class FakeStore {
 }
 
 function setup(options: { env?: Record<string, string | undefined> } = {}) {
-  const dynamo = new FakeTable();
+  const dynamo = new FakeDynamo("study-site");
   const ssm = new FakeStore();
   const log = vi.fn();
   const makeClients = vi.fn(() => ({ dynamo, ssm }));
@@ -115,9 +98,9 @@ describe("the handler", () => {
     expect(JSON.parse(out.body)).toEqual({ ok: true });
     expect(out.cookies).toHaveLength(4);
     expect(
-      dynamo.updates.every((update) => update.TableName === "study-site"),
+      dynamo.calls.every((update) => update.TableName === "study-site"),
     ).toBe(true);
-    expect(dynamo.updates.length).toBeGreaterThan(0);
+    expect(dynamo.calls.length).toBeGreaterThan(0);
     expect(ssm.calls[0]?.Names).toContain("/study-site/signing-key");
   });
 
@@ -159,9 +142,63 @@ describe("the handler", () => {
     expect(seen[0]?.path).toBe("/api/progress");
   });
 
-  it("answers 404 for other addresses when it has no routes", async () => {
+  it("answers 404 for an address that is none of the study routes", async () => {
     const { handle } = setup();
     expect((await handle(event("GET", "/api/progress"))).statusCode).toBe(404);
+  });
+
+  it("serves the study routes on the table, with no routes given", async () => {
+    const { handle, dynamo } = setup();
+    const sent = answerInput();
+    const stored = await handle(
+      event("POST", "/api/events", { events: [sent] }),
+    );
+    expect([stored.statusCode, JSON.parse(stored.body)]).toEqual([
+      200,
+      { stored: [sent.id], refused: [] },
+    ]);
+    expect(
+      [...dynamo.rows.keys()].filter((key) => key.startsWith("EVENT|")),
+    ).toHaveLength(1);
+    const feed = await handle(event("GET", "/api/feed"));
+    expect(JSON.parse(feed.body)).toMatchObject({ version: 0, entries: [] });
+    const items = await handle(event("GET", "/api/items"));
+    expect([items.statusCode, JSON.parse(items.body)]).toEqual([
+      200,
+      { items: [] },
+    ]);
+  });
+
+  it("stores the received time from its own clock", async () => {
+    const { handle, dynamo } = setup();
+    await handle(event("POST", "/api/events", { events: [answerInput()] }));
+    const row = [...dynamo.rows.values()].find((r) => r.pk?.S === "EVENT");
+    expect(JSON.parse(row?.event?.S ?? "null")).toMatchObject({
+      received: now.toISOString(),
+    });
+  });
+
+  it("answers a 503 from a study route when the table is down, and logs the fault", async () => {
+    const { handle, dynamo, log } = setup();
+    dynamo.failWith = Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    });
+    const out = await handle(event("GET", "/api/items"));
+    expect(out.statusCode).toBe(503);
+    expect(out.body).not.toContain("ECONNREFUSED");
+    expect(log).toHaveBeenCalledWith(
+      "the study store failed",
+      expect.anything(),
+    );
+  });
+
+  it("keeps the same table and the same clients for the gate and the study routes", async () => {
+    const { handle, dynamo, makeClients } = setup();
+    await handle(logIn("blue42"));
+    await handle(event("GET", "/api/feed"));
+    expect(makeClients).toHaveBeenCalledOnce();
+    expect(dynamo.sent).toContain("UpdateItemCommand");
+    expect(dynamo.sent).toContain("PutItemCommand");
   });
 
   it("answers a fault of a route with a 500, not a 503", async () => {
