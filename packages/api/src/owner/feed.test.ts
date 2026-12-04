@@ -181,4 +181,160 @@ describe("POST /api/owner/feed", () => {
     expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
     expect((await w.study.readFeed()).version).toBe(2);
   });
+
+});
+
+describe("POST /api/owner/feed: what it refuses", () => {
+  it("names each entry and each warm-up that is not a live item or not a question of its item", async () => {
+    const w = await world();
+    await w.store.putLiveItem(sampleManifest({ id: "old-1" }), published);
+    await w.store.retireItem("old-1", published);
+    const answer = await setFeed(w, {
+      version: 0,
+      entries: [
+        card("nope-1", 1),
+        card("old-1", 2),
+        card("a-1", 3, [
+          ["b-1", "b-q1"],
+          ["ghost-1", "x-q1"],
+          ["b-1", "a-q1"],
+          ["c-1", "c-q1"],
+        ]),
+      ],
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.body.problems).toEqual([
+      'entries.0.item: no live item "nope-1"',
+      'entries.1.item: no live item "old-1"',
+      'entries.2.warmup.1.item: no live item "ghost-1"',
+      'entries.2.warmup.2.q: "a-q1" is not a question of "b-1"',
+      'entries.2.warmup.3.q: "c-q1" is not a question of "c-1"',
+    ]);
+    expect(String(answer.body.error)).toContain("5 problems");
+    expect((await w.study.readFeed()).version).toBe(0);
+  });
+
+  it("says a single problem in the singular", async () => {
+    const w = await world();
+    const answer = await setFeed(w, { version: 0, entries: [card("zz-1", 1)] });
+    expect(answer.status).toBe(400);
+    expect(String(answer.body.error)).toContain("1 problem;");
+  });
+
+  it("lists at most 20 problems and says how many more there were", async () => {
+    const w = await world();
+    const entries = Array.from({ length: 30 }, (_, n) =>
+      card(`ghost-${String(n)}`, n + 1),
+    );
+    const answer = await setFeed(w, { version: 0, entries });
+    const problems = answer.body.problems as string[];
+    expect(problems).toHaveLength(21);
+    expect(problems[20]).toBe("and 10 more");
+  });
+
+  it("checks the items before it looks at the version: a bad feed is a 400 even when its version is old", async () => {
+    const w = await world();
+    await setFeed(w, { version: 0, entries: [card("a-1", 1)] });
+    const answer = await setFeed(w, { version: 0, entries: [card("zz-1", 1)] });
+    expect(answer.status).toBe(400);
+  });
+
+  it.each([
+    ["no version", { entries: [] }, "version"],
+    [
+      "a version that is not a whole number",
+      { version: 1.5, entries: [] },
+      "version",
+    ],
+    ["a negative version", { version: -1, entries: [] }, "version"],
+    ["a version that is text", { version: "1", entries: [] }, "version"],
+    ["no entries", { version: 0 }, "entries"],
+    ["entries that are not a list", { version: 0, entries: {} }, "entries"],
+    [
+      "two entries with one rank",
+      { version: 0, entries: [card("a-1", 1), card("b-1", 1)] },
+      "entries",
+    ],
+    [
+      "two entries of one item",
+      { version: 0, entries: [card("a-1", 1), card("a-1", 2)] },
+      "entries",
+    ],
+    [
+      "a warm-up from the entry's own item",
+      { version: 0, entries: [card("a-1", 1, [["a-1", "a-q1"]])] },
+      "warmup",
+    ],
+    [
+      "a reason that is blank",
+      { version: 0, entries: [card("a-1", 1, [], { why: "  " })] },
+      "why",
+    ],
+    [
+      "a reason that is too long",
+      { version: 0, entries: [card("a-1", 1, [], { why: "x".repeat(281) })] },
+      "why",
+    ],
+    [
+      "an entry with a key it does not have",
+      { version: 0, entries: [card("a-1", 1, [], { pinned: true })] },
+      "entries",
+    ],
+    [
+      "a key that is not allowed",
+      { version: 0, entries: [], lastFetchedAt: null },
+      "lastFetchedAt",
+    ],
+    [
+      "an item that is not a slug",
+      { version: 0, entries: [card("A B", 1)] },
+      "item",
+    ],
+    ["a rank of 0", { version: 0, entries: [card("a-1", 0)] }, "rank"],
+    [
+      "more than 50 entries",
+      {
+        version: 0,
+        entries: Array.from({ length: 51 }, (_, n) =>
+          card(`i-${String(n)}`, n + 1),
+        ),
+      },
+      "entries",
+    ],
+  ])("refuses %s with a 400 that says where", async (_name, body, where) => {
+    const w = await world();
+    w.fake.sent.length = 0;
+    const answer = await setFeed(w, body);
+    expect(answer.status).toBe(400);
+    expect(JSON.stringify(answer.body)).toContain(where);
+    expect(w.fake.rows.has("FEED|current")).toBe(false);
+    // A body that fails its schema is refused before the table is asked anything.
+    expect(w.fake.sent).toEqual([]);
+  });
+
+  it("is a 400 for an empty body, and says what to send", async () => {
+    const w = await world();
+    const answer = await setFeed(w, {});
+    expect(answer.status).toBe(400);
+    expect(JSON.stringify(answer.body)).toContain("version");
+  });
+
+  it("is a 503, writing nothing, when the table is down", async () => {
+    const w = await world();
+    breakTable(w.fake);
+    const answer = await setFeed(w, { version: 0, entries: [card("a-1", 1)] });
+    expect(answer.status).toBe(503);
+    expect(JSON.stringify(answer.body)).not.toContain("ECONNREFUSED");
+    w.fake.failWith = undefined;
+    expect(w.fake.rows.has("FEED|current")).toBe(false);
+  });
+
+  it("is a 503, writing nothing, when the table fails between the look-up of the items and the write", async () => {
+    const w = await world();
+    w.fake.failAfter = 1;
+    const answer = await setFeed(w, { version: 0, entries: [card("a-1", 1)] });
+    expect(answer.status).toBe(503);
+    w.fake.failAfter = undefined;
+    expect(w.fake.rows.has("FEED|current")).toBe(false);
+  });
 });
