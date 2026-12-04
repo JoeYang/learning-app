@@ -203,6 +203,8 @@
       }
       setReport("r-sound", "started after " + plural(firstSoundTaps, "tap"));
       setReport("r-how", how(data));
+      // A deck needs a tap for each slide, so it needs the screen on while it plays.
+      takeLock("the deck's sound started");
     },
     refused: function (data) {
       log(
@@ -222,9 +224,11 @@
     stopped: function (data) {
       setReport("r-time", Number(data.seconds).toFixed(1) + " s");
       setReport("r-sound", "stopped");
+      dropLock("the deck stopped");
     },
     ended: function () {
       setReport("r-sound", "ended");
+      dropLock("the deck stopped");
     },
     "audio-error": function (data) {
       log(
@@ -256,6 +260,79 @@
     }
     reports[kind](data, event);
   });
+
+  // ---------- the screen kept on, for a deck (R1) ----------
+
+  var wakeLock = null;
+  var wantLock = false;
+  var requesting = false;
+  var releaseWhy = "by the browser";
+
+  function showKeepButton() {
+    $("keep-awake").textContent = wakeLock
+      ? "Let the screen sleep"
+      : "Keep screen on";
+  }
+
+  function takeLock(why) {
+    wantLock = true;
+    if (!navigator.wakeLock) {
+      log("R1 wake lock: not supported");
+      return;
+    }
+    if (wakeLock || requesting) {
+      return;
+    }
+    requesting = true;
+    navigator.wakeLock.request("screen").then(
+      function (lock) {
+        requesting = false;
+        wakeLock = lock;
+        showKeepButton();
+        log("R1 wake lock: taken (" + why + ")");
+        lock.addEventListener("release", function () {
+          if (wakeLock === lock) {
+            wakeLock = null;
+          }
+          showKeepButton();
+          log("R1 wake lock: released (" + releaseWhy + ")");
+          releaseWhy = "by the browser";
+        });
+      },
+      function (error) {
+        requesting = false;
+        log("R1 wake lock: refused (" + error.name + ")");
+      },
+    );
+  }
+
+  function dropLock(why) {
+    wantLock = false;
+    if (wakeLock) {
+      releaseWhy = why;
+      wakeLock.release();
+    }
+  }
+
+  function setupWakeLock() {
+    log(
+      "R1 wake lock API: " + (navigator.wakeLock ? "present" : "not supported"),
+    );
+    $("keep-awake").addEventListener("click", function () {
+      if (wakeLock) {
+        dropLock("the button");
+      } else {
+        takeLock("the button");
+      }
+    });
+    // The phone lets go of the lock when the page goes to the back: take it again when the
+    // page comes back, if it is still wanted.
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible" && wantLock && !wakeLock) {
+        takeLock("the page came back to the front");
+      }
+    });
+  }
 
   // ---------- the listen: played by this page, with lock-screen controls (R1) ----------
 
@@ -482,6 +559,7 @@
     log("the page could not set its probe cookie (" + error.name + ")");
   }
   log("---- opened: " + navigator.userAgent);
+  setupWakeLock();
   setupListen();
   startWorker();
   loadItem().then(showFrame, function (error) {
