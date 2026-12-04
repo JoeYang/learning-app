@@ -11,7 +11,7 @@ One language (TypeScript) and one package manager (npm) from the phone to the La
 
 ## Workspaces
 
-The root `package.json` is private and lists `packages/*` as workspaces. The five packages are `@joes-learning-app/schema`, `app`, `api`, `mcp` and `kits`. Each one:
+The root `package.json` is private and lists `packages/*` and `tools` as workspaces. `tools` is the deploy command (see [deploy.md](deploy.md)); it is not a package of the app. The five packages are `@joes-learning-app/schema`, `app`, `api`, `mcp` and `kits`. Each one:
 
 - exports `./src/index.ts` (the source, with no build step), so a package can import another one by name (`app`, `api`, `mcp` and `kits` import `@joes-learning-app/schema` this way, with the version `*`; see [schema.md](schema.md));
 - has its own `typecheck` and `test` scripts, so `npm test -w packages/<name>` runs only that package;
@@ -25,13 +25,13 @@ The root `package.json` is private and lists `packages/*` as workspaces. The fiv
 
 Each `tsconfig.json` extends the base and adds only what differs: `packages/app` adds the DOM library and no Node types; the other packages and `e2e/` add Node types. The root `tsconfig.json` covers the root config files (`vitest.config.ts` and `playwright.config.ts`).
 
-`npm run typecheck` runs `tsc` in every package, then in `e2e/`, then at the root.
+`npm run typecheck` runs `tsc` in every workspace, then in `e2e/`, then at the root.
 
 TypeScript is on 6.0.x because `typescript-eslint` does not yet accept 7.x (see `docs/dependencies.md`).
 
 ## Vitest
 
-Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.config.ts` with `test.name` set to the package name. The root `vitest.config.ts` lists `packages/*` as projects, so `npm test` runs `vitest run` once over all five. Inside a package, `npm test -w packages/<name>` runs only that package's tests.
+Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.config.ts` with `test.name` set to the package name. The root `vitest.config.ts` lists `packages/*` and `tools` as projects, so `npm test` runs `vitest run` once over all six. `tools/vitest.setup.ts` makes every function of `node:child_process`, and `fetch`, refuse and note the call, so that no test of the deploy can start `aws` or `terraform` or reach the network; a test that makes such a call fails, even when the code under test catches the error. Inside a package, `npm test -w packages/<name>` runs only that package's tests.
 
 ## Playwright
 
@@ -40,7 +40,7 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 - iPhone projects use the Playwright `iPhone 14` device with the viewport set to its screen size, 390 x 844. (The device's own viewport, 390 x 664, leaves out Safari's toolbars.)
 - Desktop projects use `Desktop Chrome` and `Desktop Safari` (1280 x 720).
 - `webServer` starts the app's dev server on the fixed port 5180 before the tests and never reuses a server that is already running.
-- Tests are in `e2e/`. `e2e/placeholder.spec.ts` checks the heading, the line that `main.ts` sets, and the viewport size of each project. `e2e/login.spec.ts` drives the login page (`packages/app/public/login.html`) against a stand-in for `/api/login`.
+- Tests are in `e2e/`. `e2e/placeholder.spec.ts` checks the heading, the line that `main.ts` sets, and the viewport size of each project. `e2e/login.spec.ts` drives the login page (`packages/app/public/login.html`) against a stand-in for `/api/login`, including the page that a sandbox gives no origin.
 
 `npx playwright install chromium webkit` downloads the browsers. See `docs/dependencies.md` for what WebKit needs on Linux.
 

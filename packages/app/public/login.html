@@ -96,6 +96,14 @@
     <script>
       (function () {
         "use strict";
+        // Shown in place of a page under /items/*, this page may come with a sandbox,
+        // which gives it the origin "null": it could not send its cookies or post to the
+        // login. /login.html comes without one. (window.origin is the document's own
+        // origin; location.origin is only that of its address, and is not "null" here.)
+        if (window.origin === "null") {
+          location.replace("/login.html");
+          return;
+        }
         var form = document.getElementById("form");
         var input = document.getElementById("passcode");
         var button = document.getElementById("open");

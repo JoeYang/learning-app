@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds the toolchain, the schema, the tools for study content and the login gate so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
+This repo holds the toolchain, the schema, the tools for study content, the login gate and the deploy to AWS so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)). `tools` holds the deploy command and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
 
 ## Layout
 
@@ -13,6 +13,8 @@ packages/
   api/      the Lambda: the login gate (docs/gate.md)
   mcp/      the study MCP server for Claude Code
   kits/     item checker, bridge script, starter templates (the deck builder comes later)
+tools/      the deploy command (docs/deploy.md)
+infra/      Terraform for AWS: CloudFront, S3, the Lambda, DynamoDB
 e2e/        Playwright tests: Chromium and WebKit, iPhone size and desktop size
 docs/       one file per part
 ```
@@ -33,7 +35,7 @@ npx playwright install chromium webkit
 
 | Command                                                         | What it does                                                                                                                |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`                                                      | Vitest in every package                                                                                                     |
+| `npm test`                                                      | Vitest in every package and in `tools`                                                                                      |
 | `npm test -w packages/<name>`                                   | Vitest in one package                                                                                                       |
 | `npm run e2e`                                                   | Playwright in Chromium and WebKit, at iPhone (390 x 844) and desktop                                                        |
 | `npm run lint`                                                  | Typecheck, ESLint and a Prettier check                                                                                      |
@@ -43,10 +45,13 @@ npx playwright install chromium webkit
 | `npm run dev -w packages/app`                                   | The placeholder page at http://127.0.0.1:5173                                                                               |
 | `npm run new-item -- --kind deck\|quiz\|listen\|html --id <id>` | Writes `content/<id>`, a new item that already passes `check-item`                                                          |
 | `npm run check-item <folder>`                                   | Checks an item folder, in headless Chromium for a deck or html item. Exit 0 passed, 1 refused, 2 usage or environment error |
+| `npm run deploy -- --profile NAME --dry-run`                    | Every step of the deploy to AWS; changes nothing on AWS                                                                     |
+| `npm run deploy -- --profile NAME`                              | The deploy; asks before it applies. Also `publish`, `set-passcode FILE`, `new-keys`                                         |
 
 ## Docs
 
 - [docs/gate.md](docs/gate.md): how the login gate works, its rules, and what the infrastructure must provide.
+- [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, how to set the passcode, and what only the person can run.
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
 - [docs/content-format.md](docs/content-format.md): how to make a study item that the app accepts: the manifest, the bridge, the one-file rule, the limits and the checker. Read it before you make content.

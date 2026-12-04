@@ -36,3 +36,6 @@ npm-debug.log*
 .idea/
 .vscode/
 *.swp
+
+# The deploy command's private working files: the Lambda zip, plans, keys, the passcode file
+.deploy/
