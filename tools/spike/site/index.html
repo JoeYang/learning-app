@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Spike: offline and audio</title>
+    <link rel="manifest" href="manifest.json" />
     <!-- A throwaway page for the iPhone checks R1 to R4. It is not the app. -->
     <style>
       body {
@@ -97,6 +98,20 @@
         <dt>Play time</dt>
         <dd id="r-time">0.0 s</dd>
       </dl>
+
+      <h2>The listen, played by this page (R1)</h2>
+      <p>Play it, lock the screen, and use the controls on the lock screen.</p>
+      <p>
+        <button id="listen-play" type="button">Play listen</button>
+        <button id="listen-pause" type="button">Pause listen</button>
+      </p>
+      <dl>
+        <dt>Listen</dt>
+        <dd id="listen-state">not started</dd>
+        <dt>Listen time</dt>
+        <dd id="listen-time">0.0 s</dd>
+      </dl>
+      <audio id="listen" src="listen.wav" preload="metadata"></audio>
 
       <h2>Log</h2>
       <p><button id="copy" type="button">Copy log</button></p>

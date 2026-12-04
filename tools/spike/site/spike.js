@@ -257,6 +257,119 @@
     reports[kind](data, event);
   });
 
+  // ---------- the listen: played by this page, with lock-screen controls (R1) ----------
+
+  function at(audio) {
+    return audio.currentTime.toFixed(1) + " s";
+  }
+
+  function setupMediaSession(audio) {
+    if (!navigator.mediaSession) {
+      log("R1 media session API: not supported");
+      return;
+    }
+    log("R1 media session API: present");
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: "Spike listen",
+      artist: "Joe's Learning App",
+      album: "Spike",
+    });
+    // What the lock screen asks of the page: play, pause, 10 seconds back or on, stop.
+    var actions = {
+      play: function () {
+        return audio.play().catch(function (error) {
+          log("R1 media session play failed (" + error.name + ")");
+        });
+      },
+      pause: function () {
+        audio.pause();
+      },
+      seekbackward: function (details) {
+        var offset = (details && details.seekOffset) || 10;
+        audio.currentTime = Math.max(0, audio.currentTime - offset);
+      },
+      seekforward: function (details) {
+        var offset = (details && details.seekOffset) || 10;
+        audio.currentTime = Math.min(
+          audio.duration || Infinity,
+          audio.currentTime + offset,
+        );
+      },
+      stop: function () {
+        audio.pause();
+        audio.currentTime = 0;
+      },
+    };
+    Object.keys(actions).forEach(function (name) {
+      try {
+        navigator.mediaSession.setActionHandler(name, function (details) {
+          log("R1 media session action: " + name + " at " + at(audio));
+          return actions[name](details);
+        });
+      } catch (error) {
+        log(
+          "R1 media session " + name + ": not supported (" + error.name + ")",
+        );
+      }
+    });
+  }
+
+  function setPlaybackState(state) {
+    if (navigator.mediaSession) {
+      navigator.mediaSession.playbackState = state;
+    }
+  }
+
+  function setupListen() {
+    var audio = $("listen");
+    function say(text) {
+      $("listen-state").textContent = text;
+    }
+    $("listen-play").addEventListener("click", function () {
+      audio.play().catch(function (error) {
+        say("refused (" + error.name + ")");
+        log("R1 listen: refused (" + error.name + ")");
+      });
+    });
+    $("listen-pause").addEventListener("click", function () {
+      audio.pause();
+    });
+    audio.addEventListener("playing", function () {
+      say("playing");
+      setPlaybackState("playing");
+      log("R1 listen: playing at " + at(audio));
+    });
+    audio.addEventListener("pause", function () {
+      say("paused");
+      setPlaybackState("paused");
+      log("R1 listen: paused at " + at(audio));
+    });
+    audio.addEventListener("ended", function () {
+      say("ended");
+      log("R1 listen: ended");
+    });
+    audio.addEventListener("error", function () {
+      var code = audio.error ? audio.error.code : 0;
+      say("failed (code " + code + ")");
+      log("R1 listen: failed, code " + code);
+    });
+    audio.addEventListener("timeupdate", function () {
+      $("listen-time").textContent = at(audio);
+    });
+    // What happened while the screen was locked shows here when the page comes back.
+    document.addEventListener("visibilitychange", function () {
+      log(
+        "page " +
+          document.visibilityState +
+          "; the listen is " +
+          (audio.paused ? "paused" : "playing") +
+          " at " +
+          at(audio),
+      );
+    });
+    setupMediaSession(audio);
+  }
+
   // ---------- the service worker: the page works with no network ----------
 
   function setStatus(text) {
@@ -369,6 +482,7 @@
     log("the page could not set its probe cookie (" + error.name + ")");
   }
   log("---- opened: " + navigator.userAgent);
+  setupListen();
   startWorker();
   loadItem().then(showFrame, function (error) {
     setReport("item-state", "Item not saved");
