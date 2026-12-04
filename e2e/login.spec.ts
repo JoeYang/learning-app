@@ -184,6 +184,84 @@ test("the page that CloudFront shows in place of another page reloads that page"
   expect(new URL(page.url()).pathname).toBe("/lessons/one");
 });
 
+// CloudFront shows this page in place of any page that is asked for without the cookies.
+// After a login it must bring the person back to that page, and only /login.html itself
+// goes to the first page. The page decides from its own address and nothing else.
+test.describe("after a login, the page goes back to the address that it was shown at", () => {
+  const shownAt = [
+    ["a deep page", "/lessons/one"],
+    ["a page with a query", "/lessons/one?part=2"],
+    ["the spike's page", "/spike/index.html"],
+    [
+      "a page that is named login.html in another folder",
+      "/lessons/login.html",
+    ],
+    ["a page whose name goes on after login.html", "/login.html.old"],
+  ] as const;
+
+  for (const [name, address] of shownAt) {
+    test(`reloads ${name}: ${address}`, async ({ page, request }) => {
+      const html = await (await request.get("/login.html")).text();
+      const path = new URL(address, "http://x.example").pathname;
+      // By the path alone, so that an address with a query is matched too.
+      await page.route(
+        (url) => url.pathname === path,
+        (route) =>
+          route.fulfill({ status: 200, contentType: "text/html", body: html }),
+      );
+      const seen = await watch(page);
+      seen.answerWith({ status: 200, body: { ok: true } });
+      await page.goto(address);
+      await tryPasscode(page, "blue42");
+      await expect
+        .poll(
+          () => seen.requests.filter((line) => line === `GET ${path}`).length,
+        )
+        .toBe(2);
+      const now = new URL(page.url());
+      expect(`${now.pathname}${now.search}`).toBe(address);
+    });
+  }
+
+  for (const next of [
+    "/lessons/one",
+    "https://evil.example/",
+    "//evil.example",
+  ]) {
+    test(`goes to the first page from /login.html, whatever the query says (next=${next})`, async ({
+      page,
+    }) => {
+      const seen = await watch(page);
+      seen.answerWith({ status: 200, body: { ok: true } });
+      await page.goto(`/login.html?next=${encodeURIComponent(next)}`);
+      await tryPasscode(page, "blue42");
+      await expect(page).toHaveURL("/");
+      expect(new URL(page.url()).hostname).toBe("127.0.0.1");
+      expect(seen.requests).not.toContain("GET /lessons/one");
+    });
+  }
+
+  test("stays where it is when the passcode is wrong", async ({
+    page,
+    request,
+  }) => {
+    const html = await (await request.get("/login.html")).text();
+    await page.route("**/lessons/one", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: html }),
+    );
+    const seen = await watch(page);
+    await page.goto("/lessons/one");
+    await tryPasscode(page, "nope42");
+    await expect(page.getByRole("status")).toHaveText(
+      "That is not the passcode.",
+    );
+    expect(new URL(page.url()).pathname).toBe("/lessons/one");
+    expect(
+      seen.requests.filter((line) => line === "GET /lessons/one"),
+    ).toHaveLength(1);
+  });
+});
+
 test("the page that a sandbox gives no origin moves to /login.html, where it can post", async ({
   page,
   request,

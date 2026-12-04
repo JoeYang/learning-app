@@ -44,7 +44,7 @@ iPhone ── HTTPS ──► CloudFront ── signed cookies? ── no ──
 | `/items/*`      | yes               | S3          | the items policy: also `Content-Security-Policy: sandbox allow-scripts` |
 | everything else | yes               | S3          | the site policy                                                         |
 
-Only `/login.html` and `/api/login` are open. Without the four signed cookies, CloudFront answers 403 for every other address and shows `/login.html` in its place (never kept: TTL 0). Our own code never answers 403, so a 403 always means "no cookies". See [gate.md](gate.md) for the cookies and the login rules.
+Only `/login.html` and `/api/login` are open. Without the four signed cookies, CloudFront answers 403 for every other address and shows `/login.html` in its place (never kept: TTL 0). Our own code never answers 403, so a 403 always means "no cookies". After a right passcode, the login page reloads the address that it was shown at, which the cookies now let through. Only a page opened as `/login.html` itself goes to `/`. See [gate.md](gate.md) for the cookies and the login rules.
 
 The site policy sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, HSTS for a year, and `X-Robots-Tag: noindex, nofollow`.
 
