@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds the toolchain, the schema, the tools for study content, the login gate, the study routes, the deploy to AWS and a throwaway iPhone test page (the spike) so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)) and the routes that store events and serve the feed and the items (see [docs/api.md](docs/api.md)). `tools` holds the deploy command and the spike page, and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
+This repo holds the toolchain, the schema, the tools for study content, the login gate, the study routes, the owner API, the deploy to AWS and a throwaway iPhone test page (the spike) so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)) and the routes that store events and serve the feed and the items (see [docs/api.md](docs/api.md)). The owner API, under `/api/owner/*`, is how Claude reads results, sets the feed, publishes and retires items and makes speech with Amazon Polly, with an owner token and no AWS keys (see [docs/api.md](docs/api.md) and [docs/gate.md](docs/gate.md)). `tools` holds the deploy command and the spike page, and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
 
 ## Layout
 
@@ -10,7 +10,7 @@ This repo holds the toolchain, the schema, the tools for study content, the logi
 packages/
   schema/   one definition of the manifest, bridge messages, events and feed
   app/      the phone app
-  api/      the Lambda: the login gate (docs/gate.md) and the study routes (docs/api.md)
+  api/      the Lambda: the login gate (docs/gate.md), the study routes and the owner API (docs/api.md)
   mcp/      the study MCP server for Claude Code
   kits/     item checker, bridge script, starter templates (the deck builder comes later)
 tools/      the deploy command (docs/deploy.md) and the iPhone spike page (tools/spike)
@@ -46,13 +46,13 @@ npx playwright install chromium webkit
 | `npm run new-item -- --kind deck\|quiz\|listen\|html --id <id>` | Writes `content/<id>`, a new item that already passes `check-item`                                                          |
 | `npm run check-item <folder>`                                   | Checks an item folder, in headless Chromium for a deck or html item. Exit 0 passed, 1 refused, 2 usage or environment error |
 | `npm run deploy -- --profile NAME --dry-run`                    | Every step of the deploy to AWS; changes nothing on AWS                                                                     |
-| `npm run deploy -- --profile NAME`                              | The deploy; asks before it applies. Also `publish`, `set-passcode FILE`, `new-keys`                                         |
+| `npm run deploy -- --profile NAME`                              | The deploy; asks before it applies. Also `publish`, `set-passcode FILE`, `new-keys`, `new-owner-token`                      |
 
 ## Docs
 
 - [docs/gate.md](docs/gate.md): how the login gate works, its rules, and what the infrastructure must provide.
-- [docs/api.md](docs/api.md): the routes behind the gate (events in, feed and items out): each route's answers, what the phone does with them, and the table layout.
-- [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, how to set the passcode, and what only the person can run.
+- [docs/api.md](docs/api.md): the routes behind the gate: the phone's (events in, feed and items out) and the owner's (results, feed, items, publish, retire, speech), each with its answers, and the table layout.
+- [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, how to set the passcode and the owner token, and what only the person can run.
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
 - [docs/content-format.md](docs/content-format.md): how to make a study item that the app accepts: the manifest, the bridge, the one-file rule, the limits and the checker. Read it before you make content.

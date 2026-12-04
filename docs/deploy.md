@@ -24,15 +24,15 @@ iPhone ── HTTPS ──► CloudFront ── signed cookies? ── no ──
                        └──► Parameter Store   passcode hash, signing key, site
 ```
 
-| Part                       | Made by            | What it is                                                                                                                 |
-| -------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| S3 bucket                  | `infra/storage.tf` | Private. Named `learning-app-<account id>`. Only this CloudFront distribution may read or list it.                         |
-| DynamoDB table             | `infra/storage.tf` | `learning-app`, on demand. Keys `pk` and `sk`. TTL on `expires`. Point-in-time recovery on.                                |
-| Lambda                     | `infra/api.tf`     | `learning-app-api`, Node 26 (`nodejs26.x`, the major in `.nvmrc`), the code of `packages/api`. Reached only by CloudFront. |
-| Lambda role                | `infra/api.tf`     | Under the IAM path `/deploy/`, with the boundary `DeployRoleBoundary`. Rights listed below.                                |
-| CloudFront                 | `infra/edge.tf`    | The gate. Its own `*.cloudfront.net` address and certificate.                                                              |
-| `site` parameter           | `infra/outputs.tf` | `/learning-app/site`: the address and the id of the public key. Not a secret.                                              |
-| Signing key, passcode hash | the deploy command | `/learning-app/signing-key` and `/learning-app/passcode-hash`, SecureStrings. Never made by Terraform.                     |
+| Part                                         | Made by            | What it is                                                                                                                               |
+| -------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| S3 bucket                                    | `infra/storage.tf` | Private. Named `learning-app-<account id>`. Only this CloudFront distribution may read or list it.                                       |
+| DynamoDB table                               | `infra/storage.tf` | `learning-app`, on demand. Keys `pk` and `sk`. TTL on `expires`. Point-in-time recovery on.                                              |
+| Lambda                                       | `infra/api.tf`     | `learning-app-api`, Node 26 (`nodejs26.x`, the major in `.nvmrc`), the code of `packages/api`. Reached only by CloudFront.               |
+| Lambda role                                  | `infra/api.tf`     | Under the IAM path `/deploy/`, with the boundary `DeployRoleBoundary`. Rights listed below.                                              |
+| CloudFront                                   | `infra/edge.tf`    | The gate. Its own `*.cloudfront.net` address and certificate.                                                                            |
+| `site` parameter                             | `infra/outputs.tf` | `/learning-app/site`: the address and the id of the public key. Not a secret.                                                            |
+| Signing key, passcode hash, owner token hash | the deploy command | `/learning-app/signing-key`, `/learning-app/passcode-hash` and `/learning-app/owner-token-hash`, SecureStrings. Never made by Terraform. |
 
 ## What is gated and what is open
 
@@ -54,9 +54,9 @@ The site policy sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEOR
 
 1. **The frame header is `SAMEORIGIN`, not the deny setting.** The app frames its own pages (the items). A page on another site still cannot frame ours.
 2. **`/items/*` has `Content-Security-Policy: sandbox allow-scripts`.** An item is a page that a feature made. It runs its scripts but gets an opaque origin: no cookies, no storage, no access to the app's pages. If the login page is shown in place of an item, it sees that its `window.origin` is `"null"` and moves to `/login.html`, which has no sandbox.
-3. **The Lambda may write objects under `items/`, and nothing else in S3.** Its one S3 right is `s3:PutObject` on `<bucket>/items/*`: it cannot read, list or delete. The upload of the app never deletes `items/` or `spike/`: its `aws s3 sync` excludes `items/*` and `spike/*`.
+3. **The Lambda may write and read objects under `items/`, and nothing else in S3.** Its S3 rights are `s3:PutObject` and `s3:GetObject` on `<bucket>/items/*`: a publish writes an item's `manifest.json` and signs a form for its entry file, and a confirm reads back what was uploaded. It cannot list the bucket, delete anything, or touch an object outside `items/`. The upload of the app never deletes `items/` or `spike/`: its `aws s3 sync` excludes `items/*` and `spike/*`.
 
-The Lambda role's other rights are its own log group, `GetItem`, `PutItem`, `UpdateItem` and `Query` on the one table, `ssm:GetParameters` on `/learning-app/*`, and `kms:Decrypt` only through Parameter Store. `tools/src/deploy/infra.test.ts` reads the Terraform as text and fails if any of this is lost: the role path and boundary, the region, `SAMEORIGIN`, the sandbox on `/items/*`, the single S3 right, and a runtime that matches `.nvmrc`.
+The Lambda role's other rights are its own log group, `GetItem`, `PutItem`, `UpdateItem` and `Query` on the one table, `ssm:GetParameters` on `/learning-app/*`, `kms:Decrypt` only through Parameter Store, and `polly:SynthesizeSpeech` (Polly has no resource to name, so it is on `*`) for the owner API's speech route ([api.md](api.md)). The Lambda's timeout is 25 seconds, so that a speech call (up to 20 seconds) can finish before CloudFront gives up at 30. `tools/src/deploy/infra.test.ts` reads the Terraform as text and fails if any of this is lost: the role path and boundary, the region, `SAMEORIGIN`, the sandbox on `/items/*`, the two S3 rights and no other, Polly, a timeout that leaves room for speech, and a runtime that matches `.nvmrc`.
 
 ## How to deploy
 
@@ -77,6 +77,7 @@ The command signs in once with the profile (it asks for an MFA code in your term
 | 3    | The keys: an RSA 2048 pair, made once. The private key goes only to Parameter Store. A laptop that lacks the public half fetches it.                                                                                    | Shows what it would store. Plans with a stand-in public key, then removes it. |
 | 4    | Terraform: `init`, `plan` to `.deploy/site.tfplan`, shows the resource lines and the `Plan:` line, asks `Apply this plan? [y/N]`, applies that file.                                                                    | Plans and shows. Never asks or applies.                                       |
 | 5    | The passcode: from `.deploy/passcode.txt`, or kept if already set. With neither, a real run stops here and says what to do.                                                                                             | Says so in a note.                                                            |
+| 5b   | The owner token: made if its hash is not in Parameter Store yet, and kept if it is, so that a deploy never locks Claude out. See "The owner token".                                                                     | Says what it would do. Makes nothing.                                         |
 | 6    | Publish: builds the app and the spike (`npm run spike:build -w tools`), `aws s3 sync` of the app to the bucket (without `items/*` and `spike/*`), `aws s3 sync` of the spike to `spike/`, then an invalidation of `/*`. | Builds, and lists with `--dryrun` what each upload would change.              |
 | 7    | The smoke check: what a browser with no cookies gets from the site. See below.                                                                                                                                          | Says what it would check.                                                     |
 
@@ -86,7 +87,7 @@ Only `y` or `yes` applies. Any other answer, an empty line, or the end of input 
 
 **The smoke check** asks for five addresses with no cookies: `/` must be a 403 that shows the login page, `/login.html` must be a 200 with `X-Frame-Options: SAMEORIGIN`, and `/api/ping`, `/items/probe.html` and `/spike/index.html` must be refused. A timeout or a refused connection is a `PROBLEM` line, not a crash. A new CloudFront site can take ten minutes or more to start answering, so a `PROBLEM` straight after the first deploy may only mean "wait". Check again with `npm run deploy -- publish --profile deploy`.
 
-The other actions: `publish` (steps 6 and 7 only), `set-passcode FILE` and `new-keys`. Each takes `--dry-run`. `npm run deploy -- --help` lists them.
+The other actions: `publish` (steps 6 and 7 only), `set-passcode FILE`, `new-keys` and `new-owner-token`. Each takes `--dry-run`. `npm run deploy -- --help` lists them.
 
 Exit codes: 0 done, 1 stopped (`Stopped: ...` on stderr), 2 the command line cannot be run.
 
@@ -102,6 +103,19 @@ To change it, do the same. A new passcode works within five minutes: the Lambda 
 
 The passcode is never on a command line or in a printed line. It goes to Parameter Store as a hash, through a private temporary file that is removed again, also when a step fails. A file that is empty, short, long, has several lines or is not UTF-8 is refused before AWS is called.
 
+## The owner token
+
+Claude reaches the owner routes (`/api/owner/*`, [api.md](api.md)) with a second secret, the owner token, on top of the cookies. With it Claude needs no AWS keys and no MFA code day to day. The token can only call those routes: it cannot change the infrastructure.
+
+- **Made by the deploy.** Step 5b makes a token when none exists, and keeps the one that does. `npm run deploy -- new-owner-token --profile deploy` makes a new one at any time, and replaces the old.
+- **Where it goes.** The token is 32 random bytes in base64url. Only its SHA-256 (hex) is stored in Parameter Store, as the SecureString `/learning-app/owner-token-hash`. The token itself is written to `.deploy/owner-token` (mode 0600, through a temporary file and a rename). The command prints that path, never the token. Neither the token nor its hash is on a command line, in the output or in git: the hash goes by `file://` of a private temporary file, as the passcode's does.
+- **Giving it to Claude.** The MCP server reads the token from the environment variable `STUDY_OWNER_TOKEN`. Set it from the file (`STUDY_OWNER_TOKEN="$(cat .deploy/owner-token)"`), never by typing the token on a command line, where the shell would keep it.
+- **A replace takes up to 5 minutes.** The Lambda keeps its settings for 300 seconds, so the old token works for up to 5 minutes after a replace, and the new one starts to work within the same time.
+- **A hash with no file.** The token cannot be had from its hash. If `.deploy/owner-token` is lost (a new laptop), run `new-owner-token`: the deploy only says so, and changes nothing.
+- **A dry run** prints the steps with `…` in place of the values, and writes and stores nothing.
+
+If `new-owner-token` stops after the hash is stored but before the file is in place, the new token is in `.deploy/owner-token.new`, and the command says so: move it to `.deploy/owner-token`.
+
 ## New keys
 
 `npm run deploy -- new-keys --profile deploy` makes a new signing key pair. **Every device is logged out** once `deploy` has given CloudFront the new public key, and the passcode must be typed again. The new public key is added before the old one is removed. If `new-keys` stops half way, run it again before anything else. If you deploy from more than one laptop, delete `.deploy/signing-public.pem` on the others after `new-keys`: a laptop that has the file keeps it, and Terraform would put the old public key back. Without the file, the deploy fetches the new one.
@@ -109,7 +123,7 @@ The passcode is never on a command line or in a printed line. It goes to Paramet
 ## State and secrets
 
 - Terraform's state is local: `infra/terraform.tfstate` (not in git). It holds resource ids and no secret: the signing key and the passcode's hash are put into Parameter Store by the deploy command, never by Terraform. Keep a copy of the file. If it is lost, Terraform no longer knows what it made.
-- `.deploy/` (not in git) holds the zip, the plan, the public key, the stand-in key and the passcode file. Nothing in it is needed to run the site.
+- `.deploy/` (not in git) holds the zip, the plan, the public key, the stand-in key, the passcode file and the owner token (`owner-token`). Nothing in it is needed to run the site; the owner token is what Claude needs to use the owner routes.
 - The temporary keys last for one run. The deploy command passes them to Terraform and the AWS command line in their environment and writes them to no file. (The AWS command line keeps its own cache in `~/.aws/cli/cache`, as it always does.)
 - The provider is pinned by `infra/.terraform.lock.hcl`. `terraform init -upgrade` is the only thing that moves it.
 
@@ -124,24 +138,24 @@ terraform -chdir=infra destroy \
   -var lambda_zip=$PWD/.deploy/lambda.zip \
   -var signing_public_key_file=$PWD/.deploy/signing-public.pem
 aws ssm delete-parameters --profile deploy \
-  --names /learning-app/passcode-hash /learning-app/signing-key /learning-app/signing-public
+  --names /learning-app/passcode-hash /learning-app/signing-key /learning-app/signing-public /learning-app/owner-token-hash
 ```
 
-The bucket must be empty first, or the destroy stops. The three parameters are the deploy command's, so Terraform does not remove them.
+The bucket must be empty first, or the destroy stops. The four parameters are the deploy command's, so Terraform does not remove them.
 
 ## What only the person can run
 
 The deploy needs an MFA code and creates things that cost money, so these are the person's to run:
 
 1. **The MFA sign-in.** `aws sts get-caller-identity --profile deploy` asks for the code and prints the role. If it fails, nothing else will work.
-2. **The boundary check.** The role must carry `DeployRoleBoundary`, and the Lambda's `s3:PutObject` on `items/*` must be allowed by it, or a later feature that writes an item gets `AccessDenied`. This shows the policy:
+2. **The boundary check.** The role must carry `DeployRoleBoundary`, and the boundary must allow what the Lambda uses: `s3:PutObject` and `s3:GetObject` on `items/*` (a publish and its confirm) and `polly:SynthesizeSpeech` (speech). A right that the boundary does not allow is refused with `AccessDenied`, whatever the role says. This shows the policy:
    ```
    B=arn:aws:iam::$(aws sts get-caller-identity --profile deploy --query Account --output text):policy/DeployRoleBoundary
    aws iam get-policy-version --profile deploy --policy-arn "$B" \
      --version-id "$(aws iam get-policy --profile deploy --policy-arn "$B" --query Policy.DefaultVersionId --output text)" \
      --query PolicyVersion.Document
    ```
-   Look for `s3:PutObject` (or `s3:*`) with a resource that covers the bucket's `items/`. The deploy itself does not depend on it.
+   Look for `s3:PutObject` and `s3:GetObject` (or `s3:*`) with a resource that covers the bucket's `items/`, and `polly:SynthesizeSpeech` (or `polly:*`). If one is missing, add it to the boundary before the owner API's publish or speech is used. The deploy itself does not depend on it.
 3. **The first real deploy.** `npm run deploy -- --profile deploy --dry-run`, read the plan, then `npm run deploy -- --profile deploy`. It stops after Terraform if there is no passcode file: create it (above) and run it again.
 4. **Delete the passcode file.** `rm .deploy/passcode.txt`.
 5. **Open the address on the iPhone.** The command prints it (`Done: https://....cloudfront.net/`). Log in, close the browser, open it again: you should still be in.
