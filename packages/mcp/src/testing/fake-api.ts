@@ -21,6 +21,8 @@ import {
   type Reaction,
   type RecordedRequest,
 } from "./fake-http";
+import { installOwnerRoutes } from "./fake-owner";
+import { FakeStore } from "./fake-store";
 
 /*
  * A stand-in for the site, for the tests of this package: CloudFront in front of the Lambda,
@@ -52,6 +54,8 @@ export class FakeApi {
   readonly token = randomBytes(32).toString("base64url");
   /** The passcode that the fake's login accepts. */
   readonly passcode = randomBytes(9).toString("base64url");
+  /** What the site holds: events, the feed and the items. A test sets it up and reads it. */
+  readonly store = new FakeStore();
   /** Every request, in the order it came, also those that were refused. */
   readonly requests: RecordedRequest[] = [];
   /** The sets of cookies that let a request in. A renewal adds one. */
@@ -80,6 +84,7 @@ export class FakeApi {
   /** Starts a fake on a free port of 127.0.0.1. */
   static async start(options: FakeApiOptions = {}): Promise<FakeApi> {
     const fake = new FakeApi(options);
+    installOwnerRoutes(fake);
     await fake.listen(0);
     return fake;
   }
