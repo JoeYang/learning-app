@@ -1,12 +1,15 @@
 import { isDeepStrictEqual } from "node:util";
 import {
   GetItemCommand,
+  PutItemCommand,
   TransactWriteItemsCommand,
+  type AttributeValue,
   type GetItemCommandOutput,
+  type PutItemCommandOutput,
   type TransactWriteItemsCommandOutput,
 } from "@aws-sdk/client-dynamodb";
-import type { StudyEvent } from "@joes-learning-app/schema";
-import { StoreError, type PutEventResult } from "./store";
+import { feedSchema, type StudyEvent } from "@joes-learning-app/schema";
+import { StoreError, type FeedSnapshot, type PutEventResult } from "./store";
 
 /**
  * The part of the DynamoDB client that the study store uses. The real `DynamoDBClient`
@@ -14,10 +17,16 @@ import { StoreError, type PutEventResult } from "./store";
  */
 export interface StoreClient {
   send(command: GetItemCommand): Promise<GetItemCommandOutput>;
+  send(command: PutItemCommand): Promise<PutItemCommandOutput>;
   send(
     command: TransactWriteItemsCommand,
   ): Promise<TransactWriteItemsCommandOutput>;
 }
+
+/** The feed as the table keeps it: the list and its version. The fetch time is kept apart. */
+const feedSnapshotSchema = feedSchema.pick({ version: true, entries: true });
+
+type Row = Record<string, AttributeValue>;
 
 /** What a StoreError says of a fault: its kind, never its own words, which can name the account. */
 function fault(error: unknown): StoreError {
@@ -60,8 +69,13 @@ function sameEvent(text: string | undefined, event: StudyEvent): boolean {
  * the sort key of that EVENT item. The marker is what makes an id unique. Keying the
  * events by `received` lets a reader ask for what arrived since a time.
  *
+ * `FEED current` holds `version` (a number) and `entries` (the list as JSON). The owner
+ * writes it. `FEED fetched` holds `fetchedAt`, the latest time a phone fetched the feed.
+ * It is a different item, so a phone's fetch can never race with the owner setting the feed.
+ *
  * Every read is consistent, because a resend must see the write that came just before.
- * A fault of the table is a StoreError.
+ * A fault of the table is a StoreError. A stored feed that is damaged is not: it is a
+ * plain Error, so a 500.
  */
 export class DynamoStore {
   constructor(
@@ -140,11 +154,61 @@ export class DynamoStore {
     return sameEvent(held.event?.S, event) ? "already" : "conflict";
   }
 
+  async readFeed(): Promise<FeedSnapshot> {
+    const row = await this.read("FEED", "current");
+    if (row === undefined) {
+      return { version: 0, entries: [] };
+    }
+    let entries: unknown;
+    try {
+      entries = JSON.parse(row.entries?.S ?? "");
+    } catch (error) {
+      throw new Error("the stored feed is damaged", { cause: error });
+    }
+    const feed = feedSnapshotSchema.safeParse({
+      version: Number(row.version?.N),
+      entries,
+    });
+    if (!feed.success) {
+      throw new Error("the stored feed is not a valid feed", {
+        cause: feed.error,
+      });
+    }
+    return feed.data;
+  }
+
+  /**
+   * Keeps the latest time only: a write of an older time, or of the same time, is
+   * refused by its condition, and that is not a fault.
+   */
+  async recordFetch(at: string): Promise<void> {
+    try {
+      await this.client.send(
+        new PutItemCommand({
+          TableName: this.table,
+          Item: {
+            pk: { S: "FEED" },
+            sk: { S: "fetched" },
+            fetchedAt: { S: at },
+          },
+          ConditionExpression:
+            "attribute_not_exists(fetchedAt) OR fetchedAt < :at",
+          ExpressionAttributeValues: { ":at": { S: at } },
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.name === "ConditionalCheckFailedException"
+      ) {
+        return;
+      }
+      throw fault(error);
+    }
+  }
+
   /** One consistent read of one item. */
-  private async read(
-    pk: string,
-    sk: string,
-  ): Promise<Record<string, { S?: string }> | undefined> {
+  private async read(pk: string, sk: string): Promise<Row | undefined> {
     try {
       const out = await this.client.send(
         new GetItemCommand({
