@@ -30,6 +30,17 @@ const takeCondition = "attribute_not_exists(n) OR n < :cap";
 const giveExpression = "SET n = n - :one";
 const giveCondition = "n > :zero";
 const fetchCondition = "attribute_not_exists(fetchedAt) OR fetchedAt < :at";
+// The owner store's: a feed is replaced only at the version that was read, an item is
+// put live only at a higher version, and an item is retired only if it is there.
+const feedCondition = "version = :expected";
+const itemCondition = "attribute_not_exists(pk) OR version < :version";
+const existsCondition = "attribute_exists(pk)";
+const retireExpression = "SET retired = :retired, retiredAt = :at";
+const queryConditions = [
+  "pk = :pk",
+  "pk = :pk AND sk >= :since",
+  "pk = :pk AND sk > :after",
+];
 
 function rowKey(item: Item | undefined): string {
   return `${item?.pk?.S ?? ""}|${item?.sk?.S ?? ""}`;
@@ -158,10 +169,26 @@ export class FakeDynamo implements DynamoClient {
         throw refusal();
       }
       this.rows.set(key, { ...row, n: { N: String(n - 1) } });
+    } else if (input.UpdateExpression === retireExpression) {
+      this.check(input.ConditionExpression, row, values);
+      this.rows.set(key, this.retired(row, input.Key, values));
     } else {
       throw new Error(`the fake does not know ${input.UpdateExpression ?? ""}`);
     }
     return { $metadata: {} };
+  }
+
+  /** The item as `SET retired = :retired, retiredAt = :at` leaves it. */
+  private retired(
+    row: Item | undefined,
+    itemKey: Item | undefined,
+    values: Record<string, AttributeValue>,
+  ): Item {
+    return {
+      ...(row ?? itemKey),
+      retired: structuredClone(values[":retired"] ?? { BOOL: true }),
+      retiredAt: structuredClone(values[":at"] ?? { S: "" }),
+    };
   }
 
   private get(input: GetItemCommandInput): GetItemCommandOutput {
@@ -186,15 +213,27 @@ export class FakeDynamo implements DynamoClient {
 
   private query(input: QueryCommandInput): QueryCommandOutput {
     this.wantConsistent(input.ConsistentRead);
-    if (input.KeyConditionExpression !== "pk = :pk") {
-      throw new Error(
-        `the fake does not know ${input.KeyConditionExpression ?? ""}`,
-      );
+    const condition = input.KeyConditionExpression ?? "";
+    if (!queryConditions.includes(condition)) {
+      throw new Error(`the fake does not know ${condition}`);
     }
-    const pk = input.ExpressionAttributeValues?.[":pk"]?.S;
+    const values = input.ExpressionAttributeValues ?? {};
+    const pk = values[":pk"]?.S;
+    // The lower bound of the sort key: from the key condition, or the key to go on from.
+    const from = condition.endsWith(">= :since")
+      ? { at: values[":since"]?.S ?? "", inclusive: true }
+      : condition.endsWith("> :after")
+        ? { at: values[":after"]?.S ?? "", inclusive: false }
+        : undefined;
     const after = input.ExclusiveStartKey?.sk?.S;
     const found = [...this.rows.values()]
       .filter((row) => row.pk?.S === pk)
+      .filter((row) => {
+        const sk = row.sk?.S ?? "";
+        return (
+          from === undefined || (from.inclusive ? sk >= from.at : sk > from.at)
+        );
+      })
       .filter((row) => after === undefined || (row.sk?.S ?? "") > after)
       .sort((a, b) => ((a.sk?.S ?? "") < (b.sk?.S ?? "") ? -1 : 1));
     const size = Math.min(input.Limit ?? this.pageSize, this.pageSize);
@@ -216,23 +255,53 @@ export class FakeDynamo implements DynamoClient {
     };
   }
 
-  /** Every put is checked first and all are written together, or none is. */
+  /** Every put and update is checked first and all are written together, or none is. */
   private transact(
     input: TransactWriteItemsCommandInput,
   ): TransactWriteItemsCommandOutput {
-    const puts = (input.TransactItems ?? []).flatMap((entry) =>
-      entry.Put === undefined ? [] : [entry.Put],
-    );
+    const entries = (input.TransactItems ?? []).flatMap((entry) => {
+      if (entry.Put !== undefined) {
+        const { Item, ConditionExpression, ExpressionAttributeValues } =
+          entry.Put;
+        return [
+          {
+            key: rowKey(Item),
+            condition: ConditionExpression,
+            values: ExpressionAttributeValues,
+            write: () => {
+              this.rows.set(rowKey(Item), structuredClone(Item ?? {}));
+            },
+          },
+        ];
+      }
+      if (entry.Update !== undefined) {
+        const { Key, UpdateExpression, ConditionExpression } = entry.Update;
+        const values = entry.Update.ExpressionAttributeValues ?? {};
+        if (UpdateExpression !== retireExpression) {
+          throw new Error(`the fake does not know ${UpdateExpression ?? ""}`);
+        }
+        return [
+          {
+            key: rowKey(Key),
+            condition: ConditionExpression,
+            values,
+            write: () => {
+              this.rows.set(
+                rowKey(Key),
+                this.retired(this.rows.get(rowKey(Key)), Key, values),
+              );
+            },
+          },
+        ];
+      }
+      return [];
+    });
     if (this.cancelTransactions !== undefined) {
       throw this.cancelled(this.cancelTransactions);
     }
-    const reasons = puts.map((put): CancellationReason => {
+    const reasons = entries.map((entry): CancellationReason => {
       try {
-        this.check(
-          put.ConditionExpression,
-          this.rows.get(rowKey(put.Item)),
-          put.ExpressionAttributeValues,
-        );
+        this.check(entry.condition, this.rows.get(entry.key), entry.values);
         return { Code: "None" };
       } catch (error) {
         if (error instanceof ConditionalCheckFailedException) {
@@ -244,8 +313,8 @@ export class FakeDynamo implements DynamoClient {
     if (reasons.some((reason) => reason.Code !== "None")) {
       throw this.cancelled(reasons);
     }
-    for (const put of puts) {
-      this.rows.set(rowKey(put.Item), structuredClone(put.Item ?? {}));
+    for (const entry of entries) {
+      entry.write();
     }
     return { $metadata: {} };
   }
@@ -279,6 +348,26 @@ export class FakeDynamo implements DynamoClient {
       if (had !== undefined && had >= (values?.[":at"]?.S ?? "")) {
         throw refusal();
       }
+    } else if (condition === existsCondition) {
+      if (current === undefined) {
+        throw refusal();
+      }
+    } else if (condition === feedCondition) {
+      // A feed that is not there has no version, and a comparison with it is false.
+      if (
+        current?.version?.N === undefined ||
+        Number(current.version.N) !== Number(values?.[":expected"]?.N)
+      ) {
+        throw refusal();
+      }
+    } else if (condition === itemCondition) {
+      // An item with no version is not lower than any: the comparison is false.
+      if (
+        current !== undefined &&
+        !(Number(current.version?.N) < Number(values?.[":version"]?.N))
+      ) {
+        throw refusal();
+      }
     } else {
       throw new Error(`the fake does not know ${condition}`);
     }
@@ -288,7 +377,7 @@ export class FakeDynamo implements DynamoClient {
     const named =
       command instanceof TransactWriteItemsCommand
         ? (command.input.TransactItems ?? []).map(
-            (entry) => entry.Put?.TableName,
+            (entry) => entry.Put?.TableName ?? entry.Update?.TableName,
           )
         : [(command.input as { TableName?: string }).TableName];
     if (this.table !== undefined && named.some((name) => name !== this.table)) {

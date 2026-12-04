@@ -15,6 +15,7 @@ function pretend(overrides: Partial<Actions> = {}) {
     publish: note("publish"),
     setPasscode: note("set-passcode"),
     newKeys: note("new-keys"),
+    newOwnerToken: note("new-owner-token"),
     ...overrides,
   };
   const out: string[] = [];
@@ -100,6 +101,28 @@ describe("cli: the actions and their options", () => {
     expect(c.seen[0]?.action).toBe("new-keys");
   });
 
+  it("makes a new owner token, with the profile and the dry run, and nothing else", async () => {
+    const c = pretend();
+    expect(await c.go("new-owner-token", "--profile", "p", "--dry-run")).toBe(
+      0,
+    );
+    expect(c.seen).toHaveLength(1);
+    expect(c.seen[0]?.action).toBe("new-owner-token");
+    expect(c.seen[0]?.options).toMatchObject({
+      profile: "p",
+      dryRun: true,
+      root: "/repo",
+    });
+  });
+
+  it("lists the new action in its usage", async () => {
+    const c = pretend();
+    expect(await c.go("--help")).toBe(0);
+    expect(c.out.join("\n")).toContain(
+      "npm run deploy -- new-owner-token --profile NAME [--dry-run]",
+    );
+  });
+
   it("gives the deploy a way to ask, and the terminal's environment", async () => {
     const c = pretend();
     await c.go("--profile", "p");
@@ -142,9 +165,15 @@ describe("cli: exit codes", () => {
       ["publish", "--profile", "p"],
       ["set-passcode", "f.txt", "--profile", "p"],
       ["new-keys", "--profile", "p"],
+      ["new-owner-token", "--profile", "p"],
     ]) {
       const stop = () => Promise.reject(new DeployError("x", "no"));
-      const c = pretend({ publish: stop, setPasscode: stop, newKeys: stop });
+      const c = pretend({
+        publish: stop,
+        setPasscode: stop,
+        newKeys: stop,
+        newOwnerToken: stop,
+      });
       expect(await c.go(...argv)).toBe(1);
       expect(c.err[0]).toBe("Stopped: x: no");
     }
@@ -188,6 +217,19 @@ describe("cli: exit codes", () => {
     ["a file given to deploy", ["deploy", "extra", "--profile", "p"]],
     ["--yes on publish", ["publish", "--yes", "--profile", "p"]],
     ["--yes on new-keys", ["new-keys", "--yes", "--profile", "p"]],
+    [
+      "--yes on new-owner-token",
+      ["new-owner-token", "--yes", "--profile", "p"],
+    ],
+    [
+      "--passcode-file on new-owner-token",
+      ["new-owner-token", "--passcode-file", "g", "--profile", "p"],
+    ],
+    [
+      "a file given to new-owner-token",
+      ["new-owner-token", "extra", "--profile", "p"],
+    ],
+    ["new-owner-token without a profile", ["new-owner-token"]],
     [
       "--passcode-file on set-passcode",
       ["set-passcode", "f", "--passcode-file", "g", "--profile", "p"],

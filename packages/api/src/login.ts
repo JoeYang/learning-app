@@ -39,7 +39,7 @@ function say(status: Answer["status"], error: string): Answer {
 }
 
 /** Gives back every held try. Each is dropped from the list as it goes, so none is given back twice. */
-async function giveBack(tries: Tries, held: string[]): Promise<void> {
+export async function giveBack(tries: Tries, held: string[]): Promise<void> {
   for (let key = held.pop(); key !== undefined; key = held.pop()) {
     await tries.give(key);
   }

@@ -17,6 +17,8 @@ export interface Deps {
   readonly tries: Tries;
   /** What answers every address except /api/login. Without it, they are 404. */
   readonly routes?: Routes | undefined;
+  /** A larger body cap, in bytes, for the POSTs to some exact paths. The others keep 64 KiB. */
+  readonly bodyCaps?: Readonly<Record<string, number>> | undefined;
   /** The time, as a function so that a test can set it. */
   readonly now?: (() => Date) | undefined;
   /** Where a fault is written. It is never sent to the caller. */
@@ -72,7 +74,9 @@ async function answerFor(
   deps: Deps,
 ): Promise<LambdaUrlResponse> {
   const now = (deps.now ?? (() => new Date()))();
-  const read = readRequest(event, `https://${deps.settings.domain}`);
+  const read = readRequest(event, `https://${deps.settings.domain}`, {
+    bodyCaps: deps.bodyCaps,
+  });
   if ("refusal" in read) {
     return reply(read.refusal);
   }

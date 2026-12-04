@@ -13,7 +13,7 @@ import { FakeDynamo } from "./testing/fake-dynamo";
 import { MemoryTries } from "./testing/memory-tries";
 import { quickHash } from "./testing/quick-hash";
 import { answerInput, sampleEntry, sampleManifest } from "./testing/sample";
-import { statuses, type Settings } from "./types";
+import { statuses, type Request, type Settings } from "./types";
 
 const table = "study-site";
 const site = "https://d111.cloudfront.net";
@@ -26,6 +26,7 @@ const settings: Settings = {
   keyPairId: "K2ABC",
   signingKey: rsa.privateKey.export({ type: "pkcs8", format: "pem" }),
   passcodeHash: quickHash("blue42"),
+  ownerTokenHash: null,
 };
 
 function setup() {
@@ -205,6 +206,72 @@ describe("the routes: other methods and other addresses", () => {
     expect((await send(deps, "POST", "/api/none", { body: {} })).status).toBe(
       404,
     );
+  });
+});
+
+describe("the routes: the addresses of the owner", () => {
+  /** Routes that answer 200 to what is sent to them, and remember the paths. */
+  function withOwner() {
+    const seen: string[] = [];
+    const owner = (request: Request) => {
+      seen.push(request.path);
+      return Promise.resolve({ status: 200 as const, body: { owner: true } });
+    };
+    const { fake } = setup();
+    const store = new DynamoStore(fake, table, vi.fn());
+    const routes = createRoutes({ store, now: () => now, owner });
+    return { seen, routes, fake };
+  }
+
+  const request = (path: string, method = "GET"): Request => ({
+    method,
+    path,
+    headers: {},
+    cookies: [],
+    query: {},
+  });
+
+  it("sends every address under /api/owner/ to the owner routes, whatever the method", async () => {
+    const { seen, routes } = withOwner();
+    for (const path of [
+      "/api/owner/feed",
+      "/api/owner/",
+      "/api/owner/nope",
+      "/api/owner/publish/confirm",
+    ]) {
+      expect((await routes(request(path))).body).toEqual({ owner: true });
+      expect((await routes(request(path, "POST"))).body).toEqual({
+        owner: true,
+      });
+    }
+    expect(seen).toHaveLength(8);
+  });
+
+  it("keeps every other address for the study routes, and a lookalike is a 404 that the owner never sees", async () => {
+    const { seen, routes } = withOwner();
+    for (const path of [
+      "/api/owner",
+      "/api/ownerx",
+      "/api/Owner/feed",
+      "/api/feed",
+    ]) {
+      await routes(request(path));
+    }
+    expect(seen).toEqual([]);
+    expect((await routes(request("/api/owner"))).status).toBe(404);
+    expect((await routes(request("/api/feed"))).status).toBe(200);
+  });
+
+  it("answers 404 for an owner address when there are no owner routes, and touches nothing", async () => {
+    const { fake, deps } = setup();
+    for (const method of ["GET", "POST"]) {
+      const answer = await send(deps, method, "/api/owner/feed", { body: {} });
+      expect([answer.status, answer.body]).toEqual([
+        404,
+        { error: "no such address" },
+      ]);
+    }
+    expect(fake.sent).toEqual([]);
   });
 });
 

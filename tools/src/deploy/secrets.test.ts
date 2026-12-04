@@ -10,14 +10,13 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
-import * as fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { failed, fakeReport, fakeRunner, type Call } from "../testing/fakes";
+import { awsThatStores, everythingShown, failingWrite } from "../testing/aws";
+import { failed, fakeReport, fakeRunner } from "../testing/fakes";
 import { passcodeMatches } from "../../../packages/api/src/passcode";
 import { CommandFailed, DeployError, type Runner } from "./run";
 import {
@@ -27,7 +26,6 @@ import {
   parameters,
   setPasscode,
   standInPublicKey,
-  type Files,
 } from "./secrets";
 
 let dir: string;
@@ -51,9 +49,10 @@ const publicPem = (): string =>
   }).publicKey;
 
 describe("the parameter names", () => {
-  it("are the three that packages/api reads, under the prefix infra/main.tf sets", () => {
+  it("are the four that the deploy writes, under the prefix infra/main.tf sets", () => {
     expect(parameters).toEqual({
       passcodeHash: "/learning-app/passcode-hash",
+      ownerTokenHash: "/learning-app/owner-token-hash",
       signingKey: "/learning-app/signing-key",
       signingPublic: "/learning-app/signing-public",
     });
@@ -67,7 +66,7 @@ describe("the parameter names", () => {
       new URL("../../../packages/api/src/settings.ts", import.meta.url),
       "utf8",
     );
-    for (const leaf of ["passcode-hash", "signing-key"]) {
+    for (const leaf of ["passcode-hash", "owner-token-hash", "signing-key"]) {
       expect(reader).toContain(`/${leaf}\``);
     }
   });
@@ -119,19 +118,6 @@ describe("parameterExists", () => {
     ).rejects.toThrow(/not found/);
   });
 });
-
-/** Files whose writing leaves half a file and fails, as a full disk does. */
-const failingWrite: Files = {
-  mkdir: fsp.mkdir,
-  readFile: fsp.readFile,
-  rename: fsp.rename,
-  rm: fsp.rm,
-  stat: fsp.stat,
-  writeFile: (async (path: string) => {
-    await fsp.writeFile(path, "half");
-    throw new Error("ENOSPC: no space left on device");
-  }) as Files["writeFile"],
-};
 
 describe("fetchPublicKey", () => {
   it("fetches the public half from Parameter Store and keeps it in .deploy/", async () => {
@@ -224,55 +210,6 @@ describe("standInPublicKey", () => {
     ]);
   });
 });
-
-/** What each `aws ssm put-parameter` was given, read from its file at the moment of the call. */
-interface Put {
-  readonly name: string;
-  readonly type: string;
-  readonly overwrite: boolean;
-  readonly value: string;
-  readonly mode: number;
-  readonly path: string;
-}
-
-/** A fake aws that reads the file named by `--value file://...` while the call is on. */
-function awsThatStores(
-  answer: (put: Put, number: number) => Error | undefined = () => undefined,
-) {
-  const puts: Put[] = [];
-  const fake = fakeRunner((call) => {
-    if (call.args[1] !== "put-parameter") {
-      return "";
-    }
-    const at = (flag: string) => call.args[call.args.indexOf(flag) + 1] ?? "";
-    const target = at("--value");
-    const isFile = target.startsWith("file://");
-    const path = target.replace(/^file:\/\//, "");
-    const put: Put = {
-      name: at("--name"),
-      type: at("--type"),
-      overwrite: call.args.includes("--overwrite"),
-      value: isFile ? readFileSync(path, "utf8") : target,
-      mode: isFile ? statSync(path).mode & 0o777 : 0,
-      path,
-    };
-    puts.push(put);
-    return answer(put, puts.length);
-  });
-  return { ...fake, puts };
-}
-
-/** Everything the code showed or ran, as lines: none may hold a secret. */
-function everythingShown(
-  calls: Call[],
-  report: ReturnType<typeof fakeReport>,
-): string {
-  return [
-    ...calls.map((call) => call.line),
-    ...report.said,
-    ...report.noted,
-  ].join("\n");
-}
 
 describe("newKeys", () => {
   const options = (run: Runner, report = fakeReport(), dryRun = false) => ({

@@ -39,16 +39,21 @@ export interface StoreClient {
 /** The feed as the table keeps it: the list and its version. The fetch time is kept apart. */
 const feedSnapshotSchema = feedSchema.pick({ version: true, entries: true });
 
-type Row = Record<string, AttributeValue>;
+export type Row = Record<string, AttributeValue>;
 
 /** What a StoreError says of a fault: its kind, never its own words, which can name the account. */
-function fault(error: unknown): StoreError {
+export function fault(error: unknown): StoreError {
   const kind = error instanceof Error ? error.name : "an error";
   return new StoreError(`the table did not answer: ${kind}`, { cause: error });
 }
 
-const cancelled = (error: unknown): boolean =>
+/** Whether a fault is a transaction that DynamoDB cancelled: a condition failed, or it clashed with another. */
+export const cancelled = (error: unknown): boolean =>
   error instanceof Error && error.name === "TransactionCanceledException";
+
+/** Whether a fault is a condition that did not hold. */
+export const conditionFailed = (error: unknown): boolean =>
+  error instanceof Error && error.name === "ConditionalCheckFailedException";
 
 /** An event without the server's time: what two copies of one event share. */
 function withoutReceived(event: unknown): unknown {

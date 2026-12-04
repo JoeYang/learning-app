@@ -22,6 +22,22 @@ describe("@joes-learning-app/schema", () => {
       "eventBatchAnswerSchema",
       "itemsIndexEntrySchema",
       "itemsIndexSchema",
+      "resultsCursorSchema",
+      "resultsQuerySchema",
+      "resultsPageSchema",
+      "setFeedInputSchema",
+      "setFeedAnswerSchema",
+      "ownerItemSchema",
+      "ownerItemsQuerySchema",
+      "ownerItemsSchema",
+      "publishInputSchema",
+      "publishAnswerSchema",
+      "confirmInputSchema",
+      "confirmAnswerSchema",
+      "retireInputSchema",
+      "retireAnswerSchema",
+      "speechInputSchema",
+      "speechAnswerSchema",
     ] as const;
     for (const name of validators) {
       expect(typeof schema[name].safeParse).toBe("function");
@@ -40,5 +56,9 @@ describe("@joes-learning-app/schema", () => {
     expect(schema.MAX_BATCH_EVENTS).toBe(100);
     expect(schema.REFUSED_ID_MAX).toBe(64);
     expect(schema.REFUSED_REASON_MAX).toBe(200);
+    expect(schema.OWNER_TOKEN_HEADER).toBe("x-owner-token");
+    expect(schema.RESULTS_PAGE_MAX).toBe(500);
+    expect(schema.SPEECH_MAX_CHARS).toBe(3000);
+    expect(schema.SPEECH_VOICES[0]).toBe("Olivia");
   });
 });

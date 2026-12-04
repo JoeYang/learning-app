@@ -11,6 +11,7 @@ interface Options {
   path?: string;
   headers?: Record<string, unknown>;
   cookies?: unknown;
+  query?: unknown;
   body?: unknown;
   base64?: boolean;
 }
@@ -22,21 +23,24 @@ function event(options: Options = {}): unknown {
     rawPath: options.path ?? "/api/login",
     headers: { "content-type": "application/json", ...options.headers },
     cookies: options.cookies ?? [],
+    ...(options.query === undefined
+      ? {}
+      : { queryStringParameters: options.query }),
     isBase64Encoded: options.base64 ?? false,
     body: options.body,
   };
 }
 
-function refusal(options: Options) {
-  const result = readRequest(event(options), site);
+function refusal(options: Options, caps?: Record<string, number>) {
+  const result = readRequest(event(options), site, { bodyCaps: caps });
   if (!("refusal" in result)) {
     throw new Error("the request was not refused");
   }
   return result.refusal;
 }
 
-function accepted(options: Options) {
-  const result = readRequest(event(options), site);
+function accepted(options: Options, caps?: Record<string, number>) {
+  const result = readRequest(event(options), site, { bodyCaps: caps });
   if (!("request" in result)) {
     throw new Error(`the request was refused: ${JSON.stringify(result)}`);
   }
@@ -81,13 +85,104 @@ describe("reading the event", () => {
     (value) => {
       const result = readRequest(value, site);
       expect(result).toEqual({
-        request: { method: "", path: "", headers: {}, cookies: [] },
+        request: {
+          method: "",
+          path: "",
+          headers: {},
+          cookies: [],
+          query: {},
+        },
       });
     },
   );
 
   it("reads a method in any case as the same method", () => {
     expect(accepted({ method: "post", body: "{}" }).method).toBe("POST");
+  });
+});
+
+describe("the query string", () => {
+  it("is read as text by name", () => {
+    const query = { since: "2026-12-04T00:00:00Z", after: "a#b" };
+    expect(accepted({ method: "GET", query }).query).toEqual(query);
+  });
+
+  it("is empty when the event has none", () => {
+    expect(accepted({ method: "GET" }).query).toEqual({});
+  });
+
+  it("drops a value that is not text, and does not throw for a query that is not an object", () => {
+    expect(
+      accepted({ method: "GET", query: { good: "yes", bad: 7, worse: null } })
+        .query,
+    ).toEqual({ good: "yes" });
+    for (const query of [null, 42, "since=1", ["a"]]) {
+      expect(accepted({ method: "GET", query }).query).toEqual({});
+    }
+  });
+
+  it("keeps a name such as __proto__ as an own property and never changes the prototype", () => {
+    const query = JSON.parse('{"__proto__":"x","a":"1"}') as unknown;
+    const read = accepted({ method: "GET", query }).query;
+    expect(Object.getPrototypeOf(read)).toBe(Object.prototype);
+    expect(Object.keys(read).sort()).toEqual(["__proto__", "a"]);
+  });
+});
+
+describe("the cap on a body, which a route may raise", () => {
+  const fill = (size: number) =>
+    `{"a":"${"x".repeat(size - '{"a":""}'.length)}"}`;
+  const cap = 300 * 1024;
+  const path = "/api/owner/publish";
+  const caps = { [path]: cap };
+
+  it("lets the named route take a body of the raised size, and no larger", () => {
+    expect(accepted({ path, body: fill(cap) }, caps).body).toBeDefined();
+    expect(refusal({ path, body: fill(cap + 1) }, caps).status).toBe(400);
+  });
+
+  it("keeps 64 KiB for every other route", () => {
+    expect(
+      accepted({ path: "/api/events", body: fill(maxBody) }, caps).body,
+    ).toBeDefined();
+    expect(
+      refusal({ path: "/api/events", body: fill(maxBody + 1) }, caps).status,
+    ).toBe(400);
+    expect(refusal({ body: fill(maxBody + 1) }, caps).status).toBe(400);
+  });
+
+  it("matches the whole path, not the start of it", () => {
+    for (const other of [`${path}/confirm`, `${path}x`, `${path}/`]) {
+      expect(
+        refusal({ path: other, body: fill(maxBody + 1) }, caps).status,
+      ).toBe(400);
+    }
+  });
+
+  it("is judged on the decoded size when the body is base64, and a huge body is not decoded", () => {
+    const encode = (text: string) => Buffer.from(text).toString("base64");
+    expect(
+      accepted({ path, body: encode(fill(cap)), base64: true }, caps).body,
+    ).toBeDefined();
+    expect(
+      refusal({ path, body: encode(fill(cap + 1)), base64: true }, caps).status,
+    ).toBe(400);
+    const huge = refusal(
+      { path, body: "A".repeat(8 * 1024 * 1024), base64: true },
+      caps,
+    );
+    expect(huge.status).toBe(400);
+    expect(JSON.stringify(huge.body)).toContain("too large");
+  });
+
+  it("does not need a cap to be given: the default is 64 KiB", () => {
+    expect(refusal({ path, body: fill(maxBody + 1) }).status).toBe(400);
+  });
+
+  it("is measured in bytes", () => {
+    const body = `{"a":"${"é".repeat(cap / 2)}"}`;
+    expect(body.length).toBeLessThan(cap);
+    expect(refusal({ path, body }, caps).status).toBe(400);
   });
 });
 

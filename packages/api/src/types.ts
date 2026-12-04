@@ -1,9 +1,12 @@
 /**
  * Every status the API may answer with. 403 is not one of them: CloudFront turns a
  * 403 into the login page, so a 403 from the API would show a person the login page
- * in place of the reason.
+ * in place of the reason. A refused owner token is a 401 for the same reason. 409 is for
+ * a write that the stored state refuses: an old feed version, or an old item version.
  */
-export const statuses = [200, 400, 401, 404, 405, 415, 429, 500, 503] as const;
+export const statuses = [
+  200, 400, 401, 404, 405, 409, 415, 429, 500, 503,
+] as const;
 
 export type Status = (typeof statuses)[number];
 
@@ -21,6 +24,8 @@ export interface Request {
   readonly headers: Readonly<Record<string, string>>;
   /** The "name=value" cookies the browser sent. */
   readonly cookies: readonly string[];
+  /** The query string, by name: only the values that are text. */
+  readonly query: Readonly<Record<string, string>>;
   /** The JSON object of a POST. Absent for any other method. */
   readonly body?: Readonly<Record<string, unknown>>;
 }
@@ -65,4 +70,9 @@ export interface Settings {
   readonly signingKey: string;
   /** The salted scrypt hash of the passcode, or null before one is set. */
   readonly passcodeHash: string | null;
+  /**
+   * The SHA-256 of the owner token, as 64 hex digits in lower case, or null before one
+   * is set (or when the stored value is damaged). Without it every owner route is a 503.
+   */
+  readonly ownerTokenHash: string | null;
 }

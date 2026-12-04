@@ -209,6 +209,8 @@ describe("Terraform: the API role and the Lambda", () => {
         "kms:Decrypt",
         "logs:CreateLogStream",
         "logs:PutLogEvents",
+        "polly:SynthesizeSpeech",
+        "s3:GetObject",
         "s3:PutObject",
         "ssm:GetParameters",
       ].sort(),
@@ -217,19 +219,38 @@ describe("Terraform: the API role and the Lambda", () => {
     expect(api).not.toMatch(/"[a-z0-9]+:\*"/);
   });
 
-  it("may write objects under items/ only: s3:PutObject is its one S3 right", () => {
+  it("may write and read objects under items/ only: s3:PutObject and s3:GetObject are its only S3 rights", () => {
     const s3 = allowedActions(api).filter((action) => action.startsWith("s3:"));
-    expect(s3).toEqual(["s3:PutObject"]);
+    expect(s3.sort()).toEqual(["s3:GetObject", "s3:PutObject"]);
     const policy = block(api, /resource "aws_iam_role_policy" "api"/);
     const statement =
       policy
         .split(/(?=Effect\s*=)/)
         .find((part) => part.includes("s3:PutObject")) ?? "";
+    // The two rights are one statement, on the objects of items/ and on nothing else.
+    expect(statement).toContain("s3:GetObject");
     expect(value(statement, "Resource")).toBe(
       '"${aws_s3_bucket.files.arn}/items/*"',
     );
-    // It is never given the bucket itself, nor a wildcard over the bucket.
+    // It is never given the bucket itself, nor a wildcard over the bucket: that would
+    // also give it ListBucket or the other objects.
     expect(policy.match(/aws_s3_bucket\.files\.arn/g)).toHaveLength(1);
+    expect(policy).not.toMatch(/s3:(List|Delete|\*)/);
+  });
+
+  it("may ask Polly to speak, and may do nothing else with Polly", () => {
+    const polly = allowedActions(api).filter((action) =>
+      action.startsWith("polly:"),
+    );
+    expect(polly).toEqual(["polly:SynthesizeSpeech"]);
+    const policy = block(api, /resource "aws_iam_role_policy" "api"/);
+    const statement =
+      policy
+        .split(/(?=Effect\s*=)/)
+        .find((part) => part.includes("polly:SynthesizeSpeech")) ?? "";
+    // Speech names no resource of its own, so the right is on "*"; it is the one right.
+    expect(value(statement, "Resource")).toBe('"*"');
+    expect(statement).not.toMatch(/s3:|dynamodb:|ssm:|kms:|logs:/);
   });
 
   it("reads only the site's own parameters, and decrypts only through Parameter Store", () => {
@@ -262,14 +283,30 @@ describe("Terraform: the API role and the Lambda", () => {
     );
   });
 
-  it("gives the Lambda the two variables that packages/api reads", () => {
+  it("gives the Lambda the three variables that packages/api reads", () => {
     const source = read("packages/api/src/lambda.ts");
     const lambda = block(api, /resource "aws_lambda_function" "api"/);
     const variables = block(lambda, /\s*environment/);
     expect(variables).toMatch(/TABLE\s*=\s*aws_dynamodb_table\.events\.name/);
+    expect(variables).toMatch(/BUCKET\s*=\s*aws_s3_bucket\.files\.bucket/);
     expect(variables).toMatch(/PARAMETER_PREFIX\s*=\s*local\.parameter_prefix/);
     expect(source).toContain("env.TABLE");
+    expect(source).toContain("env.BUCKET");
     expect(source).toContain("env.PARAMETER_PREFIX");
+  });
+
+  it("waits long enough for a speech call at its limit, and not longer than CloudFront waits", () => {
+    const lambda = block(api, /resource "aws_lambda_function" "api"/);
+    const seconds = Number(value(lambda, "timeout"));
+    const limit = /SPEECH_TIMEOUT_MS\s*=\s*([\d_]+)/.exec(
+      read("packages/api/src/owner/polly.ts"),
+    )?.[1];
+    expect(limit).toBeDefined();
+    const speech = Number((limit ?? "").replaceAll("_", "")) / 1000;
+    // Room for what comes before and after the call; the call is stopped by its own limit.
+    expect(seconds).toBeGreaterThanOrEqual(speech + 3);
+    // CloudFront waits 30 seconds for an origin by default: the Lambda answers first.
+    expect(seconds).toBeLessThan(30);
   });
 
   it("opens the function's address only to requests CloudFront has signed", () => {

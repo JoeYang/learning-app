@@ -27,6 +27,7 @@ describe("the commands in the docs", () => {
     publish: nothing,
     setPasscode: nothing,
     newKeys: nothing,
+    newOwnerToken: nothing,
   };
   const parses = async (argv: string[]) => {
     const err: string[] = [];

@@ -6,6 +6,7 @@ import { respond, type Deps } from "./respond";
 import { createRoutes } from "./routes";
 import { FakeDynamo } from "./testing/fake-dynamo";
 import { MemoryTries } from "./testing/memory-tries";
+import { sweepOwnerRoutes } from "./testing/owner-site";
 import { quickHash } from "./testing/quick-hash";
 import { answerInput } from "./testing/sample";
 import { statuses, type Answer, type Request, type Settings } from "./types";
@@ -22,6 +23,7 @@ const settings: Settings = {
   keyPairId: "K2ABC",
   signingKey,
   passcodeHash: quickHash("blue42"),
+  ownerTokenHash: null,
 };
 
 interface Options {
@@ -373,6 +375,36 @@ describe("every other address goes to the routes", () => {
     }
     expect(seen).toEqual([]);
   });
+
+  it("gives a route the query string of a GET", async () => {
+    const { routes, seen } = routesThatAnswer();
+    const { deps } = world({ routes });
+    const out = await respond(
+      {
+        ...(event("GET", "/api/x") as object),
+        queryStringParameters: { since: "2026-12-04T00:00:00Z" },
+      },
+      deps,
+    );
+    expect(out.statusCode).toBe(200);
+    expect(seen[0]?.query).toEqual({ since: "2026-12-04T00:00:00Z" });
+  });
+
+  it("takes a body over 64 KiB for a path that has a larger cap, and still refuses it elsewhere", async () => {
+    const { routes, seen } = routesThatAnswer();
+    const { deps } = world({
+      routes,
+      bodyCaps: { "/api/big": 200 * 1024 },
+    });
+    const text = JSON.stringify({ note: "x".repeat(70_000) });
+    expect((await send(deps, "POST", "/api/big", { text })).status).toBe(200);
+    expect((await send(deps, "POST", "/api/small", { text })).status).toBe(400);
+    expect(seen.map((request) => request.path)).toEqual(["/api/big"]);
+    const huge = JSON.stringify({ note: "x".repeat(210_000) });
+    expect((await send(deps, "POST", "/api/big", { text: huge })).status).toBe(
+      400,
+    );
+  });
 });
 
 describe("cookies that are over 30 days old", () => {
@@ -705,6 +737,12 @@ describe("the API never answers 403, because the edge would swallow it", () => {
       (await login(broken.deps)).status,
       "a store that fails in a way of its own",
     );
+    // Every owner route, with every refusal and fault it has (testing/owner-site.ts).
+    const owner = await sweepOwnerRoutes();
+    for (const { label, status } of owner) {
+      note(status, label);
+    }
+    expect(owner.length).toBeGreaterThan(150);
 
     expect(seen.has(403)).toBe(false);
     for (const status of seen.keys()) {
@@ -712,7 +750,7 @@ describe("the API never answers 403, because the edge would swallow it", () => {
     }
     // The sweep reached each refusal and fault, so that this is not an empty pass.
     expect([...seen.keys()].sort((a, b) => a - b)).toEqual([
-      200, 400, 401, 404, 405, 415, 429, 500, 503,
+      200, 400, 401, 404, 405, 409, 415, 429, 500, 503,
     ]);
   });
 });

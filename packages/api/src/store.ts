@@ -1,6 +1,7 @@
 import type {
   FeedEntry,
   ItemsIndexEntry,
+  Manifest,
   StudyEvent,
 } from "@joes-learning-app/schema";
 
@@ -38,4 +39,90 @@ export interface StudyStore {
   recordFetch(at: string): Promise<void>;
   /** Every published item that is not retired, in no particular order. */
   listItems(): Promise<ItemsIndexEntry[]>;
+}
+
+/** The feed with the time a phone last fetched it, or null when none has. */
+export interface OwnerFeed extends FeedSnapshot {
+  readonly lastFetchedAt: string | null;
+}
+
+/** One page of stored events, by the server's time, and the cursor of the next page or null. */
+export interface EventsPage {
+  readonly events: StudyEvent[];
+  readonly next: string | null;
+}
+
+/**
+ * What setting the feed came to. `set`: the feed is stored at `version`. `conflict`: the
+ * stored feed is at `version`, which is not the one that the caller replaced.
+ */
+export type SetFeedResult =
+  | { readonly result: "set"; readonly version: number }
+  | { readonly result: "conflict"; readonly version: number };
+
+/** One ITEM record, retired or not: the live version's manifest and its times. */
+export interface ItemRecord {
+  readonly manifest: Manifest;
+  readonly publishedAt: string;
+  /** When it was retired, or null while it is live. */
+  readonly retiredAt: string | null;
+}
+
+/**
+ * What putting an item live came to. `live`: the record is stored. `conflict`: a record
+ * of version `version` is there and it is not lower than the new one.
+ */
+export type PutLiveResult =
+  | { readonly result: "live" }
+  | { readonly result: "conflict"; readonly version: number };
+
+/**
+ * What retiring came to. `retired`: it is retired now, or already was. `not-found`: no
+ * such item. `conflict`: the feed kept changing under the write, three times in a row.
+ */
+export type RetireResult = "retired" | "not-found" | "conflict";
+
+/**
+ * What the owner routes keep and read, apart from what a phone uses (`StudyStore`).
+ * A fault of the store is a StoreError.
+ */
+export interface OwnerStore {
+  /**
+   * Up to `limit` events whose server time is `since` (a UTC time as `toISOString`
+   * writes it) or later, oldest first. `after` is the cursor of the last event of the
+   * previous page: this page starts after it. A page that is not the last has a `next`.
+   */
+  eventsSince(
+    since: string,
+    after: string | undefined,
+    limit: number,
+  ): Promise<EventsPage>;
+  /** The feed, version 0 with no entries before one has been set, and when a phone last fetched it. */
+  readFeed(): Promise<OwnerFeed>;
+  /**
+   * Stores `entries` as the feed at version `expected + 1`, but only if the stored
+   * version is `expected` (0 when no feed has been stored). Two writers that read the
+   * same version cannot both win. `at` is the time of the write.
+   */
+  setFeed(
+    expected: number,
+    entries: readonly FeedEntry[],
+    at: string,
+  ): Promise<SetFeedResult>;
+  /** Every item, retired ones too, in no particular order. A damaged record is logged and left out. */
+  listAllItems(): Promise<ItemRecord[]>;
+  /** One item, retired or not, or undefined when there is none. */
+  readItem(id: string): Promise<ItemRecord | undefined>;
+  /**
+   * Makes this manifest the live version of its item, at time `at`, but only if there
+   * is no record of the item or its version is lower than this one. A retired item that
+   * gets a higher version is live again.
+   */
+  putLiveItem(manifest: Manifest, at: string): Promise<PutLiveResult>;
+  /**
+   * Retires the item at time `at`, and when the feed names it (an entry of it, or a
+   * warm-up question from it), writes the feed without them at the next version, in
+   * the same transaction. Retiring a retired item changes nothing and is `retired`.
+   */
+  retireItem(id: string, at: string): Promise<RetireResult>;
 }

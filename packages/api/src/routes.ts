@@ -1,6 +1,7 @@
 import { postEvents } from "./events";
 import { getFeed } from "./feed";
 import { getItems } from "./items";
+import { isOwnerPath } from "./owner/router";
 import { say } from "./respond";
 import type { StudyStore } from "./store";
 import type { Answer, Request, Routes } from "./types";
@@ -13,6 +14,8 @@ export interface RoutesDeps {
   readonly now?: (() => Date) | undefined;
   /** Where a fault of the store is written. Default: the console. */
   readonly log?: Log | undefined;
+  /** What answers every address under /api/owner/ (the owner routes). Without it, they are 404. */
+  readonly owner?: Routes | undefined;
 }
 
 function defaultLog(message: string, error: unknown): void {
@@ -41,12 +44,17 @@ function only(
  * | /api/feed      | GET    | the feed with its version; records the time of the fetch |
  * | /api/items     | GET    | the index of published items                            |
  *
- * Another method on one of them is a 405. Any other address is a 404.
+ * Another method on one of them is a 405. Any other address is a 404. Every address under
+ * /api/owner/ goes to `owner`, the owner routes (owner/router.ts), which check the owner
+ * token first; with none given they are 404.
  */
-export function createRoutes({ store, now, log }: RoutesDeps): Routes {
+export function createRoutes({ store, now, log, owner }: RoutesDeps): Routes {
   const clock = now ?? (() => new Date());
   const write = log ?? defaultLog;
   return (request) => {
+    if (owner !== undefined && isOwnerPath(request.path)) {
+      return owner(request);
+    }
     switch (request.path) {
       case "/api/events":
         return only("POST", request, () =>

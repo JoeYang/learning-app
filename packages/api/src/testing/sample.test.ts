@@ -8,7 +8,9 @@ import {
   answerInput,
   received,
   sampleEntry,
+  sampleListen,
   sampleManifest,
+  sampleQuiz,
 } from "./sample";
 
 describe("the sample records", () => {
@@ -34,5 +36,15 @@ describe("the sample records", () => {
   it("makes a manifest and a feed card that pass their schemas", () => {
     expect(sampleManifest({ id: "a-1" }).id).toBe("a-1");
     expect(sampleEntry("a-1", 3)).toMatchObject({ item: "a-1", rank: 3 });
+  });
+
+  it("makes a quiz with no entry file and a listen item with an audio entry", () => {
+    expect(sampleQuiz()).not.toHaveProperty("entry");
+    expect(sampleQuiz({ id: "q-2", version: 3 })).toMatchObject({
+      id: "q-2",
+      version: 3,
+      kind: "quiz",
+    });
+    expect(sampleListen()).toMatchObject({ kind: "listen", entry: "talk.mp3" });
   });
 });

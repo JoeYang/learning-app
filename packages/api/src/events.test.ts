@@ -31,6 +31,7 @@ function requestOf(body: Record<string, unknown>): Request {
     path: "/api/events",
     headers: {},
     cookies: [],
+    query: {},
     body,
   };
 }

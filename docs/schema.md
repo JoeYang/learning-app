@@ -6,7 +6,7 @@ Rules that hold for every record:
 
 - Objects are strict. An unknown key is refused.
 - A validator never changes its input. Nothing is trimmed or defaulted.
-- Every text and count limit is in one constant, `LIMITS` in `src/common.ts`. A text of exactly the limit passes; one character over is refused. Lengths count UTF-16 code units (`String.length`). The two limits in bytes, for the files of an item, sit beside it (see "File size limits" below).
+- Every text and count limit is in one constant, `LIMITS` in `src/common.ts`. A text of exactly the limit passes; one character over is refused. Lengths count characters as zod does: a Unicode code point is one character, so an emoji is one. The two limits in bytes, for the files of an item, sit beside it (see "File size limits" below).
 - Only the current zod 4 API is used: `z.strictObject`, `z.uuid()`, `z.iso.datetime()` and the `error` option. No deprecated zod call is used.
 
 ## Shared pieces (`src/common.ts`)
@@ -188,6 +188,37 @@ Three constants sit beside them. They are not in `LIMITS`, because they limit on
 **The items index.** `items` is a list of `{ manifest, publishedAt }`: the manifest as in "Item manifest" above, and `publishedAt`, a `utcTimestamp`. The list may be empty.
 
 Every object is strict: an unknown key is refused.
+
+## Owner API shapes (`src/owner.ts`)
+
+The shapes that Claude and the owner API pass to each other (design 5.4). The routes are in [api.md](api.md). Every object is strict: an unknown key is refused.
+
+| Name                  | Checks                                                                                                                                                                             | Types                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `resultsQuerySchema`  | The query of `GET /api/owner/results`: `since` (a `utcTimestamp`) and `after` (a cursor), both optional.                                                                           | `ResultsQuery`                  |
+| `resultsCursorSchema` | A cursor: the sort key of a stored event, `<received>#<id>`, as an earlier page gave it.                                                                                           |                                 |
+| `resultsPageSchema`   | One page of results: `{ events, next }`. `events` are stored events (with `received`), at most 500. `next` is a cursor or null.                                                    | `ResultsPage`                   |
+| `setFeedInputSchema`  | What sets the feed: `{ version, entries }`, the `version` and `entries` of `feedSchema`, so the rules of the feed apply.                                                           | `SetFeedInput`                  |
+| `setFeedAnswerSchema` | The answer: `{ version }`, the new version, 1 or more.                                                                                                                             | `SetFeedAnswer`                 |
+| `ownerItemSchema`     | One item with its times and scores (below). `ownerItemsSchema` is `{ items: [...] }`, and `ownerItemsQuerySchema` is the query of the list: `track`, optional, 1 to 60 characters. | `OwnerItem`, `OwnerItems`       |
+| `publishInputSchema`  | What starts a publish: `{ manifest }`, checked with `manifestSchema`.                                                                                                              | `PublishInput`                  |
+| `publishAnswerSchema` | The answer: `{ upload, expiresAt }`. `upload` is `{ url, fields }`, the S3 form, or null for a quiz, which has no entry file.                                                      | `PublishAnswer`                 |
+| `confirmInputSchema`  | What ends a publish: `{ id, version }`. `confirmAnswerSchema` answers `{ id, version, publishedAt }`.                                                                              | `ConfirmInput`, `ConfirmAnswer` |
+| `retireInputSchema`   | What retires an item: `{ id }`. `retireAnswerSchema` answers `{ id, retired: true }`.                                                                                              | `RetireInput`, `RetireAnswer`   |
+| `speechInputSchema`   | What asks for speech: `{ text, voice? }`. `speechAnswerSchema` answers `{ format: "mp3", audio }`, audio as base64 text.                                                           | `SpeechInput`, `SpeechAnswer`   |
+
+Four constants sit beside them.
+
+| Name                 | Value                                                     | Used for                                                                                           |
+| -------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `OWNER_TOKEN_HEADER` | `x-owner-token`                                           | the header that carries the owner token on every `/api/owner/*` request.                           |
+| `RESULTS_PAGE_MAX`   | 500                                                       | the most events in one page of results.                                                            |
+| `SPEECH_MAX_CHARS`   | 3000                                                      | the most characters of text in one speech request (Unicode code points: an emoji is one).          |
+| `SPEECH_VOICES`      | `Olivia`, `Joanna`, `Matthew`, `Amy`, `Bianca`, `Adriano` | the voices a speech request may name: neural English and Italian voices. The first is the default. |
+
+**The owner item.** `{ id, version, title, track, kind, retired, publishedAt, retiredAt, firstStudiedAt, lastStudiedAt, scores }`. `version` is the live version. The four times are the server's times: `publishedAt` is when the live version went live, `retiredAt` is when it was retired (null while it is live; `retired` and `retiredAt` must agree, or the item is refused on `retiredAt`), and `firstStudiedAt` and `lastStudiedAt` are the `received` of the first and the last event of the item, of any version (null when there is none). `scores` counts events: `answers`, `correct`, `firstTryCorrect` (right at the first try), `sessions` (different sessions), `done` and `lastRating` (the latest rating event, or null). `correct` is at most `answers` and `firstTryCorrect` is at most `correct`.
+
+**The feed input.** `version` is the version Claude read last. The API sets the new feed one above it, and refuses the write when the stored version is another (api.md).
 
 ## Using it from another package
 

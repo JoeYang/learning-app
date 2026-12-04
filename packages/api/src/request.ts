@@ -1,16 +1,24 @@
 import { createHash } from "node:crypto";
 import type { Answer, Request, Status } from "./types";
 
-/** The largest body a POST may have, in bytes. */
+/** The largest body a POST may have, in bytes, unless its route has a cap of its own. */
 export const maxBody = 64 * 1024;
 
 /** A request that may go on, or the answer that refuses it. */
 export type ReadResult =
   { readonly request: Request } | { readonly refusal: Answer };
 
+/** What a caller may change in the rules for a POST. */
+export interface ReadOptions {
+  /**
+   * A larger cap on the body, in bytes, for the POSTs to one exact path each. A path
+   * that is not here keeps `maxBody`.
+   */
+  readonly bodyCaps?: Readonly<Record<string, number>> | undefined;
+}
+
 const base64Text =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
-const longestBase64 = Math.ceil(maxBody / 3) * 4;
 
 /** A reason to refuse the request. It never leaves this file. */
 class Refusal extends Error {
@@ -28,29 +36,30 @@ function recordOf(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function textEntries(value: unknown): [string, string][] {
+/** The entries of an object whose values are text. Header names are folded to lower case, query names are not. */
+function textEntries(value: unknown, fold = true): [string, string][] {
   return Object.entries(recordOf(value)).flatMap(([name, text]) =>
-    typeof text === "string" ? [[name.toLowerCase(), text]] : [],
+    typeof text === "string" ? [[fold ? name.toLowerCase() : name, text]] : [],
   );
 }
 
-/** The bytes of the body. Nothing big is decoded before it is measured. */
-function bytesOf(fields: Record<string, unknown>): Buffer {
+/** The bytes of the body, at most `cap`. Nothing big is decoded before it is measured. */
+function bytesOf(fields: Record<string, unknown>, cap: number): Buffer {
   const body = typeof fields.body === "string" ? fields.body : "";
   if (fields.isBase64Encoded !== true) {
-    if (Buffer.byteLength(body, "utf8") > maxBody) {
+    if (Buffer.byteLength(body, "utf8") > cap) {
       throw new Refusal(400, "the request is too large");
     }
     return Buffer.from(body, "utf8");
   }
-  if (body.length > longestBase64) {
+  if (body.length > Math.ceil(cap / 3) * 4) {
     throw new Refusal(400, "the request is too large");
   }
   if (!base64Text.test(body)) {
     throw new Refusal(400, "the request body is not valid base64");
   }
   const bytes = Buffer.from(body, "base64");
-  if (bytes.length > maxBody) {
+  if (bytes.length > cap) {
     throw new Refusal(400, "the request is too large");
   }
   return bytes;
@@ -107,10 +116,14 @@ function checkBodyHash(
 /**
  * Reads a Lambda function URL event and applies the rules for a POST: JSON from the
  * site's own origin (`siteOrigin`, such as https://d111.cloudfront.net), a body of at
- * most 64 KiB that is a JSON object, and a body hash that is right. A bad event never
- * throws: a missing part is read as empty.
+ * most 64 KiB (or the cap that `options` gives its path) that is a JSON object, and a
+ * body hash that is right. A bad event never throws: a missing part is read as empty.
  */
-export function readRequest(event: unknown, siteOrigin: string): ReadResult {
+export function readRequest(
+  event: unknown,
+  siteOrigin: string,
+  options: ReadOptions = {},
+): ReadResult {
   const fields = recordOf(event);
   const http = recordOf(recordOf(fields.requestContext).http);
   const cookies = fields.cookies;
@@ -121,13 +134,17 @@ export function readRequest(event: unknown, siteOrigin: string): ReadResult {
     cookies: Array.isArray(cookies)
       ? cookies.filter((cookie): cookie is string => typeof cookie === "string")
       : [],
+    query: Object.fromEntries(textEntries(fields.queryStringParameters, false)),
   };
   if (request.method !== "POST") {
     return { request };
   }
   try {
     checkSource(request.headers, siteOrigin);
-    const bytes = bytesOf(fields);
+    const cap = Object.hasOwn(options.bodyCaps ?? {}, request.path)
+      ? (options.bodyCaps?.[request.path] ?? maxBody)
+      : maxBody;
+    const bytes = bytesOf(fields, cap);
     checkBodyHash(request.headers, bytes);
     const body = jsonObjectOf(bytes);
     return { request: { ...request, body } };
