@@ -3,7 +3,12 @@ import { vi } from "vitest";
 import { DynamoStore } from "../dynamo-store";
 import { DynamoOwnerStore } from "../owner/dynamo-owner-store";
 import type { OwnerDeps } from "../owner/deps";
-import { PUBLISH_PATH, postPublish, type PublishDeps } from "../owner/publish";
+import {
+  PUBLISH_PATH,
+  postConfirm,
+  postPublish,
+  type PublishDeps,
+} from "../owner/publish";
 import { S3Uploads, presignWith } from "../owner/s3-uploads";
 import type { Answer, Request } from "../types";
 import { FakeDynamo } from "./fake-dynamo";
@@ -53,6 +58,17 @@ export function callPublish(
 ): Promise<Answer> {
   return postPublish(
     ownerRequest("POST", PUBLISH_PATH, { body: { manifest } }),
+    world.deps,
+  );
+}
+
+/** The confirm route, called with the id and version that were published. */
+export function callConfirm(
+  world: { deps: PublishDeps },
+  body: Record<string, unknown>,
+): Promise<Answer> {
+  return postConfirm(
+    ownerRequest("POST", `${PUBLISH_PATH}/confirm`, { body }),
     world.deps,
   );
 }
