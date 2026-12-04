@@ -27,6 +27,8 @@ describe("@joes-learning-app/schema", () => {
       "resultsPageSchema",
       "setFeedInputSchema",
       "setFeedAnswerSchema",
+      "ownerItemSchema",
+      "ownerItemsSchema",
     ] as const;
     for (const name of validators) {
       expect(typeof schema[name].safeParse).toBe("function");

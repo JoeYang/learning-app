@@ -193,13 +193,14 @@ Every object is strict: an unknown key is refused.
 
 The shapes that Claude and the owner API pass to each other (design 5.4). The routes are in [api.md](api.md). Every object is strict: an unknown key is refused.
 
-| Name                  | Checks                                                                                                                          | Types           |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `resultsQuerySchema`  | The query of `GET /api/owner/results`: `since` (a `utcTimestamp`) and `after` (a cursor), both optional.                        | `ResultsQuery`  |
-| `resultsCursorSchema` | A cursor: the sort key of a stored event, `<received>#<id>`, as an earlier page gave it.                                        |                 |
-| `resultsPageSchema`   | One page of results: `{ events, next }`. `events` are stored events (with `received`), at most 500. `next` is a cursor or null. | `ResultsPage`   |
-| `setFeedInputSchema`  | What sets the feed: `{ version, entries }`, the `version` and `entries` of `feedSchema`, so the rules of the feed apply.        | `SetFeedInput`  |
-| `setFeedAnswerSchema` | The answer: `{ version }`, the new version, 1 or more.                                                                          | `SetFeedAnswer` |
+| Name                  | Checks                                                                                                                          | Types                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `resultsQuerySchema`  | The query of `GET /api/owner/results`: `since` (a `utcTimestamp`) and `after` (a cursor), both optional.                        | `ResultsQuery`            |
+| `resultsCursorSchema` | A cursor: the sort key of a stored event, `<received>#<id>`, as an earlier page gave it.                                        |                           |
+| `resultsPageSchema`   | One page of results: `{ events, next }`. `events` are stored events (with `received`), at most 500. `next` is a cursor or null. | `ResultsPage`             |
+| `setFeedInputSchema`  | What sets the feed: `{ version, entries }`, the `version` and `entries` of `feedSchema`, so the rules of the feed apply.        | `SetFeedInput`            |
+| `setFeedAnswerSchema` | The answer: `{ version }`, the new version, 1 or more.                                                                          | `SetFeedAnswer`           |
+| `ownerItemSchema`     | One item with its times and scores (below). `ownerItemsSchema` is `{ items: [...] }`.                                           | `OwnerItem`, `OwnerItems` |
 
 Four constants sit beside them.
 
@@ -209,6 +210,8 @@ Four constants sit beside them.
 | `RESULTS_PAGE_MAX`   | 500                                                       | the most events in one page of results.                                                                |
 | `SPEECH_MAX_CHARS`   | 3000                                                      | the most characters of text in one speech request (UTF-16 code units, as `String.length` counts them). |
 | `SPEECH_VOICES`      | `Olivia`, `Joanna`, `Matthew`, `Amy`, `Bianca`, `Adriano` | the voices a speech request may name: neural English and Italian voices. The first is the default.     |
+
+**The owner item.** `{ id, version, title, track, kind, retired, publishedAt, retiredAt, firstStudiedAt, lastStudiedAt, scores }`. `version` is the live version. The four times are the server's times: `publishedAt` is when the live version went live, `retiredAt` is when it was retired (null while it is live; `retired` and `retiredAt` must agree, or the item is refused on `retiredAt`), and `firstStudiedAt` and `lastStudiedAt` are the `received` of the first and the last event of the item, of any version (null when there is none). `scores` counts events: `answers`, `correct`, `firstTryCorrect` (right at the first try), `sessions` (different sessions), `done` and `lastRating` (the latest rating event, or null). `correct` is at most `answers` and `firstTryCorrect` is at most `correct`.
 
 **The feed input.** `version` is the version Claude read last. The API sets the new feed one above it, and refuses the write when the stored version is another (api.md).
 

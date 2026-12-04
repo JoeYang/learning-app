@@ -53,6 +53,8 @@ export {
   RESULTS_PAGE_MAX,
   SPEECH_MAX_CHARS,
   SPEECH_VOICES,
+  ownerItemSchema,
+  ownerItemsSchema,
   resultsCursorSchema,
   resultsPageSchema,
   resultsQuerySchema,
@@ -60,6 +62,8 @@ export {
   setFeedInputSchema,
 } from "./owner";
 export type {
+  OwnerItem,
+  OwnerItems,
   ResultsPage,
   ResultsQuery,
   SetFeedAnswer,

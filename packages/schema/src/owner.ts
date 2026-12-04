@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { utcTimestamp } from "./common";
-import { studyEventSchema } from "./event";
+import { LIMITS, boundedText, slugId, utcTimestamp } from "./common";
+import { ITEM_KINDS } from "./manifest";
+import { RATINGS, studyEventSchema } from "./event";
 import { feedSchema } from "./feed";
 
 /**
@@ -70,7 +71,57 @@ export const setFeedAnswerSchema = z.strictObject({
   version: z.int().min(1),
 });
 
+/** What the answers of one item add up to. Counts of events, never of people. */
+const scoresSchema = z
+  .strictObject({
+    answers: z.int().min(0),
+    correct: z.int().min(0),
+    firstTryCorrect: z.int().min(0),
+    sessions: z.int().min(0),
+    done: z.int().min(0),
+    lastRating: z.enum(RATINGS).nullable(),
+  })
+  .refine((s) => s.correct <= s.answers, {
+    error: "must not be greater than answers",
+    path: ["correct"],
+  })
+  .refine((s) => s.firstTryCorrect <= s.correct, {
+    error: "must not be greater than correct",
+    path: ["firstTryCorrect"],
+  });
+
+/**
+ * One item as the owner sees it: what is published (the live version, retired or not),
+ * four times and the scores. `publishedAt` is when the live version went live. The two
+ * studied times are the server's time of the first and the last event of any version.
+ */
+export const ownerItemSchema = z
+  .strictObject({
+    id: slugId,
+    version: z.int().min(1),
+    title: boundedText(LIMITS.title),
+    track: boundedText(LIMITS.track),
+    kind: z.enum(ITEM_KINDS),
+    retired: z.boolean(),
+    publishedAt: utcTimestamp,
+    retiredAt: utcTimestamp.nullable(),
+    firstStudiedAt: utcTimestamp.nullable(),
+    lastStudiedAt: utcTimestamp.nullable(),
+    scores: scoresSchema,
+  })
+  .refine((item) => item.retired === (item.retiredAt !== null), {
+    error: "a retired item has a retiredAt, and a live one has none",
+    path: ["retiredAt"],
+  });
+
+/** `GET /api/owner/items`: every item, retired ones too. */
+export const ownerItemsSchema = z.strictObject({
+  items: z.array(ownerItemSchema),
+});
+
 export type ResultsQuery = z.infer<typeof resultsQuerySchema>;
 export type ResultsPage = z.infer<typeof resultsPageSchema>;
 export type SetFeedInput = z.infer<typeof setFeedInputSchema>;
 export type SetFeedAnswer = z.infer<typeof setFeedAnswerSchema>;
+export type OwnerItem = z.infer<typeof ownerItemSchema>;
+export type OwnerItems = z.infer<typeof ownerItemsSchema>;

@@ -5,11 +5,14 @@ import {
   RESULTS_PAGE_MAX,
   SPEECH_MAX_CHARS,
   SPEECH_VOICES,
+  ownerItemSchema,
+  ownerItemsSchema,
   resultsCursorSchema,
   resultsPageSchema,
   resultsQuerySchema,
   setFeedAnswerSchema,
   setFeedInputSchema,
+  type OwnerItem,
   type ResultsPage,
   type SetFeedInput,
 } from "./owner";
@@ -29,6 +32,29 @@ const entry = (over: object = {}) => ({
   rank: 1,
   why: "You are due for it.",
   warmup: [],
+  ...over,
+});
+const scores = (over: object = {}) => ({
+  answers: 12,
+  correct: 9,
+  firstTryCorrect: 7,
+  sessions: 3,
+  done: 2,
+  lastRating: "about-right",
+  ...over,
+});
+const ownerItem = (over: object = {}) => ({
+  id: "java-observer-1",
+  version: 2,
+  title: "The Observer pattern",
+  track: "Java design patterns",
+  kind: "deck",
+  retired: false,
+  publishedAt: "2026-12-04T08:00:00.000Z",
+  retiredAt: null,
+  firstStudiedAt: "2026-12-04T09:30:00.123Z",
+  lastStudiedAt: "2026-12-05T09:30:00.123Z",
+  scores: scores(),
   ...over,
 });
 /** The dotted paths of every issue, or [] when the input is accepted. */
@@ -221,5 +247,90 @@ describe("setFeedAnswerSchema", () => {
     expect(setFeedAnswerSchema.safeParse({ version: 5 }).success).toBe(true);
     expect(refusedAt(setFeedAnswerSchema, { version: 0 })).toEqual(["version"]);
     expect(refusedAt(setFeedAnswerSchema, { version: 5, x: 1 })).toEqual([""]);
+  });
+});
+
+describe("ownerItemSchema and ownerItemsSchema", () => {
+  it("takes an item with its four times and its scores", () => {
+    const item: OwnerItem = ownerItemSchema.parse(ownerItem());
+    expect(item.scores.answers).toBe(12);
+    expect(item.scores.lastRating).toBe("about-right");
+  });
+
+  it("takes an item that nobody has studied: its times and its rating are null", () => {
+    expect(
+      ownerItemSchema.safeParse(
+        ownerItem({
+          firstStudiedAt: null,
+          lastStudiedAt: null,
+          scores: scores({
+            answers: 0,
+            correct: 0,
+            firstTryCorrect: 0,
+            sessions: 0,
+            done: 0,
+            lastRating: null,
+          }),
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it("marks a retired item, and its time", () => {
+    const retired = ownerItem({
+      retired: true,
+      retiredAt: "2026-12-06T01:00:00.000Z",
+    });
+    expect(ownerItemSchema.parse(retired).retired).toBe(true);
+  });
+
+  it("refuses a retired item with no retiredAt, and a live one that has it", () => {
+    expect(refusedAt(ownerItemSchema, ownerItem({ retired: true }))).toEqual([
+      "retiredAt",
+    ]);
+    expect(
+      refusedAt(
+        ownerItemSchema,
+        ownerItem({ retiredAt: "2026-12-06T01:00:00.000Z" }),
+      ),
+    ).toEqual(["retiredAt"]);
+  });
+
+  it("refuses more answers than correct, a bad kind, a missing time and an unknown key", () => {
+    expect(
+      refusedAt(
+        ownerItemSchema,
+        ownerItem({ scores: scores({ correct: 13 }) }),
+      ),
+    ).toEqual(["scores.correct"]);
+    expect(
+      refusedAt(
+        ownerItemSchema,
+        ownerItem({ scores: scores({ firstTryCorrect: 10 }) }),
+      ),
+    ).toEqual(["scores.firstTryCorrect"]);
+    expect(refusedAt(ownerItemSchema, ownerItem({ kind: "video" }))).toEqual([
+      "kind",
+    ]);
+    expect(
+      refusedAt(ownerItemSchema, ownerItem({ publishedAt: undefined })),
+    ).toEqual(["publishedAt"]);
+    expect(refusedAt(ownerItemSchema, ownerItem({ extra: 1 }))).toEqual([""]);
+    expect(
+      refusedAt(
+        ownerItemSchema,
+        ownerItem({ scores: scores({ lastRating: "ok" }) }),
+      ),
+    ).toEqual(["scores.lastRating"]);
+  });
+
+  it("lists items, possibly none", () => {
+    expect(ownerItemsSchema.safeParse({ items: [] }).success).toBe(true);
+    expect(
+      ownerItemsSchema.safeParse({
+        items: [ownerItem(), ownerItem({ id: "b-1" })],
+      }).success,
+    ).toBe(true);
+    expect(refusedAt(ownerItemsSchema, {})).toEqual(["items"]);
   });
 });
