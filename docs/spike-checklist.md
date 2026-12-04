@@ -59,20 +59,22 @@ Do them in order. Each check says what you should see and what a fail looks like
 
 One row for each check. Fill it in as you go. Result is `pass` or `fail`.
 
-| #   | Check                             | Risk       | Result | Date | iOS version | Notes |
-| --- | --------------------------------- | ---------- | ------ | ---- | ----------- | ----- |
-| 1   | Safari, online                    | R2, R4     |        |      |             |       |
-| 2   | Flight mode, reload               | R2         |        |      |             |       |
-| 3   | Taps until sound                  | R4         |        |      |             |       |
-| 4   | A listen, screen locked           | R1         |        |      |             |       |
-| 5   | A deck, screen kept awake         | R1         |        |      |             |       |
-| 6   | Add to Home Screen, log in inside | R3         |        |      |             |       |
-| 7   | The Home Screen app, offline      | R2, R4, R1 |        |      |             |       |
-| 8   | A week later, in flight mode      | R3         |        |      |             |       |
+| #   | Check                             | Risk       | Result | Date       | iOS version | Notes                                                                      |
+| --- | --------------------------------- | ---------- | ------ | ---------- | ----------- | -------------------------------------------------------------------------- |
+| 1   | Safari, online                    | R2, R4     | pass   | 2026-12-05 | 27.x        |                                                                            |
+| 2   | Flight mode, reload               | R2         | pass   | 2026-12-05 | 27.x        |                                                                            |
+| 3   | Taps until sound                  | R4         | pass   | 2026-12-05 | 27.x        | `Play` (the `blob:` address) made sound on the first tap.                  |
+| 4   | A listen, screen locked           | R1         | pass   | 2026-12-05 | 27.x        |                                                                            |
+| 5   | A deck, screen kept awake         | R1         | pass   | 2026-12-05 | 27.x        |                                                                            |
+| 6   | Add to Home Screen, log in inside | R3         | pass   | 2026-12-05 | 27.x        | It did not ask for the passcode again: the Home Screen app kept the login. |
+| 7   | The Home Screen app, offline      | R2, R4, R1 | pass   | 2026-12-05 | 27.x        |                                                                            |
+| 8   | A week later, in flight mode      | R3         |        |            |             | Due on or after 2026-12-12.                                                |
 
 ### The copied log
 
 Paste the log here, one block for each check that needs it.
+
+No log was copied on 2026-12-05. Checks 1 to 7 are recorded as the person reported them after running them on the phone.
 
 ```
 
