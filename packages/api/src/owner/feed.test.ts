@@ -181,7 +181,6 @@ describe("POST /api/owner/feed", () => {
     expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
     expect((await w.study.readFeed()).version).toBe(2);
   });
-
 });
 
 describe("POST /api/owner/feed: what it refuses", () => {
