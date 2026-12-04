@@ -50,6 +50,8 @@ export class FakeS3 {
   down = false;
   /** While set, every call fails with this. */
   failWith: unknown;
+  /** The names of the commands that fail as S3 does when it is down, while the others work. */
+  readonly failing = new Set<string>();
   /** How S3 answers a read of an object that is not there. */
   missingIs: 403 | 404 = 403;
 
@@ -63,7 +65,7 @@ export class FakeS3 {
       setImmediate(resolve);
     });
     this.sent.push(command.constructor.name);
-    this.arrive();
+    this.arrive(command.constructor.name);
     if (command.input.Bucket !== this.bucket) {
       throw failure("NoSuchBucket", 404, "The specified bucket does not exist");
     }
@@ -165,13 +167,13 @@ export class FakeS3 {
     });
   }
 
-  private arrive(): void {
+  private arrive(command: string): void {
     if (this.failWith !== undefined) {
       // A fault that is not an Error object is one of the cases under test.
       // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw this.failWith;
     }
-    if (this.down) {
+    if (this.down || this.failing.has(command)) {
       throw failure(
         "ServiceUnavailable",
         503,

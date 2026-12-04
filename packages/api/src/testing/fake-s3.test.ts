@@ -92,6 +92,18 @@ describe("FakeS3: the objects", () => {
     });
   });
 
+  it("fails only the commands it was told to, while the others work", async () => {
+    const s3 = new FakeS3(bucket);
+    await s3.send(put("k", "x"));
+    s3.failing.add("HeadObjectCommand");
+    expect(await s3.send(head("k")).catch((e: unknown) => e)).toMatchObject({
+      name: "ServiceUnavailable",
+    });
+    expect((await s3.send(get("k"))).ContentLength).toBe(1);
+    s3.failing.clear();
+    expect((await s3.send(head("k"))).ContentLength).toBe(1);
+  });
+
   it("answers to the one bucket it was given", async () => {
     const s3 = new FakeS3(bucket);
     const other = new PutObjectCommand({

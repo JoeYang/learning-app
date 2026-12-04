@@ -54,6 +54,42 @@ export function sampleManifest(over: Record<string, unknown> = {}): Manifest {
   });
 }
 
+/** A quiz manifest: it has questions and no entry file. */
+export function sampleQuiz(over: Record<string, unknown> = {}): Manifest {
+  return manifestSchema.parse({
+    id: "java-quiz-1",
+    version: 1,
+    title: "A quiz on patterns",
+    track: "Java design patterns",
+    kind: "quiz",
+    minutes: 5,
+    questions: [
+      {
+        id: "q-1",
+        prompt: "Which pattern notifies its observers?",
+        options: ["Observer", "Singleton"],
+        answer: 0,
+        why: "It is the one that publishes to subscribers.",
+      },
+    ],
+    ...over,
+  });
+}
+
+/** A listen manifest: its entry file is audio. */
+export function sampleListen(over: Record<string, unknown> = {}): Manifest {
+  return manifestSchema.parse({
+    id: "italian-listen-1",
+    version: 1,
+    title: "Al ristorante",
+    track: "Italian",
+    kind: "listen",
+    minutes: 8,
+    entry: "talk.mp3",
+    ...over,
+  });
+}
+
 /** One feed card, checked against the schema. */
 export function sampleEntry(item: string, rank: number): FeedEntry {
   return feedEntrySchema.parse({
