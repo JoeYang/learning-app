@@ -24,8 +24,49 @@ declare global {
   interface Window {
     /** The media session handlers that the page set, caught by an init script. */
     __handlers?: Record<string, ((details: object) => unknown) | null>;
+    /** The wake locks that the page took from the fake of an init script. */
+    __locks?: { released: boolean; release: () => Promise<void> }[];
+    /** Set to make the fake wake lock refuse. */
+    __refuseWakeLock?: boolean;
   }
 }
+
+/**
+ * An init script: a wake lock that records what the page asks of it, as the phone's would
+ * (it is released by the browser when the page goes to the back, which a test does with
+ * release()). Headless browsers differ on the real one.
+ */
+function fakeWakeLock() {
+  class Lock extends EventTarget {
+    released = false;
+    release() {
+      if (!this.released) {
+        this.released = true;
+        this.dispatchEvent(new Event("release"));
+      }
+      return Promise.resolve();
+    }
+  }
+  const locks: Lock[] = [];
+  window.__locks = locks;
+  Object.defineProperty(Navigator.prototype, "wakeLock", {
+    configurable: true,
+    value: {
+      request: () => {
+        if (window.__refuseWakeLock) {
+          return Promise.reject(new DOMException("refused", "NotAllowedError"));
+        }
+        const lock = new Lock();
+        locks.push(lock);
+        return Promise.resolve(lock);
+      },
+    },
+  });
+}
+
+/** The fake wake locks that the page has taken, and whether each is let go. */
+const lockStates = (page: Page) =>
+  page.evaluate(() => (window.__locks ?? []).map((lock) => lock.released));
 
 /**
  * An init script: catches the handlers that the page gives the media session, so that a
@@ -532,5 +573,128 @@ test.describe("the listen (R1)", () => {
     });
     await expect(page.locator("#listen-state")).toHaveText(/^failed/);
     await expect(page.locator("#log")).toHaveValue(/R1 listen: failed/);
+  });
+});
+
+test.describe("the screen kept on for a deck (R1)", () => {
+  const log = (page: Page) => page.locator("#log");
+  const keepButton = (page: Page) =>
+    page.getByRole("button", { name: /Keep screen on|Let the screen sleep/ });
+
+  test("the deck takes a wake lock when its sound starts, and lets it go on Stop", async ({
+    page,
+  }) => {
+    await page.addInitScript(fakeWakeLock);
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(/R1 wake lock API: present/);
+    expect(await lockStates(page)).toEqual([]);
+
+    await startSound(page);
+    await expect.poll(() => lockStates(page)).toEqual([false]);
+    await expect(log(page)).toHaveValue(
+      /R1 wake lock: taken \(the deck's sound started\)/,
+    );
+    await expect(keepButton(page)).toHaveText("Let the screen sleep");
+
+    await page
+      .frameLocator("#item")
+      .getByRole("button", { name: "Stop" })
+      .click();
+    await expect.poll(() => lockStates(page)).toEqual([true]);
+    await expect(log(page)).toHaveValue(
+      /R1 wake lock: released \(the deck stopped\)/,
+    );
+    await expect(keepButton(page)).toHaveText("Keep screen on");
+  });
+
+  test("takes it again when the page returns to the front", async ({
+    page,
+  }) => {
+    await page.addInitScript(fakeWakeLock);
+    await page.goto(address);
+    await startSound(page);
+    await expect.poll(() => lockStates(page)).toEqual([false]);
+
+    // The phone lets go of the lock when the page goes to the back.
+    await page.evaluate(async () => {
+      await window.__locks?.[0]?.release();
+    });
+    await expect(log(page)).toHaveValue(
+      /R1 wake lock: released \(by the browser\)/,
+    );
+    // And the page comes back to the front.
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(() => lockStates(page)).toEqual([true, false]);
+    await expect(log(page)).toHaveValue(
+      /R1 wake lock: taken \(the page came back to the front\)/,
+    );
+  });
+
+  test("does not take it again for a deck that was stopped", async ({
+    page,
+  }) => {
+    await page.addInitScript(fakeWakeLock);
+    await page.goto(address);
+    await startSound(page);
+    await page
+      .frameLocator("#item")
+      .getByRole("button", { name: "Stop" })
+      .click();
+    await expect.poll(() => lockStates(page)).toEqual([true]);
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    // Nothing is asked for: wait for the log line of the visibility change, and look.
+    await expect(log(page)).toHaveValue(/page visible; the listen is/);
+    expect(await lockStates(page)).toEqual([true]);
+  });
+
+  test("a refusal is logged by name, and the Keep screen on button asks again", async ({
+    page,
+  }) => {
+    await page.addInitScript(fakeWakeLock);
+    await page.addInitScript(() => {
+      window.__refuseWakeLock = true;
+    });
+    await page.goto(address);
+    await startSound(page);
+    await expect(log(page)).toHaveValue(
+      /R1 wake lock: refused \(NotAllowedError\)/,
+    );
+    expect(await lockStates(page)).toEqual([]);
+    await expect(keepButton(page)).toHaveText("Keep screen on");
+
+    await page.evaluate(() => {
+      window.__refuseWakeLock = false;
+    });
+    await keepButton(page).click();
+    await expect.poll(() => lockStates(page)).toEqual([false]);
+    await expect(log(page)).toHaveValue(/R1 wake lock: taken \(the button\)/);
+    await expect(keepButton(page)).toHaveText("Let the screen sleep");
+
+    await keepButton(page).click();
+    await expect.poll(() => lockStates(page)).toEqual([true]);
+    await expect(log(page)).toHaveValue(
+      /R1 wake lock: released \(the button\)/,
+    );
+  });
+
+  test("a browser with no wake lock says so, and the sound still starts", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "wakeLock", {
+        value: undefined,
+        configurable: true,
+      });
+    });
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(/R1 wake lock API: not supported/);
+    await startSound(page);
+    await expect(log(page)).toHaveValue(/R1 wake lock: not supported/);
+    await keepButton(page).click();
+    await expect(page.locator("#r-sound")).toHaveText(/^started after/);
   });
 });
