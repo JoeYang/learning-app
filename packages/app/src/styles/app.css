@@ -1,0 +1,197 @@
+/*
+ * The phone-first shell of Figure 1 (design 5.1): a top bar, the step strip, the body, and a
+ * bottom bar in thumb reach. Every value is a Preprint token (preprint.css), so Night works
+ * with no extra rule: the tokens change under :root[data-theme="night"].
+ */
+
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+}
+
+body {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  /* A phone fills the width. A wide screen gets one centred column: the two-pane layout is T-12's. */
+  max-width: var(--measure);
+  margin: 0 auto;
+  background: var(--paper);
+}
+
+/* The top bar: the title on the left, the actions on the right. It keeps clear of the notch. */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: env(safe-area-inset-top, 0px)
+    calc(var(--space-2) + env(safe-area-inset-right, 0px)) 0
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  border-bottom: var(--line-hair) solid var(--rule-soft);
+  font-family: var(--font-sans);
+}
+
+.topbar__title {
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar__side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* The step strip: warm-up, the main step, check. It is the same on every screen. */
+.strip {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right, 0px))
+    var(--space-2) calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  list-style: none;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.strip__step {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1);
+  text-align: center;
+  border: var(--line-hair) solid var(--rule-soft);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+}
+
+.strip__step--main {
+  flex: 2.2;
+}
+
+.strip__step--now {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.strip__step--skipped {
+  border-style: dashed;
+  color: var(--ink-faint);
+}
+
+/* The body takes what is left between the bars. */
+.body {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) calc(var(--space-4) + env(safe-area-inset-right, 0px))
+    var(--space-4) calc(var(--space-4) + env(safe-area-inset-left, 0px));
+}
+
+.body--flush {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+/* The bottom bar: the main buttons, in thumb reach, clear of the home indicator. */
+.bottombar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) calc(var(--space-3) + env(safe-area-inset-right, 0px))
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px))
+    calc(var(--space-3) + env(safe-area-inset-left, 0px));
+  border-top: var(--line-hair) solid var(--rule-soft);
+  background: var(--paper);
+}
+
+.bottombar > * {
+  flex: 1;
+}
+
+/* Every button and link that is pressed is at least 44 px high and wide. */
+.btn,
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  border: var(--line-hair) solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible {
+  outline: var(--line-heavy) solid var(--rule);
+  outline-offset: 2px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.icon-btn[aria-pressed="true"] {
+  background: var(--paper-shade);
+}

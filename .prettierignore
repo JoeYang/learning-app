@@ -1,3 +1,4 @@
 .lavish/
 .claude/worktrees/
 package-lock.json
+packages/app/src/styles/preprint.css
