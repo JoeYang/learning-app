@@ -85,6 +85,25 @@ POST only. The body is `{"passcode": "<text>"}`.
 
 "The site is not ready" is a 503 from `lambda.ts`, for every request: `TABLE` or `PARAMETER_PREFIX` is missing, or Parameter Store cannot be read or holds something that is not valid. It is never kept: the next request asks again.
 
+## The owner token
+
+Every `/api/owner/*` request ([api.md](api.md)) passes the cookie gate first, and then `owner/token.ts` checks a second secret: the owner token, in the header `x-owner-token`. Only Claude's MCP server holds it (design 5.4). It is 32 random bytes in base64url, made by `npm run deploy -- new-owner-token` ([deploy.md](deploy.md)). The Lambda keeps only its SHA-256, in `<PARAMETER_PREFIX>/owner-token-hash`.
+
+| Case                                    | Answer | Counted                        | Log line            |
+| --------------------------------------- | ------ | ------------------------------ | ------------------- |
+| the token is right                      | passes | no                             | none                |
+| no token is stored, or its hash is bad  | 503    | no                             | `no owner token...` |
+| the header is missing                   | 401    | yes                            | `no token`          |
+| the token is wrong                      | 401    | yes                            | `wrong token`       |
+| a cap is reached (the try is not taken) | 429    | no                             | `too many ...`      |
+| the store of counts is down             | 503    | no (a try taken is given back) | `the counts ...`    |
+
+- **Constant time.** The token that was sent is hashed with SHA-256 and the two 32-byte digests are compared with `timingSafeEqual`. A token of any length takes the same path. Only the hash is stored, so reading the parameter does not give the token.
+- **Limits.** A wrong or missing token takes a try from the same store as the login ([Tries](#the-rules)), in two scopes of its own: at most 5 for an address in 15 minutes and at most 20 for the whole site in an hour. A try is a 401, and once a cap is reached it is a 429. **A right token is never counted and never locked out**, so wrong tokens cannot keep the owner out. A token has 256 bits, so the limits are not what keeps it safe: they keep the noise out of the table and the log.
+- **Never 403.** A refusal is a 401, not a 403: CloudFront turns a 403 into the login page, so a 403 would show the person a page that is not the reason.
+- **One log line for each refusal:** `an owner request was refused (<reason>) from <address> at <path>`. It never holds the token, anything sent, or a hash. The address is found as the login finds it.
+- **Settings are kept 300 seconds,** so a new token works within five minutes of `new-owner-token`, and the old one works for as long.
+
 ## Settings and environment
 
 The Lambda needs two environment variables:
