@@ -56,4 +56,4 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 
 ## Out of scope for now
 
-There is no app feature, no React, no Workbox, no routes in the app. Apart from `packages/schema` (see [schema.md](schema.md)) and `packages/api`, which holds the login gate and the study routes (see [gate.md](gate.md) and [api.md](api.md)), the packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests, and the login page, `public/login.html`.
+There is no app feature, no React, no Workbox, no routes in the app. Apart from `packages/schema` (see [schema.md](schema.md)), `packages/api`, which holds the login gate and the study routes (see [gate.md](gate.md) and [api.md](api.md)), `packages/kits` (see [kits.md](kits.md)) and `packages/mcp`, the study MCP server (see [mcp.md](mcp.md)), the packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests, and the login page, `public/login.html`.
