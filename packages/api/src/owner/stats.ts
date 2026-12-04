@@ -1,0 +1,105 @@
+import type { OwnerItem, StudyEvent } from "@joes-learning-app/schema";
+import type { ItemRecord } from "../store";
+
+/** What the events of one item add up to, while they are read. */
+interface Tally {
+  first: string | null;
+  last: string | null;
+  answers: number;
+  correct: number;
+  firstTryCorrect: number;
+  done: number;
+  sessions: Set<string>;
+  /** The latest rating event: its server time and id (which orders two at the same time), and its value. */
+  rating: { key: string; value: OwnerItem["scores"]["lastRating"] } | null;
+}
+
+function emptyTally(): Tally {
+  return {
+    first: null,
+    last: null,
+    answers: 0,
+    correct: 0,
+    firstTryCorrect: 0,
+    done: 0,
+    sessions: new Set(),
+    rating: null,
+  };
+}
+
+/**
+ * Adds up the results of every item: the times of its first and last event and what was
+ * answered (design 5.4, `list_items`). A pure function of the items and of all the
+ * events, whatever their order; an event of an item that is not in the list is ignored.
+ * Times are the server's `received`, so that a phone's clock cannot change them. The
+ * events of every version of an item count, and so do the events of a retired one.
+ */
+export function itemStats(
+  items: readonly ItemRecord[],
+  events: readonly StudyEvent[],
+): OwnerItem[] {
+  const tallies = new Map<string, Tally>();
+  for (const { manifest } of items) {
+    tallies.set(manifest.id, emptyTally());
+  }
+  for (const event of events) {
+    const tally = tallies.get(event.item);
+    if (tally === undefined) {
+      continue;
+    }
+    // Times are 24-character UTC texts, so that text order is time order.
+    if (tally.first === null || event.received < tally.first) {
+      tally.first = event.received;
+    }
+    if (tally.last === null || event.received > tally.last) {
+      tally.last = event.received;
+    }
+    tally.sessions.add(event.session);
+    switch (event.type) {
+      case "answer":
+        tally.answers += 1;
+        if (event.data.correct) {
+          tally.correct += 1;
+          if (event.data.firstTry) {
+            tally.firstTryCorrect += 1;
+          }
+        }
+        break;
+      case "done":
+        tally.done += 1;
+        break;
+      case "rating": {
+        const key = `${event.received}#${event.id}`;
+        if (tally.rating === null || key > tally.rating.key) {
+          tally.rating = { key, value: event.data.rating };
+        }
+        break;
+      }
+      case "progress":
+        break;
+    }
+  }
+  return items.map(({ manifest, publishedAt, retiredAt }): OwnerItem => {
+    const tally = tallies.get(manifest.id) ?? emptyTally();
+    return {
+      id: manifest.id,
+      version: manifest.version,
+      title: manifest.title,
+      track: manifest.track,
+      kind: manifest.kind,
+      retired: retiredAt !== null,
+      publishedAt,
+      retiredAt,
+      firstStudiedAt: tally.first,
+      lastStudiedAt: tally.last,
+      scores: {
+        answers: tally.answers,
+        correct: tally.correct,
+        firstTryCorrect: tally.firstTryCorrect,
+        sessions: tally.sessions.size,
+        done: tally.done,
+        lastRating: tally.rating?.value ?? null,
+      },
+    };
+  });
+}
