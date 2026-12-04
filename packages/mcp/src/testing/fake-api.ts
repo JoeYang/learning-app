@@ -155,6 +155,9 @@ export class FakeApi {
 
   private makeServer(): Server {
     return createServer((req, res) => {
+      // No socket is kept for a next request: the kernel gives a port that a test has freed to
+      // another test of the same process, and fetch would send its request on the old socket.
+      res.setHeader("connection", "close");
       void this.handle(req, res);
     });
   }

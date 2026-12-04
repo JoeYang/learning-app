@@ -89,6 +89,13 @@ describe("the server", () => {
     expect((await signedIn("/a")).status).toBe(200);
   });
 
+  it("keeps no socket for a next request, so that a test never sends on the old socket of a port that was freed", async () => {
+    const answer = await fetch(`${fake.url}/api/owner/feed`);
+    expect(answer.headers.get("connection")).toBe("close");
+    const edge = await signedIn("/api/owner/feed");
+    expect(edge.headers.get("connection")).toBe("close");
+  });
+
   it("records every request, also the ones that it refuses", async () => {
     await fetch(`${fake.url}/api/owner/feed?x=1`);
     await signedIn("/api/owner/feed");

@@ -49,6 +49,8 @@ export class FakeUploads {
 
   async start(): Promise<void> {
     const server = createServer((req, res) => {
+      // No socket is kept for a next request: see `FakeApi.makeServer`.
+      res.setHeader("connection", "close");
       void this.handle(req, res);
     });
     await new Promise<void>((resolve, reject) => {

@@ -66,6 +66,11 @@ describe("the fake upload form", () => {
     );
   });
 
+  it("keeps no socket for a next request, as the fake site does not", async () => {
+    const answer = await upload(pendingDeck(), "<html>x</html>");
+    expect(answer.headers.get("connection")).toBe("close");
+  });
+
   it("records the headers, so that a test can see that no cookie or token came", async () => {
     await upload(pendingDeck(), "x");
     const headers = fake.uploads.received[0]?.headers ?? {};
