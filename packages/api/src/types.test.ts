@@ -10,7 +10,7 @@ import {
 describe("Status", () => {
   it("lists every status the API may answer with", () => {
     expect([...statuses]).toEqual([
-      200, 400, 401, 404, 405, 415, 429, 500, 503,
+      200, 400, 401, 404, 405, 409, 415, 429, 500, 503,
     ]);
   });
 
