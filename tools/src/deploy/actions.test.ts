@@ -3,7 +3,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +13,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { failed, fakeRunner, type Answer, type Call } from "../testing/fakes";
 import { made, world } from "../testing/world";
-import { newKeysAction, publishAction, setPasscodeAction } from "./deploy";
+import {
+  newKeysAction,
+  newOwnerTokenAction,
+  publishAction,
+  setPasscodeAction,
+} from "./deploy";
 import type { Fetcher, Reply } from "./publish";
 import { DeployError } from "./run";
 
@@ -206,6 +213,83 @@ describe("new-keys", () => {
     expect(existsSync(join(root, ".deploy"))).toBe(false);
     expect(m.said).toContain("Dry run: nothing was changed on AWS.");
     expect(m.said.join("\n")).toContain("would make a new signing key pair");
+  });
+});
+
+describe("new-owner-token", () => {
+  const tokenFile = () => join(root, ".deploy/owner-token");
+
+  it("signs in first, stores the hash only, writes the token for this user alone, and says where the token is", async () => {
+    const m = machine();
+    await newOwnerTokenAction(m.options());
+    expect(m.calls[0]?.line).toBe(signInLine);
+    expect(puts(m).map((line) => /--name (\S+)/.exec(line)?.[1])).toEqual([
+      "/learning-app/owner-token-hash",
+    ]);
+    expect(readdirSync(join(root, ".deploy"))).toEqual(["owner-token"]);
+    expect(statSync(tokenFile()).mode & 0o777).toBe(0o600);
+    const said = m.said.join("\n");
+    expect(said).toContain(tokenFile());
+    expect(said).toContain("STUDY_OWNER_TOKEN");
+    expect(said).toContain("5 minutes");
+  });
+
+  it("shows neither the token nor its hash", async () => {
+    const m = machine();
+    await newOwnerTokenAction(m.options());
+    const token = readFileSync(tokenFile(), "utf8").trim();
+    const shown = [...m.lines(), ...m.said].join("\n");
+    expect(shown).not.toContain(token);
+    expect(shown).not.toMatch(/[0-9a-f]{64}/);
+  });
+
+  it("replaces a token that is there: a new one, and the old file is gone", async () => {
+    mkdirSync(join(root, ".deploy"), { recursive: true });
+    writeFileSync(tokenFile(), "old-token\n", { mode: 0o600 });
+    const m = machine();
+    await newOwnerTokenAction(m.options());
+    expect(readFileSync(tokenFile(), "utf8")).not.toBe("old-token\n");
+    expect(readdirSync(join(root, ".deploy"))).toEqual(["owner-token"]);
+  });
+
+  it("stops, names the step, keeps the old token and does not say it is done, when the store fails", async () => {
+    mkdirSync(join(root, ".deploy"), { recursive: true });
+    writeFileSync(tokenFile(), "old-token\n", { mode: 0o600 });
+    const m = machine((call) =>
+      call.line.includes("owner-token-hash")
+        ? failed("ThrottlingException")
+        : undefined,
+    );
+    const failure = await newOwnerTokenAction(m.options()).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("owner token");
+    expect((failure as DeployError).message).toContain("old token still works");
+    expect(readFileSync(tokenFile(), "utf8")).toBe("old-token\n");
+    expect(m.said.join("\n")).not.toContain("STUDY_OWNER_TOKEN");
+  });
+
+  it("stops at the sign-in when it fails, and stores nothing", async () => {
+    const m = machine((call) =>
+      call.line === signInLine ? failed("the sso session expired") : undefined,
+    );
+    const failure = await newOwnerTokenAction(m.options()).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(DeployError);
+    expect(puts(m)).toEqual([]);
+    expect(existsSync(join(root, ".deploy"))).toBe(false);
+  });
+
+  it("makes nothing in a dry run, and ends with the line that says so", async () => {
+    const m = machine();
+    await newOwnerTokenAction(m.options({ dryRun: true }));
+    expect(puts(m)).toEqual([]);
+    expect(existsSync(join(root, ".deploy"))).toBe(false);
+    expect(m.said).toContain("Dry run: nothing was changed on AWS.");
+    expect(m.said.join("\n")).toContain("would make a new owner token");
+    expect(m.said.join("\n")).not.toContain("STUDY_OWNER_TOKEN");
   });
 });
 

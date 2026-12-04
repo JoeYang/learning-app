@@ -2,7 +2,7 @@ import { join, resolve } from "node:path";
 import { checks } from "./checks";
 import { packageLambda } from "./lambda";
 import { publish, type Fetcher } from "./publish";
-import { newKeys, removeStandIn, setPasscode } from "./secrets";
+import { newKeys, newOwnerToken, removeStandIn, setPasscode } from "./secrets";
 import { pathsFor, withSession, type ActionOptions } from "./session";
 import { keysStep, passcodeStep, smokeStep } from "./steps";
 import { terraformStep } from "./terraform";
@@ -118,6 +118,31 @@ export async function setPasscodeAction(
     });
     if (!options.dryRun) {
       report.say(`The passcode is set. Delete ${options.file} now.`);
+    }
+  });
+}
+
+/**
+ * Makes a new owner token, or replaces the old one: its hash goes to Parameter Store and
+ * the token to .deploy/owner-token. The Lambda reads the new hash within 5 minutes, and
+ * the old token works until then.
+ */
+export async function newOwnerTokenAction(
+  options: ActionOptions,
+): Promise<void> {
+  const paths = pathsFor(options.root);
+  await withSession(options, async ({ env, report }) => {
+    const path = await newOwnerToken({
+      run: options.run,
+      env,
+      dir: paths.deployDir,
+      report,
+      dryRun: options.dryRun,
+    });
+    if (!options.dryRun) {
+      report.say(
+        `The owner token is in ${path}. Give it to the MCP server in STUDY_OWNER_TOKEN, read from that file, never typed on a command line. The old token works for up to 5 minutes more.`,
+      );
     }
   });
 }

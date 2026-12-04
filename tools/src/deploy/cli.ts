@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import {
   deploy,
   newKeysAction,
+  newOwnerTokenAction,
   publishAction,
   setPasscodeAction,
   type ActionOptions,
@@ -20,11 +21,14 @@ const usage = `Usage:
   npm run deploy -- publish --profile NAME [--dry-run]
   npm run deploy -- set-passcode FILE --profile NAME [--dry-run]
   npm run deploy -- new-keys --profile NAME [--dry-run]
+  npm run deploy -- new-owner-token --profile NAME [--dry-run]
 
   deploy        (the default) every step, in order; asks before it applies
   publish       afterwards: build the app, upload it, check the gate
   set-passcode  store the hash of the passcode that FILE holds on one line
   new-keys      make new signing keys (every device must log in again)
+  new-owner-token  make or replace the owner token: its hash goes to Parameter
+                   Store, the token to .deploy/owner-token
 
   --profile NAME       the AWS profile that may change the site (required)
   --dry-run            show every step; change nothing on AWS
@@ -39,6 +43,7 @@ export interface Actions {
   ): Promise<unknown>;
   setPasscode(options: ActionOptions & { file: string }): Promise<unknown>;
   newKeys(options: ActionOptions): Promise<unknown>;
+  newOwnerToken(options: ActionOptions): Promise<unknown>;
 }
 
 const realActions: Actions = {
@@ -46,6 +51,7 @@ const realActions: Actions = {
   publish: publishAction,
   setPasscode: setPasscodeAction,
   newKeys: newKeysAction,
+  newOwnerToken: newOwnerTokenAction,
 };
 
 export interface CliDeps {
@@ -63,7 +69,13 @@ export interface CliDeps {
   readonly actions?: Actions | undefined;
 }
 
-const actionNames = ["deploy", "publish", "set-passcode", "new-keys"] as const;
+const actionNames = [
+  "deploy",
+  "publish",
+  "set-passcode",
+  "new-keys",
+  "new-owner-token",
+] as const;
 type ActionName = (typeof actionNames)[number];
 
 /** A command line that cannot be run: said before the usage, with exit code 2. */
@@ -169,6 +181,9 @@ export async function cli(argv: string[], deps: CliDeps): Promise<number> {
         break;
       case "new-keys":
         await actions.newKeys(common);
+        break;
+      case "new-owner-token":
+        await actions.newOwnerToken(common);
         break;
     }
     return 0;
