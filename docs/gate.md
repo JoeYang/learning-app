@@ -22,17 +22,17 @@ phone ── HTTPS ──► CloudFront ── has the login cookies? ── no 
 
 ## The code
 
-| File              | Job                                                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lambda.ts`       | The entry point. `createHandler()` reads `TABLE` and `PARAMETER_PREFIX`, makes the clients once, and answers through `respond()`, with the study routes behind it. Export: `handler`. |
-| `respond.ts`      | One Lambda URL event in, one answer out: `/api/login`, the routes, cookie renewal, the plain 500, the headers.                                                                        |
-| `request.ts`      | Reads the event and applies the rules for a POST (below). A bad event never throws.                                                                                                   |
-| `login.ts`        | One try at the passcode with the two try limits, and the viewer's address.                                                                                                            |
-| `passcode.ts`     | `hashPasscode` and `passcodeMatches`: a salted scrypt hash.                                                                                                                           |
-| `cookies.ts`      | CloudFront's signed cookies, and whether a cookie is old enough to renew.                                                                                                             |
-| `dynamo-tries.ts` | The try counts on DynamoDB.                                                                                                                                                           |
-| `settings.ts`     | Reads the passcode hash, the signing key and the site from Parameter Store.                                                                                                           |
-| `types.ts`        | `Status`, `Answer`, `Request`, `Routes`, `Tries`, `Settings`. `testing/` holds fakes for tests only.                                                                                  |
+| File              | Job                                                                                                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lambda.ts`       | The entry point. `createHandler()` reads `TABLE`, `BUCKET` and `PARAMETER_PREFIX`, makes the clients once, and answers through `respond()`, with the study routes behind it. Export: `handler`. |
+| `respond.ts`      | One Lambda URL event in, one answer out: `/api/login`, the routes, cookie renewal, the plain 500, the headers.                                                                                  |
+| `request.ts`      | Reads the event and applies the rules for a POST (below). A bad event never throws.                                                                                                             |
+| `login.ts`        | One try at the passcode with the two try limits, and the viewer's address.                                                                                                                      |
+| `passcode.ts`     | `hashPasscode` and `passcodeMatches`: a salted scrypt hash.                                                                                                                                     |
+| `cookies.ts`      | CloudFront's signed cookies, and whether a cookie is old enough to renew.                                                                                                                       |
+| `dynamo-tries.ts` | The try counts on DynamoDB.                                                                                                                                                                     |
+| `settings.ts`     | Reads the passcode hash, the signing key and the site from Parameter Store.                                                                                                                     |
+| `types.ts`        | `Status`, `Answer`, `Request`, `Routes`, `Tries`, `Settings`. `testing/` holds fakes for tests only.                                                                                            |
 
 Other addresses go to `deps.routes` (404 when there are none). `lambda.ts` gives it the study routes of [api.md](api.md): events in, feed and items out. Later tickets add routes there; they do not touch the gate.
 
@@ -83,7 +83,7 @@ POST only. The body is `{"passcode": "<text>"}`.
 | 500    | a fault inside                                                                       | none    |
 | 503    | no passcode has been set yet; the counts cannot be reached; or the site is not ready | none    |
 
-"The site is not ready" is a 503 from `lambda.ts`, for every request: `TABLE` or `PARAMETER_PREFIX` is missing, or Parameter Store cannot be read or holds something that is not valid. It is never kept: the next request asks again.
+"The site is not ready" is a 503 from `lambda.ts`, for every request: `TABLE`, `BUCKET` or `PARAMETER_PREFIX` is missing, or Parameter Store cannot be read or holds something that is not valid. It is never kept: the next request asks again.
 
 ## The owner token
 
@@ -106,12 +106,13 @@ Every `/api/owner/*` request ([api.md](api.md)) passes the cookie gate first, an
 
 ## Settings and environment
 
-The Lambda needs two environment variables:
+The Lambda needs three environment variables:
 
-| Variable           | Holds                                                                     |
-| ------------------ | ------------------------------------------------------------------------- |
-| `TABLE`            | the name of the DynamoDB table                                            |
-| `PARAMETER_PREFIX` | the Parameter Store path of the three parameters, such as `/learning-app` |
+| Variable           | Holds                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `TABLE`            | the name of the DynamoDB table                                                                                               |
+| `BUCKET`           | the name of the S3 bucket whose `items/` the owner API writes and reads ([api.md](api.md)); without it, no request is served |
+| `PARAMETER_PREFIX` | the Parameter Store path of the four parameters, such as `/learning-app`                                                     |
 
 and four parameters, read in one call with decryption, and kept for 300 seconds, so a new passcode works within minutes:
 
@@ -129,9 +130,9 @@ and four parameters, read in one call with decryption, and kept for 300 seconds,
 This is what the Terraform in `infra/` provides (see [deploy.md](deploy.md)); `tools/src/deploy/infra.test.ts` guards the parts that matter.
 
 - **A DynamoDB table** with string keys `pk` and `sk`, and TTL switched on for the attribute `expires`. The gate writes items `pk = TRY`, `sk = <scope>#<window>`, with `n` (the count) and `expires` (epoch seconds).
-- **The Lambda's environment:** `TABLE` and `PARAMETER_PREFIX`. Runtime `nodejs26.x`. The handler is the `handler` exported by `packages/api/src/lambda.ts`; the packaging step names it.
-- **The Lambda's rights:** `dynamodb:UpdateItem` on that table, `ssm:GetParameters` on the three parameters, and decryption of the key that protects them.
-- **The three parameters,** as above. The signing key's public half is the key CloudFront trusts (a key group with that key pair id).
+- **The Lambda's environment:** `TABLE`, `BUCKET` and `PARAMETER_PREFIX`. Runtime `nodejs26.x`. The handler is the `handler` exported by `packages/api/src/lambda.ts`; the packaging step names it.
+- **The Lambda's rights:** `dynamodb:GetItem`, `PutItem`, `UpdateItem` and `Query` on that table, `ssm:GetParameters` on the four parameters, decryption of the key that protects them, `s3:PutObject` and `s3:GetObject` on `<bucket>/items/*` for the owner API, and `polly:SynthesizeSpeech` for its speech route.
+- **The four parameters,** as above. The signing key's public half is the key CloudFront trusts (a key group with that key pair id).
 - **CloudFront forwards** to the Lambda: `CloudFront-Viewer-Address`, `Content-Type`, `Origin` and `x-amz-content-sha256`, and the cookies (at least `CloudFront-Policy`, so a cookie can be renewed).
 - **A 403 from the edge is shown as `/login.html`.** This is how a request with no cookies reaches the login page. It is also why the API must never answer 403.
 - **`/login.html` and `/api/login` open without cookies.** Every other path needs them.

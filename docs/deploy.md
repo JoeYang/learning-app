@@ -20,8 +20,10 @@ iPhone ── HTTPS ──► CloudFront ── signed cookies? ── no ──
         │              │                       │
         ▼              ▼                       ▼
    S3 (private)     Lambda (packages/api) ◄─────┘
-                       ├──► DynamoDB   the gate's wrong tries
-                       └──► Parameter Store   passcode hash, signing key, site
+                       ├──► DynamoDB   the gate's wrong tries, events, feed, items
+                       ├──► Parameter Store   passcode hash, owner token hash, signing key, site
+                       ├──► S3   items/ (read and write, owner API only)
+                       └──► Polly   speech (owner API only)
 ```
 
 | Part                                         | Made by            | What it is                                                                                                                               |
