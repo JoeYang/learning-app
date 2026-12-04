@@ -1,0 +1,297 @@
+import { createHash, generateKeyPairSync } from "node:crypto";
+import {
+  MAX_BATCH_EVENTS,
+  eventBatchAnswerSchema,
+  feedSchema,
+  itemsIndexSchema,
+} from "@joes-learning-app/schema";
+import { describe, expect, it, vi } from "vitest";
+import { DynamoStore } from "./dynamo-store";
+import { respond, type Deps } from "./respond";
+import { createRoutes } from "./routes";
+import { FakeDynamo } from "./testing/fake-dynamo";
+import { MemoryTries } from "./testing/memory-tries";
+import { quickHash } from "./testing/quick-hash";
+import { answerInput, sampleEntry, sampleManifest } from "./testing/sample";
+import type { Settings } from "./types";
+
+const table = "study-site";
+const site = "https://d111.cloudfront.net";
+const now = new Date("2026-12-12T06:30:00Z");
+
+// A key made for this run: no key is kept in the repo.
+const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const settings: Settings = {
+  domain: "d111.cloudfront.net",
+  keyPairId: "K2ABC",
+  signingKey: rsa.privateKey.export({ type: "pkcs8", format: "pem" }),
+  passcodeHash: quickHash("blue42"),
+};
+
+function setup() {
+  const fake = new FakeDynamo(table);
+  const log = vi.fn();
+  const store = new DynamoStore(fake, table, log);
+  const deps: Deps = {
+    settings,
+    tries: new MemoryTries(),
+    routes: createRoutes({ store, now: () => now, log }),
+    now: () => now,
+    log,
+  };
+  return { fake, log, deps };
+}
+
+interface Options {
+  body?: unknown;
+  text?: string;
+  headers?: Record<string, string | undefined>;
+}
+
+/** A Lambda function URL event, as CloudFront would pass it on. */
+function event(method: string, path: string, options: Options = {}): unknown {
+  const text =
+    options.text ??
+    (options.body === undefined ? "" : JSON.stringify(options.body));
+  return {
+    requestContext: { http: { method } },
+    rawPath: path,
+    headers: {
+      "content-type": "application/json",
+      origin: site,
+      "x-forwarded-for": "203.0.113.7",
+      ...options.headers,
+    },
+    cookies: [],
+    isBase64Encoded: false,
+    body: text,
+  };
+}
+
+async function send(
+  deps: Deps,
+  method: string,
+  path: string,
+  options: Options = {},
+) {
+  const out = await respond(event(method, path, options), deps);
+  return {
+    status: out.statusCode,
+    body: JSON.parse(out.body) as Record<string, unknown>,
+    headers: out.headers,
+  };
+}
+
+const eventRows = (fake: FakeDynamo) =>
+  [...fake.rows.keys()].filter((key) => key.startsWith("EVENT|"));
+
+describe("the routes, end to end through the gate", () => {
+  it("POST /api/events stores the batch and answers what was stored", async () => {
+    const { fake, deps } = setup();
+    const events = [answerInput(), answerInput()];
+    const answer = await send(deps, "POST", "/api/events", {
+      body: { events },
+    });
+    expect(answer.status).toBe(200);
+    expect(eventBatchAnswerSchema.parse(answer.body)).toEqual({
+      stored: events.map((e) => e.id),
+      refused: [],
+    });
+    expect(eventRows(fake)).toHaveLength(2);
+  });
+
+  it("POST /api/events stores each event once when the same batch is sent twice at once", async () => {
+    const { fake, deps } = setup();
+    const events = Array.from({ length: 8 }, () => answerInput());
+    const [one, two] = await Promise.all([
+      send(deps, "POST", "/api/events", { body: { events } }),
+      send(deps, "POST", "/api/events", { body: { events } }),
+    ]);
+    expect([one.status, two.status]).toEqual([200, 200]);
+    expect(one.body).toEqual(two.body);
+    expect(eventRows(fake)).toHaveLength(8);
+  });
+
+  it("GET /api/feed answers the feed, version 0 before one is set", async () => {
+    const { fake, deps } = setup();
+    const empty = await send(deps, "GET", "/api/feed");
+    expect(feedSchema.parse(empty.body)).toEqual({
+      version: 0,
+      entries: [],
+      lastFetchedAt: "2026-12-12T06:30:00.000Z",
+    });
+    fake.rows.set("FEED|current", {
+      pk: { S: "FEED" },
+      sk: { S: "current" },
+      version: { N: "9" },
+      entries: { S: JSON.stringify([sampleEntry("a-1", 1)]) },
+    });
+    const set = await send(deps, "GET", "/api/feed");
+    expect(feedSchema.parse(set.body).version).toBe(9);
+  });
+
+  it("GET /api/items answers the published items", async () => {
+    const { fake, deps } = setup();
+    fake.rows.set("ITEM|a-1", {
+      pk: { S: "ITEM" },
+      sk: { S: "a-1" },
+      manifest: { S: JSON.stringify(sampleManifest({ id: "a-1" })) },
+      publishedAt: { S: "2026-12-04T08:00:00.000Z" },
+    });
+    const answer = await send(deps, "GET", "/api/items");
+    expect(itemsIndexSchema.parse(answer.body).items).toHaveLength(1);
+  });
+
+  it("gives every answer the gate's headers: JSON, not cached, not sniffed", async () => {
+    const { deps } = setup();
+    for (const [method, path] of [
+      ["GET", "/api/feed"],
+      ["GET", "/api/items"],
+      ["GET", "/api/events"],
+      ["GET", "/api/none"],
+    ] as const) {
+      expect((await send(deps, method, path)).headers).toEqual({
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
+    }
+  });
+});
+
+describe("the routes: other methods and other addresses", () => {
+  it.each([
+    ["/api/events", "GET", "POST"],
+    ["/api/events", "PUT", "POST"],
+    ["/api/events", "DELETE", "POST"],
+    ["/api/feed", "POST", "GET"],
+    ["/api/feed", "DELETE", "GET"],
+    ["/api/items", "POST", "GET"],
+    ["/api/items", "PUT", "GET"],
+    ["/api/items", "HEAD", "GET"],
+    ["/api/items", "OPTIONS", "GET"],
+  ])(
+    "answers 405 for %s with %s, and says which method it takes",
+    async (path, method, takes) => {
+      const { fake, deps } = setup();
+      const answer = await send(deps, method, path, { body: { events: [] } });
+      expect(answer.status).toBe(405);
+      expect(String(answer.body.error)).toContain(takes);
+      expect(fake.sent).toEqual([]);
+    },
+  );
+
+  it.each([
+    "/api/none",
+    "/",
+    "/api",
+    "/api/events/",
+    "/api/Events",
+    "/api/feed/1",
+    "/api/items/a-1",
+    "/api/events/../login",
+  ])("keeps the gate's 404 for %s", async (path) => {
+    const { fake, deps } = setup();
+    const answer = await send(deps, "GET", path);
+    expect([answer.status, answer.body]).toEqual([
+      404,
+      { error: "no such address" },
+    ]);
+    expect(fake.sent).toEqual([]);
+  });
+
+  it("answers 404 for a POST to an address that is not a route", async () => {
+    const { deps } = setup();
+    expect((await send(deps, "POST", "/api/none", { body: {} })).status).toBe(
+      404,
+    );
+  });
+});
+
+describe("POST /api/events keeps the gate's rules for a POST", () => {
+  const good = () => ({ events: [answerInput()] });
+
+  it.each([
+    [
+      "a content type that is not JSON",
+      { headers: { "content-type": "text/plain" } },
+      415,
+    ],
+    ["no content type", { headers: { "content-type": undefined } }, 415],
+    ["another origin", { headers: { origin: "https://evil.example" } }, 400],
+    [
+      "a body hash that does not match",
+      { headers: { "x-amz-content-sha256": "0".repeat(64) } },
+      400,
+    ],
+    ["text that is not JSON", { text: "{oops" }, 400],
+    ["a JSON list", { text: "[1]" }, 400],
+  ])("refuses %s and stores nothing", async (_name, options, status) => {
+    const { fake, deps } = setup();
+    const answer = await send(deps, "POST", "/api/events", {
+      body: good(),
+      ...options,
+    });
+    expect(answer.status).toBe(status);
+    expect(fake.sent).toEqual([]);
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it("takes a body hash that matches", async () => {
+    const { fake, deps } = setup();
+    const text = JSON.stringify(good());
+    const answer = await send(deps, "POST", "/api/events", {
+      text,
+      headers: {
+        "x-amz-content-sha256": createHash("sha256").update(text).digest("hex"),
+      },
+    });
+    expect(answer.status).toBe(200);
+    expect(eventRows(fake)).toHaveLength(1);
+  });
+
+  it("refuses a body over 64 KiB and stores nothing", async () => {
+    const { fake, deps } = setup();
+    const events = Array.from({ length: 80 }, () =>
+      answerInput({ item: "x".repeat(1000) }),
+    );
+    const text = JSON.stringify({ events });
+    expect(Buffer.byteLength(text)).toBeGreaterThan(64 * 1024);
+    const answer = await send(deps, "POST", "/api/events", { text });
+    expect(answer.status).toBe(400);
+    expect(fake.sent).toEqual([]);
+  });
+
+  it("takes a full batch of the largest events, which fits in 64 KiB", async () => {
+    const { fake, deps } = setup();
+    const largest = () =>
+      answerInput({
+        item: "i".repeat(64),
+        data: {
+          q: "q".repeat(64),
+          choice: 5,
+          correct: false,
+          firstTry: false,
+          step: "warmup",
+        },
+      });
+    const events = Array.from({ length: MAX_BATCH_EVENTS }, largest);
+    const text = JSON.stringify({ events });
+    expect(Buffer.byteLength(text)).toBeLessThan(64 * 1024);
+    const answer = await send(deps, "POST", "/api/events", { text });
+    expect(answer.status).toBe(200);
+    expect(eventRows(fake)).toHaveLength(MAX_BATCH_EVENTS);
+  });
+
+  it("refuses a batch of over 100 events, even when it fits in 64 KiB, and stores nothing", async () => {
+    const { fake, deps } = setup();
+    const events = Array.from({ length: MAX_BATCH_EVENTS + 1 }, () => ({
+      id: 1,
+    }));
+    const text = JSON.stringify({ events });
+    expect(Buffer.byteLength(text)).toBeLessThan(64 * 1024);
+    const answer = await send(deps, "POST", "/api/events", { text });
+    expect(answer.status).toBe(400);
+    expect(fake.rows.size).toBe(0);
+  });
+});
