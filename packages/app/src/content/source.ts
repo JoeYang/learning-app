@@ -1,0 +1,50 @@
+import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
+
+/** Why content could not be had. Each kind has its own words on screen. */
+export type ContentErrorKind =
+  /** No network: the request never reached a server. */
+  | "offline"
+  /** The server did not answer in time. */
+  | "timeout"
+  /** The gate said no (403): the login cookies are missing or have expired. */
+  | "signed-out"
+  /** 404: the item, or its file, is not there. */
+  | "not-found"
+  /** Any other answer that is not a success. */
+  | "status"
+  /** The answer is not what the schema describes: not JSON, or a record the schema refuses. */
+  | "invalid"
+  /** The entry file is bigger than `ITEM_MAX_BYTES`. */
+  | "too-big";
+
+export class ContentError extends Error {
+  readonly kind: ContentErrorKind;
+  /** The HTTP status, for `status`. */
+  readonly status: number | undefined;
+
+  constructor(
+    kind: ContentErrorKind,
+    message: string,
+    options: { status?: number; cause?: unknown } = {},
+  ) {
+    super(message, { cause: options.cause });
+    this.name = "ContentError";
+    this.kind = kind;
+    this.status = options.status;
+  }
+}
+
+/** A manifest that has an entry file: every kind but a quiz. */
+export type EntryManifest = Extract<Manifest, { entry: string }>;
+
+/**
+ * Where the app gets its content: the feed, the items index and the entry file of an item.
+ * The HTTP source reads them from the site. T-13 puts saved items in front of it. Every call
+ * rejects with a `ContentError`.
+ */
+export interface ContentSource {
+  feed(): Promise<Feed>;
+  items(): Promise<ItemsIndex>;
+  /** The entry file of an item, as a Blob: a page to show in a frame, or audio to play. */
+  entry(manifest: EntryManifest): Promise<Blob>;
+}
