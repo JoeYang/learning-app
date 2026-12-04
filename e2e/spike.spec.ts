@@ -698,3 +698,185 @@ test.describe("the screen kept on for a deck (R1)", () => {
     await expect(page.locator("#r-sound")).toHaveText(/^started after/);
   });
 });
+
+test.describe("what the phone keeps (R3)", () => {
+  const log = (page: Page) => page.locator("#log");
+
+  /** An init script that gives the page this `navigator.storage` (or none). */
+  const withStorage = (page: Page, storage: "none" | "granting" | "refusing") =>
+    page.addInitScript((kind) => {
+      const value =
+        kind === "none"
+          ? undefined
+          : {
+              persist: () =>
+                kind === "granting"
+                  ? Promise.resolve(true)
+                  : Promise.reject(new DOMException("no", "SecurityError")),
+              persisted: () =>
+                kind === "granting"
+                  ? Promise.resolve(false)
+                  : Promise.reject(new DOMException("no", "SecurityError")),
+              estimate: () =>
+                kind === "granting"
+                  ? Promise.resolve({ usage: 6_400_000, quota: 64_000_000 })
+                  : Promise.reject(
+                      new DOMException("no", "QuotaExceededError"),
+                    ),
+            };
+      Object.defineProperty(Navigator.prototype, "storage", {
+        configurable: true,
+        value,
+      });
+    }, storage);
+
+  test("logs a line for each of R1 and R3 at the start, whatever the browser says", async ({
+    page,
+  }) => {
+    await page.goto(address);
+    await expect(page.locator("#item-state")).toContainText("Item saved");
+    // Only that each line is there: headless browsers differ in what they answer.
+    for (const line of [
+      /R1 wake lock API: /,
+      /R1 media session API: /,
+      /R3 display: /,
+      /R3 first seen: /,
+      /R3 saved item: /,
+      /R3 persist\(\): /,
+      /R3 persisted\(\): /,
+      /R3 estimate\(\): /,
+    ]) {
+      await expect(log(page)).toHaveValue(line);
+    }
+  });
+
+  test("says Home Screen app when the page is opened from the Home Screen, and a browser tab when it is not", async ({
+    page,
+  }) => {
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(/R3 display: Safari or browser tab/);
+
+    const standalone = await page.context().newPage();
+    await standalone.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "standalone", {
+        configurable: true,
+        value: true,
+      });
+    });
+    await standalone.goto(address);
+    await expect(standalone.locator("#log")).toHaveValue(
+      /R3 display: Home Screen app/,
+    );
+  });
+
+  test("keeps the first-seen mark: the next open says it is an earlier one, with the same time", async ({
+    page,
+  }) => {
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(
+      /R3 first seen: \S+ \(this open is the first\)/,
+    );
+    const first = /R3 first seen: (\S+) \(this open is the first\)/.exec(
+      await log(page).inputValue(),
+    )?.[1];
+    expect(first).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    await page.reload();
+    await expect(log(page)).toHaveValue(
+      new RegExp(`R3 first seen: ${first ?? "none"} \\(an earlier open\\)`),
+    );
+  });
+
+  test("says the date that the item was saved", async ({ page }) => {
+    await page.goto(address);
+    await expect(page.locator("#item-state")).toContainText("Item saved");
+    const state = await page.locator("#item-state").textContent();
+    const saved = /Item saved (\S+)/.exec(state ?? "")?.[1];
+    expect(saved).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    await expect(log(page)).toHaveValue(
+      new RegExp(`R3 saved item: ${saved ?? "none"}`),
+    );
+  });
+
+  test("says none when no item is saved", async ({ page }) => {
+    await page.route("**/spike/item.html", (route) =>
+      route.fulfill({ status: 404, body: "not found" }),
+    );
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(/R3 saved item: none/);
+  });
+
+  test("says what the phone answers to persist, persisted and estimate", async ({
+    page,
+  }) => {
+    await withStorage(page, "granting");
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(/R3 persist\(\): granted/);
+    await expect(log(page)).toHaveValue(/R3 persisted\(\): no/);
+    await expect(log(page)).toHaveValue(
+      /R3 estimate\(\): used 6\.4 MB of 64\.0 MB \(10%\)/,
+    );
+  });
+
+  test("says not supported for each call that the browser has not got", async ({
+    page,
+  }) => {
+    await withStorage(page, "none");
+    await page.goto(address);
+    for (const name of ["persist", "persisted", "estimate"]) {
+      await expect(log(page)).toHaveValue(
+        new RegExp(`R3 ${name}\\(\\): not supported`),
+      );
+    }
+  });
+
+  test("says the name of the error when the phone refuses", async ({
+    page,
+  }) => {
+    await withStorage(page, "refusing");
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(
+      /R3 persist\(\): refused \(SecurityError\)/,
+    );
+    await expect(log(page)).toHaveValue(
+      /R3 persisted\(\): refused \(SecurityError\)/,
+    );
+    await expect(log(page)).toHaveValue(
+      /R3 estimate\(\): refused \(QuotaExceededError\)/,
+    );
+    // And the page works all the same.
+    await expect(page.locator("#r-origin")).toHaveText("null");
+  });
+
+  test("the button asks again, and logs the answers again", async ({
+    page,
+  }) => {
+    await withStorage(page, "granting");
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(/R3 persist\(\): granted/);
+    await page
+      .getByRole("button", { name: "Ask the phone to keep storage" })
+      .click();
+    await expect(log(page)).toHaveValue(
+      /R3 persist\(\): granted[\s\S]*R3 persist\(\): granted/,
+    );
+  });
+
+  test("a browser that refuses localStorage says so, and the page still works", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        get() {
+          throw new DOMException("denied", "SecurityError");
+        },
+      });
+    });
+    await page.goto(address);
+    await expect(log(page)).toHaveValue(
+      /R3 first seen: storage refused \(SecurityError\)/,
+    );
+    await expect(page.locator("#r-origin")).toHaveText("null");
+  });
+});
