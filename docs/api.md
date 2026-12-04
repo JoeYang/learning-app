@@ -109,7 +109,7 @@ A stored item that is damaged (its manifest is not valid JSON or fails `manifest
 
 ## The owner routes
 
-Claude's side (the MCP server, a later ticket) reads results, sets the feed and publishes content through the routes under `/api/owner/` (design 5.4). It signs in once with the passcode, as the phone does, so every request passes the cookie gate; and each request also carries the owner token, which the Lambda checks. With the token, Claude needs no AWS keys and no MFA code day to day, and the token can do nothing to the infrastructure.
+Claude's side (the MCP server, see [mcp.md](mcp.md)) reads results, sets the feed and publishes content through the routes under `/api/owner/` (design 5.4). It signs in once with the passcode, as the phone does, so every request passes the cookie gate; and each request also carries the owner token, which the Lambda checks. With the token, Claude needs no AWS keys and no MFA code day to day, and the token can do nothing to the infrastructure.
 
 ```
 Claude's MCP ──► CloudFront (signed cookies) ──► Lambda: respond() ── POST rules (gate.md)
@@ -149,7 +149,7 @@ Another method on one of these is a 405 (`this address takes GET or POST only` f
 
 The answer is `{"events": [...], "next": "<cursor>" | null}`: stored events with their `received`, oldest first, at most 500, and `next` is null on the last page. An event's key is its `received` time and its id, so events received in the same millisecond have a fixed order, and a page can end among them. The cursor is the key of the last event of the page: the next page starts just after it, so **no event is lost or repeated between pages**. A cursor older than `since` is ignored. The store asks for one more than the page, so the last page says it is the last; DynamoDB may cut a page short (it answers at most 1 MB), and then `next` is set on a short page.
 
-An event that is stored after a page was read is in a later page, because its `received` is later; but two Lambdas' clocks differ a little, so a client that wants every event starts its next read a minute before the last `received` it saw and drops the ids it has (the MCP server, a later ticket, is to do this). A damaged event is logged by its key and left out.
+An event that is stored after a page was read is in a later page, because its `received` is later; but two Lambdas' clocks differ a little, so a client that wants every event starts its next read some minutes before the last `received` it saw and drops the ids it has (the MCP server does this, 15 minutes before: see [mcp.md](mcp.md#how-sync_results-works)). A damaged event is logged by its key and left out.
 
 ### `GET` and `POST /api/owner/feed`
 

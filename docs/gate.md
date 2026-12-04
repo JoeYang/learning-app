@@ -62,7 +62,7 @@ Other addresses go to `deps.routes` (404 when there are none). `lambda.ts` gives
 
 The cap is 64 KiB unless `deps.bodyCaps` names the exact path with a larger one: that is how `POST /api/owner/publish` takes a manifest of `MANIFEST_MAX_BYTES` ([api.md](api.md)). A route also sees the query string of a GET as `request.query`: the values that are text, by name.
 
-**Every POST client must send `x-amz-content-sha256`.** CloudFront's origin access signs each request to the Lambda function URL, and for a POST it needs the viewer to supply the hash of the body. Without it the Lambda URL refuses the request with a 403, which the edge turns into the login page, so the failure looks like a login page and not like an error. The login page sends it when `crypto.subtle` exists. The MCP server (a later ticket) must send it on every POST. The value is the lower-case hex SHA-256 of the exact bytes sent: in Node, `createHash("sha256").update(body).digest("hex")`.
+**Every POST client must send `x-amz-content-sha256`.** CloudFront's origin access signs each request to the Lambda function URL, and for a POST it needs the viewer to supply the hash of the body. Without it the Lambda URL refuses the request with a 403, which the edge turns into the login page, so the failure looks like a login page and not like an error. The login page sends it when `crypto.subtle` exists. The MCP server and `npm run study-login` ([mcp.md](mcp.md)) send it on every POST. The value is the lower-case hex SHA-256 of the exact bytes sent: in Node, `createHash("sha256").update(body).digest("hex")`.
 
 **Every answer** is JSON with `cache-control: no-store` and `x-content-type-options: nosniff`, and has no CORS header: the pages and the API share one origin, and no other site may call it.
 
