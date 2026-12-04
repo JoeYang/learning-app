@@ -122,6 +122,32 @@ describe("an item that passes", { timeout: TIMEOUT }, () => {
     expect(await run(html)).toEqual([]);
   });
 
+  it("sends the item a start for the first slide in the day theme, as the app does", async () => {
+    const html = item(
+      `<button data-study-next hidden id="n">Finish</button>`,
+      `study.onStart(function (s) {
+         if (s.at === 1 && s.theme === "day") document.getElementById("n").hidden = false;
+       });
+       document.getElementById("n").onclick = function () { study.done(); };`,
+    );
+    expect(await run(html)).toEqual([]);
+  });
+
+  it("sends the start once the frame has loaded, so a handler that is added late gets it", async () => {
+    const html = item(
+      `<button data-study-next hidden id="n">Finish</button>`,
+      `document.getElementById("n").onclick = function () { study.done(); };
+       window.addEventListener("load", function () {
+         setTimeout(function () {
+           study.onStart(function (s) {
+             if (s.at === 1 && s.theme === "day") document.getElementById("n").hidden = false;
+           });
+         }, 100);
+       });`,
+    );
+    expect(await run(html)).toEqual([]);
+  });
+
   it("waits for a button that is shown after a delay", async () => {
     const html = item(
       `<button data-study-next id="n" hidden>Finish</button>`,

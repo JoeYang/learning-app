@@ -1,4 +1,4 @@
-import type { Manifest } from "@joes-learning-app/schema";
+import { BRIDGE_VERSION, type Manifest } from "@joes-learning-app/schema";
 import {
   chromium,
   type Browser,
@@ -35,8 +35,9 @@ const NEXT = `[data-study-next]:visible:not([disabled]):not([aria-disabled="true
 /**
  * The page that holds the item, as the app does: one `<iframe>` with `sandbox="allow-scripts"`
  * that loads the item from a `blob:` URL. A message counts only when its source is that frame,
- * so a frame inside the item cannot speak for it. It is plain text with its own script, so this
- * package needs no DOM types.
+ * so a frame inside the item cannot speak for it. When the frame has loaded, the page posts it
+ * the `start` message, for the first slide in the day theme, as the app does for a new session.
+ * It is plain text with its own script, so this package needs no DOM types.
  */
 const HOST_PAGE = `<!doctype html>
 <html><head><meta charset="utf-8"><title>item check</title>
@@ -49,6 +50,13 @@ window.addEventListener("message", function (event) {
   var text;
   try { text = JSON.stringify(event.data); } catch (error) { text = undefined; }
   window.${REPORT}(text === undefined ? null : text);
+});
+frame.addEventListener("load", function () {
+  if (frame.src.indexOf("blob:") !== 0) return;
+  frame.contentWindow.postMessage(
+    { bridge: ${String(BRIDGE_VERSION)}, type: "start", at: 1, theme: "day" },
+    "*"
+  );
 });
 window.${LOAD} = function (html) {
   frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" }));

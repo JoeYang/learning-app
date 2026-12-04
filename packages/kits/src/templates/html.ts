@@ -7,9 +7,10 @@ import {
 } from "./common";
 
 /**
- * A page of your own, in one file. It sends the three calls of the bridge: one step of progress,
- * and `study.done()` when the learner presses Finish. The Finish button has `data-study-next`,
- * so the checker can find it and press it.
+ * A page of your own, in one file. It uses the calls of the bridge: one step of progress, sent
+ * when the app starts the page (the app takes nothing before that), and `study.done()` when the
+ * learner presses Finish. The Finish button has `data-study-next`, so the checker can find it
+ * and press it.
  */
 export function htmlTemplate(id: string): ItemFiles {
   const title = escapeHtml(titleFromId(id));
@@ -34,7 +35,9 @@ export function htmlTemplate(id: string): ItemFiles {
 </main>
 ${bridgeClientScript()}
 <script>
-  study.progress({ at: 1, of: 1 });
+  study.onStart(function () {
+    study.progress({ at: 1, of: 1 });
+  });
   document.getElementById("finish").addEventListener("click", function () {
     study.done();
   });

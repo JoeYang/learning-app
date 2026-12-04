@@ -18,6 +18,8 @@ function jsonForScript(value: unknown): string {
  * A small deck of three slides, made by hand: an introduction, one question, and a close. It
  * shows the whole contract in a page that is short enough to read:
  *
+ * - `study.onStart` opens the deck at the slide the app names, sets `data-theme` on the root,
+ *   and the deck posts nothing before that;
  * - `study.progress` at each slide;
  * - the question slide has `[data-study-choice]` options and calls `study.answer` for its
  *   question in the manifest (`q-1`), and its next button waits for an answer;
@@ -50,6 +52,10 @@ export function deckTemplate(id: string): ItemFiles {
   button { display: block; width: 100%; margin: 8px 0; font: inherit; padding: 12px 20px; }
   button.right { background: #d8f3dc; }
   button.wrong { background: #ffd6d6; }
+  [data-theme="night"] body { background: #14120f; color: #ece7dc; }
+  [data-theme="night"] button { background: #2a2620; color: #ece7dc; border: 1px solid #4a443a; }
+  [data-theme="night"] button.right { background: #1f4d2e; }
+  [data-theme="night"] button.wrong { background: #5a2323; }
 </style>
 </head>
 <body>
@@ -114,7 +120,12 @@ ${bridgeClientScript()}
     });
   });
 
-  show(0);
+  // The app tells the deck where to open and which theme to wear. A resumed session opens at
+  // the slide it stopped at. A deck that is not in the app is started at slide 1, in the day theme.
+  study.onStart(function (start) {
+    document.documentElement.setAttribute("data-theme", start.theme);
+    show(Math.min(start.at, slides.length) - 1);
+  });
 </script>
 </body>
 </html>

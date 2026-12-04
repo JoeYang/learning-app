@@ -224,7 +224,7 @@ Each example is what `npm run new-item -- --kind <kind> --id my-<kind>` writes. 
 
 ### An html item
 
-`manifest.json` and `index.html`. The page has the bridge script, one step of progress, and a Finish button that has `data-study-next` and calls `study.done()`.
+`manifest.json` and `index.html`. The page has the bridge script, one step of progress (sent when the app starts the page, with `study.onStart`), and a Finish button that has `data-study-next` and calls `study.done()`.
 
 ```json manifest html
 {
@@ -260,7 +260,9 @@ The whole `index.html`. The comment stands for the bridge script, which is one i
 </main>
 <!-- the bridge script: bridgeClientScript() -->
 <script>
-  study.progress({ at: 1, of: 1 });
+  study.onStart(function () {
+    study.progress({ at: 1, of: 1 });
+  });
   document.getElementById("finish").addEventListener("click", function () {
     study.done();
   });
@@ -335,4 +337,13 @@ A click on a choice answers the question that is in the manifest:
 
 ```text excerpt deck
       study.answer({ q: QUESTION.id, choice: choice, correct: correct, firstTry: true });
+```
+
+The deck waits for the app to say where to open. Until `study.onStart` runs, it posts nothing:
+
+```text excerpt deck
+  study.onStart(function (start) {
+    document.documentElement.setAttribute("data-theme", start.theme);
+    show(Math.min(start.at, slides.length) - 1);
+  });
 ```
