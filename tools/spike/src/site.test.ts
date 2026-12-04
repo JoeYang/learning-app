@@ -33,7 +33,9 @@ const read = (name: string) => readFileSync(join(out, name), "utf8");
 function workerList(): string[] {
   const found = /var FILES = (\[[^\]]*\]);/.exec(read("sw.js"));
   expect(found).not.toBeNull();
-  return JSON.parse(found?.[1] ?? "[]") as string[];
+  // Prettier puts a comma after the last name, which JSON does not allow.
+  const json = (found?.[1] ?? "[]").replace(/,\s*\]$/, "]");
+  return JSON.parse(json) as string[];
 }
 
 describe("the spike as it is built", () => {

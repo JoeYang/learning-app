@@ -1,0 +1,9 @@
+{
+  "name": "Spike: offline and audio",
+  "short_name": "Spike",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f3ee",
+  "theme_color": "#1b1b1b"
+}

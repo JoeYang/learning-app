@@ -14,12 +14,20 @@ const source = readFileSync(
 
 const origin = "https://site.example";
 const folder = `${origin}/spike/`;
-const files = ["index.html", "spike.js", "item.html", "listen.wav"];
+const files = [
+  "index.html",
+  "spike.js",
+  "manifest.json",
+  "item.html",
+  "listen.wav",
+];
 
 type Handler = (event: unknown) => void;
 
 /** A cache storage: caches by name, each a Map from an address to a Response. */
-function fakeStorage(start: Record<string, Record<string, string>> = {}) {
+type Kept = Record<string, string | Response>;
+
+function fakeStorage(start: Record<string, Kept> = {}) {
   const all = new Map<string, Map<string, Response>>();
   for (const [name, entries] of Object.entries(start)) {
     all.set(
@@ -27,7 +35,7 @@ function fakeStorage(start: Record<string, Record<string, string>> = {}) {
       new Map(
         Object.entries(entries).map(([address, text]) => [
           address,
-          new Response(text),
+          typeof text === "string" ? new Response(text) : text,
         ]),
       ),
     );
@@ -61,7 +69,7 @@ function fakeStorage(start: Record<string, Record<string, string>> = {}) {
 interface Options {
   /** What the network answers, by address; an Error is a network failure. */
   network?: Record<string, Response | Error>;
-  caches?: Record<string, Record<string, string>>;
+  caches?: Record<string, Kept>;
 }
 
 /** Runs sw.js with fakes, and answers the events that it listens for. */
@@ -316,6 +324,42 @@ describe("sw.js: a range of the listen", () => {
       text: await answer.text(),
     };
   }
+
+  // A media element that got the first bytes from the network and the next ones from the
+  // worker takes a slice with other validators for a changed file, and stops (Chromium
+  // does: a seek never finishes). So a slice carries the saved file's own.
+  it.each(["bytes=10-19", "bytes=-5", "bytes=0-1"])(
+    "gives the slice for %s the saved file's ETag and Last-Modified",
+    async (range) => {
+      const saved = new Response(wavLike, {
+        headers: {
+          "Content-Type": "audio/wav",
+          ETag: 'W/"abc"',
+          "Last-Modified": "Fri, 04 Dec 2026 08:16:34 GMT",
+        },
+      });
+      const worker = load({
+        caches: { "spike-v1": { ...fullCache(), [listen]: saved } },
+      });
+      const answer = (await worker.get(listen, { Range: range })) as Response;
+      expect(answer.status).toBe(206);
+      expect(answer.headers.get("ETag")).toBe('W/"abc"');
+      expect(answer.headers.get("Last-Modified")).toBe(
+        "Fri, 04 Dec 2026 08:16:34 GMT",
+      );
+      expect(answer.headers.get("Content-Type")).toBe("audio/wav");
+    },
+  );
+
+  it("sends no validators that the saved file did not have", async () => {
+    const answer = await ranged("bytes=0-9");
+    const response = (await worker().get(listen, {
+      Range: "bytes=0-9",
+    })) as Response;
+    expect(answer.status).toBe(206);
+    expect(response.headers.has("ETag")).toBe(false);
+    expect(response.headers.has("Last-Modified")).toBe(false);
+  });
 
   it("answers a first-to-last range with that slice, 206", async () => {
     expect(await ranged("bytes=10-19")).toEqual({

@@ -5,7 +5,13 @@
 
 var PREFIX = "spike-";
 var CACHE = PREFIX + "v1";
-var FILES = ["index.html", "spike.js", "item.html", "listen.wav"];
+var FILES = [
+  "index.html",
+  "spike.js",
+  "manifest.json",
+  "item.html",
+  "listen.wav",
+];
 
 function addressOf(name) {
   return new URL(name, self.location.href).href;
@@ -116,27 +122,35 @@ function answerRange(saved, header) {
   return saved.arrayBuffer().then(function (bytes) {
     var size = bytes.byteLength;
     var range = rangeOf(header, size);
-    var type = saved.headers.get("Content-Type") || "application/octet-stream";
+    // A slice has the saved file's own type and validators. A media element that got its
+    // first bytes from the network and the next from here takes a slice with other
+    // validators for a file that has changed, and (in Chromium) a seek never finishes.
+    var headers = new Headers({
+      "Content-Type":
+        saved.headers.get("Content-Type") || "application/octet-stream",
+    });
+    ["ETag", "Last-Modified"].forEach(function (name) {
+      if (saved.headers.has(name)) {
+        headers.set(name, saved.headers.get(name));
+      }
+    });
     if (range === "all") {
-      return new Response(bytes, {
-        status: 200,
-        headers: { "Content-Type": type, "Content-Length": String(size) },
-      });
+      headers.set("Content-Length", String(size));
+      return new Response(bytes, { status: 200, headers: headers });
     }
     if (range === "bad") {
-      return new Response(null, {
-        status: 416,
-        headers: { "Content-Range": "bytes */" + size },
-      });
+      headers.set("Content-Range", "bytes */" + size);
+      return new Response(null, { status: 416, headers: headers });
     }
+    headers.set("Content-Length", String(range.end - range.start + 1));
+    headers.set(
+      "Content-Range",
+      "bytes " + range.start + "-" + range.end + "/" + size,
+    );
+    headers.set("Accept-Ranges", "bytes");
     return new Response(bytes.slice(range.start, range.end + 1), {
       status: 206,
-      headers: {
-        "Content-Type": type,
-        "Content-Length": String(range.end - range.start + 1),
-        "Content-Range": "bytes " + range.start + "-" + range.end + "/" + size,
-        "Accept-Ranges": "bytes",
-      },
+      headers: headers,
     });
   });
 }
