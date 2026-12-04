@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds the toolchain, the schema, the tools for study content, the login gate and the deploy to AWS so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)). `tools` holds the deploy command and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
+This repo holds the toolchain, the schema, the tools for study content, the login gate, the study routes and the deploy to AWS so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)) and the routes that store events and serve the feed and the items (see [docs/api.md](docs/api.md)). `tools` holds the deploy command and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
 
 ## Layout
 
@@ -10,7 +10,7 @@ This repo holds the toolchain, the schema, the tools for study content, the logi
 packages/
   schema/   one definition of the manifest, bridge messages, events and feed
   app/      the phone app
-  api/      the Lambda: the login gate (docs/gate.md)
+  api/      the Lambda: the login gate (docs/gate.md) and the study routes (docs/api.md)
   mcp/      the study MCP server for Claude Code
   kits/     item checker, bridge script, starter templates (the deck builder comes later)
 tools/      the deploy command (docs/deploy.md)
@@ -51,6 +51,7 @@ npx playwright install chromium webkit
 ## Docs
 
 - [docs/gate.md](docs/gate.md): how the login gate works, its rules, and what the infrastructure must provide.
+- [docs/api.md](docs/api.md): the routes behind the gate (events in, feed and items out): each route's answers, what the phone does with them, and the table layout.
 - [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, how to set the passcode, and what only the person can run.
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
