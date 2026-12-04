@@ -91,7 +91,7 @@ function catchMediaHandlers() {
 async function pressLockScreen(page: Page, action: string, details = {}) {
   await page.evaluate(
     ([name, given]) => {
-      void window.__handlers?.[String(name)]?.(given as object);
+      void window.__handlers?.[name]?.(given);
     },
     [action, details] as const,
   );
