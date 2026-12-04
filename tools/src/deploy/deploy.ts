@@ -4,7 +4,7 @@ import { packageLambda } from "./lambda";
 import { publish, type Fetcher } from "./publish";
 import { newKeys, newOwnerToken, removeStandIn, setPasscode } from "./secrets";
 import { pathsFor, withSession, type ActionOptions } from "./session";
-import { keysStep, passcodeStep, smokeStep } from "./steps";
+import { keysStep, ownerTokenStep, passcodeStep, smokeStep } from "./steps";
 import { terraformStep } from "./terraform";
 
 export type { ActionOptions } from "./session";
@@ -54,6 +54,7 @@ export async function deploy(
         ask: options.ask,
       });
       await passcodeStep(options, opened, paths);
+      await ownerTokenStep(options, opened, paths);
       const address = await publish({
         run,
         env,

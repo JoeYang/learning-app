@@ -4,6 +4,8 @@ import { DeployError } from "./run";
 import {
   fetchPublicKey,
   newKeys,
+  newOwnerToken,
+  ownerTokenFile,
   parameterExists,
   parameters,
   publicKeyFile,
@@ -129,6 +131,44 @@ export async function passcodeStep(
       `the resources exist, but no passcode is set. Put it on one line in ${file} and run this again; it carries on from here.`,
     );
   }
+}
+
+/**
+ * Step 5b. The owner token: made when its hash is not in Parameter Store yet, and kept
+ * when it is, so that a deploy never locks Claude out of the owner API. A hash with no
+ * token file on this laptop is kept too, and the step says so, because the token cannot
+ * be had from its hash: `new-owner-token` makes a new one. In a dry run the lines say
+ * what a real run would do, and nothing is made.
+ */
+export async function ownerTokenStep(
+  options: ActionOptions,
+  { env, report }: Session,
+  paths: Paths,
+): Promise<void> {
+  const { run, dryRun } = options;
+  report.say("5b. The owner token");
+  let isSet: boolean;
+  try {
+    isSet = await parameterExists(parameters.ownerTokenHash, { run, env });
+  } catch (error) {
+    const trouble = `could not look for ${parameters.ownerTokenHash}: ${whyOf(error)}`;
+    if (!dryRun) {
+      throw new DeployError("owner token", trouble, { cause: error });
+    }
+    report.note(trouble);
+    isSet = false;
+  }
+  const file = join(paths.deployDir, ownerTokenFile);
+  if (isSet) {
+    report.say("   already set; kept");
+    if (!(await present(file))) {
+      report.say(
+        `   but ${file} is not on this laptop, and the token cannot be had from its hash: to make a new one, run "npm run deploy -- new-owner-token --profile ${options.profile}"`,
+      );
+    }
+    return;
+  }
+  await newOwnerToken({ run, env, dir: paths.deployDir, report, dryRun });
 }
 
 /**

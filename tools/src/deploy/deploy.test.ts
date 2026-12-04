@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -111,7 +114,7 @@ const tf = (...rest: string[]) =>
   `terraform -chdir=${infra()} ${rest.join(" ")}`;
 
 describe("deploy: a real run", () => {
-  it("goes in order: sign in, checks, keys, Terraform, passcode, publish", async () => {
+  it("goes in order: sign in, checks, keys, Terraform, passcode, owner token, publish", async () => {
     const s = setup();
     await s.go();
     const publicFile = join(root, ".deploy/signing-public.pem");
@@ -134,6 +137,8 @@ describe("deploy: a real run", () => {
       ),
       tf(`apply -input=false -no-color ${join(root, ".deploy/site.tfplan")}`),
       "aws ssm put-parameter --name /learning-app/passcode-hash --type SecureString --overwrite --value file://…",
+      "aws ssm get-parameter --name /learning-app/owner-token-hash --query Parameter.Name --output text",
+      "aws ssm put-parameter --name /learning-app/owner-token-hash --type SecureString --overwrite --value file://…",
       "npm run build -w packages/app",
       "npm run spike:build -w tools",
       tf("output -json"),
@@ -208,13 +213,21 @@ describe("deploy: a real run", () => {
     const s = setup({
       passcode: null,
       world: {
-        existing: [...keyParameters, "/learning-app/passcode-hash"],
+        existing: [
+          ...keyParameters,
+          "/learning-app/passcode-hash",
+          "/learning-app/owner-token-hash",
+        ],
         plan: planWithoutChanges,
       },
     });
     writeFileSync(join(root, ".deploy/signing-public.pem"), publicKey());
+    writeFileSync(join(root, ".deploy/owner-token"), "kept-token\n");
     await s.go();
     expect(s.puts).toEqual([]);
+    expect(readFileSync(join(root, ".deploy/owner-token"), "utf8")).toBe(
+      "kept-token\n",
+    );
     expect(s.ask).not.toHaveBeenCalled();
     expect(s.lines().some((line) => line.includes(" apply "))).toBe(false);
     const said = s.said.join("\n");
@@ -232,7 +245,10 @@ describe("deploy: a real run", () => {
     expect(s.lines()).toContain(
       "aws ssm get-parameter --name /learning-app/signing-public --query Parameter.Value --output text",
     );
-    expect(s.puts).toEqual(["/learning-app/passcode-hash"]);
+    expect(s.puts).toEqual([
+      "/learning-app/passcode-hash",
+      "/learning-app/owner-token-hash",
+    ]);
     expect(existsSync(join(root, ".deploy/signing-public.pem"))).toBe(true);
   });
 
@@ -243,6 +259,164 @@ describe("deploy: a real run", () => {
     expect(s.lines().some((line) => line.includes("Parameter.Value"))).toBe(
       false,
     );
+  });
+});
+
+describe("deploy: the owner token", () => {
+  const tokenFile = () => join(root, ".deploy/owner-token");
+  const hashName = "/learning-app/owner-token-hash";
+
+  it("makes a token when none exists, after the passcode and before the publish, and keeps it for this user only", async () => {
+    const s = setup();
+    await s.go();
+    expect(s.puts).toEqual([
+      "/learning-app/signing-public",
+      "/learning-app/signing-key",
+      "/learning-app/passcode-hash",
+      hashName,
+    ]);
+    expect(statSync(tokenFile()).mode & 0o777).toBe(0o600);
+    expect(readFileSync(tokenFile(), "utf8")).toMatch(/^[A-Za-z0-9_-]{43}\n$/);
+    const headings = s.said.filter((line) => /^(\d+b?\.)/.test(line));
+    expect(headings.map((line) => line.slice(0, 4))).toEqual([
+      "1. C",
+      "2. T",
+      "3. T",
+      "4. T",
+      "5. T",
+      "5b. ",
+      "6. P",
+      "7. W",
+    ]);
+  });
+
+  it("never shows the token or its hash, on a command line or in a line", async () => {
+    const s = setup();
+    await s.go();
+    const token = readFileSync(tokenFile(), "utf8").trim();
+    const hash = createHash("sha256").update(token).digest("hex");
+    const everything = [...s.lines(), ...s.said].join("\n");
+    expect(everything).not.toContain(token);
+    expect(everything).not.toContain(hash);
+    expect(everything).toContain(tokenFile());
+  });
+
+  it("keeps a token that exists: the same file, no new hash, across two deploys", async () => {
+    const s = setup({ yes: true });
+    await s.go();
+    const first = readFileSync(tokenFile(), "utf8");
+    const again = setup({ yes: true, world: { existing: [hashName] } });
+    await again.go();
+    expect(again.puts).not.toContain(hashName);
+    expect(readFileSync(tokenFile(), "utf8")).toBe(first);
+    expect(again.said.join("\n")).toContain("already set; kept");
+  });
+
+  it("keeps a hash that is set when this laptop has no token file, and says how to make a new token", async () => {
+    const s = setup({ yes: true, world: { existing: [hashName] } });
+    await s.go();
+    expect(s.puts).not.toContain(hashName);
+    expect(existsSync(tokenFile())).toBe(false);
+    const said = s.said.join("\n");
+    expect(said).toContain("already set; kept");
+    expect(said).toContain(
+      "npm run deploy -- new-owner-token --profile deploy",
+    );
+  });
+
+  it("makes a new token when a file is there but no hash is stored: the file is of a site that is gone", async () => {
+    mkdirSync(join(root, ".deploy"), { recursive: true });
+    writeFileSync(tokenFile(), "stale\n");
+    const s = setup({ yes: true });
+    await s.go();
+    expect(s.puts).toContain(hashName);
+    expect(readFileSync(tokenFile(), "utf8")).not.toBe("stale\n");
+  });
+
+  it("stops, naming the step and before the publish, when the look for the hash fails for a reason that is not 'not there'", async () => {
+    const s = setup({
+      yes: true,
+      world: {
+        fail: (call) =>
+          call.line.includes(
+            "get-parameter --name /learning-app/owner-token-hash",
+          )
+            ? broke("An error occurred (AccessDeniedException)")
+            : undefined,
+      },
+    });
+    const failure = await s.go().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("owner token");
+    expect(s.lines().some((line) => line.startsWith("npm run build"))).toBe(
+      false,
+    );
+    expect(existsSync(tokenFile())).toBe(false);
+  });
+
+  it("stops, naming the step and before the publish, when the hash cannot be stored, and leaves no token file", async () => {
+    const s = setup({
+      yes: true,
+      world: {
+        fail: (call) =>
+          call.line.includes(
+            "put-parameter --name /learning-app/owner-token-hash",
+          )
+            ? broke("An error occurred (AccessDeniedException)")
+            : undefined,
+      },
+    });
+    const failure = await s.go().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DeployError);
+    expect((failure as DeployError).step).toBe("owner token");
+    expect((failure as DeployError).message).toContain("old token still works");
+    expect(s.lines().some((line) => line.startsWith("npm run build"))).toBe(
+      false,
+    );
+    expect(existsSync(tokenFile())).toBe(false);
+    expect(readdirSync(join(root, ".deploy"))).not.toContain("owner-token.new");
+  });
+
+  describe("in a dry run", () => {
+    it("shows what a real run would do, and makes no token, no file and no put", async () => {
+      const s = setup({ dryRun: true });
+      await s.go();
+      expect(s.puts).toEqual([]);
+      expect(existsSync(tokenFile())).toBe(false);
+      const said = s.said.join("\n");
+      expect(said).toContain("5b. The owner token");
+      expect(said).toContain(
+        "would run: aws ssm put-parameter --name /learning-app/owner-token-hash --type SecureString --overwrite --value …",
+      );
+    });
+
+    it("keeps a token that is set, and says nothing would change", async () => {
+      const s = setup({ dryRun: true, world: { existing: [hashName] } });
+      writeFileSync(tokenFile(), "mine\n");
+      await s.go();
+      expect(s.said.join("\n")).not.toContain("would make a new owner token");
+      expect(readFileSync(tokenFile(), "utf8")).toBe("mine\n");
+    });
+
+    it("notes a look that failed, and goes on as if no token were set", async () => {
+      const s = setup({
+        dryRun: true,
+        world: {
+          fail: (call) =>
+            call.line.includes(
+              "get-parameter --name /learning-app/owner-token-hash",
+            )
+              ? broke("An error occurred (AccessDeniedException)")
+              : undefined,
+        },
+      });
+      await s.go();
+      const said = s.said.join("\n");
+      expect(said).toContain(
+        "could not look for /learning-app/owner-token-hash",
+      );
+      expect(said).toContain("would make a new owner token");
+    });
   });
 });
 
@@ -274,6 +448,16 @@ describe("deploy: a real run that stops", () => {
       "the passcode's upload",
       /put-parameter --name \/learning-app\/passcode-hash/,
       "passcode",
+    ],
+    [
+      "the look for the owner token",
+      /get-parameter --name \/learning-app\/owner-token-hash/,
+      "owner token",
+    ],
+    [
+      "the owner token's upload",
+      /put-parameter --name \/learning-app\/owner-token-hash/,
+      "owner token",
     ],
     ["the app's build", /^npm run build/, "publish"],
     ["the spike's build", /^npm run spike:build/, "publish"],
