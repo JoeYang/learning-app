@@ -193,19 +193,19 @@ Every object is strict: an unknown key is refused.
 
 The shapes that Claude and the owner API pass to each other (design 5.4). The routes are in [api.md](api.md). Every object is strict: an unknown key is refused.
 
-| Name                  | Checks                                                                                                                          | Types                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `resultsQuerySchema`  | The query of `GET /api/owner/results`: `since` (a `utcTimestamp`) and `after` (a cursor), both optional.                        | `ResultsQuery`                  |
-| `resultsCursorSchema` | A cursor: the sort key of a stored event, `<received>#<id>`, as an earlier page gave it.                                        |                                 |
-| `resultsPageSchema`   | One page of results: `{ events, next }`. `events` are stored events (with `received`), at most 500. `next` is a cursor or null. | `ResultsPage`                   |
-| `setFeedInputSchema`  | What sets the feed: `{ version, entries }`, the `version` and `entries` of `feedSchema`, so the rules of the feed apply.        | `SetFeedInput`                  |
-| `setFeedAnswerSchema` | The answer: `{ version }`, the new version, 1 or more.                                                                          | `SetFeedAnswer`                 |
-| `ownerItemSchema`     | One item with its times and scores (below). `ownerItemsSchema` is `{ items: [...] }`.                                           | `OwnerItem`, `OwnerItems`       |
-| `publishInputSchema`  | What starts a publish: `{ manifest }`, checked with `manifestSchema`.                                                           | `PublishInput`                  |
-| `publishAnswerSchema` | The answer: `{ upload, expiresAt }`. `upload` is `{ url, fields }`, the S3 form, or null for a quiz, which has no entry file.   | `PublishAnswer`                 |
-| `confirmInputSchema`  | What ends a publish: `{ id, version }`. `confirmAnswerSchema` answers `{ id, version, publishedAt }`.                           | `ConfirmInput`, `ConfirmAnswer` |
-| `retireInputSchema`   | What retires an item: `{ id }`. `retireAnswerSchema` answers `{ id, retired: true }`.                                           | `RetireInput`, `RetireAnswer`   |
-| `speechInputSchema`   | What asks for speech: `{ text, voice? }`. `speechAnswerSchema` answers `{ format: "mp3", audio }`, audio as base64 text.        | `SpeechInput`, `SpeechAnswer`   |
+| Name                  | Checks                                                                                                                                                                             | Types                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `resultsQuerySchema`  | The query of `GET /api/owner/results`: `since` (a `utcTimestamp`) and `after` (a cursor), both optional.                                                                           | `ResultsQuery`                  |
+| `resultsCursorSchema` | A cursor: the sort key of a stored event, `<received>#<id>`, as an earlier page gave it.                                                                                           |                                 |
+| `resultsPageSchema`   | One page of results: `{ events, next }`. `events` are stored events (with `received`), at most 500. `next` is a cursor or null.                                                    | `ResultsPage`                   |
+| `setFeedInputSchema`  | What sets the feed: `{ version, entries }`, the `version` and `entries` of `feedSchema`, so the rules of the feed apply.                                                           | `SetFeedInput`                  |
+| `setFeedAnswerSchema` | The answer: `{ version }`, the new version, 1 or more.                                                                                                                             | `SetFeedAnswer`                 |
+| `ownerItemSchema`     | One item with its times and scores (below). `ownerItemsSchema` is `{ items: [...] }`, and `ownerItemsQuerySchema` is the query of the list: `track`, optional, 1 to 60 characters. | `OwnerItem`, `OwnerItems`       |
+| `publishInputSchema`  | What starts a publish: `{ manifest }`, checked with `manifestSchema`.                                                                                                              | `PublishInput`                  |
+| `publishAnswerSchema` | The answer: `{ upload, expiresAt }`. `upload` is `{ url, fields }`, the S3 form, or null for a quiz, which has no entry file.                                                      | `PublishAnswer`                 |
+| `confirmInputSchema`  | What ends a publish: `{ id, version }`. `confirmAnswerSchema` answers `{ id, version, publishedAt }`.                                                                              | `ConfirmInput`, `ConfirmAnswer` |
+| `retireInputSchema`   | What retires an item: `{ id }`. `retireAnswerSchema` answers `{ id, retired: true }`.                                                                                              | `RetireInput`, `RetireAnswer`   |
+| `speechInputSchema`   | What asks for speech: `{ text, voice? }`. `speechAnswerSchema` answers `{ format: "mp3", audio }`, audio as base64 text.                                                           | `SpeechInput`, `SpeechAnswer`   |
 
 Four constants sit beside them.
 

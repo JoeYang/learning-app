@@ -8,6 +8,7 @@ import {
   confirmAnswerSchema,
   confirmInputSchema,
   ownerItemSchema,
+  ownerItemsQuerySchema,
   ownerItemsSchema,
   publishAnswerSchema,
   publishInputSchema,
@@ -357,6 +358,29 @@ describe("ownerItemSchema and ownerItemsSchema", () => {
       }).success,
     ).toBe(true);
     expect(refusedAt(ownerItemsSchema, {})).toEqual(["items"]);
+  });
+});
+
+describe("ownerItemsQuerySchema", () => {
+  it("takes no parameter, or a track of up to 60 characters", () => {
+    expect(ownerItemsQuerySchema.safeParse({}).success).toBe(true);
+    expect(ownerItemsQuerySchema.safeParse({ track: "Italian" }).success).toBe(
+      true,
+    );
+    expect(
+      ownerItemsQuerySchema.safeParse({ track: "x".repeat(60) }).success,
+    ).toBe(true);
+  });
+
+  it("refuses an empty, blank or long track and an unknown parameter", () => {
+    expect(refusedAt(ownerItemsQuerySchema, { track: "" })).toEqual(["track"]);
+    expect(refusedAt(ownerItemsQuerySchema, { track: "  " })).toEqual([
+      "track",
+    ]);
+    expect(refusedAt(ownerItemsQuerySchema, { track: "x".repeat(61) })).toEqual(
+      ["track"],
+    );
+    expect(refusedAt(ownerItemsQuerySchema, { kind: "deck" })).toEqual([""]);
   });
 });
 

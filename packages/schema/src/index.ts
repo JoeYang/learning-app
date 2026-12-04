@@ -56,6 +56,7 @@ export {
   confirmAnswerSchema,
   confirmInputSchema,
   ownerItemSchema,
+  ownerItemsQuerySchema,
   ownerItemsSchema,
   publishAnswerSchema,
   publishInputSchema,

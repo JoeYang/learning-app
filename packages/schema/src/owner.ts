@@ -114,6 +114,11 @@ export const ownerItemSchema = z
     path: ["retiredAt"],
   });
 
+/** What `GET /api/owner/items` takes in its query string: a track, to list only its items. */
+export const ownerItemsQuerySchema = z.strictObject({
+  track: boundedText(LIMITS.track).optional(),
+});
+
 /** `GET /api/owner/items`: every item, retired ones too. */
 export const ownerItemsSchema = z.strictObject({
   items: z.array(ownerItemSchema),

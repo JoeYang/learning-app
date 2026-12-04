@@ -28,6 +28,7 @@ describe("@joes-learning-app/schema", () => {
       "setFeedInputSchema",
       "setFeedAnswerSchema",
       "ownerItemSchema",
+      "ownerItemsQuerySchema",
       "ownerItemsSchema",
       "publishInputSchema",
       "publishAnswerSchema",
