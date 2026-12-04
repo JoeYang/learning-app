@@ -2,14 +2,26 @@ import { isDeepStrictEqual } from "node:util";
 import {
   GetItemCommand,
   PutItemCommand,
+  QueryCommand,
   TransactWriteItemsCommand,
   type AttributeValue,
   type GetItemCommandOutput,
   type PutItemCommandOutput,
+  type QueryCommandOutput,
   type TransactWriteItemsCommandOutput,
 } from "@aws-sdk/client-dynamodb";
-import { feedSchema, type StudyEvent } from "@joes-learning-app/schema";
-import { StoreError, type FeedSnapshot, type PutEventResult } from "./store";
+import {
+  feedSchema,
+  itemsIndexEntrySchema,
+  type ItemsIndexEntry,
+  type StudyEvent,
+} from "@joes-learning-app/schema";
+import {
+  StoreError,
+  type FeedSnapshot,
+  type PutEventResult,
+  type StudyStore,
+} from "./store";
 
 /**
  * The part of the DynamoDB client that the study store uses. The real `DynamoDBClient`
@@ -18,6 +30,7 @@ import { StoreError, type FeedSnapshot, type PutEventResult } from "./store";
 export interface StoreClient {
   send(command: GetItemCommand): Promise<GetItemCommandOutput>;
   send(command: PutItemCommand): Promise<PutItemCommandOutput>;
+  send(command: QueryCommand): Promise<QueryCommandOutput>;
   send(
     command: TransactWriteItemsCommand,
   ): Promise<TransactWriteItemsCommandOutput>;
@@ -72,15 +85,22 @@ function sameEvent(text: string | undefined, event: StudyEvent): boolean {
  * `FEED current` holds `version` (a number) and `entries` (the list as JSON). The owner
  * writes it. `FEED fetched` holds `fetchedAt`, the latest time a phone fetched the feed.
  * It is a different item, so a phone's fetch can never race with the owner setting the feed.
+ * `ITEM <id>` holds `manifest` (JSON), `publishedAt`, and `retired` (true once retired).
  *
  * Every read is consistent, because a resend must see the write that came just before.
- * A fault of the table is a StoreError. A stored feed that is damaged is not: it is a
- * plain Error, so a 500.
+ * A fault of the table is a StoreError. A stored feed or item that is damaged is not: a
+ * feed is a plain Error, so a 500, and an item is logged by id and left out.
  */
-export class DynamoStore {
+export class DynamoStore implements StudyStore {
   constructor(
     private readonly client: StoreClient,
     private readonly table: string,
+    private readonly log: (message: string, error: unknown) => void = (
+      message,
+      error,
+    ) => {
+      console.error(message, error);
+    },
   ) {}
 
   /**
@@ -204,6 +224,57 @@ export class DynamoStore {
         return;
       }
       throw fault(error);
+    }
+  }
+
+  async listItems(): Promise<ItemsIndexEntry[]> {
+    const items: ItemsIndexEntry[] = [];
+    let start: Row | undefined;
+    do {
+      let page: QueryCommandOutput;
+      try {
+        page = await this.client.send(
+          new QueryCommand({
+            TableName: this.table,
+            KeyConditionExpression: "pk = :pk",
+            ExpressionAttributeValues: { ":pk": { S: "ITEM" } },
+            ExclusiveStartKey: start,
+            ConsistentRead: true,
+          }),
+        );
+      } catch (error) {
+        throw fault(error);
+      }
+      for (const row of page.Items ?? []) {
+        const item = this.itemOf(row);
+        if (item !== undefined) {
+          items.push(item);
+        }
+      }
+      start = page.LastEvaluatedKey;
+    } while (start !== undefined);
+    return items;
+  }
+
+  /** The item a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */
+  private itemOf(row: Row): ItemsIndexEntry | undefined {
+    if (row.retired?.BOOL === true) {
+      return undefined;
+    }
+    const id = row.sk?.S ?? "";
+    try {
+      const manifest: unknown = JSON.parse(row.manifest?.S ?? "");
+      const entry = itemsIndexEntrySchema.parse({
+        manifest,
+        publishedAt: row.publishedAt?.S,
+      });
+      if (entry.manifest.id !== id) {
+        throw new Error("the manifest is of another id");
+      }
+      return entry;
+    } catch (error) {
+      this.log(`an item is damaged and is left out of the index: ${id}`, error);
+      return undefined;
     }
   }
 
