@@ -182,17 +182,132 @@ describe("DynamoStore.putEvent", () => {
   );
 });
 
-describe("DynamoStore.putEvent when the table is down", () => {
-  it("is a StoreError that stores nothing, and a resend after it is back stores the event once", async () => {
+describe("DynamoStore.putEvent when the table fails", () => {
+  const faults = [
+    [
+      "a refused connection",
+      Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:443"), {
+        code: "ECONNREFUSED",
+      }),
+    ],
+    [
+      "a timeout",
+      Object.assign(new Error("timed out"), { name: "TimeoutError" }),
+    ],
+    [
+      "throttling",
+      Object.assign(new Error("slow down"), {
+        name: "ProvisionedThroughputExceededException",
+      }),
+    ],
+    [
+      "a refusal of access",
+      Object.assign(new Error("not allowed on arn:aws:dynamodb:x"), {
+        name: "AccessDeniedException",
+      }),
+    ],
+    ["something that is not an Error", "boom"],
+  ] as const;
+
+  it.each(faults)(
+    "is a StoreError for %s, and stores nothing",
+    async (_name, fault) => {
+      const { fake, store } = setup();
+      fake.failWith = fault;
+      await expect(store.putEvent(answerEvent())).rejects.toBeInstanceOf(
+        StoreError,
+      );
+      expect(fake.rows.size).toBe(0);
+    },
+  );
+
+  it("keeps the cause, and says only the kind of fault, not the table's own words", async () => {
+    const { fake, store } = setup();
+    const fault = Object.assign(
+      new Error("not allowed on arn:aws:dynamodb:x"),
+      {
+        name: "AccessDeniedException",
+      },
+    );
+    fake.failWith = fault;
+    const error = await store
+      .putEvent(answerEvent())
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(StoreError);
+    expect((error as StoreError).cause).toBe(fault);
+    expect((error as StoreError).message).toContain("AccessDeniedException");
+    expect((error as StoreError).message).not.toContain("arn:");
+  });
+
+  it("is a StoreError when the table has another name than the store uses", async () => {
+    const store = new DynamoStore(new FakeDynamo("other"), table);
+    await expect(store.putEvent(answerEvent())).rejects.toBeInstanceOf(
+      StoreError,
+    );
+  });
+
+  it("is a StoreError when the write is cancelled and no marker holds the id, and stores nothing", async () => {
+    const { fake, store } = setup();
+    fake.cancelTransactions = [
+      { Code: "TransactionConflict" },
+      { Code: "TransactionConflict" },
+    ];
+    await expect(store.putEvent(answerEvent())).rejects.toBeInstanceOf(
+      StoreError,
+    );
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it("stores the event on a resend after the table is back", async () => {
     const { fake, store } = setup();
     const event = answerEvent();
-    fake.failWith = Object.assign(new Error("connect ECONNREFUSED"), {
-      code: "ECONNREFUSED",
-    });
+    fake.failWith = new Error("down");
     await expect(store.putEvent(event)).rejects.toBeInstanceOf(StoreError);
-    expect(fake.rows.size).toBe(0);
     fake.failWith = undefined;
     expect(await store.putEvent(event)).toBe("stored");
     expect(keysOf(fake, "EVENT")).toHaveLength(1);
+  });
+
+  it("says already when the write is cancelled for another reason but the marker is there", async () => {
+    const { fake, store } = setup();
+    const event = answerEvent();
+    await store.putEvent(event);
+    fake.cancelTransactions = [
+      { Code: "TransactionConflict" },
+      { Code: "TransactionConflict" },
+    ];
+    expect(await store.putEvent(event)).toBe("already");
+  });
+
+  it("is a StoreError when it cannot read the marker after a cancel", async () => {
+    const { fake, store } = setup();
+    const event = answerEvent();
+    await store.putEvent(event);
+    fake.failAfter = 1;
+    await expect(store.putEvent(event)).rejects.toBeInstanceOf(StoreError);
+  });
+
+  it("is a StoreError when it cannot read the stored event after a cancel", async () => {
+    const { fake, store } = setup();
+    const event = answerEvent();
+    await store.putEvent(event);
+    fake.failAfter = 2;
+    await expect(store.putEvent(event)).rejects.toBeInstanceOf(StoreError);
+  });
+
+  it("is a StoreError when a marker points at an event that is not there", async () => {
+    const { fake, store } = setup();
+    const event = answerEvent();
+    await store.putEvent(event);
+    fake.rows.delete(`EVENT|${received}#${event.id}`);
+    await expect(store.putEvent(event)).rejects.toBeInstanceOf(StoreError);
+  });
+
+  it("is a StoreError when a marker has no pointer", async () => {
+    const { fake, store } = setup();
+    const event = answerEvent();
+    await store.putEvent(event);
+    fake.rows.set(`ID|${event.id}`, { pk: { S: "ID" }, sk: { S: event.id } });
+    await expect(store.putEvent(event)).rejects.toBeInstanceOf(StoreError);
   });
 });
