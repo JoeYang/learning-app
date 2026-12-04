@@ -16,6 +16,8 @@ export interface StoredItem {
 /** A version that was published and waits for its confirm. */
 export interface PendingVersion {
   readonly manifest: Manifest;
+  /** The fields of the upload form that the publish gave, or null for a quiz, which has none. */
+  readonly fields: Readonly<Record<string, string>> | null;
   /** The bytes of the entry file that were uploaded, or null when none were. */
   uploadedBytes: number | null;
 }

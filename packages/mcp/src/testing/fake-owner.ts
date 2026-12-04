@@ -18,7 +18,7 @@ import {
 /** The owner routes that read, and the one that sets the feed, over the fake's store. */
 
 /** Where the first problem of a parse is, and what it is: the way the API words a 400. */
-function reasonOf(error: z.ZodError): string {
+export function reasonOf(error: z.ZodError): string {
   const issue = error.issues[0];
   const where = issue?.path.join(".") ?? "";
   return `${where === "" ? "the body" : where}: ${issue?.message ?? "is not valid"}`;

@@ -23,6 +23,7 @@ import {
 } from "./fake-http";
 import { installOwnerRoutes } from "./fake-owner";
 import { FakeStore } from "./fake-store";
+import { FakeUploads } from "./fake-upload";
 
 /*
  * A stand-in for the site, for the tests of this package: CloudFront in front of the Lambda,
@@ -46,6 +47,8 @@ export interface FakeApiOptions {
   readonly pageSize?: number;
   /** The time that the fake takes as now. */
   readonly now?: () => Date;
+  /** Start the server of the upload form too. */
+  readonly uploads?: boolean;
 }
 
 /** The fake site: its address, its secrets, the requests it was sent and the switches to break it. */
@@ -56,6 +59,8 @@ export class FakeApi {
   readonly passcode = randomBytes(9).toString("base64url");
   /** What the site holds: events, the feed and the items. A test sets it up and reads it. */
   readonly store = new FakeStore();
+  /** The S3 form that a publish hands out: a server of its own, started with `uploads: true`. */
+  readonly uploads = new FakeUploads(this.store);
   /** Every request, in the order it came, also those that were refused. */
   readonly requests: RecordedRequest[] = [];
   /** The sets of cookies that let a request in. A renewal adds one. */
@@ -86,6 +91,9 @@ export class FakeApi {
     const fake = new FakeApi(options);
     installOwnerRoutes(fake);
     await fake.listen(0);
+    if (options.uploads === true) {
+      await fake.uploads.start();
+    }
     return fake;
   }
 
@@ -124,6 +132,12 @@ export class FakeApi {
         resolve();
       });
     });
+  }
+
+  /** Stops the site and the upload form. */
+  async close(): Promise<void> {
+    await this.stop();
+    await this.uploads.stop();
   }
 
   /** Starts answering again on the same port, after `stop`. */
