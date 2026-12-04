@@ -6,6 +6,7 @@ import { respond, type Deps } from "./respond";
 import { createRoutes } from "./routes";
 import { FakeDynamo } from "./testing/fake-dynamo";
 import { MemoryTries } from "./testing/memory-tries";
+import { sweepOwnerRoutes } from "./testing/owner-site";
 import { quickHash } from "./testing/quick-hash";
 import { answerInput } from "./testing/sample";
 import { statuses, type Answer, type Request, type Settings } from "./types";
@@ -736,6 +737,12 @@ describe("the API never answers 403, because the edge would swallow it", () => {
       (await login(broken.deps)).status,
       "a store that fails in a way of its own",
     );
+    // Every owner route, with every refusal and fault it has (testing/owner-site.ts).
+    const owner = await sweepOwnerRoutes();
+    for (const { label, status } of owner) {
+      note(status, label);
+    }
+    expect(owner.length).toBeGreaterThan(150);
 
     expect(seen.has(403)).toBe(false);
     for (const status of seen.keys()) {
@@ -743,7 +750,7 @@ describe("the API never answers 403, because the edge would swallow it", () => {
     }
     // The sweep reached each refusal and fault, so that this is not an empty pass.
     expect([...seen.keys()].sort((a, b) => a - b)).toEqual([
-      200, 400, 401, 404, 405, 415, 429, 500, 503,
+      200, 400, 401, 404, 405, 409, 415, 429, 500, 503,
     ]);
   });
 });
