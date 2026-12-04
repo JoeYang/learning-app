@@ -189,6 +189,29 @@ Three constants sit beside them. They are not in `LIMITS`, because they limit on
 
 Every object is strict: an unknown key is refused.
 
+## Owner API shapes (`src/owner.ts`)
+
+The shapes that Claude and the owner API pass to each other (design 5.4). The routes are in [api.md](api.md). Every object is strict: an unknown key is refused.
+
+| Name                  | Checks                                                                                                                          | Types           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `resultsQuerySchema`  | The query of `GET /api/owner/results`: `since` (a `utcTimestamp`) and `after` (a cursor), both optional.                        | `ResultsQuery`  |
+| `resultsCursorSchema` | A cursor: the sort key of a stored event, `<received>#<id>`, as an earlier page gave it.                                        |                 |
+| `resultsPageSchema`   | One page of results: `{ events, next }`. `events` are stored events (with `received`), at most 500. `next` is a cursor or null. | `ResultsPage`   |
+| `setFeedInputSchema`  | What sets the feed: `{ version, entries }`, the `version` and `entries` of `feedSchema`, so the rules of the feed apply.        | `SetFeedInput`  |
+| `setFeedAnswerSchema` | The answer: `{ version }`, the new version, 1 or more.                                                                          | `SetFeedAnswer` |
+
+Four constants sit beside them.
+
+| Name                 | Value                                                     | Used for                                                                                               |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `OWNER_TOKEN_HEADER` | `x-owner-token`                                           | the header that carries the owner token on every `/api/owner/*` request.                               |
+| `RESULTS_PAGE_MAX`   | 500                                                       | the most events in one page of results.                                                                |
+| `SPEECH_MAX_CHARS`   | 3000                                                      | the most characters of text in one speech request (UTF-16 code units, as `String.length` counts them). |
+| `SPEECH_VOICES`      | `Olivia`, `Joanna`, `Matthew`, `Amy`, `Bianca`, `Adriano` | the voices a speech request may name: neural English and Italian voices. The first is the default.     |
+
+**The feed input.** `version` is the version Claude read last. The API sets the new feed one above it, and refuses the write when the stored version is another (api.md).
+
 ## Using it from another package
 
 `app`, `api`, `mcp` and `kits` list `@joes-learning-app/schema` in `dependencies` with the version `*`. npm has no `workspace:` protocol, and `*` is matched by the workspace itself, so `npm install` links `node_modules/@joes-learning-app/schema` to `packages/schema` and never takes it from the registry (`npm ls @joes-learning-app/schema` shows `-> ./packages/schema`). The package exports its source (`./src/index.ts`), so there is no build step.
