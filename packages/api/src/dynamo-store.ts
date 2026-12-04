@@ -1,0 +1,161 @@
+import { isDeepStrictEqual } from "node:util";
+import {
+  GetItemCommand,
+  TransactWriteItemsCommand,
+  type GetItemCommandOutput,
+  type TransactWriteItemsCommandOutput,
+} from "@aws-sdk/client-dynamodb";
+import type { StudyEvent } from "@joes-learning-app/schema";
+import { StoreError, type PutEventResult } from "./store";
+
+/**
+ * The part of the DynamoDB client that the study store uses. The real `DynamoDBClient`
+ * fits it, and so does a fake in a test.
+ */
+export interface StoreClient {
+  send(command: GetItemCommand): Promise<GetItemCommandOutput>;
+  send(
+    command: TransactWriteItemsCommand,
+  ): Promise<TransactWriteItemsCommandOutput>;
+}
+
+/** What a StoreError says of a fault: its kind, never its own words, which can name the account. */
+function fault(error: unknown): StoreError {
+  const kind = error instanceof Error ? error.name : "an error";
+  return new StoreError(`the table did not answer: ${kind}`, { cause: error });
+}
+
+const cancelled = (error: unknown): boolean =>
+  error instanceof Error && error.name === "TransactionCanceledException";
+
+/** An event without the server's time: what two copies of one event share. */
+function withoutReceived(event: unknown): unknown {
+  if (typeof event !== "object" || event === null || Array.isArray(event)) {
+    return event;
+  }
+  return Object.fromEntries(
+    Object.entries(event).filter(([name]) => name !== "received"),
+  );
+}
+
+/** Whether the text is the same event as `event`, whatever its `received`. */
+function sameEvent(text: string | undefined, event: StudyEvent): boolean {
+  try {
+    const stored: unknown = JSON.parse(text ?? "");
+    return (
+      typeof stored === "object" &&
+      stored !== null &&
+      isDeepStrictEqual(withoutReceived(stored), withoutReceived(event))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The study store on the site's one DynamoDB table (string keys `pk` and `sk`).
+ *
+ * An event is two items, written in one transaction, each only if its key is free:
+ * `EVENT <received>#<id>` holds the event as JSON in `event`, and `ID <id>` holds `ref`,
+ * the sort key of that EVENT item. The marker is what makes an id unique. Keying the
+ * events by `received` lets a reader ask for what arrived since a time.
+ *
+ * Every read is consistent, because a resend must see the write that came just before.
+ * A fault of the table is a StoreError.
+ */
+export class DynamoStore {
+  constructor(
+    private readonly client: StoreClient,
+    private readonly table: string,
+  ) {}
+
+  /**
+   * Stores the event once. When the transaction is cancelled, an earlier write holds the
+   * id: the marker says where its event is, and the two are compared. A cancel with no
+   * marker is not a duplicate, so it is a StoreError: the caller may send it again.
+   */
+  async putEvent(event: StudyEvent): Promise<PutEventResult> {
+    const sort = `${event.received}#${event.id}`;
+    try {
+      await this.client.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.table,
+                Item: {
+                  pk: { S: "EVENT" },
+                  sk: { S: sort },
+                  event: { S: JSON.stringify(event) },
+                },
+                ConditionExpression: "attribute_not_exists(pk)",
+              },
+            },
+            {
+              Put: {
+                TableName: this.table,
+                Item: {
+                  pk: { S: "ID" },
+                  sk: { S: event.id },
+                  ref: { S: sort },
+                },
+                ConditionExpression: "attribute_not_exists(pk)",
+              },
+            },
+          ],
+        }),
+      );
+      return "stored";
+    } catch (error) {
+      if (!cancelled(error)) {
+        throw fault(error);
+      }
+      return this.compareWithStored(event, error);
+    }
+  }
+
+  private async compareWithStored(
+    event: StudyEvent,
+    cancel: unknown,
+  ): Promise<PutEventResult> {
+    const marker = await this.read("ID", event.id);
+    if (marker === undefined) {
+      throw new StoreError(
+        "the write was cancelled but no event holds the id",
+        {
+          cause: cancel,
+        },
+      );
+    }
+    const ref = marker.ref?.S;
+    const held = ref === undefined ? undefined : await this.read("EVENT", ref);
+    if (held === undefined) {
+      throw new StoreError(
+        "an id marker points at an event that is not there",
+        {
+          cause: cancel,
+        },
+      );
+    }
+    return sameEvent(held.event?.S, event) ? "already" : "conflict";
+  }
+
+  /** One consistent read of one item. */
+  private async read(
+    pk: string,
+    sk: string,
+  ): Promise<Record<string, { S?: string }> | undefined> {
+    try {
+      const out = await this.client.send(
+        new GetItemCommand({
+          TableName: this.table,
+          Key: { pk: { S: pk }, sk: { S: sk } },
+          ConsistentRead: true,
+        }),
+      );
+      return out.Item;
+    } catch (error) {
+      throw fault(error);
+    }
+  }
+}
