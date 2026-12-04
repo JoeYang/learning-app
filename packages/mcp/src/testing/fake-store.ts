@@ -1,6 +1,7 @@
 import type {
   FeedEntry,
   Manifest,
+  OwnerItem,
   StudyEvent,
 } from "@joes-learning-app/schema";
 
@@ -42,4 +43,35 @@ export function sortedEvents(store: FakeStore): StudyEvent[] {
     const [x, y] = [eventKey(a), eventKey(b)];
     return x < y ? -1 : x > y ? 1 : 0;
   });
+}
+
+/** An item as `GET /api/owner/items` shows it: the record, and the scores of its events. */
+export function ownerItem(store: FakeStore, item: StoredItem): OwnerItem {
+  const id = item.manifest.id;
+  const events = sortedEvents(store).filter((event) => event.item === id);
+  const answers = events.filter((event) => event.type === "answer");
+  const ratings = events.filter((event) => event.type === "rating");
+  const times = events.map((event) => event.received);
+  return {
+    id,
+    version: item.manifest.version,
+    title: item.manifest.title,
+    track: item.manifest.track,
+    kind: item.manifest.kind,
+    retired: item.retiredAt !== null,
+    publishedAt: item.publishedAt,
+    retiredAt: item.retiredAt,
+    firstStudiedAt: times[0] ?? null,
+    lastStudiedAt: times.at(-1) ?? null,
+    scores: {
+      answers: answers.length,
+      correct: answers.filter((event) => event.data.correct).length,
+      firstTryCorrect: answers.filter(
+        (event) => event.data.correct && event.data.firstTry,
+      ).length,
+      sessions: new Set(events.map((event) => event.session)).size,
+      done: events.filter((event) => event.type === "done").length,
+      lastRating: ratings.at(-1)?.data.rating ?? null,
+    },
+  };
 }
