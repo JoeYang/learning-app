@@ -1,9 +1,13 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { signedCookies } from "./cookies";
+import { DynamoStore } from "./dynamo-store";
 import { respond, type Deps } from "./respond";
+import { createRoutes } from "./routes";
+import { FakeDynamo } from "./testing/fake-dynamo";
 import { MemoryTries } from "./testing/memory-tries";
 import { quickHash } from "./testing/quick-hash";
+import { answerInput } from "./testing/sample";
 import { statuses, type Answer, type Request, type Settings } from "./types";
 
 const site = "https://d111.cloudfront.net";
@@ -479,6 +483,32 @@ describe("a fault inside", () => {
 });
 
 describe("the API never answers 403, because the edge would swallow it", () => {
+  /** The study routes (events, feed, items) on a fake table, which `change` may break first. */
+  const study = (change: (table: FakeDynamo) => void = () => undefined) => {
+    const table = new FakeDynamo("study-site");
+    change(table);
+    const quiet = () => undefined;
+    return {
+      routes: createRoutes({
+        store: new DynamoStore(table, "study-site", quiet),
+        now: () => now,
+        log: quiet,
+      }),
+    };
+  };
+  const down = (table: FakeDynamo) => {
+    table.failWith = new Error("connect ECONNREFUSED");
+  };
+  const damagedFeed = (table: FakeDynamo) => {
+    table.rows.set("FEED|current", {
+      pk: { S: "FEED" },
+      sk: { S: "current" },
+      version: { N: "1" },
+      entries: { S: "{oops" },
+    });
+  };
+  const batch = (...events: unknown[]) => ({ body: { events } });
+
   /** Every kind of refusal and fault the gate has, each as a request and the world it meets. */
   const cases: [string, unknown, Partial<Deps>?][] = [
     // Events that are not events.
@@ -572,6 +602,51 @@ describe("the API never answers 403, because the edge would swallow it", () => {
       event("POST", "/api/login", { body: { passcode: "blue42" } }),
       { settings: { ...settings, passcodeHash: null } },
     ],
+    // The study routes.
+    [
+      "a good batch of events",
+      event("POST", "/api/events", batch(answerInput())),
+      study(),
+    ],
+    [
+      "a batch with a bad event",
+      event("POST", "/api/events", batch(answerInput(), {})),
+      study(),
+    ],
+    ["an empty batch", event("POST", "/api/events", batch()), study()],
+    [
+      "a batch from another origin",
+      event("POST", "/api/events", {
+        ...batch(answerInput()),
+        headers: { origin: "https://evil.example" },
+      }),
+      study(),
+    ],
+    [
+      "a batch that is not JSON",
+      event("POST", "/api/events", {
+        ...batch(answerInput()),
+        headers: { "content-type": "text/plain" },
+      }),
+      study(),
+    ],
+    ["a GET on the events", event("GET", "/api/events"), study()],
+    ["a POST on the feed", event("POST", "/api/feed", { body: {} }), study()],
+    ["a PUT on the items", event("PUT", "/api/items"), study()],
+    ["the feed", event("GET", "/api/feed"), study()],
+    ["the items", event("GET", "/api/items"), study()],
+    [
+      "a batch when the store is down",
+      event("POST", "/api/events", batch(answerInput())),
+      study(down),
+    ],
+    ["the feed when the store is down", event("GET", "/api/feed"), study(down)],
+    [
+      "the items when the store is down",
+      event("GET", "/api/items"),
+      study(down),
+    ],
+    ["a feed that is damaged", event("GET", "/api/feed"), study(damagedFeed)],
     // Faults.
     [
       "a route that throws",
