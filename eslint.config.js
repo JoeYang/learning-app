@@ -31,6 +31,45 @@ export default defineConfig(
     files: ["**/*.js"],
     extends: [tseslint.configs.disableTypeChecked],
   },
+  {
+    // The spike's page and its service worker are plain scripts for a browser (not modules,
+    // not Node), so they name the globals of a page, and of a worker, that they use.
+    files: ["tools/spike/site/spike.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: {
+        Blob: "readonly",
+        MediaMetadata: "readonly",
+        URL: "readonly",
+        caches: "readonly",
+        console: "readonly",
+        document: "readonly",
+        fetch: "readonly",
+        indexedDB: "readonly",
+        localStorage: "readonly",
+        location: "readonly",
+        navigator: "readonly",
+        window: "readonly",
+      },
+    },
+  },
+  {
+    files: ["tools/spike/site/sw.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: {
+        Headers: "readonly",
+        Request: "readonly",
+        Response: "readonly",
+        URL: "readonly",
+        caches: "readonly",
+        clients: "readonly",
+        console: "readonly",
+        fetch: "readonly",
+        self: "readonly",
+      },
+    },
+  },
   // Last, so that it switches off every rule that Prettier handles.
   eslintConfigPrettier,
 );
