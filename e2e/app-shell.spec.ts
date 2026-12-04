@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-test("the placeholder page loads and its TypeScript module runs", async ({
-  page,
-}) => {
+test("the home screen renders", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Joe's Learning App",
   );
-  await expect(page.locator("#status")).toHaveText("TypeScript is running.");
+  await expect(page.getByText("No session in progress")).toBeVisible();
+});
+
+test("an unknown hash shows the home screen", async ({ page }) => {
+  await page.goto("/#/nowhere");
+  await expect(page.getByText("No session in progress")).toBeVisible();
 });
 
 test("the viewport has the size of the project", async ({ page }, testInfo) => {
