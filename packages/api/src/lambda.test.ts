@@ -358,3 +358,235 @@ describe("the handler when it is not ready", () => {
     expect(written).toHaveBeenCalledOnce();
   });
 });
+
+/** The text of an error answer. */
+const errorOf = (body: string): string =>
+  (JSON.parse(body) as { error: string }).error;
+
+describe("the handler: the owner routes", () => {
+  /** A request for an owner route, with the owner token unless it is given another. */
+  function owner(
+    method: string,
+    path: string,
+    options: { token?: string | null; body?: unknown; text?: string } = {},
+  ) {
+    const token = options.token === undefined ? ownerToken : options.token;
+    const plain = event(method, path, options.body);
+    return {
+      ...plain,
+      headers: {
+        ...plain.headers,
+        ...(token === null ? {} : { "x-owner-token": token }),
+      },
+      ...(options.text === undefined ? {} : { body: options.text }),
+    };
+  }
+
+  const manifest = {
+    id: "a-1",
+    version: 1,
+    title: "The Observer pattern",
+    track: "Java design patterns",
+    kind: "deck",
+    minutes: 10,
+    entry: "index.html",
+  };
+
+  it("serves GET /api/owner/feed to the right token, with the same clients as the gate", async () => {
+    const { handle, makeClients } = setup();
+    const out = await handle(owner("GET", "/api/owner/feed"));
+    expect(out.statusCode).toBe(200);
+    expect(JSON.parse(out.body)).toEqual({
+      version: 0,
+      entries: [],
+      lastFetchedAt: null,
+    });
+    await handle(logIn("blue42"));
+    expect(makeClients).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a missing or a wrong token with a 401 that is never a 403, and counts it", async () => {
+    const { handle, dynamo } = setup();
+    for (const token of [null, "wrong"]) {
+      const out = await handle(owner("GET", "/api/owner/feed", { token }));
+      expect(out.statusCode).toBe(401);
+      expect(out.body).not.toContain(ownerToken);
+    }
+    const counted = [...dynamo.rows.keys()].filter((key) =>
+      key.startsWith("TRY|owner#"),
+    );
+    expect(counted.length).toBe(2);
+  });
+
+  it("counts exactly 5 of 30 wrong tokens that arrive at once from one address, and the rest are a 429", async () => {
+    const { handle } = setup();
+    const outs = await Promise.all(
+      Array.from({ length: 30 }, () =>
+        handle(owner("GET", "/api/owner/items", { token: "wrong" })),
+      ),
+    );
+    const statuses = outs.map((out) => out.statusCode);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(25);
+    expect((await handle(owner("GET", "/api/owner/items"))).statusCode).toBe(
+      200,
+    );
+  });
+
+  it("sends the feed's token check before an address that does not exist: a 401, then a 404", async () => {
+    const { handle } = setup();
+    expect(
+      (await handle(owner("GET", "/api/owner/nope", { token: null })))
+        .statusCode,
+    ).toBe(401);
+    expect((await handle(owner("GET", "/api/owner/nope"))).statusCode).toBe(
+      404,
+    );
+  });
+
+  it("publishes to the bucket that BUCKET names, with a form for exactly the entry file", async () => {
+    const { handle, s3, presign } = setup();
+    const out = await handle(
+      owner("POST", "/api/owner/publish", { body: { manifest } }),
+    );
+    expect(out.statusCode).toBe(200);
+    expect([...s3.objects.keys()]).toEqual(["items/a-1/1/manifest.json"]);
+    expect(presign).toHaveBeenCalledWith(
+      expect.objectContaining({
+        Bucket: "study-bucket",
+        Key: "items/a-1/1/index.html",
+        Expires: 600,
+      }),
+    );
+  });
+
+  it("speaks through Polly, in the first voice by default", async () => {
+    const { handle, polly } = setup();
+    const out = await handle(
+      owner("POST", "/api/owner/speech", { body: { text: "Ciao." } }),
+    );
+    expect(out.statusCode).toBe(200);
+    expect(JSON.parse(out.body)).toMatchObject({ format: "mp3" });
+    expect(polly.calls[0]).toMatchObject({
+      VoiceId: "Olivia",
+      Engine: "neural",
+    });
+  });
+
+  it("takes a body over 64 KiB for publish alone: any other route refuses it at the gate", async () => {
+    const { handle } = setup();
+    const big = JSON.stringify({ note: "x".repeat(100_000) });
+    const publish = await handle(
+      owner("POST", "/api/owner/publish", { text: big }),
+    );
+    expect(publish.statusCode).toBe(400);
+    expect(errorOf(publish.body)).not.toContain("too large");
+    for (const path of [
+      "/api/owner/retire",
+      "/api/owner/feed",
+      "/api/owner/publish/confirm",
+    ]) {
+      const out = await handle(owner("POST", path, { text: big }));
+      expect([out.statusCode, errorOf(out.body)]).toEqual([
+        400,
+        "the request is too large",
+      ]);
+    }
+    const huge = JSON.stringify({ note: "x".repeat(300_000) });
+    const refused = await handle(
+      owner("POST", "/api/owner/publish", { text: huge }),
+    );
+    expect(errorOf(refused.body)).toBe("the request is too large");
+  });
+
+  it("is a 503 for every owner route when no owner token is set, and the login still works", async () => {
+    const { handle, ssm, log } = setup();
+    ssm.values.delete("/study-site/owner-token-hash");
+    const out = await handle(owner("GET", "/api/owner/feed"));
+    expect(out.statusCode).toBe(503);
+    expect(out.body).toContain("owner token");
+    expect((await handle(logIn("blue42"))).statusCode).toBe(200);
+    expect((await handle(event("GET", "/api/feed"))).statusCode).toBe(200);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it("is a 503 for the owner and fine for the login when the stored hash is damaged, and logs it without the value", async () => {
+    const { handle, ssm, log } = setup();
+    ssm.values.set("/study-site/owner-token-hash", "not a hash at all");
+    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+      503,
+    );
+    expect((await handle(logIn("blue42"))).statusCode).toBe(200);
+    const written = JSON.stringify(log.mock.calls, (_key, value) =>
+      value instanceof Error ? value.message : (value as unknown),
+    );
+    expect(written).toContain("owner-token-hash");
+    expect(written).not.toContain("not a hash at all");
+  });
+
+  it("takes a new owner token within 5 minutes of its being stored, and the old one works until then", async () => {
+    let clock = now;
+    const dynamo = new FakeDynamo("study-site");
+    const ssm = new FakeStore();
+    const log = vi.fn();
+    const handle = createHandler({
+      env,
+      clients: () => ({ dynamo, ssm, ...awsFakes() }),
+      now: () => clock,
+      log,
+    });
+    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+      200,
+    );
+    const next = "the-new-owner-token";
+    ssm.values.set(
+      "/study-site/owner-token-hash",
+      createHash("sha256").update(next).digest("hex"),
+    );
+    clock = new Date(now.getTime() + 299_000);
+    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+      200,
+    );
+    expect(
+      (await handle(owner("GET", "/api/owner/feed", { token: next })))
+        .statusCode,
+    ).toBe(401);
+    clock = new Date(now.getTime() + 301_000);
+    expect(
+      (await handle(owner("GET", "/api/owner/feed", { token: next })))
+        .statusCode,
+    ).toBe(200);
+    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+      401,
+    );
+  });
+
+  it("is a 503 from an owner route when S3 or Polly is down, and the others still work", async () => {
+    const { handle, s3, polly } = setup();
+    s3.down = true;
+    polly.goDown();
+    const publish = await handle(
+      owner("POST", "/api/owner/publish", { body: { manifest } }),
+    );
+    expect(publish.statusCode).toBe(503);
+    expect(publish.body).toContain("item files");
+    const speech = await handle(
+      owner("POST", "/api/owner/speech", { body: { text: "Ciao." } }),
+    );
+    expect(speech.statusCode).toBe(503);
+    expect(speech.body).toContain("speech");
+    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+      200,
+    );
+  });
+
+  it("writes one line for a refused token with no fault after it, and never the token", async () => {
+    const { handle, log } = setup();
+    await handle(
+      owner("GET", "/api/owner/feed", { token: "a-wrong-token-text" }),
+    );
+    const call = log.mock.calls.find((c) => String(c[0]).includes("refused"));
+    expect(call?.[1]).toBeUndefined();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("a-wrong-token-text");
+  });
+});
