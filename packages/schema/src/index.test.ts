@@ -17,6 +17,11 @@ describe("@joes-learning-app/schema", () => {
       "studyEventSchema",
       "feedEntrySchema",
       "feedSchema",
+      "eventBatchSchema",
+      "refusedEventSchema",
+      "eventBatchAnswerSchema",
+      "itemsIndexEntrySchema",
+      "itemsIndexSchema",
     ] as const;
     for (const name of validators) {
       expect(typeof schema[name].safeParse).toBe("function");
@@ -32,5 +37,8 @@ describe("@joes-learning-app/schema", () => {
     expect(schema.KNOWN_BRIDGE_VERSIONS).toContain(schema.BRIDGE_VERSION);
     expect(schema.ANSWER_STEPS).toEqual(["warmup", "main", "check"]);
     expect(schema.RATINGS).toEqual(["too-easy", "about-right", "too-hard"]);
+    expect(schema.MAX_BATCH_EVENTS).toBe(100);
+    expect(schema.REFUSED_ID_MAX).toBe(64);
+    expect(schema.REFUSED_REASON_MAX).toBe(200);
   });
 });

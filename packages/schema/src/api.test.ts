@@ -1,0 +1,303 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import {
+  MAX_BATCH_EVENTS,
+  REFUSED_ID_MAX,
+  REFUSED_REASON_MAX,
+  eventBatchAnswerSchema,
+  eventBatchSchema,
+  itemsIndexEntrySchema,
+  itemsIndexSchema,
+  type EventBatch,
+  type EventBatchAnswer,
+  type ItemsIndex,
+  type ItemsIndexEntry,
+  type RefusedEvent,
+} from "./api";
+
+const manifest = (over: object = {}) => ({
+  id: "java-observer-1",
+  version: 1,
+  title: "The Observer pattern",
+  track: "Java design patterns",
+  kind: "deck",
+  minutes: 10,
+  entry: "index.html",
+  ...over,
+});
+const entry = (over: object = {}) => ({
+  manifest: manifest(),
+  publishedAt: "2026-12-04T08:00:00.000Z",
+  ...over,
+});
+const refused = (over: object = {}) => ({
+  index: 0,
+  id: randomUUID(),
+  reason: "data.choice: Too big: expected number to be <=5",
+  ...over,
+});
+
+/** The dotted paths of every issue, or [] when the input is accepted. */
+function refusedAt(
+  schema: {
+    safeParse(input: unknown): {
+      success: boolean;
+      error?: { issues: { path: PropertyKey[] }[] };
+    };
+  },
+  input: unknown,
+): string[] {
+  const result = schema.safeParse(input);
+  return result.success
+    ? []
+    : (result.error?.issues.map((i) => i.path.join(".")) ?? []);
+}
+
+describe("MAX_BATCH_EVENTS", () => {
+  it("is 100", () => {
+    expect(MAX_BATCH_EVENTS).toBe(100);
+  });
+});
+
+describe("eventBatchSchema", () => {
+  const batch = (n: number) => ({
+    events: Array.from({ length: n }, (_, i) => ({ n: i })),
+  });
+
+  it.each([1, 2, MAX_BATCH_EVENTS])("accepts %i events", (n) => {
+    expect(eventBatchSchema.safeParse(batch(n)).success).toBe(true);
+  });
+
+  it("leaves each event unchecked: anything may be in the list", () => {
+    const events = [null, 7, "text", [], {}, { id: "x" }];
+    expect(eventBatchSchema.parse({ events })).toEqual({ events });
+  });
+
+  it("types the batch", () => {
+    const parsed: EventBatch = eventBatchSchema.parse(batch(2));
+    expect(parsed.events).toHaveLength(2);
+  });
+
+  it("refuses no events, and one event over the limit", () => {
+    expect(refusedAt(eventBatchSchema, batch(0))).toEqual(["events"]);
+    expect(refusedAt(eventBatchSchema, batch(MAX_BATCH_EVENTS + 1))).toEqual([
+      "events",
+    ]);
+  });
+
+  it.each([
+    ["no events key", {}],
+    ["events that is not a list", { events: {} }],
+    ["events that is null", { events: null }],
+    ["events that is a string", { events: "abc" }],
+  ])("refuses %s", (_name, input) => {
+    expect(refusedAt(eventBatchSchema, input)).toEqual(["events"]);
+  });
+
+  it("refuses an unknown key", () => {
+    expect(
+      refusedAt(eventBatchSchema, { ...batch(1), received: "2026" }),
+    ).toEqual([""]);
+  });
+
+  it.each([null, undefined, 7, "text", []])(
+    "refuses %j as the whole batch",
+    (input) => {
+      expect(eventBatchSchema.safeParse(input).success).toBe(false);
+    },
+  );
+});
+
+describe("eventBatchAnswerSchema", () => {
+  const answer = (over: object = {}) => ({
+    stored: [randomUUID(), randomUUID()],
+    refused: [refused({ index: 2 })],
+    ...over,
+  });
+
+  it.each([
+    ["stored and refused ids", answer()],
+    ["nothing stored and nothing refused", answer({ stored: [], refused: [] })],
+    [
+      "a refused event with no id",
+      answer({ refused: [refused({ id: null })] }),
+    ],
+  ])("accepts %s", (_name, input) => {
+    expect(eventBatchAnswerSchema.parse(input)).toEqual(input);
+  });
+
+  it("types the answer and its refusals", () => {
+    const parsed: EventBatchAnswer = eventBatchAnswerSchema.parse(answer());
+    const first: RefusedEvent | undefined = parsed.refused[0];
+    expect(first?.index).toBe(2);
+    expect(parsed.stored).toHaveLength(2);
+  });
+
+  it("accepts a full batch of stored ids and a full batch of refusals", () => {
+    const ids = Array.from({ length: MAX_BATCH_EVENTS }, () => randomUUID());
+    expect(
+      eventBatchAnswerSchema.safeParse(answer({ stored: ids, refused: [] }))
+        .success,
+    ).toBe(true);
+    const all = ids.map((id, index) => refused({ id, index }));
+    expect(
+      eventBatchAnswerSchema.safeParse(answer({ stored: [], refused: all }))
+        .success,
+    ).toBe(true);
+  });
+
+  it.each(["stored", "refused"])("refuses an answer with no %s", (key) => {
+    expect(
+      refusedAt(eventBatchAnswerSchema, answer({ [key]: undefined })),
+    ).toEqual([key]);
+  });
+
+  it("refuses a stored id that is not a UUID", () => {
+    expect(
+      refusedAt(eventBatchAnswerSchema, answer({ stored: ["not-a-uuid"] })),
+    ).toEqual(["stored.0"]);
+  });
+
+  it("refuses more stored ids, or more refusals, than a batch can hold", () => {
+    const ids = Array.from({ length: MAX_BATCH_EVENTS + 1 }, () =>
+      randomUUID(),
+    );
+    expect(refusedAt(eventBatchAnswerSchema, answer({ stored: ids }))).toEqual([
+      "stored",
+    ]);
+    const many = ids.map((id) => refused({ id }));
+    expect(
+      refusedAt(eventBatchAnswerSchema, answer({ refused: many })),
+    ).toEqual(["refused"]);
+  });
+
+  it.each([
+    ["a negative index", { index: -1 }, "refused.0.index"],
+    ["a fractional index", { index: 1.5 }, "refused.0.index"],
+    ["an index past the batch", { index: MAX_BATCH_EVENTS }, "refused.0.index"],
+    ["an id that is a number", { id: 7 }, "refused.0.id"],
+    [
+      "an id that is too long",
+      { id: "x".repeat(REFUSED_ID_MAX + 1) },
+      "refused.0.id",
+    ],
+    ["an empty reason", { reason: "" }, "refused.0.reason"],
+    [
+      "a reason that is too long",
+      { reason: "x".repeat(REFUSED_REASON_MAX + 1) },
+      "refused.0.reason",
+    ],
+    ["a reason that is a number", { reason: 5 }, "refused.0.reason"],
+  ])("refuses %s", (_name, over, path) => {
+    expect(
+      refusedAt(eventBatchAnswerSchema, answer({ refused: [refused(over)] })),
+    ).toEqual([path]);
+  });
+
+  it("accepts an id and a reason of exactly the limit", () => {
+    const limit = refused({
+      id: "x".repeat(REFUSED_ID_MAX),
+      reason: "x".repeat(REFUSED_REASON_MAX),
+    });
+    expect(
+      eventBatchAnswerSchema.safeParse(answer({ refused: [limit] })).success,
+    ).toBe(true);
+  });
+
+  it("refuses a refusal with no id key, and an unknown key at any level", () => {
+    const noId = { ...refused(), id: undefined };
+    expect(
+      refusedAt(eventBatchAnswerSchema, answer({ refused: [noId] })),
+    ).toEqual(["refused.0.id"]);
+    expect(refusedAt(eventBatchAnswerSchema, answer({ extra: 1 }))).toEqual([
+      "",
+    ]);
+    expect(
+      refusedAt(
+        eventBatchAnswerSchema,
+        answer({ refused: [refused({ value: "secret" })] }),
+      ),
+    ).toEqual(["refused.0"]);
+  });
+});
+
+describe("itemsIndexEntrySchema and itemsIndexSchema", () => {
+  it("accepts an entry: a manifest and the time it was published", () => {
+    expect(itemsIndexEntrySchema.parse(entry())).toEqual(entry());
+  });
+
+  it("accepts a manifest of any kind", () => {
+    const quiz = {
+      id: "obs-quiz",
+      version: 2,
+      title: "Observer quiz",
+      track: "Java design patterns",
+      kind: "quiz",
+      minutes: 5,
+      questions: [
+        {
+          id: "obs-3",
+          prompt: "Who is told?",
+          options: ["The observers", "The subject"],
+          answer: 0,
+          why: "The subject notifies every observer.",
+        },
+      ],
+    };
+    expect(
+      itemsIndexEntrySchema.safeParse(entry({ manifest: quiz })).success,
+    ).toBe(true);
+  });
+
+  it("types the index", () => {
+    const parsed: ItemsIndex = itemsIndexSchema.parse({ items: [entry()] });
+    const first: ItemsIndexEntry | undefined = parsed.items[0];
+    expect(first?.manifest.id).toBe("java-observer-1");
+  });
+
+  it("accepts an index with no items", () => {
+    expect(itemsIndexSchema.parse({ items: [] })).toEqual({ items: [] });
+  });
+
+  it.each([
+    ["no manifest", entry({ manifest: undefined }), "manifest"],
+    ["no publishedAt", entry({ publishedAt: undefined }), "publishedAt"],
+    [
+      "a manifest that is not valid",
+      entry({ manifest: manifest({ minutes: 0 }) }),
+      "manifest.minutes",
+    ],
+    [
+      "a publishedAt with an offset",
+      entry({ publishedAt: "2026-12-04T08:00:00+10:00" }),
+      "publishedAt",
+    ],
+    [
+      "a publishedAt that is a number",
+      entry({ publishedAt: 5 }),
+      "publishedAt",
+    ],
+    ["an unknown key", entry({ retired: true }), ""],
+  ])("refuses an entry with %s", (_name, input, path) => {
+    expect(refusedAt(itemsIndexEntrySchema, input)).toEqual([path]);
+  });
+
+  it("names the bad entry by its place in the list", () => {
+    expect(
+      refusedAt(itemsIndexSchema, {
+        items: [entry(), entry({ publishedAt: "yesterday" })],
+      }),
+    ).toEqual(["items.1.publishedAt"]);
+  });
+
+  it.each([
+    ["no items key", {}],
+    ["items that is not a list", { items: {} }],
+  ])("refuses an index with %s", (_name, input) => {
+    expect(refusedAt(itemsIndexSchema, input)).toEqual(["items"]);
+  });
+
+  it("refuses an unknown key in the index", () => {
+    expect(refusedAt(itemsIndexSchema, { items: [], total: 0 })).toEqual([""]);
+  });
+});

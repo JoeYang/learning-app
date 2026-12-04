@@ -31,3 +31,20 @@ export {
 export type { StudyEvent, StudyEventInput } from "./event";
 export { feedEntrySchema, feedSchema } from "./feed";
 export type { Feed, FeedEntry } from "./feed";
+export {
+  MAX_BATCH_EVENTS,
+  REFUSED_ID_MAX,
+  REFUSED_REASON_MAX,
+  eventBatchAnswerSchema,
+  eventBatchSchema,
+  itemsIndexEntrySchema,
+  itemsIndexSchema,
+  refusedEventSchema,
+} from "./api";
+export type {
+  EventBatch,
+  EventBatchAnswer,
+  ItemsIndex,
+  ItemsIndexEntry,
+  RefusedEvent,
+} from "./api";

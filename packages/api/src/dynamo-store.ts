@@ -1,0 +1,296 @@
+import { isDeepStrictEqual } from "node:util";
+import {
+  GetItemCommand,
+  PutItemCommand,
+  QueryCommand,
+  TransactWriteItemsCommand,
+  type AttributeValue,
+  type GetItemCommandOutput,
+  type PutItemCommandOutput,
+  type QueryCommandOutput,
+  type TransactWriteItemsCommandOutput,
+} from "@aws-sdk/client-dynamodb";
+import {
+  feedSchema,
+  itemsIndexEntrySchema,
+  type ItemsIndexEntry,
+  type StudyEvent,
+} from "@joes-learning-app/schema";
+import {
+  StoreError,
+  type FeedSnapshot,
+  type PutEventResult,
+  type StudyStore,
+} from "./store";
+
+/**
+ * The part of the DynamoDB client that the study store uses. The real `DynamoDBClient`
+ * fits it, and so does a fake in a test.
+ */
+export interface StoreClient {
+  send(command: GetItemCommand): Promise<GetItemCommandOutput>;
+  send(command: PutItemCommand): Promise<PutItemCommandOutput>;
+  send(command: QueryCommand): Promise<QueryCommandOutput>;
+  send(
+    command: TransactWriteItemsCommand,
+  ): Promise<TransactWriteItemsCommandOutput>;
+}
+
+/** The feed as the table keeps it: the list and its version. The fetch time is kept apart. */
+const feedSnapshotSchema = feedSchema.pick({ version: true, entries: true });
+
+type Row = Record<string, AttributeValue>;
+
+/** What a StoreError says of a fault: its kind, never its own words, which can name the account. */
+function fault(error: unknown): StoreError {
+  const kind = error instanceof Error ? error.name : "an error";
+  return new StoreError(`the table did not answer: ${kind}`, { cause: error });
+}
+
+const cancelled = (error: unknown): boolean =>
+  error instanceof Error && error.name === "TransactionCanceledException";
+
+/** An event without the server's time: what two copies of one event share. */
+function withoutReceived(event: unknown): unknown {
+  if (typeof event !== "object" || event === null || Array.isArray(event)) {
+    return event;
+  }
+  return Object.fromEntries(
+    Object.entries(event).filter(([name]) => name !== "received"),
+  );
+}
+
+/** Whether the text is the same event as `event`, whatever its `received`. */
+function sameEvent(text: string | undefined, event: StudyEvent): boolean {
+  try {
+    const stored: unknown = JSON.parse(text ?? "");
+    return (
+      typeof stored === "object" &&
+      stored !== null &&
+      isDeepStrictEqual(withoutReceived(stored), withoutReceived(event))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The study store on the site's one DynamoDB table (string keys `pk` and `sk`).
+ *
+ * An event is two items, written in one transaction, each only if its key is free:
+ * `EVENT <received>#<id>` holds the event as JSON in `event`, and `ID <id>` holds `ref`,
+ * the sort key of that EVENT item. The marker is what makes an id unique. Keying the
+ * events by `received` lets a reader ask for what arrived since a time.
+ *
+ * `FEED current` holds `version` (a number) and `entries` (the list as JSON). The owner
+ * writes it. `FEED fetched` holds `fetchedAt`, the latest time a phone fetched the feed.
+ * It is a different item, so a phone's fetch can never race with the owner setting the feed.
+ * `ITEM <id>` holds `manifest` (JSON), `publishedAt`, and `retired` (true once retired).
+ *
+ * Every read is consistent, because a resend must see the write that came just before.
+ * A fault of the table is a StoreError. A stored feed or item that is damaged is not: a
+ * feed is a plain Error, so a 500, and an item is logged by id and left out.
+ */
+export class DynamoStore implements StudyStore {
+  constructor(
+    private readonly client: StoreClient,
+    private readonly table: string,
+    private readonly log: (message: string, error: unknown) => void = (
+      message,
+      error,
+    ) => {
+      console.error(message, error);
+    },
+  ) {}
+
+  /**
+   * Stores the event once. When the transaction is cancelled, an earlier write holds the
+   * id: the marker says where its event is, and the two are compared. A cancel with no
+   * marker is not a duplicate, so it is a StoreError: the caller may send it again.
+   */
+  async putEvent(event: StudyEvent): Promise<PutEventResult> {
+    const sort = `${event.received}#${event.id}`;
+    try {
+      await this.client.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.table,
+                Item: {
+                  pk: { S: "EVENT" },
+                  sk: { S: sort },
+                  event: { S: JSON.stringify(event) },
+                },
+                ConditionExpression: "attribute_not_exists(pk)",
+              },
+            },
+            {
+              Put: {
+                TableName: this.table,
+                Item: {
+                  pk: { S: "ID" },
+                  sk: { S: event.id },
+                  ref: { S: sort },
+                },
+                ConditionExpression: "attribute_not_exists(pk)",
+              },
+            },
+          ],
+        }),
+      );
+      return "stored";
+    } catch (error) {
+      if (!cancelled(error)) {
+        throw fault(error);
+      }
+      return this.compareWithStored(event, error);
+    }
+  }
+
+  private async compareWithStored(
+    event: StudyEvent,
+    cancel: unknown,
+  ): Promise<PutEventResult> {
+    const marker = await this.read("ID", event.id);
+    if (marker === undefined) {
+      throw new StoreError(
+        "the write was cancelled but no event holds the id",
+        {
+          cause: cancel,
+        },
+      );
+    }
+    const ref = marker.ref?.S;
+    const held = ref === undefined ? undefined : await this.read("EVENT", ref);
+    if (held === undefined) {
+      throw new StoreError(
+        "an id marker points at an event that is not there",
+        {
+          cause: cancel,
+        },
+      );
+    }
+    return sameEvent(held.event?.S, event) ? "already" : "conflict";
+  }
+
+  async readFeed(): Promise<FeedSnapshot> {
+    const row = await this.read("FEED", "current");
+    if (row === undefined) {
+      return { version: 0, entries: [] };
+    }
+    let entries: unknown;
+    try {
+      entries = JSON.parse(row.entries?.S ?? "");
+    } catch (error) {
+      throw new Error("the stored feed is damaged", { cause: error });
+    }
+    const feed = feedSnapshotSchema.safeParse({
+      version: Number(row.version?.N),
+      entries,
+    });
+    if (!feed.success) {
+      throw new Error("the stored feed is not a valid feed", {
+        cause: feed.error,
+      });
+    }
+    return feed.data;
+  }
+
+  /**
+   * Keeps the latest time only: a write of an older time, or of the same time, is
+   * refused by its condition, and that is not a fault.
+   */
+  async recordFetch(at: string): Promise<void> {
+    try {
+      await this.client.send(
+        new PutItemCommand({
+          TableName: this.table,
+          Item: {
+            pk: { S: "FEED" },
+            sk: { S: "fetched" },
+            fetchedAt: { S: at },
+          },
+          ConditionExpression:
+            "attribute_not_exists(fetchedAt) OR fetchedAt < :at",
+          ExpressionAttributeValues: { ":at": { S: at } },
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.name === "ConditionalCheckFailedException"
+      ) {
+        return;
+      }
+      throw fault(error);
+    }
+  }
+
+  async listItems(): Promise<ItemsIndexEntry[]> {
+    const items: ItemsIndexEntry[] = [];
+    let start: Row | undefined;
+    do {
+      let page: QueryCommandOutput;
+      try {
+        page = await this.client.send(
+          new QueryCommand({
+            TableName: this.table,
+            KeyConditionExpression: "pk = :pk",
+            ExpressionAttributeValues: { ":pk": { S: "ITEM" } },
+            ExclusiveStartKey: start,
+            ConsistentRead: true,
+          }),
+        );
+      } catch (error) {
+        throw fault(error);
+      }
+      for (const row of page.Items ?? []) {
+        const item = this.itemOf(row);
+        if (item !== undefined) {
+          items.push(item);
+        }
+      }
+      start = page.LastEvaluatedKey;
+    } while (start !== undefined);
+    return items;
+  }
+
+  /** The item a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */
+  private itemOf(row: Row): ItemsIndexEntry | undefined {
+    if (row.retired?.BOOL === true) {
+      return undefined;
+    }
+    const id = row.sk?.S ?? "";
+    try {
+      const manifest: unknown = JSON.parse(row.manifest?.S ?? "");
+      const entry = itemsIndexEntrySchema.parse({
+        manifest,
+        publishedAt: row.publishedAt?.S,
+      });
+      if (entry.manifest.id !== id) {
+        throw new Error("the manifest is of another id");
+      }
+      return entry;
+    } catch (error) {
+      this.log(`an item is damaged and is left out of the index: ${id}`, error);
+      return undefined;
+    }
+  }
+
+  /** One consistent read of one item. */
+  private async read(pk: string, sk: string): Promise<Row | undefined> {
+    try {
+      const out = await this.client.send(
+        new GetItemCommand({
+          TableName: this.table,
+          Key: { pk: { S: pk }, sk: { S: sk } },
+          ConsistentRead: true,
+        }),
+      );
+      return out.Item;
+    } catch (error) {
+      throw fault(error);
+    }
+  }
+}

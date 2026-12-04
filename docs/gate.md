@@ -21,19 +21,19 @@ phone ── HTTPS ──► CloudFront ── has the login cookies? ── no 
 
 ## The code
 
-| File              | Job                                                                                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lambda.ts`       | The entry point. `createHandler()` reads `TABLE` and `PARAMETER_PREFIX`, makes the clients once, and answers through `respond()`. Export: `handler`. |
-| `respond.ts`      | One Lambda URL event in, one answer out: `/api/login`, the routes, cookie renewal, the plain 500, the headers.                                       |
-| `request.ts`      | Reads the event and applies the rules for a POST (below). A bad event never throws.                                                                  |
-| `login.ts`        | One try at the passcode with the two try limits, and the viewer's address.                                                                           |
-| `passcode.ts`     | `hashPasscode` and `passcodeMatches`: a salted scrypt hash.                                                                                          |
-| `cookies.ts`      | CloudFront's signed cookies, and whether a cookie is old enough to renew.                                                                            |
-| `dynamo-tries.ts` | The try counts on DynamoDB.                                                                                                                          |
-| `settings.ts`     | Reads the passcode hash, the signing key and the site from Parameter Store.                                                                          |
-| `types.ts`        | `Status`, `Answer`, `Request`, `Routes`, `Tries`, `Settings`. `testing/` holds fakes for tests only.                                                 |
+| File              | Job                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lambda.ts`       | The entry point. `createHandler()` reads `TABLE` and `PARAMETER_PREFIX`, makes the clients once, and answers through `respond()`, with the study routes behind it. Export: `handler`. |
+| `respond.ts`      | One Lambda URL event in, one answer out: `/api/login`, the routes, cookie renewal, the plain 500, the headers.                                                                        |
+| `request.ts`      | Reads the event and applies the rules for a POST (below). A bad event never throws.                                                                                                   |
+| `login.ts`        | One try at the passcode with the two try limits, and the viewer's address.                                                                                                            |
+| `passcode.ts`     | `hashPasscode` and `passcodeMatches`: a salted scrypt hash.                                                                                                                           |
+| `cookies.ts`      | CloudFront's signed cookies, and whether a cookie is old enough to renew.                                                                                                             |
+| `dynamo-tries.ts` | The try counts on DynamoDB.                                                                                                                                                           |
+| `settings.ts`     | Reads the passcode hash, the signing key and the site from Parameter Store.                                                                                                           |
+| `types.ts`        | `Status`, `Answer`, `Request`, `Routes`, `Tries`, `Settings`. `testing/` holds fakes for tests only.                                                                                  |
 
-Other addresses go to `deps.routes` (404 when there are none). Later tickets add routes there; they do not touch the gate.
+Other addresses go to `deps.routes` (404 when there are none). `lambda.ts` gives it the study routes of [api.md](api.md): events in, feed and items out. Later tickets add routes there; they do not touch the gate.
 
 ## The rules
 

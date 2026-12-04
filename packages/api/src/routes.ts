@@ -1,0 +1,65 @@
+import { postEvents } from "./events";
+import { getFeed } from "./feed";
+import { getItems } from "./items";
+import { say } from "./respond";
+import type { StudyStore } from "./store";
+import type { Answer, Request, Routes } from "./types";
+import type { Log } from "./unavailable";
+
+/** What the study routes need. */
+export interface RoutesDeps {
+  readonly store: StudyStore;
+  /** The time, as a function so that a test can set it. Default: the clock. */
+  readonly now?: (() => Date) | undefined;
+  /** Where a fault of the store is written. Default: the console. */
+  readonly log?: Log | undefined;
+}
+
+function defaultLog(message: string, error: unknown): void {
+  console.error(message, error);
+}
+
+/** The one method an address takes. */
+function only(
+  method: string,
+  request: Request,
+  answer: () => Promise<Answer>,
+): Promise<Answer> {
+  return request.method === method
+    ? answer()
+    : Promise.resolve(say(405, `this address takes ${method} only`));
+}
+
+/**
+ * The routes the app uses, for the gate to call (`deps.routes` of `respond`). They sit
+ * behind the gate, so CloudFront has checked the cookies and the gate has checked the
+ * rules for a POST before any of them runs.
+ *
+ * | Address        | Method | What                                                    |
+ * | -------------- | ------ | ------------------------------------------------------- |
+ * | /api/events    | POST   | store a batch of events, each once                      |
+ * | /api/feed      | GET    | the feed with its version; records the time of the fetch |
+ * | /api/items     | GET    | the index of published items                            |
+ *
+ * Another method on one of them is a 405. Any other address is a 404.
+ */
+export function createRoutes({ store, now, log }: RoutesDeps): Routes {
+  const clock = now ?? (() => new Date());
+  const write = log ?? defaultLog;
+  return (request) => {
+    switch (request.path) {
+      case "/api/events":
+        return only("POST", request, () =>
+          postEvents(request, { store, now: clock, log: write }),
+        );
+      case "/api/feed":
+        return only("GET", request, () =>
+          getFeed({ store, now: clock, log: write }),
+        );
+      case "/api/items":
+        return only("GET", request, () => getItems({ store, log: write }));
+      default:
+        return Promise.resolve(say(404, "no such address"));
+    }
+  };
+}

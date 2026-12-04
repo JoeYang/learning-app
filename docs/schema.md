@@ -156,6 +156,39 @@ An entry:
 
 Every object is strict: an unknown key is refused.
 
+## API shapes (`src/api.ts`)
+
+The shapes that the phone and the API pass to each other. The routes are in [api.md](api.md). They are here so that the API, the outbox and the feed screen use one definition.
+
+| Name                     | Checks                                                        | Types              |
+| ------------------------ | ------------------------------------------------------------- | ------------------ |
+| `eventBatchSchema`       | What the phone POSTs to send its outbox: `{ events: [...] }`. | `EventBatch`       |
+| `eventBatchAnswerSchema` | The answer: `{ stored: [...], refused: [...] }`.              | `EventBatchAnswer` |
+| `refusedEventSchema`     | One refused event inside `refused`.                           | `RefusedEvent`     |
+| `itemsIndexEntrySchema`  | One published item: `{ manifest, publishedAt }`.              | `ItemsIndexEntry`  |
+| `itemsIndexSchema`       | The index of published items: `{ items: [...] }`.             | `ItemsIndex`       |
+
+Three constants sit beside them. They are not in `LIMITS`, because they limit one route and not a record.
+
+| Name                 | Value | Used for                                                                    |
+| -------------------- | ----- | --------------------------------------------------------------------------- |
+| `MAX_BATCH_EVENTS`   | 100   | the most events in one batch, and so the most ids or refusals in an answer. |
+| `REFUSED_ID_MAX`     | 64    | the longest id repeated back for a refused event.                           |
+| `REFUSED_REASON_MAX` | 200   | the longest reason given for a refused event.                               |
+
+**The batch.** `events` is a list of 1 to 100 entries. `eventBatchSchema` does not look inside them. Each entry is checked alone with `studyEventInputSchema`, so one bad event does not refuse the rest. An empty list, a list of 101 and a missing or non-list `events` are refused, and so is an unknown key.
+
+**The answer.**
+
+| Field     | Rule                                                                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stored`  | At most 100 UUIDs: every event that is now stored, including those stored by an earlier batch. The phone drops these from its outbox.                                                                                                                                                |
+| `refused` | At most 100 refusals. Each is `{ index, id, reason }`: `index` is the place in the batch (0 to 99), `id` is the event's id when it had a string id of at most 64 characters, else `null`, and `reason` is 1 to 200 characters. The phone drops these too: they will never be stored. |
+
+**The items index.** `items` is a list of `{ manifest, publishedAt }`: the manifest as in "Item manifest" above, and `publishedAt`, a `utcTimestamp`. The list may be empty.
+
+Every object is strict: an unknown key is refused.
+
 ## Using it from another package
 
 `app`, `api`, `mcp` and `kits` list `@joes-learning-app/schema` in `dependencies` with the version `*`. npm has no `workspace:` protocol, and `*` is matched by the workspace itself, so `npm install` links `node_modules/@joes-learning-app/schema` to `packages/schema` and never takes it from the registry (`npm ls @joes-learning-app/schema` shows `-> ./packages/schema`). The package exports its source (`./src/index.ts`), so there is no build step.

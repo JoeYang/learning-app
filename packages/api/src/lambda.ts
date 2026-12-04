@@ -1,13 +1,15 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { SSMClient } from "@aws-sdk/client-ssm";
+import { DynamoStore, type StoreClient } from "./dynamo-store";
 import { DynamoTries, type DynamoClient } from "./dynamo-tries";
 import { reply, respond, say } from "./respond";
+import { createRoutes } from "./routes";
 import { settingsReader, type SsmClient } from "./settings";
 import type { LambdaUrlResponse, Routes, Settings, Tries } from "./types";
 
-/** The two AWS clients the gate uses. */
+/** The two AWS clients the Lambda uses. The one DynamoDB client serves the gate and the study store. */
 export interface Clients {
-  readonly dynamo: DynamoClient;
+  readonly dynamo: DynamoClient & StoreClient;
   readonly ssm: SsmClient;
 }
 
@@ -16,7 +18,7 @@ export interface HandlerOptions {
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   /** Makes the clients. It is called once. Default: the AWS SDK's clients. */
   readonly clients?: (() => Clients) | undefined;
-  /** What answers every address except /api/login. Without it, they are 404. */
+  /** What answers every address except /api/login. Default: the study routes on the table. */
   readonly routes?: Routes | undefined;
   readonly now?: (() => Date) | undefined;
   readonly log?: ((message: string, error: unknown) => void) | undefined;
@@ -29,6 +31,7 @@ function awsClients(): Clients {
 
 interface Ready {
   readonly tries: Tries;
+  readonly routes: Routes;
   readonly settings: () => Promise<Settings>;
 }
 
@@ -40,6 +43,9 @@ interface Ready {
  * clients are made on the first request and kept. When a variable is missing, or the
  * settings cannot be read, every request is a 503 that says only that the site is not
  * ready; the next request tries again.
+ *
+ * Every address but /api/login goes to the study routes (events, feed, items), which keep
+ * their data on the same table, unless `routes` is given.
  */
 export function createHandler(
   options: HandlerOptions = {},
@@ -65,6 +71,11 @@ export function createHandler(
     const clock = options.now;
     return {
       tries: new DynamoTries(dynamo, table),
+      routes: createRoutes({
+        store: new DynamoStore(dynamo, table, log),
+        now: options.now,
+        log,
+      }),
       settings: settingsReader(
         ssm,
         prefix,
@@ -86,7 +97,7 @@ export function createHandler(
     return respond(event, {
       settings,
       tries: world.tries,
-      routes: options.routes,
+      routes: options.routes ?? world.routes,
       now: options.now,
       log: options.log,
     });
