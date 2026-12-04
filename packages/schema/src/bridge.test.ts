@@ -5,7 +5,9 @@ import {
   answerMessageSchema,
   bridgeMessageSchema,
   doneMessageSchema,
+  hostMessageSchema,
   progressMessageSchema,
+  startMessageSchema,
 } from "./bridge";
 import { LIMITS } from "./common";
 
@@ -163,5 +165,69 @@ describe("the three message schemas", () => {
     expect(doneMessageSchema.safeParse(done).success).toBe(true);
     expect(doneMessageSchema.safeParse(progress).success).toBe(false);
     expect(progressMessageSchema.safeParse(answer).success).toBe(false);
+  });
+});
+
+const start = { bridge: 1, type: "start", at: 3, theme: "night" };
+
+/** The dotted path of every issue of the host message schema, or [] when it accepts the input. */
+const hostRefusedAt = (input: unknown) => {
+  const result = hostMessageSchema.safeParse(input);
+  return result.success ? [] : result.error.issues.map((i) => i.path.join("."));
+};
+
+describe("hostMessageSchema: what the app posts to an item", () => {
+  it.each(["day", "night"])("accepts a start with the %s theme", (theme) => {
+    const message = { ...start, theme };
+    expect(hostMessageSchema.parse(message)).toEqual(message);
+    expect(startMessageSchema.parse(message)).toEqual(message);
+  });
+
+  it("accepts the first slide", () => {
+    expect(hostRefusedAt({ ...start, at: 1 })).toEqual([]);
+  });
+
+  it("says that an unknown bridge version is unknown", () => {
+    const result = hostMessageSchema.safeParse({ ...start, bridge: 2 });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => i.message)).toEqual([
+      "unknown bridge version; known versions: 1",
+    ]);
+  });
+
+  it.each([0, -1, 1.5, "1", null, undefined])("refuses a start at %j", (at) => {
+    expect(hostRefusedAt({ ...start, at })).toEqual(["at"]);
+  });
+
+  it.each(["dark", "Night", "", 1, null, undefined])(
+    "refuses a start with the theme %j",
+    (theme) => {
+      expect(hostRefusedAt({ ...start, theme })).toEqual(["theme"]);
+    },
+  );
+
+  it("refuses an unknown key", () => {
+    expect(hostMessageSchema.safeParse({ ...start, extra: 1 }).success).toBe(
+      false,
+    );
+  });
+
+  it.each(["progress", "answer", "done", "Start", "", null, undefined])(
+    "refuses the type %j",
+    (type) => {
+      expect(hostRefusedAt({ ...start, type })).toEqual(["type"]);
+    },
+  );
+
+  it.each([null, undefined, "start", 5, true, []])(
+    "refuses %j, which is not an object",
+    (input) => {
+      expect(hostMessageSchema.safeParse(input).success).toBe(false);
+    },
+  );
+
+  it("is not a message an item may post to the app", () => {
+    expect(bridgeMessageSchema.safeParse(start).success).toBe(false);
+    expect(startMessageSchema.safeParse(progress).success).toBe(false);
   });
 });

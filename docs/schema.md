@@ -64,7 +64,7 @@ Fields in every kind: `id` (`slugId`), `version` (a whole number, 1 or more), `t
 
 A bare file name has lowercase letters, digits, `-` and `_` in its stem, one extension, at most 100 characters, and no folder, no URL and no leading dot. An optional `questions` list that is present must have 1 to 30 questions, so an empty list is refused. A question list is refused when two questions share an id.
 
-A question has `id` (`slugId`), `prompt` (at most 500), `options` (2 to 6 texts of at most 200), `answer` and `why` (at most 500). `answer` is the key: the index of the right option, a whole number from 0 to `options.length - 1`. `why` is its reason, shown after the answer.
+A question has `id` (`slugId`), `prompt` (at most 500), `options` (2 to 6 texts of at most 200), `answer`, `why` (at most 500) and an optional `slide`. `answer` is the key: the index of the right option, a whole number from 0 to `options.length - 1`. `why` is its reason, shown after the answer. `slide` is a whole number, 1 or more: the slide of a deck that teaches the question. The done screen of the app links a missed question to that slide ("Look again: slide 4"). A question with no `slide` has no link. Zero, a fraction, a string and `null` are refused on `questions.N.slide`.
 
 Example:
 
@@ -102,6 +102,16 @@ An item reports to the app with `postMessage`. `study.progress`, `study.answer` 
 | `done`     | none                                                                                                          |                                                                |
 
 An unknown `type`, an unknown key and input that is not an object are refused.
+
+## The start message (`src/bridge.ts`)
+
+The bridge has one message that goes the other way. The app posts `start` to the frame of an item when the frame has loaded, so that the item knows which slide to open and which theme to wear. `startMessageSchema` checks it, and `hostMessageSchema` is the union of the messages the app may post (only `start` for now). Types: `StartMessage`, `HostMessage`, `Theme`. `THEMES` is `["day", "night"]`.
+
+| `type`  | Other fields                                                                                                | Rules                                                                       |
+| ------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `start` | `at` (a whole number, 1 or more: the slide to show), `theme` (`day` or `night`, the theme the app is using) | `bridge` is a known version, as above. An unknown key or `type` is refused. |
+
+`bridgeMessageSchema` does not accept `start`: an item posts progress, answers and done, and the app posts `start`. The app accepts nothing from an item until it has sent `start` (see [app.md](app.md)), so that the first `progress` of a deck cannot overwrite a saved slide before the item has been told where to open.
 
 ## Events (`src/event.ts`)
 

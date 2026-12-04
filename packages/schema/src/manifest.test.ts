@@ -183,6 +183,38 @@ describe("manifestSchema: question rules", () => {
   });
 });
 
+describe("manifestSchema: the slide of a question", () => {
+  it("accepts a question with no slide", () => {
+    expect(refusedAt({ ...deck, questions: [question()] })).toEqual([]);
+  });
+
+  it.each([1, 2, 40])("accepts the slide %j", (slide) => {
+    expect(refusedAt({ ...deck, questions: [question({ slide })] })).toEqual(
+      [],
+    );
+  });
+
+  it("keeps the slide in the parsed question", () => {
+    const parsed = manifestSchema.parse({
+      ...deck,
+      questions: [question({ slide: 4 })],
+    });
+    expect(parsed.questions?.[0]?.slide).toBe(4);
+  });
+
+  it.each([
+    ["0", 0],
+    ["negative", -1],
+    ["not a whole number", 1.5],
+    ["a string", "2"],
+    ["null", null],
+  ])("refuses a slide that is %s", (_name, slide) => {
+    expect(refusedAt({ ...deck, questions: [question({ slide })] })).toEqual([
+      "questions.0.slide",
+    ]);
+  });
+});
+
 describe("manifestSchema: limits (at the limit passes, one over is refused)", () => {
   const cases: [string, number, (s: string) => unknown, string][] = [
     ["id", LIMITS.slug, (s) => ({ ...deck, id: s }), "id"],
