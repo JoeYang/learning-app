@@ -6,7 +6,7 @@ Rules that hold for every record:
 
 - Objects are strict. An unknown key is refused.
 - A validator never changes its input. Nothing is trimmed or defaulted.
-- Every text and count limit is in one constant, `LIMITS` in `src/common.ts`. A text of exactly the limit passes; one character over is refused. Lengths count UTF-16 code units (`String.length`). The two limits in bytes, for the files of an item, sit beside it (see "File size limits" below).
+- Every text and count limit is in one constant, `LIMITS` in `src/common.ts`. A text of exactly the limit passes; one character over is refused. Lengths count characters as zod does: a Unicode code point is one character, so an emoji is one. The two limits in bytes, for the files of an item, sit beside it (see "File size limits" below).
 - Only the current zod 4 API is used: `z.strictObject`, `z.uuid()`, `z.iso.datetime()` and the `error` option. No deprecated zod call is used.
 
 ## Shared pieces (`src/common.ts`)
@@ -209,12 +209,12 @@ The shapes that Claude and the owner API pass to each other (design 5.4). The ro
 
 Four constants sit beside them.
 
-| Name                 | Value                                                     | Used for                                                                                               |
-| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `OWNER_TOKEN_HEADER` | `x-owner-token`                                           | the header that carries the owner token on every `/api/owner/*` request.                               |
-| `RESULTS_PAGE_MAX`   | 500                                                       | the most events in one page of results.                                                                |
-| `SPEECH_MAX_CHARS`   | 3000                                                      | the most characters of text in one speech request (UTF-16 code units, as `String.length` counts them). |
-| `SPEECH_VOICES`      | `Olivia`, `Joanna`, `Matthew`, `Amy`, `Bianca`, `Adriano` | the voices a speech request may name: neural English and Italian voices. The first is the default.     |
+| Name                 | Value                                                     | Used for                                                                                           |
+| -------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `OWNER_TOKEN_HEADER` | `x-owner-token`                                           | the header that carries the owner token on every `/api/owner/*` request.                           |
+| `RESULTS_PAGE_MAX`   | 500                                                       | the most events in one page of results.                                                            |
+| `SPEECH_MAX_CHARS`   | 3000                                                      | the most characters of text in one speech request (Unicode code points: an emoji is one).          |
+| `SPEECH_VOICES`      | `Olivia`, `Joanna`, `Matthew`, `Amy`, `Bianca`, `Adriano` | the voices a speech request may name: neural English and Italian voices. The first is the default. |
 
 **The owner item.** `{ id, version, title, track, kind, retired, publishedAt, retiredAt, firstStudiedAt, lastStudiedAt, scores }`. `version` is the live version. The four times are the server's times: `publishedAt` is when the live version went live, `retiredAt` is when it was retired (null while it is live; `retired` and `retiredAt` must agree, or the item is refused on `retiredAt`), and `firstStudiedAt` and `lastStudiedAt` are the `received` of the first and the last event of the item, of any version (null when there is none). `scores` counts events: `answers`, `correct`, `firstTryCorrect` (right at the first try), `sessions` (different sessions), `done` and `lastRating` (the latest rating event, or null). `correct` is at most `answers` and `firstTryCorrect` is at most `correct`.
 

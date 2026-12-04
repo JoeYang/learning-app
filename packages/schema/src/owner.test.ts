@@ -516,6 +516,16 @@ describe("speechInputSchema and speechAnswerSchema", () => {
     ).toEqual(["text"]);
   });
 
+  it("counts a character as one code point, so that 3,000 emoji fit and 3,001 do not", () => {
+    expect(
+      speechInputSchema.safeParse({ text: "🎧".repeat(SPEECH_MAX_CHARS) })
+        .success,
+    ).toBe(true);
+    expect(
+      refusedAt(speechInputSchema, { text: "🎧".repeat(SPEECH_MAX_CHARS + 1) }),
+    ).toEqual(["text"]);
+  });
+
   it("refuses blank text, a voice that is not listed, a missing text and an unknown key", () => {
     expect(refusedAt(speechInputSchema, { text: "" })).toEqual(["text"]);
     expect(refusedAt(speechInputSchema, { text: "  \n\t " })).toEqual(["text"]);
