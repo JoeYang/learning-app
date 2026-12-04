@@ -3,6 +3,8 @@ import {
   GetItemCommand,
   PutItemCommand,
   QueryCommand,
+  TransactWriteItemsCommand,
+  TransactionCanceledException,
   UpdateItemCommand,
 } from "@aws-sdk/client-dynamodb";
 import { describe, expect, it } from "vitest";
@@ -33,6 +35,17 @@ const query = (pk: string, over: object = {}) =>
     ConsistentRead: true,
     ...over,
   });
+const transaction = (...keys: [string, string][]) =>
+  new TransactWriteItemsCommand({
+    TransactItems: keys.map(([pk, sk]) => ({
+      Put: {
+        TableName: "t",
+        Item: key(pk, sk),
+        ConditionExpression: "attribute_not_exists(pk)",
+      },
+    })),
+  });
+
 describe("FakeDynamo: GetItem and PutItem", () => {
   it("gives back what was put, and nothing for a key that is not there", async () => {
     const table = new FakeDynamo();
@@ -167,6 +180,50 @@ describe("FakeDynamo: Query", () => {
   });
 });
 
+describe("FakeDynamo: TransactWriteItems", () => {
+  it("writes every put, or none", async () => {
+    const table = new FakeDynamo();
+    await table.send(transaction(["EVENT", "t#1"], ["ID", "1"]));
+    expect((await table.send(get("ID", "1"))).Item).toBeDefined();
+    expect((await table.send(get("EVENT", "t#1"))).Item).toBeDefined();
+    const error = await table
+      .send(transaction(["EVENT", "t#2"], ["ID", "1"]))
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(TransactionCanceledException);
+    expect((error as TransactionCanceledException).CancellationReasons).toEqual(
+      [{ Code: "None" }, { Code: "ConditionalCheckFailed" }],
+    );
+    expect((await table.send(get("EVENT", "t#2"))).Item).toBeUndefined();
+  });
+
+  it("lets one of two that arrive at once write, and cancels the other", async () => {
+    const table = new FakeDynamo();
+    const answers = await Promise.allSettled([
+      table.send(transaction(["EVENT", "t#1"], ["ID", "1"])),
+      table.send(transaction(["EVENT", "t#2"], ["ID", "1"])),
+    ]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+  });
+
+  it("cancels every transaction with the reasons it was given, while that is set", async () => {
+    const table = new FakeDynamo();
+    table.cancelTransactions = [
+      { Code: "TransactionConflict" },
+      { Code: "TransactionConflict" },
+    ];
+    const error = await table
+      .send(transaction(["EVENT", "t#1"], ["ID", "1"]))
+      .catch((caught: unknown) => caught);
+    expect((error as TransactionCanceledException).CancellationReasons).toEqual(
+      [{ Code: "TransactionConflict" }, { Code: "TransactionConflict" }],
+    );
+    expect((await table.send(get("ID", "1"))).Item).toBeUndefined();
+  });
+});
+
 describe("FakeDynamo: a table that fails", () => {
   it("fails every call with the fault it was given, and mends when it is cleared", async () => {
     const table = new FakeDynamo();
@@ -175,14 +232,37 @@ describe("FakeDynamo: a table that fails", () => {
     await expect(table.send(get("A", "1"))).rejects.toBe(fault);
     await expect(table.send(put("A", "1"))).rejects.toBe(fault);
     await expect(table.send(query("A"))).rejects.toBe(fault);
+    await expect(table.send(transaction(["A", "1"]))).rejects.toBe(fault);
     table.failWith = undefined;
     await expect(table.send(get("A", "1"))).resolves.toBeDefined();
+  });
+
+  it("works for the calls it was told to allow, and then fails every one", async () => {
+    const table = new FakeDynamo();
+    table.failAfter = 2;
+    await table.send(put("A", "1"));
+    await table.send(put("A", "2"));
+    await expect(table.send(put("A", "3"))).rejects.toThrow(/down/);
+    await expect(table.send(get("A", "1"))).rejects.toThrow(/down/);
+    expect(table.rows.has("A|3")).toBe(false);
+    table.failAfter = undefined;
+    await expect(table.send(get("A", "1"))).resolves.toBeDefined();
+  });
+
+  it("uses failWith as the fault after the allowed calls, when it is set", async () => {
+    const table = new FakeDynamo();
+    const fault = new Error("timed out");
+    table.failAfter = 1;
+    await table.send(put("A", "1"));
+    table.failWith = fault;
+    await expect(table.send(put("A", "2"))).rejects.toBe(fault);
   });
 
   it("writes nothing when the call fails", async () => {
     const table = new FakeDynamo();
     table.failWith = new Error("down");
     await table.send(put("A", "1")).catch(() => undefined);
+    await table.send(transaction(["A", "2"])).catch(() => undefined);
     expect(table.rows.size).toBe(0);
   });
 });

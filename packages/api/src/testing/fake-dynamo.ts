@@ -3,14 +3,19 @@ import {
   GetItemCommand,
   PutItemCommand,
   QueryCommand,
+  TransactWriteItemsCommand,
+  TransactionCanceledException,
   UpdateItemCommand,
   type AttributeValue,
+  type CancellationReason,
   type GetItemCommandInput,
   type GetItemCommandOutput,
   type PutItemCommandInput,
   type PutItemCommandOutput,
   type QueryCommandInput,
   type QueryCommandOutput,
+  type TransactWriteItemsCommandInput,
+  type TransactWriteItemsCommandOutput,
   type UpdateItemCommandInput,
   type UpdateItemCommandOutput,
 } from "@aws-sdk/client-dynamodb";
@@ -53,6 +58,13 @@ export class FakeDynamo implements DynamoClient {
   pageSize = 100;
   /** While set, every call fails with this, as a table that is down would. */
   failWith: unknown;
+  /**
+   * While set, this many more calls work and then every call fails: with `failWith`
+   * when that is set, else with a plain "down" fault. A call that fails writes nothing.
+   */
+  failAfter: number | undefined;
+  /** While set, every TransactWriteItems is cancelled with these reasons and writes nothing. */
+  cancelTransactions: CancellationReason[] | undefined;
 
   /** The gate's counts of tries, as `{ n, expires }`. */
   get items(): Map<string, { n: number; expires: number }> {
@@ -70,8 +82,16 @@ export class FakeDynamo implements DynamoClient {
   send(command: GetItemCommand): Promise<GetItemCommandOutput>;
   send(command: PutItemCommand): Promise<PutItemCommandOutput>;
   send(command: QueryCommand): Promise<QueryCommandOutput>;
+  send(
+    command: TransactWriteItemsCommand,
+  ): Promise<TransactWriteItemsCommandOutput>;
   async send(
-    command: UpdateItemCommand | GetItemCommand | PutItemCommand | QueryCommand,
+    command:
+      | UpdateItemCommand
+      | GetItemCommand
+      | PutItemCommand
+      | QueryCommand
+      | TransactWriteItemsCommand,
   ): Promise<unknown> {
     await new Promise<void>((resolve) => {
       setImmediate(resolve);
@@ -90,15 +110,22 @@ export class FakeDynamo implements DynamoClient {
     if (command instanceof PutItemCommand) {
       return this.put(command.input);
     }
-    return this.query(command.input);
+    if (command instanceof QueryCommand) {
+      return this.query(command.input);
+    }
+    return this.transact(command.input);
   }
 
   /** Throws the fault of a table that is down, when it is. */
   private arrive(): void {
-    if (this.failWith !== undefined) {
+    if (this.failAfter !== undefined && this.failAfter > 0) {
+      this.failAfter -= 1;
+      return;
+    }
+    if (this.failWith !== undefined || this.failAfter !== undefined) {
       // A fault that is not an Error object is one of the cases under test.
       // eslint-disable-next-line @typescript-eslint/only-throw-error
-      throw this.failWith;
+      throw this.failWith ?? new Error("the fake table is down");
     }
   }
 
@@ -179,6 +206,51 @@ export class FakeDynamo implements DynamoClient {
           }
         : {}),
     };
+  }
+
+  /** Every put is checked first and all are written together, or none is. */
+  private transact(
+    input: TransactWriteItemsCommandInput,
+  ): TransactWriteItemsCommandOutput {
+    const puts = (input.TransactItems ?? []).flatMap((entry) =>
+      entry.Put === undefined ? [] : [entry.Put],
+    );
+    if (this.cancelTransactions !== undefined) {
+      throw this.cancelled(this.cancelTransactions);
+    }
+    const reasons = puts.map((put): CancellationReason => {
+      try {
+        this.check(
+          put.ConditionExpression,
+          this.rows.get(rowKey(put.Item)),
+          put.ExpressionAttributeValues,
+        );
+        return { Code: "None" };
+      } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) {
+          return { Code: "ConditionalCheckFailed" };
+        }
+        throw error;
+      }
+    });
+    if (reasons.some((reason) => reason.Code !== "None")) {
+      throw this.cancelled(reasons);
+    }
+    for (const put of puts) {
+      this.rows.set(rowKey(put.Item), structuredClone(put.Item ?? {}));
+    }
+    return { $metadata: {} };
+  }
+
+  private cancelled(
+    reasons: CancellationReason[],
+  ): TransactionCanceledException {
+    return new TransactionCanceledException({
+      message:
+        "Transaction cancelled, please refer cancellation reasons for specific reasons",
+      $metadata: {},
+      CancellationReasons: reasons,
+    });
   }
 
   /** Throws ConditionalCheckFailedException unless the condition holds for the item there now. */
