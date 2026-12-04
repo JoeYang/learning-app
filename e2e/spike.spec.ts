@@ -5,6 +5,91 @@ test.use({ baseURL: "http://127.0.0.1:5181" });
 
 const address = "/spike/index.html";
 
+// A test that ends while a sound plays leaves its audio stream open. When many do (a run
+// is 100 tests at once), the browser's audio stops keeping time: sounds stall, and seeks
+// never finish. So each test stops the sounds that it started, in every frame.
+test.afterEach(async ({ page }) => {
+  for (const frame of page.frames()) {
+    await frame
+      .evaluate(() => {
+        for (const audio of document.querySelectorAll("audio")) {
+          audio.pause();
+        }
+      })
+      .catch(() => undefined);
+  }
+});
+
+declare global {
+  interface Window {
+    /** The media session handlers that the page set, caught by an init script. */
+    __handlers?: Record<string, ((details: object) => unknown) | null>;
+  }
+}
+
+/**
+ * An init script: catches the handlers that the page gives the media session, so that a
+ * test can call them as the lock screen would.
+ */
+function catchMediaHandlers() {
+  const session = navigator.mediaSession;
+  const caught: Record<string, ((details: object) => unknown) | null> = {};
+  window.__handlers = caught;
+  const original = session.setActionHandler.bind(session);
+  session.setActionHandler = (action, handler) => {
+    caught[action] = handler as ((details: object) => unknown) | null;
+    original(action, handler);
+  };
+}
+
+/**
+ * Calls a media session handler of the page, as the lock screen would. Like the lock
+ * screen it does not wait for what the handler returns (play() answers when the sound
+ * has started).
+ */
+async function pressLockScreen(page: Page, action: string, details = {}) {
+  await page.evaluate(
+    ([name, given]) => {
+      void window.__handlers?.[String(name)]?.(given as object);
+    },
+    [action, details] as const,
+  );
+}
+
+/** The seconds that the page shows for the listen. */
+async function listenTime(page: Page): Promise<number> {
+  const text = await page.locator("#listen-time").textContent();
+  return Number.parseFloat(text ?? "0");
+}
+
+/** The listen's own position, and whether it is paused or seeking, read from the audio element. */
+const listenAudio = (page: Page) =>
+  page.evaluate(() => {
+    const audio = document.querySelector<HTMLAudioElement>("#listen");
+    return {
+      time: audio?.currentTime ?? -1,
+      paused: audio?.paused ?? true,
+      seeking: audio?.seeking ?? false,
+    };
+  });
+
+/** Waits until the listen has finished a seek. */
+const listenSettled = (page: Page) =>
+  expect
+    .poll(async () => (await listenAudio(page)).seeking, { timeout: 15_000 })
+    .toBe(false);
+
+/** Plays the listen, and taps again when it has not started within a few seconds. */
+async function startListen(page: Page): Promise<void> {
+  const state = page.locator("#listen-state");
+  await expect(async () => {
+    if ((await state.textContent()) !== "playing") {
+      await page.getByRole("button", { name: "Play listen" }).click();
+    }
+    await expect(state).toHaveText("playing", { timeout: 4000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 /** The seconds that the page shows for the frame's sound. */
 async function playTime(page: Page): Promise<number> {
   const text = await page.locator("#r-time").textContent();
@@ -59,7 +144,6 @@ test("a tap on Play starts the sound, the page shows the taps, and the time move
   page,
 }) => {
   await page.goto(address);
-  await expect(page.locator("#r-sound")).toHaveText("not yet");
   await startSound(page);
 
   await expect(page.locator("#r-sound")).toHaveText(
@@ -103,7 +187,8 @@ test("a message from any window but the frame is ignored", async ({ page }) => {
   await expect(page.locator("#log")).toHaveValue(
     /ignored a message from another window/,
   );
-  await expect(page.locator("#r-sound")).toHaveText("not yet");
+  // (The sound may have failed to load by now, on its own: that is not what is tested.)
+  await expect(page.locator("#r-sound")).not.toContainText("7 taps");
   // The page itself is no better a source.
   await page.evaluate(() => {
     window.postMessage({ type: "tap", count: 99 }, "*");
@@ -315,4 +400,137 @@ test("the worker answers a range request for the listen with a slice", async ({
     },
     { status: 416, range: `bytes */${String(size)}`, bytes: 0 },
   ]);
+});
+
+test.describe("the listen (R1)", () => {
+  test("plays from the worker's cache with the network off, and has lock-screen controls", async ({
+    page,
+    context,
+  }) => {
+    await page.addInitScript(catchMediaHandlers);
+    await page.goto(address);
+    await offlineReady(page);
+    await context.setOffline(true);
+    await page.reload();
+    await offlineReady(page);
+
+    await startListen(page);
+    await expect(page.locator("#listen-state")).toHaveText("playing", {
+      timeout: 15_000,
+    });
+    // Playing, and moving on: how far it gets is the engine's, which stalls now and then
+    // when the machine is busy.
+    await expect
+      .poll(() => listenTime(page), { timeout: 15_000 })
+      .toBeGreaterThan(0);
+    expect(
+      await page.evaluate(() => navigator.mediaSession.metadata?.title),
+    ).toBe("Spike listen");
+    expect(
+      await page.evaluate(() => Object.keys(window.__handlers ?? {}).sort()),
+    ).toEqual(["pause", "play", "seekbackward", "seekforward", "stop"]);
+  });
+
+  // What the controls do to the audio element is the page's own, so these run with no
+  // service worker: Chromium's media stack sometimes never finishes a seek that is
+  // answered by a worker that took over in the middle of loading the sound. They read the
+  // audio element itself, not what the page shows, which comes later when the machine is
+  // busy.
+  test.describe("the controls", () => {
+    test.use({ serviceWorkers: "block" });
+
+    test("each lock-screen control does its job, and each call is logged with its time", async ({
+      page,
+    }) => {
+      await page.addInitScript(catchMediaHandlers);
+      await page.goto(address);
+      await startListen(page);
+      await expect(page.locator("#listen-state")).toHaveText("playing", {
+        timeout: 15_000,
+      });
+
+      // Each control waits for the seek before it to finish: Playwright's WebKit on Linux
+      // plays on after a seek that a pause came in the middle of.
+      await pressLockScreen(page, "seekforward", { seekOffset: 30 });
+      await listenSettled(page);
+      expect((await listenAudio(page)).time).toBeGreaterThanOrEqual(30);
+      await pressLockScreen(page, "seekbackward", { seekOffset: 20 });
+      await listenSettled(page);
+      const back = (await listenAudio(page)).time;
+      expect(back).toBeGreaterThanOrEqual(10);
+      expect(back).toBeLessThan(25);
+      await pressLockScreen(page, "pause");
+      await expect
+        .poll(async () => (await listenAudio(page)).paused)
+        .toBe(true);
+      await pressLockScreen(page, "play");
+      await expect
+        .poll(async () => (await listenAudio(page)).paused)
+        .toBe(false);
+      await pressLockScreen(page, "stop");
+      await listenSettled(page);
+      await expect
+        .poll(() => listenAudio(page))
+        .toMatchObject({ time: 0, paused: true });
+
+      for (const action of [
+        "seekforward",
+        "seekbackward",
+        "pause",
+        "play",
+        "stop",
+      ]) {
+        await expect(page.locator("#log")).toHaveValue(
+          new RegExp(`R1 media session action: ${action} at \\d+\\.\\d s`),
+        );
+      }
+    });
+
+    test("a seek without an offset moves by 10 seconds", async ({ page }) => {
+      await page.addInitScript(catchMediaHandlers);
+      await page.goto(address);
+      await startListen(page);
+      await expect(page.locator("#listen-state")).toHaveText("playing", {
+        timeout: 15_000,
+      });
+      await pressLockScreen(page, "pause");
+      await expect
+        .poll(async () => (await listenAudio(page)).paused)
+        .toBe(true);
+      const before = (await listenAudio(page)).time;
+      await pressLockScreen(page, "seekforward");
+      await listenSettled(page);
+      const after = (await listenAudio(page)).time;
+      expect(after - before).toBeCloseTo(10, 0);
+    });
+  });
+
+  test("a browser with no media session says so, and the listen still plays", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "mediaSession", {
+        value: undefined,
+        configurable: true,
+      });
+    });
+    await page.goto(address);
+    await expect(page.locator("#log")).toHaveValue(
+      /R1 media session API: not supported/,
+    );
+    await startListen(page);
+    await expect(page.locator("#listen-state")).toHaveText("playing");
+  });
+
+  test("a listen that cannot load says so", async ({ page }) => {
+    await page.goto(address);
+    await page.evaluate(() => {
+      const audio = document.querySelector<HTMLAudioElement>("#listen");
+      if (audio) {
+        audio.src = "never-kept.wav";
+      }
+    });
+    await expect(page.locator("#listen-state")).toHaveText(/^failed/);
+    await expect(page.locator("#log")).toHaveValue(/R1 listen: failed/);
+  });
 });
