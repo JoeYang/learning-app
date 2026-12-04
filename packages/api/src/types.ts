@@ -24,6 +24,8 @@ export interface Request {
   readonly headers: Readonly<Record<string, string>>;
   /** The "name=value" cookies the browser sent. */
   readonly cookies: readonly string[];
+  /** The query string, by name: only the values that are text. */
+  readonly query: Readonly<Record<string, string>>;
   /** The JSON object of a POST. Absent for any other method. */
   readonly body?: Readonly<Record<string, unknown>>;
 }

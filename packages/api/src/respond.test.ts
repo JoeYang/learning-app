@@ -373,6 +373,36 @@ describe("every other address goes to the routes", () => {
     }
     expect(seen).toEqual([]);
   });
+
+  it("gives a route the query string of a GET", async () => {
+    const { routes, seen } = routesThatAnswer();
+    const { deps } = world({ routes });
+    const out = await respond(
+      {
+        ...(event("GET", "/api/x") as object),
+        queryStringParameters: { since: "2026-12-04T00:00:00Z" },
+      },
+      deps,
+    );
+    expect(out.statusCode).toBe(200);
+    expect(seen[0]?.query).toEqual({ since: "2026-12-04T00:00:00Z" });
+  });
+
+  it("takes a body over 64 KiB for a path that has a larger cap, and still refuses it elsewhere", async () => {
+    const { routes, seen } = routesThatAnswer();
+    const { deps } = world({
+      routes,
+      bodyCaps: { "/api/big": 200 * 1024 },
+    });
+    const text = JSON.stringify({ note: "x".repeat(70_000) });
+    expect((await send(deps, "POST", "/api/big", { text })).status).toBe(200);
+    expect((await send(deps, "POST", "/api/small", { text })).status).toBe(400);
+    expect(seen.map((request) => request.path)).toEqual(["/api/big"]);
+    const huge = JSON.stringify({ note: "x".repeat(210_000) });
+    expect((await send(deps, "POST", "/api/big", { text: huge })).status).toBe(
+      400,
+    );
+  });
 });
 
 describe("cookies that are over 30 days old", () => {
