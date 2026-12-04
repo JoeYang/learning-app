@@ -54,15 +54,19 @@ export function contentTypeOf(file: string): string | undefined {
 /**
  * The part of S3 that publishing uses. It knows the layout `items/<id>/<version>/<file>`
  * and nothing about what a manifest means. A missing object is `undefined`; any other
- * fault is an UploadError.
+ * fault is an UploadError. S3 answers 403, not 404, for an object that is not there when
+ * the caller may not list the bucket, as this role may not, so a 403 is read as missing.
  */
 export interface Uploads {
   /** Writes `items/<id>/<version>/manifest.json`. */
   writeManifest(manifest: Manifest): Promise<void>;
   /** The text of `items/<id>/<version>/manifest.json`, or undefined. A file over the size cap is refused. */
   readManifest(id: string, version: number): Promise<string | undefined>;
-  /** A form to upload exactly this file, with a size cap and a fixed Content-Type, valid for 10 minutes from `now`. */
-  presignEntry(file: ItemFile, now: Date): Promise<UploadForm>;
+  /**
+   * A form to upload exactly this file, with a size cap and a fixed Content-Type, valid
+   * for 10 minutes. The form's `expiresAt` is the expiry that is signed into it.
+   */
+  presignEntry(file: ItemFile): Promise<UploadForm>;
   /** The size and Content-Type of the file, or undefined when it is not there. */
   headEntry(file: ItemFile): Promise<StoredFile | undefined>;
 }
