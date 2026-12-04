@@ -7,9 +7,7 @@ import { answerEvent, sampleManifest } from "../testing/sample";
 import { DynamoOwnerStore } from "./dynamo-owner-store";
 
 const table = "study-site";
-
 const published = "2026-12-04T08:00:00.000Z";
-
 const at = "2026-12-05T01:00:00.000Z";
 
 /** A card of the feed, with the warm-up questions given as `[item, q]`. */
@@ -251,5 +249,98 @@ describe("DynamoOwnerStore.retireItem", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(StoreError);
     expect(fake.rows.get("ITEM|a-1")?.retired).toBeUndefined();
+  });
+});
+
+describe("DynamoOwnerStore.retireItem, when the feed changes under it", () => {
+  /** A client that runs `before` once the first time a transaction is about to be sent. */
+  function racing(fake: FakeDynamo) {
+    const hooks: (() => Promise<void>)[] = [];
+    const client = {
+      async send(command: { constructor: { name: string } }) {
+        if (
+          command.constructor.name === "TransactWriteItemsCommand" &&
+          hooks.length > 0
+        ) {
+          await hooks.shift()?.();
+        }
+        return (fake as unknown as { send(c: unknown): Promise<unknown> }).send(
+          command,
+        );
+      },
+    };
+    return { client, hooks };
+  }
+
+  it("reads again and writes the feed that is there now, when the race is lost once", async () => {
+    const fake = new FakeDynamo(table);
+    const { client, hooks } = racing(fake);
+    const store = new DynamoOwnerStore(client as never, table, vi.fn());
+    const writer = new DynamoOwnerStore(fake, table, vi.fn());
+    await seed(writer, [card("a-1", 1), card("b-1", 2)]);
+    // While the retire is about to write, Claude sets a newer feed that still names a-1.
+    hooks.push(async () => {
+      await writer.setFeed(
+        1,
+        [card("a-1", 1), card("b-1", 2), card("c-1", 3)],
+        at,
+      );
+    });
+    expect(await store.retireItem("a-1", at)).toBe("retired");
+    expect(await new DynamoStore(fake, table, vi.fn()).readFeed()).toEqual({
+      version: 3,
+      entries: [card("b-1", 2), card("c-1", 3)],
+    });
+    expect(fake.rows.get("ITEM|a-1")?.retired?.BOOL).toBe(true);
+  });
+
+  it("is a conflict after the third lost race, with the item still live", async () => {
+    const fake = new FakeDynamo(table);
+    const { client, hooks } = racing(fake);
+    const store = new DynamoOwnerStore(client as never, table, vi.fn());
+    const writer = new DynamoOwnerStore(fake, table, vi.fn());
+    await seed(writer, [card("a-1", 1), card("b-1", 2)]);
+    for (const version of [1, 2, 3]) {
+      hooks.push(async () => {
+        await writer.setFeed(version, [card("a-1", 1), card("b-1", 2)], at);
+      });
+    }
+    expect(await store.retireItem("a-1", at)).toBe("conflict");
+    expect(fake.rows.get("ITEM|a-1")?.retired).toBeUndefined();
+    expect(hooks).toHaveLength(0);
+  });
+
+  it("retires one item once when two retires of it arrive at once", async () => {
+    const { store, study, fake } = setup();
+    await seed(store, [card("a-1", 1), card("b-1", 2)]);
+    const answers = await Promise.all([
+      store.retireItem("a-1", at),
+      store.retireItem("a-1", "2026-12-05T02:00:00.000Z"),
+    ]);
+    expect(answers).toEqual(["retired", "retired"]);
+    expect(await study.readFeed()).toEqual({
+      version: 2,
+      entries: [card("b-1", 2)],
+    });
+    expect(fake.rows.get("ITEM|a-1")?.retiredAt?.S).toMatch(
+      /^2026-12-05T0[12]:00:00\.000Z$/,
+    );
+  });
+
+  it("takes both out of the feed when two different items are retired at once", async () => {
+    const { store, study } = setup();
+    await seed(store, [card("a-1", 1), card("b-1", 2), card("c-1", 3)]);
+    const answers = await Promise.all([
+      store.retireItem("a-1", at),
+      store.retireItem("b-1", at),
+    ]);
+    expect(answers).toEqual(["retired", "retired"]);
+    expect(await study.readFeed()).toEqual({
+      version: 3,
+      entries: [card("c-1", 3)],
+    });
+    expect((await study.listItems()).map((i) => i.manifest.id)).toEqual([
+      "c-1",
+    ]);
   });
 });
