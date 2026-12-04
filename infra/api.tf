@@ -14,9 +14,11 @@ resource "aws_iam_role" "api" {
   })
 }
 
-# Least privilege: its own log group, the one table, the site's own parameters, and one
-# S3 right: to write objects under items/ (infra/edge.tf serves them, gated). It can
-# read nothing from the bucket and cannot delete or list.
+# Least privilege: its own log group, the one table, the site's own parameters, two S3
+# rights on objects under items/ only (infra/edge.tf serves them, gated): to write them
+# (a publish writes manifest.json, and hands out a form to upload the entry file) and to
+# read them (a confirm checks what was uploaded), and one right on Polly: to speak. It
+# cannot list the bucket, delete anything, or touch an object outside items/.
 resource "aws_iam_role_policy" "api" {
   name = "${local.name}-api"
   role = aws_iam_role.api.id
@@ -46,8 +48,13 @@ resource "aws_iam_role_policy" "api" {
       },
       {
         Effect   = "Allow"
-        Action   = "s3:PutObject"
+        Action   = ["s3:PutObject", "s3:GetObject"]
         Resource = "${aws_s3_bucket.files.arn}/items/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "polly:SynthesizeSpeech"
+        Resource = "*" # speech has no resource of its own to name; this right is the whole of Polly's
       },
     ]
   })
@@ -67,12 +74,13 @@ resource "aws_lambda_function" "api" {
   handler          = "lambda.handler"
   filename         = var.lambda_zip
   source_code_hash = filebase64sha256(var.lambda_zip)
-  timeout          = 10
+  timeout          = 25 # a speech call may take 20 seconds (packages/api/src/owner/polly.ts); CloudFront waits 30
   memory_size      = 256
 
   environment {
     variables = {
       TABLE            = aws_dynamodb_table.events.name
+      BUCKET           = aws_s3_bucket.files.bucket
       PARAMETER_PREFIX = local.parameter_prefix
     }
   }
