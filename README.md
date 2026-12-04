@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds the toolchain, the schema, the tools for study content, the login gate, the study routes and the deploy to AWS so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)) and the routes that store events and serve the feed and the items (see [docs/api.md](docs/api.md)). `tools` holds the deploy command and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
+This repo holds the toolchain, the schema, the tools for study content, the login gate, the study routes, the deploy to AWS and a throwaway iPhone test page (the spike) so far. There is no app feature yet. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script and the starter templates. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)) and the routes that store events and serve the feed and the items (see [docs/api.md](docs/api.md)). `tools` holds the deploy command and the spike page, and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has a placeholder page and the login page.
 
 ## Layout
 
@@ -13,7 +13,7 @@ packages/
   api/      the Lambda: the login gate (docs/gate.md) and the study routes (docs/api.md)
   mcp/      the study MCP server for Claude Code
   kits/     item checker, bridge script, starter templates (the deck builder comes later)
-tools/      the deploy command (docs/deploy.md)
+tools/      the deploy command (docs/deploy.md) and the iPhone spike page (tools/spike)
 infra/      Terraform for AWS: CloudFront, S3, the Lambda, DynamoDB
 e2e/        Playwright tests: Chromium and WebKit, iPhone size and desktop size
 docs/       one file per part
@@ -59,3 +59,4 @@ npx playwright install chromium webkit
 - [.claude/skills/make-study-item/SKILL.md](.claude/skills/make-study-item/SKILL.md): the project skill that tells a Claude Code session to read the guide, start from a template and run the checker before it says an item is done.
 - [docs/kits.md](docs/kits.md): the code in `packages/kits`: the checker, the bridge script, the templates and the two commands.
 - [docs/dependencies.md](docs/dependencies.md): every dependency, with its version, its last release and its CVE check.
+- [docs/spike-checklist.md](docs/spike-checklist.md): the throwaway page at `/spike/` that tests offline play, sound and the lock screen on the iPhone (design Section 6, R1 to R4), and the steps to run it.
