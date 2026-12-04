@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   confirmAnswerSchema,
   feedSchema,
@@ -10,7 +11,7 @@ import {
 } from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { now, uploadTo } from "../testing/owner-world";
-import { ownerSite, sendToSite } from "../testing/owner-site";
+import { ownerSite, ownerToken, sendToSite } from "../testing/owner-site";
 import { answerEvent, sampleEntry, sampleManifest } from "../testing/sample";
 import { isOwnerPath } from "./router";
 
@@ -125,5 +126,135 @@ describe("the owner routes, end to end through the gate", () => {
     ]) {
       expect(isOwnerPath(path)).toBe(false);
     }
+  });
+});
+
+describe("the owner token, on a route that reads and on a route that writes", () => {
+  const routes: [string, string, Record<string, unknown> | undefined][] = [
+    ["GET", "/api/owner/items", undefined],
+    ["POST", "/api/owner/retire", { id: "a-1" }],
+  ];
+
+  it.each(routes)(
+    "%s %s: a missing token is a 401, counted, with nothing changed",
+    async (method, path, body) => {
+      const s = ownerSite();
+      await s.store.putLiveItem(manifest, "2026-12-01T00:00:00.000Z");
+      const before = structuredClone([...s.fake.rows]);
+      const out = await owner(s, method, path, {
+        token: null,
+        ...(body === undefined ? {} : { body }),
+      });
+      expect(out.status).toBe(401);
+      expect(Object.values(s.tries.used())).toEqual([1, 1]);
+      expect([...s.fake.rows]).toEqual(before);
+    },
+  );
+
+  it.each(routes)(
+    "%s %s: a wrong token is a 401 that says nothing of the right one",
+    async (method, path, body) => {
+      const s = ownerSite();
+      const out = await owner(s, method, path, {
+        token: "zzz-distinct-guess",
+        ...(body === undefined ? {} : { body }),
+      });
+      expect(out.status).toBe(401);
+      expect(JSON.stringify(out.body)).not.toContain(ownerToken);
+      expect(JSON.stringify(out.body)).not.toContain("zzz-distinct-guess");
+    },
+  );
+
+  it.each(routes)(
+    "%s %s: a token that is the stored hash is wrong",
+    async (method, path, body) => {
+      const s = ownerSite();
+      const hash = createHash("sha256").update(ownerToken).digest("hex");
+      const out = await owner(s, method, path, {
+        token: hash,
+        ...(body === undefined ? {} : { body }),
+      });
+      expect(out.status).toBe(401);
+    },
+  );
+
+  it.each(routes)(
+    "%s %s: 30 wrong tokens at once count exactly 5, and the rest are a 429",
+    async (method, path, body) => {
+      const s = ownerSite();
+      const outs = await Promise.all(
+        Array.from({ length: 30 }, () =>
+          owner(s, method, path, {
+            token: "wrong",
+            ...(body === undefined ? {} : { body }),
+          }),
+        ),
+      );
+      expect(outs.filter((o) => o.status === 401)).toHaveLength(5);
+      expect(outs.filter((o) => o.status === 429)).toHaveLength(25);
+      expect(outs.map((o) => o.status)).not.toContain(403);
+      // The right token is never locked out.
+      const right = await owner(
+        s,
+        method,
+        path,
+        body === undefined ? {} : { body },
+      );
+      expect([200, 404]).toContain(right.status);
+    },
+  );
+
+  it.each(routes)(
+    "%s %s: no owner token stored is a 503, and nothing is counted",
+    async (method, path, body) => {
+      const s = ownerSite({ ownerTokenHash: null });
+      const out = await owner(
+        s,
+        method,
+        path,
+        body === undefined ? {} : { body },
+      );
+      expect(out.status).toBe(503);
+      expect(s.tries.calls).toEqual([]);
+    },
+  );
+
+  it.each(routes)(
+    "%s %s: a store of counts that is down is a 503 for a wrong token, and no obstacle for the right one",
+    async (method, path, body) => {
+      const s = ownerSite();
+      s.tries.down = true;
+      expect(
+        (
+          await owner(s, method, path, {
+            token: "wrong",
+            ...(body === undefined ? {} : { body }),
+          })
+        ).status,
+      ).toBe(503);
+      expect([200, 404]).toContain(
+        (await owner(s, method, path, body === undefined ? {} : { body }))
+          .status,
+      );
+    },
+  );
+
+  it("checks the token before it looks at the address: an address that does not exist is a 401 without it, a 404 with it", async () => {
+    const s = ownerSite();
+    expect(
+      (await owner(s, "GET", "/api/owner/nope", { token: null })).status,
+    ).toBe(401);
+    expect((await owner(s, "GET", "/api/owner/nope")).status).toBe(404);
+    expect((await owner(s, "GET", "/api/owner/")).status).toBe(404);
+    expect((await owner(s, "GET", "/api/owner/feed/")).status).toBe(404);
+    expect((await owner(s, "GET", "/api/owner/FEED")).status).toBe(404);
+  });
+
+  it("checks the token before the method: a wrong method is a 401 without the token, a 405 with it", async () => {
+    const s = ownerSite();
+    expect(
+      (await owner(s, "DELETE", "/api/owner/feed", { token: null })).status,
+    ).toBe(401);
+    expect((await owner(s, "DELETE", "/api/owner/feed")).status).toBe(405);
   });
 });
