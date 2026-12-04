@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import type {
   GetParametersCommand,
   GetParametersCommandOutput,
@@ -6,13 +6,23 @@ import type {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHandler, handler } from "./lambda";
 import { FakeDynamo } from "./testing/fake-dynamo";
+import { FakePolly } from "./testing/fake-polly";
+import { FakeS3 } from "./testing/fake-s3";
 import { quickHash } from "./testing/quick-hash";
 import { answerInput } from "./testing/sample";
 import type { Answer, Request } from "./types";
 
 const site = "https://d111.cloudfront.net";
 const now = new Date("2026-12-12T06:30:00Z");
-const env = { TABLE: "study-site", PARAMETER_PREFIX: "/study-site" };
+const env = {
+  TABLE: "study-site",
+  BUCKET: "study-bucket",
+  PARAMETER_PREFIX: "/study-site",
+};
+
+// Made for this run: only the SHA-256 of the owner token is stored.
+const ownerToken = "owner-token-for-the-lambda-test";
+const ownerHash = createHash("sha256").update(ownerToken).digest("hex");
 
 // A key made for this run: no key is kept in the repo.
 const pem = generateKeyPairSync("rsa", {
@@ -26,6 +36,7 @@ const pem = generateKeyPairSync("rsa", {
 class FakeStore {
   readonly values = new Map<string, string>([
     ["/study-site/passcode-hash", quickHash("blue42")],
+    ["/study-site/owner-token-hash", ownerHash],
     ["/study-site/signing-key", pem],
     [
       "/study-site/site",
@@ -51,18 +62,40 @@ class FakeStore {
   }
 }
 
+/** What the owner routes use beside the table: S3 in memory, a signer that signs nothing real, and Polly in memory. */
+function awsFakes() {
+  const s3 = new FakeS3("study-bucket");
+  const polly = new FakePolly();
+  const presign = vi.fn(() =>
+    Promise.resolve({
+      url: "https://study-bucket.s3.ap-southeast-2.amazonaws.com/",
+      fields: {
+        key: "set-by-the-test",
+        Policy: Buffer.from(
+          JSON.stringify({
+            expiration: "2026-12-12T06:40:00Z",
+            conditions: [],
+          }),
+        ).toString("base64"),
+      },
+    }),
+  );
+  return { s3, polly, presign };
+}
+
 function setup(options: { env?: Record<string, string | undefined> } = {}) {
   const dynamo = new FakeDynamo("study-site");
   const ssm = new FakeStore();
   const log = vi.fn();
-  const makeClients = vi.fn(() => ({ dynamo, ssm }));
+  const fakes = awsFakes();
+  const makeClients = vi.fn(() => ({ dynamo, ssm, ...fakes }));
   const handle = createHandler({
     env: options.env ?? env,
     clients: makeClients,
     now: () => now,
     log,
   });
-  return { dynamo, ssm, log, makeClients, handle };
+  return { dynamo, ssm, log, makeClients, handle, ...fakes };
 }
 
 /** A Lambda function URL event, as CloudFront would pass it on. */
@@ -126,10 +159,10 @@ describe("the handler", () => {
       seen.push(request);
       return Promise.resolve({ status: 200, body: { here: true } });
     };
-    const { dynamo, ssm, log } = setup();
+    const { dynamo, ssm, log, s3, polly, presign } = setup();
     const handle = createHandler({
       env,
-      clients: () => ({ dynamo, ssm }),
+      clients: () => ({ dynamo, ssm, s3, polly, presign }),
       routes,
       now: () => now,
       log,
@@ -202,10 +235,10 @@ describe("the handler", () => {
   });
 
   it("answers a fault of a route with a 500, not a 503", async () => {
-    const { dynamo, ssm, log } = setup();
+    const { dynamo, ssm, log, s3, polly, presign } = setup();
     const handle = createHandler({
       env,
-      clients: () => ({ dynamo, ssm }),
+      clients: () => ({ dynamo, ssm, s3, polly, presign }),
       routes: () => Promise.reject(new RangeError("boom")),
       now: () => now,
       log,
@@ -228,18 +261,29 @@ describe("the handler", () => {
 
 describe("the handler when it is not ready", () => {
   it.each([
-    ["TABLE is missing", { PARAMETER_PREFIX: "/study-site" }],
-    ["TABLE is empty", { TABLE: "", PARAMETER_PREFIX: "/study-site" }],
-    ["PARAMETER_PREFIX is missing", { TABLE: "study-site" }],
+    ["TABLE is missing", { BUCKET: "b", PARAMETER_PREFIX: "/study-site" }],
+    [
+      "TABLE is empty",
+      { TABLE: "", BUCKET: "b", PARAMETER_PREFIX: "/study-site" },
+    ],
+    [
+      "BUCKET is missing",
+      { TABLE: "study-site", PARAMETER_PREFIX: "/study-site" },
+    ],
+    [
+      "BUCKET is empty",
+      { TABLE: "study-site", BUCKET: "", PARAMETER_PREFIX: "/study-site" },
+    ],
+    ["PARAMETER_PREFIX is missing", { TABLE: "study-site", BUCKET: "b" }],
     [
       "PARAMETER_PREFIX is empty",
-      { TABLE: "study-site", PARAMETER_PREFIX: "" },
+      { TABLE: "study-site", BUCKET: "b", PARAMETER_PREFIX: "" },
     ],
     [
       "PARAMETER_PREFIX is not a path",
-      { TABLE: "study-site", PARAMETER_PREFIX: "study site" },
+      { TABLE: "study-site", BUCKET: "b", PARAMETER_PREFIX: "study site" },
     ],
-    ["both are missing", {}],
+    ["all are missing", {}],
   ])("answers 503 when %s", async (_name, variables) => {
     const { handle, log } = setup({ env: variables });
     const out = await handle(logIn("blue42"));
@@ -304,6 +348,7 @@ describe("the handler when it is not ready", () => {
 
   it("reads the environment of the process by default, and is a 503 there when it is bare", async () => {
     vi.stubEnv("TABLE", "");
+    vi.stubEnv("BUCKET", "");
     vi.stubEnv("PARAMETER_PREFIX", "");
     const written = vi
       .spyOn(console, "error")
