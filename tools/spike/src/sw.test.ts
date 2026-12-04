@@ -175,6 +175,8 @@ const without = (
     ),
   );
 
+const wavLike = "0123456789".repeat(10); // 100 bytes
+
 describe("sw.js: install", () => {
   it("fetches every listed file, from the network and not the browser's cache, and keeps them", async () => {
     const worker = load({ network: everyFile() });
@@ -293,5 +295,134 @@ describe("sw.js: fetch", () => {
     expect(await withFiles().get(`${folder}index.html`, {}, "POST")).toBe(
       "passed",
     );
+  });
+});
+
+describe("sw.js: a range of the listen", () => {
+  const listen = `${folder}listen.wav`;
+  const worker = () =>
+    load({
+      caches: {
+        "spike-v1": { ...fullCache(), [listen]: wavLike },
+      },
+    });
+
+  async function ranged(range: string) {
+    const answer = (await worker().get(listen, { Range: range })) as Response;
+    return {
+      status: answer.status,
+      range: answer.headers.get("Content-Range"),
+      length: answer.headers.get("Content-Length"),
+      text: await answer.text(),
+    };
+  }
+
+  it("answers a first-to-last range with that slice, 206", async () => {
+    expect(await ranged("bytes=10-19")).toEqual({
+      status: 206,
+      range: "bytes 10-19/100",
+      length: "10",
+      text: "0123456789",
+    });
+  });
+
+  it("answers an open range from a start to the end", async () => {
+    const answer = await ranged("bytes=95-");
+    expect(answer.status).toBe(206);
+    expect(answer.range).toBe("bytes 95-99/100");
+    expect(answer.text).toBe("56789");
+  });
+
+  it("answers a range for the last bytes", async () => {
+    const answer = await ranged("bytes=-3");
+    expect(answer.range).toBe("bytes 97-99/100");
+    expect(answer.text).toBe("789");
+  });
+
+  it("answers the first two bytes that Safari asks for first", async () => {
+    const answer = await ranged("bytes=0-1");
+    expect(answer.status).toBe(206);
+    expect(answer.text).toBe("01");
+  });
+
+  it("cuts an end that is past the file to the end of the file", async () => {
+    const answer = await ranged("bytes=90-5000");
+    expect(answer.range).toBe("bytes 90-99/100");
+  });
+
+  it("answers a last-bytes range that is longer than the file with the whole file as a slice", async () => {
+    const answer = await ranged("bytes=-500");
+    expect(answer.status).toBe(206);
+    expect(answer.range).toBe("bytes 0-99/100");
+  });
+
+  it.each(["bytes=100-", "bytes=5000-6000", "bytes=-0"])(
+    "answers 416 for %s, which is past the end",
+    async (range) => {
+      const answer = await ranged(range);
+      expect(answer.status).toBe(416);
+      expect(answer.range).toBe("bytes */100");
+    },
+  );
+
+  it.each([
+    "bytes=20-10",
+    "bytes=",
+    "bytes=-",
+    "bytes=0-1,5-6",
+    "items=0-5",
+    "nonsense",
+  ])(
+    "sends the whole file for the header %j, which it cannot use",
+    async (range) => {
+      const answer = await ranged(range);
+      expect(answer.status).toBe(200);
+      expect(answer.text).toBe(wavLike);
+    },
+  );
+});
+
+describe("sw.js: status", () => {
+  it("says which files are kept and that none is missing", async () => {
+    const worker = load({ caches: { "spike-v1": fullCache() } });
+    expect(await worker.status()).toEqual({
+      cache: "spike-v1",
+      files,
+      missing: [],
+    });
+  });
+
+  it("names the files that are missing", async () => {
+    const cache = without(fullCache(), "item.html", "listen.wav");
+    const worker = load({ caches: { "spike-v1": cache } });
+    expect(await worker.status()).toMatchObject({
+      missing: ["item.html", "listen.wav"],
+    });
+  });
+
+  it("says everything is missing when the cache is empty", async () => {
+    expect(await load().status()).toMatchObject({ missing: files });
+  });
+
+  it("does not answer a message that is not a question about the status, or has no port", () => {
+    const worker = load();
+    let answered = false;
+    worker.handlers.get("message")?.({
+      data: { type: "other" },
+      ports: [
+        {
+          postMessage: () => {
+            answered = true;
+          },
+        },
+      ],
+      waitUntil: () => undefined,
+    });
+    worker.handlers.get("message")?.({
+      data: { type: "status" },
+      ports: [],
+      waitUntil: () => undefined,
+    });
+    expect(answered).toBe(false);
   });
 });
