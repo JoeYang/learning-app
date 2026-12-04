@@ -11,16 +11,20 @@ import {
   type UpdateItemCommandOutput,
 } from "@aws-sdk/client-dynamodb";
 import {
+  manifestSchema,
   studyEventSchema,
   utcTimestamp,
   type FeedEntry,
+  type Manifest,
   type StudyEvent,
 } from "@joes-learning-app/schema";
 import { DynamoStore, conditionFailed, fault, type Row } from "../dynamo-store";
 import type {
   EventsPage,
+  ItemRecord,
   OwnerFeed,
   OwnerStore,
+  PutLiveResult,
   SetFeedResult,
 } from "../store";
 
@@ -38,8 +42,8 @@ export interface OwnerClient {
   ): Promise<TransactWriteItemsCommandOutput>;
 }
 
-/** The part of the owner store that reads events and the feed, and sets the feed. */
-type EventsAndFeed = Pick<OwnerStore, "eventsSince" | "readFeed" | "setFeed">;
+/** The part of the owner store that is done: results, the feed and the items. Retiring is next. */
+type WithoutRetire = Omit<OwnerStore, "retireItem" | "listAllItems">;
 
 /**
  * The owner store on the site's one DynamoDB table, over the layout that `DynamoStore`
@@ -49,7 +53,7 @@ type EventsAndFeed = Pick<OwnerStore, "eventsSince" | "readFeed" | "setFeed">;
  * Every read is consistent, so that the owner sees what was just stored. A fault of the
  * table is a StoreError, and a condition that did not hold is a result, never a fault.
  */
-export class DynamoOwnerStore implements EventsAndFeed {
+export class DynamoOwnerStore implements WithoutRetire {
   private readonly study: DynamoStore;
 
   constructor(
@@ -191,6 +195,74 @@ export class DynamoOwnerStore implements EventsAndFeed {
     return { result: "conflict", version: Number(current?.version?.N ?? 0) };
   }
 
+  async readItem(id: string): Promise<ItemRecord | undefined> {
+    const row = await this.read("ITEM", id);
+    return row === undefined ? undefined : this.recordOf(row);
+  }
+
+  /**
+   * One conditional put, of the whole record: it is stored only if there is none or its
+   * `version` is lower than this manifest's. The record has no `retired`, so that a
+   * retired item that gets a higher version is live again. The version is its own
+   * attribute because a condition cannot look inside the manifest's JSON. A phone's
+   * index reads `manifest` and `publishedAt` and ignores the rest.
+   */
+  async putLiveItem(manifest: Manifest, at: string): Promise<PutLiveResult> {
+    try {
+      await this.client.send(
+        new PutItemCommand({
+          TableName: this.table,
+          Item: {
+            pk: { S: "ITEM" },
+            sk: { S: manifest.id },
+            manifest: { S: JSON.stringify(manifest) },
+            publishedAt: { S: at },
+            version: { N: String(manifest.version) },
+          },
+          ConditionExpression: "attribute_not_exists(pk) OR version < :version",
+          ExpressionAttributeValues: {
+            ":version": { N: String(manifest.version) },
+          },
+        }),
+      );
+      return { result: "live" };
+    } catch (error) {
+      if (!conditionFailed(error)) {
+        throw fault(error);
+      }
+    }
+    const current = await this.read("ITEM", manifest.id);
+    return { result: "conflict", version: versionOf(current) };
+  }
+
+  /** The record a row holds, or undefined when it is damaged. A damaged one is logged by id. */
+  private recordOf(row: Row): ItemRecord | undefined {
+    const id = row.sk?.S ?? "";
+    try {
+      const manifest = manifestSchema.parse(JSON.parse(row.manifest?.S ?? ""));
+      if (manifest.id !== id) {
+        throw new Error("the manifest is of another id");
+      }
+      const publishedAt = utcTimestamp.parse(row.publishedAt?.S);
+      // A record that says it is retired but not when (it was not made here): the time it
+      // was published stands in, so that the item is never shown live.
+      const retiredAt = utcTimestamp.safeParse(row.retiredAt?.S);
+      return {
+        manifest,
+        publishedAt,
+        retiredAt:
+          row.retired?.BOOL === true
+            ? retiredAt.success
+              ? retiredAt.data
+              : publishedAt
+            : null,
+      };
+    } catch (error) {
+      this.log(`an item is damaged and is left out: ${id}`, error);
+      return undefined;
+    }
+  }
+
   /** One consistent read of one item. */
   private async read(pk: string, sk: string): Promise<Row | undefined> {
     try {
@@ -205,5 +277,27 @@ export class DynamoOwnerStore implements EventsAndFeed {
     } catch (error) {
       throw fault(error);
     }
+  }
+}
+
+/**
+ * The version an ITEM row stands at: its own `version`, or else the one in its manifest
+ * (a row that was not made here), or 0 when there is none to read.
+ */
+function versionOf(row: Row | undefined): number {
+  const own = Number(row?.version?.N);
+  if (Number.isInteger(own)) {
+    return own;
+  }
+  try {
+    const manifest = JSON.parse(row?.manifest?.S ?? "") as {
+      version?: unknown;
+    };
+    return typeof manifest.version === "number" &&
+      Number.isInteger(manifest.version)
+      ? manifest.version
+      : 0;
+  } catch {
+    return 0;
   }
 }
