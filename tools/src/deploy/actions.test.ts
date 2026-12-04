@@ -216,6 +216,7 @@ describe("publish", () => {
     "/login.html": { status: 200, frameOptions: "SAMEORIGIN", body: loginPage },
     "/api/ping": { status: 403, frameOptions: null, body: "" },
     "/items/probe.html": { status: 403, frameOptions: null, body: "" },
+    "/spike/index.html": { status: 403, frameOptions: null, body: "" },
   };
   const fetcher =
     (change: Record<string, Reply> = {}): Fetcher =>
@@ -255,7 +256,9 @@ describe("publish", () => {
         .map((line) => line.split(" ").slice(0, 2).join(" ")),
     ).toEqual([
       "npm run",
+      "npm run",
       "terraform -chdir=" + join(root, "infra"),
+      "aws s3",
       "aws s3",
       "aws cloudfront",
     ]);

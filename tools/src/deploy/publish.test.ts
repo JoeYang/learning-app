@@ -32,6 +32,11 @@ const healthy: Record<string, Reply> = {
     frameOptions: "SAMEORIGIN",
     body: loginPage,
   },
+  "/spike/index.html": {
+    status: 403,
+    frameOptions: "SAMEORIGIN",
+    body: loginPage,
+  },
 };
 
 /** A fetch that answers from `replies`, writes down the addresses, and fails for `broken`. */
@@ -58,7 +63,7 @@ const problems = (lines: string[]) =>
   lines.filter((line) => line.startsWith("PROBLEM"));
 
 describe("smoke: a gated site that is as it should be", () => {
-  it("asks for the four addresses, once each, with nothing but the address", async () => {
+  it("asks for the five addresses, once each, with nothing but the address", async () => {
     const { fetcher, urls } = fakeFetch();
     await smoke(domain, fetcher);
     expect(urls).toEqual([
@@ -66,13 +71,14 @@ describe("smoke: a gated site that is as it should be", () => {
       `https://${domain}/login.html`,
       `https://${domain}/api/ping`,
       `https://${domain}/items/probe.html`,
+      `https://${domain}/spike/index.html`,
     ]);
   });
 
   it("says ok for each, and finds no problem", async () => {
     const { fetcher } = fakeFetch();
     const lines = await smoke(domain, fetcher);
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(5);
     expect(problems(lines)).toEqual([]);
     expect(lines[0]).toMatch(/^ok {6}\//);
     expect(lines.join("\n")).toContain(
@@ -140,7 +146,7 @@ describe("smoke: a gate that is not right", () => {
     expect(found[0]).toContain("SAMEORIGIN");
   });
 
-  it.each(["/api/ping", "/items/probe.html"])(
+  it.each(["/api/ping", "/items/probe.html", "/spike/index.html"])(
     "flags %s when it is served without the cookies",
     async (path) => {
       const { fetcher } = withReply(path, {
@@ -163,13 +169,26 @@ describe("smoke: a gate that is not right", () => {
     expect(problems(await smoke(domain, fetcher))).toEqual([]);
   });
 
-  it("flags a gated address that is not found: the edge did not refuse it", async () => {
-    const { fetcher } = withReply("/items/probe.html", {
-      status: 404,
-      frameOptions: null,
-      body: "",
-    });
-    expect(problems(await smoke(domain, fetcher))).toHaveLength(1);
+  it.each(["/items/probe.html", "/spike/index.html"])(
+    "flags %s when it is not found: the edge did not refuse it",
+    async (path) => {
+      const { fetcher } = withReply(path, {
+        status: 404,
+        frameOptions: null,
+        body: "",
+      });
+      const found = problems(await smoke(domain, fetcher));
+      expect(found).toHaveLength(1);
+      expect(found[0]).toContain(path);
+    },
+  );
+
+  it("finds /spike/index.html refused without cookies, as the gate refuses it", async () => {
+    const { fetcher } = fakeFetch();
+    const lines = await smoke(domain, fetcher);
+    expect(lines.at(-1)).toMatch(
+      /^ok {6}\/spike\/index\.html: not served without the cookies \(403\)/,
+    );
   });
 
   it("shows only the start of a long body in a problem line", async () => {
@@ -211,7 +230,7 @@ describe("smoke: a site that cannot be reached", () => {
     async (_name, error) => {
       const { fetcher, urls } = fakeFetch({ ...healthy, "/": error });
       const lines = await smoke(domain, fetcher);
-      expect(urls).toHaveLength(4);
+      expect(urls).toHaveLength(5);
       expect(problems(lines)).toHaveLength(1);
       expect(problems(lines)[0]).toMatch(
         /^PROBLEM \/: could not be fetched \(/,
@@ -226,8 +245,9 @@ describe("smoke: a site that cannot be reached", () => {
       "/login.html": down,
       "/api/ping": down,
       "/items/probe.html": down,
+      "/spike/index.html": down,
     });
-    expect(problems(await smoke(domain, fetcher))).toHaveLength(4);
+    expect(problems(await smoke(domain, fetcher))).toHaveLength(5);
   });
 
   it("says what the error was, and includes the cause that fetch hides", async () => {
@@ -311,16 +331,24 @@ describe("publish", () => {
     table: "learning-app",
   };
 
+  /** Where the spike goes in the bucket: its own folder. */
+  const spikeTarget = "s3://learning-app-123456789012/spike/";
+
   interface Setup {
     readonly built?: Error;
     readonly files?: string[];
     readonly output?: string | Error;
     readonly sync?: string | Error;
     readonly invalidate?: string | Error;
+    /** The spike's build (npm run spike:build): it fails, or makes these files. */
+    readonly spikeBuilt?: Error;
+    readonly spikeFiles?: string[];
+    readonly spikeSync?: string | Error;
   }
 
   function setup(options: Setup = {}) {
     const distDir = join(work, "dist");
+    const spikeDir = join(work, "spike-dist");
     const infraDir = join(work, "infra");
     const fake = fakeRunner((call: Call): Answer => {
       if (call.line === "npm run build -w packages/app") {
@@ -333,8 +361,24 @@ describe("publish", () => {
         }
         return "built";
       }
+      if (call.line === "npm run spike:build -w tools") {
+        if (options.spikeBuilt !== undefined) {
+          return options.spikeBuilt;
+        }
+        mkdirSync(spikeDir, { recursive: true });
+        for (const name of options.spikeFiles ?? ["index.html", "sw.js"]) {
+          writeFileSync(join(spikeDir, name), "<html></html>");
+        }
+        return "spike built";
+      }
       if (call.args.includes("output")) {
         return options.output ?? outputs(made);
+      }
+      if (call.args.includes("sync") && call.args.includes(spikeTarget)) {
+        return (
+          options.spikeSync ??
+          "upload: spike-dist/index.html to s3://learning-app-123456789012/spike/index.html\n"
+        );
       }
       if (call.args.includes("sync")) {
         return (
@@ -352,6 +396,7 @@ describe("publish", () => {
       ...fake,
       report,
       distDir,
+      spikeDir,
       infraDir,
       options: (extra: { dryRun?: boolean } = {}) => ({
         run: fake.run,
@@ -360,6 +405,7 @@ describe("publish", () => {
         dryRun: false,
         infraDir,
         distDir,
+        spikeDir,
         ...extra,
       }),
     };
@@ -369,43 +415,130 @@ describe("publish", () => {
     s.lines().filter((line) => line.startsWith("aws "));
 
   describe("a real run", () => {
-    it("builds, reads the outputs, syncs without the items, then tells CloudFront", async () => {
+    it("builds the app and the spike, reads the outputs, syncs the app without the items and the spike, then the spike, then tells CloudFront", async () => {
       const s = setup();
       const address = await publish(s.options());
       expect(address).toBe("https://d111111abcdef8.cloudfront.net/");
       expect(s.lines()).toEqual([
         "npm run build -w packages/app",
+        "npm run spike:build -w tools",
         `terraform -chdir=${s.infraDir} output -json`,
-        `aws s3 sync ${s.distDir} s3://learning-app-123456789012 --delete --exclude items/* --cache-control no-cache`,
+        `aws s3 sync ${s.distDir} s3://learning-app-123456789012 --delete --exclude items/* --exclude spike/* --cache-control no-cache`,
+        `aws s3 sync ${s.spikeDir} ${spikeTarget} --delete --cache-control no-cache`,
         "aws cloudfront create-invalidation --distribution-id E1ABCDEF234567 --paths /*",
       ]);
     });
 
-    it("never deletes what is under items/: its sync excludes items/*", async () => {
+    it("never deletes what is under items/ or spike/ with the app's sync: it excludes both", async () => {
       const s = setup();
       await publish(s.options());
-      const sync = s.calls.find((call) => call.args.includes("sync"));
+      const sync = s.calls.find(
+        (call) =>
+          call.args.includes("sync") && !call.args.includes(spikeTarget),
+      );
       const args = sync?.args ?? [];
       expect(args).toContain("--delete");
-      expect(args[args.indexOf("--exclude") + 1]).toBe("items/*");
+      const excluded = args.flatMap((arg, i) =>
+        arg === "--exclude" ? [args[i + 1]] : [],
+      );
+      expect(excluded).toEqual(["items/*", "spike/*"]);
       expect(args).not.toContain("--include");
       expect(args).not.toContain("--dryrun");
     });
 
-    it("gives every program the signed-in environment", async () => {
+    it("puts the spike in the spike/ folder of the bucket, and deletes there only what the spike no longer has", async () => {
       const s = setup();
       await publish(s.options());
-      for (const call of s.calls.slice(1)) {
+      const sync = s.calls.find((call) => call.args.includes(spikeTarget));
+      const args = sync?.args ?? [];
+      expect(args.slice(0, 4)).toEqual(["s3", "sync", s.spikeDir, spikeTarget]);
+      expect(args).toContain("--delete");
+      expect(args).toContain("--cache-control");
+      expect(args).not.toContain("--exclude");
+      expect(args).not.toContain("--dryrun");
+    });
+
+    it("gives every program but the builds the signed-in environment", async () => {
+      const s = setup();
+      await publish(s.options());
+      const programs = s.calls.filter((call) => call.command !== "npm");
+      expect(programs.length).toBeGreaterThanOrEqual(4);
+      for (const call of programs) {
         expect(call.env).toEqual({ AWS_ACCESS_KEY_ID: "ASIATESTONLY" });
       }
     });
 
-    it("says how many files were uploaded and deleted", async () => {
+    it("says how many files were uploaded and deleted, for the app and for the spike", async () => {
       const s = setup({
         sync: "upload: a to s3://b/a\nupload: c to s3://b/c\ndelete: s3://b/old\n",
+        spikeSync:
+          "upload: x to s3://b/spike/x\ndelete: s3://b/spike/y\ndelete: s3://b/spike/z\n",
       });
       await publish(s.options());
-      expect(s.report.said.join("\n")).toContain("2 uploaded, 1 deleted");
+      const said = s.report.said.join("\n");
+      expect(said).toContain("2 uploaded, 1 deleted");
+      expect(said).toContain("spike: 1 uploaded, 2 deleted");
+    });
+
+    it("stops, and uploads nothing, when the spike does not build", async () => {
+      const s = setup({
+        spikeBuilt: failed("spike build: the template could not be read"),
+      });
+      const failure = await publish(s.options()).catch(
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(DeployError);
+      expect((failure as DeployError).step).toBe("publish");
+      expect((failure as DeployError).message).toContain(
+        "the spike was not built",
+      );
+      expect((failure as DeployError).message).toContain("template");
+      // Not even Terraform is asked: nothing is changed or looked up.
+      expect(s.lines()).toEqual([
+        "npm run build -w packages/app",
+        "npm run spike:build -w tools",
+      ]);
+    });
+
+    it("stops, and uploads nothing, when the spike's build has no index.html", async () => {
+      const s = setup({ spikeFiles: ["sw.js"] });
+      await expect(publish(s.options())).rejects.toThrow(
+        /publish: the spike's build has no index\.html/,
+      );
+      expect(aws(s)).toEqual([]);
+    });
+
+    it("does not build the spike when the app did not build", async () => {
+      const s = setup({ built: failed("error during build") });
+      await expect(publish(s.options())).rejects.toThrow(
+        /the app was not built/,
+      );
+      expect(s.lines()).toEqual(["npm run build -w packages/app"]);
+    });
+
+    it("stops at a failed spike upload, and does not tell CloudFront", async () => {
+      const s = setup({
+        spikeSync: failed("AccessDenied: s3:PutObject spike/"),
+      });
+      const failure = await publish(s.options()).catch(
+        (error: unknown) => error,
+      );
+      expect(failure).toBeInstanceOf(DeployError);
+      expect((failure as DeployError).message).toContain(
+        "the spike upload failed",
+      );
+      expect((failure as DeployError).message).toContain("AccessDenied");
+      // The app was uploaded first: say so, so that it is not thought undone.
+      expect((failure as DeployError).message).toContain("app was uploaded");
+      expect(
+        s.lines().some((line) => line.includes("create-invalidation")),
+      ).toBe(false);
+    });
+
+    it("does not upload the spike when the app's upload failed", async () => {
+      const s = setup({ sync: failed("AccessDenied") });
+      await expect(publish(s.options())).rejects.toThrow(/the upload failed/);
+      expect(s.lines().some((line) => line.includes(spikeTarget))).toBe(false);
     });
 
     it("stops, and uploads nothing, when the app does not build", async () => {
@@ -514,22 +647,53 @@ describe("publish", () => {
   });
 
   describe("a dry run", () => {
-    it("builds, reads the outputs, runs the sync with --dryrun, and changes nothing", async () => {
+    it("builds both, reads the outputs, runs both syncs with --dryrun, and changes nothing", async () => {
       const s = setup({
         sync: "(dryrun) upload: dist/index.html to s3://learning-app-123456789012/index.html\n",
+        spikeSync:
+          "(dryrun) upload: spike-dist/index.html to s3://learning-app-123456789012/spike/index.html\n",
       });
       const address = await publish(s.options({ dryRun: true }));
       expect(address).toBe("https://d111111abcdef8.cloudfront.net/");
       expect(s.lines()).toEqual([
         "npm run build -w packages/app",
+        "npm run spike:build -w tools",
         `terraform -chdir=${s.infraDir} output -json`,
-        `aws s3 sync ${s.distDir} s3://learning-app-123456789012 --delete --exclude items/* --cache-control no-cache --dryrun`,
+        `aws s3 sync ${s.distDir} s3://learning-app-123456789012 --delete --exclude items/* --exclude spike/* --cache-control no-cache --dryrun`,
+        `aws s3 sync ${s.spikeDir} ${spikeTarget} --delete --cache-control no-cache --dryrun`,
       ]);
       const said = s.report.said.join("\n");
       expect(said).toContain("(dryrun) upload: dist/index.html");
+      expect(said).toContain("(dryrun) upload: spike-dist/index.html");
       expect(said).toContain(
         "would run: aws cloudfront create-invalidation --distribution-id E1ABCDEF234567 --paths /*",
       );
+    });
+
+    it("uploads nothing: every sync has --dryrun, and CloudFront is not told", async () => {
+      const s = setup();
+      await publish(s.options({ dryRun: true }));
+      const syncs = s.calls.filter((call) => call.args.includes("sync"));
+      expect(syncs).toHaveLength(2);
+      for (const call of syncs) {
+        expect(call.args).toContain("--dryrun");
+      }
+      expect(
+        s.lines().some((line) => line.includes("create-invalidation")),
+      ).toBe(false);
+    });
+
+    it("lists what the spike would change on its own, after the app's list", async () => {
+      const s = setup({
+        sync: "(dryrun) upload: dist/index.html to s3://b/index.html\n",
+        spikeSync: "(dryrun) delete: s3://b/spike/old.js\n",
+      });
+      await publish(s.options({ dryRun: true }));
+      const said = s.report.said;
+      const app = said.findIndex((line) => line.includes("dist/index.html"));
+      const spike = said.findIndex((line) => line.includes("spike/old.js"));
+      expect(app).toBeGreaterThan(-1);
+      expect(spike).toBeGreaterThan(app);
     });
 
     it("says what it would upload when the resources are not there yet, and calls no aws", async () => {
@@ -550,10 +714,20 @@ describe("publish", () => {
       expect(aws(s)).toEqual([]);
     });
 
-    it("notes a dry-run sync that cannot run (no way to sign in), and goes on", async () => {
+    it("notes a dry-run sync that cannot run (no way to sign in), and goes on to the spike's", async () => {
       const s = setup({ sync: failed("Unable to locate credentials") });
       const address = await publish(s.options({ dryRun: true }));
       expect(address).toBe("https://d111111abcdef8.cloudfront.net/");
+      expect(s.report.noted[0]).toContain("Unable to locate credentials");
+      expect(s.lines().some((line) => line.includes(spikeTarget))).toBe(true);
+    });
+
+    it("notes a dry-run sync of the spike that cannot run, on its own", async () => {
+      const s = setup({ spikeSync: failed("Unable to locate credentials") });
+      const address = await publish(s.options({ dryRun: true }));
+      expect(address).toBe("https://d111111abcdef8.cloudfront.net/");
+      expect(s.report.noted).toHaveLength(1);
+      expect(s.report.noted[0]).toContain("spike");
       expect(s.report.noted[0]).toContain("Unable to locate credentials");
     });
 
@@ -562,6 +736,14 @@ describe("publish", () => {
       await expect(publish(s.options({ dryRun: true }))).rejects.toThrow(
         /the app was not built/,
       );
+    });
+
+    it("still stops when the spike does not build: that needs no AWS", async () => {
+      const s = setup({ spikeBuilt: failed("spike build failed") });
+      await expect(publish(s.options({ dryRun: true }))).rejects.toThrow(
+        /the spike was not built/,
+      );
+      expect(aws(s)).toEqual([]);
     });
   });
 });

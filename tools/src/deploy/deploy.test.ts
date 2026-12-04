@@ -45,6 +45,7 @@ const healthy: Record<string, Reply> = {
   "/login.html": { status: 200, frameOptions: "SAMEORIGIN", body: loginPage },
   "/api/ping": { status: 403, frameOptions: null, body: "" },
   "/items/probe.html": { status: 403, frameOptions: null, body: "" },
+  "/spike/index.html": { status: 403, frameOptions: null, body: "" },
 };
 const goodFetcher: Fetcher = (url) =>
   Promise.resolve(
@@ -134,8 +135,10 @@ describe("deploy: a real run", () => {
       tf(`apply -input=false -no-color ${join(root, ".deploy/site.tfplan")}`),
       "aws ssm put-parameter --name /learning-app/passcode-hash --type SecureString --overwrite --value file://…",
       "npm run build -w packages/app",
+      "npm run spike:build -w tools",
       tf("output -json"),
-      `aws s3 sync ${join(root, "packages/app/dist")} s3://${made.bucket} --delete --exclude items/* --cache-control no-cache`,
+      `aws s3 sync ${join(root, "packages/app/dist")} s3://${made.bucket} --delete --exclude items/* --exclude spike/* --cache-control no-cache`,
+      `aws s3 sync ${join(root, "tools/spike/dist")} s3://${made.bucket}/spike/ --delete --cache-control no-cache`,
       `aws cloudfront create-invalidation --distribution-id ${made.distribution_id} --paths /*`,
     ]);
   });
@@ -273,8 +276,10 @@ describe("deploy: a real run that stops", () => {
       "passcode",
     ],
     ["the app's build", /^npm run build/, "publish"],
+    ["the spike's build", /^npm run spike:build/, "publish"],
     ["terraform output", /^terraform .* output /, "publish"],
     ["the sync", /^aws s3 sync/, "publish"],
+    ["the spike's sync", /^aws s3 sync .* s3:\/\/\S+\/spike\//, "publish"],
     ["the invalidation", /create-invalidation/, "publish"],
   ];
 

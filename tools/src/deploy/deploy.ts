@@ -61,6 +61,7 @@ export async function deploy(
         dryRun,
         infraDir: paths.infraDir,
         distDir: paths.distDir,
+        spikeDir: paths.spikeDir,
       });
       if (!dryRun && address !== undefined) {
         await smokeStep(options, opened, address);
@@ -91,6 +92,7 @@ export async function publishAction(
       dryRun: options.dryRun,
       infraDir: paths.infraDir,
       distDir: paths.distDir,
+      spikeDir: paths.spikeDir,
     });
     if (!options.dryRun && address !== undefined) {
       await smokeStep(options, opened, address);

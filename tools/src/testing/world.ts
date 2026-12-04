@@ -107,6 +107,12 @@ export function world(root: string, options: WorldOptions = {}) {
       }
       return "built";
     }
+    if (line === "npm run spike:build -w tools") {
+      const dist = join(root, "tools/spike/dist");
+      mkdirSync(dist, { recursive: true });
+      writeFileSync(join(dist, "index.html"), "<html></html>");
+      return "spike built";
+    }
     if (command === "aws" && args.includes("get-parameter")) {
       const name = args[args.indexOf("--name") + 1] ?? "";
       if (!existing.has(name)) {
