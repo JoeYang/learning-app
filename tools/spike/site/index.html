@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Spike: offline and audio</title>
+    <link rel="manifest" href="manifest.json" />
+    <!-- A throwaway page for the iPhone checks R1 to R4. It is not the app. -->
+    <style>
+      body {
+        margin: 0;
+        background: #f4f3ee;
+        color: #1b1b1b;
+        font:
+          18px/1.5 Georgia,
+          "Times New Roman",
+          serif;
+      }
+      main {
+        padding: 1rem;
+        max-width: 40rem;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 0 0 0.5rem;
+      }
+      h2 {
+        font-size: 1.15rem;
+        margin: 1.5rem 0 0.5rem;
+      }
+      button {
+        font: inherit;
+        min-height: 48px;
+        margin: 0 0.5rem 0.5rem 0;
+        padding: 0 1rem;
+        border: 1px solid #1b1b1b;
+        border-radius: 3px;
+        background: #1b1b1b;
+        color: #fff;
+      }
+      iframe {
+        width: 100%;
+        height: 15rem;
+        border: 1px solid #1b1b1b;
+        background: #fff;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.2rem 1rem;
+        margin: 0.5rem 0;
+      }
+      dt {
+        color: #555;
+      }
+      dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        font: 13px/1.4 monospace;
+        background: #fff;
+        color: #1b1b1b;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Spike: offline and audio</h1>
+      <p id="status" role="status">Starting</p>
+
+      <h2>The item, in a sandboxed frame (R2, R4)</h2>
+      <p id="item-state">Loading the item</p>
+      <div id="item-holder"></div>
+      <dl>
+        <dt>Origin (the frame says)</dt>
+        <dd id="r-origin">waiting</dd>
+        <dt>Origin (the browser says)</dt>
+        <dd id="r-message-origin">waiting</dd>
+        <dt>Address type</dt>
+        <dd id="r-protocol">waiting</dd>
+        <dt>Cookies of the page</dt>
+        <dd id="r-cookies">waiting</dd>
+        <dt>Storage of the page</dt>
+        <dd id="r-storage">waiting</dd>
+        <dt>The page itself</dt>
+        <dd id="r-parent">waiting</dd>
+        <dt>Taps</dt>
+        <dd id="r-taps">0</dd>
+        <dt>Sound</dt>
+        <dd id="r-sound">not yet</dd>
+        <dt>Sound made from</dt>
+        <dd id="r-how">nothing yet</dd>
+        <dt>Play time</dt>
+        <dd id="r-time">0.0 s</dd>
+      </dl>
+      <p>
+        <button id="keep-awake" type="button">Keep screen on</button>
+      </p>
+
+      <h2>The listen, played by this page (R1)</h2>
+      <p>Play it, lock the screen, and use the controls on the lock screen.</p>
+      <p>
+        <button id="listen-play" type="button">Play listen</button>
+        <button id="listen-pause" type="button">Pause listen</button>
+      </p>
+      <dl>
+        <dt>Listen</dt>
+        <dd id="listen-state">not started</dd>
+        <dt>Listen time</dt>
+        <dd id="listen-time">0.0 s</dd>
+      </dl>
+      <audio id="listen" src="listen.wav" preload="metadata"></audio>
+
+      <h2>What the phone keeps (R3)</h2>
+      <p>
+        The log has the lines for it. Open this page again a week later, in
+        flight mode.
+      </p>
+      <p>
+        <button id="ask-storage" type="button">
+          Ask the phone to keep storage
+        </button>
+      </p>
+
+      <h2>Log</h2>
+      <p><button id="copy" type="button">Copy log</button></p>
+      <textarea id="log" readonly rows="14" aria-label="Log"></textarea>
+    </main>
+    <script src="spike.js"></script>
+  </body>
+</html>

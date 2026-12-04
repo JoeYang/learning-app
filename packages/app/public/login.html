@@ -155,8 +155,12 @@
           send(JSON.stringify({ passcode: input.value }))
             .then(function (answer) {
               if (answer.status === 200) {
-                // This page may be standing in for the page that was asked for.
-                if (/login\.html$/.test(location.pathname)) {
+                // This page may be standing in for the page that was asked for, and
+                // then it reloads that page, which the cookies now let through. Only
+                // /login.html itself goes to the first page. It looks at its own
+                // address and at nothing that the address carries, so no address can
+                // send a person somewhere else.
+                if (location.pathname === "/login.html") {
                   location.href = "/";
                 } else {
                   location.reload();

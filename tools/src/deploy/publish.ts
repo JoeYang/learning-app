@@ -58,7 +58,7 @@ const isLoginPage = (body: string) => body.includes("Passcode");
  * What a browser with no cookies gets from the site, one line for each thing checked:
  * `ok` or `PROBLEM`. The login page must be shown in place of the page (a 403 with the
  * login page), /login.html must be open and frameable by the app (SAMEORIGIN), and a
- * gated API address and an item address must be refused. A timeout, a refused connection
+ * gated API address, an item address and the spike's page must be refused. A timeout, a refused connection
  * or a name that does not resolve is a PROBLEM line, never a crash.
  */
 export async function smoke(
@@ -106,7 +106,7 @@ export async function smoke(
     );
   }
 
-  for (const path of ["/api/ping", "/items/probe.html"]) {
+  for (const path of ["/api/ping", "/items/probe.html", "/spike/index.html"]) {
     const reply = await look(path);
     if (typeof reply === "string") {
       lines.push(`PROBLEM ${path}: could not be fetched (${reply})`);
@@ -135,6 +135,8 @@ export interface PublishOptions {
   readonly infraDir: string;
   /** The built app (packages/app/dist). */
   readonly distDir: string;
+  /** The built spike (tools/spike/dist). It is published at /spike/. */
+  readonly spikeDir: string;
 }
 
 /** What Terraform must have made before anything can be published. */
@@ -194,20 +196,35 @@ function showChanges(report: Report, text: string): void {
   }
 }
 
+/** How many files an `aws s3 sync` uploaded and deleted, from what it printed. */
+function countChanges(text: string): string {
+  const lines = text.split("\n");
+  const uploaded = lines.filter((line) => line.startsWith("upload:")).length;
+  const deleted = lines.filter((line) => line.startsWith("delete:")).length;
+  return `${String(uploaded)} uploaded, ${String(deleted)} deleted`;
+}
+
 /**
- * Step 6. Builds the app, uploads it to the bucket and tells CloudFront. The upload
- * deletes what the app no longer has, but never what is under items/, which is where the
- * features' own pages go (the sync excludes items/*). Answers the site's address, or
- * undefined when a dry run finds that the resources are not made yet.
+ * Step 6. Builds the app and the spike, uploads them to the bucket and tells CloudFront.
+ * The app's upload deletes what the app no longer has, but never what is under items/,
+ * which is where the features' own pages go, or under spike/, which is the spike's (the
+ * sync excludes items/* and spike/*). The spike (tools/spike, a throwaway page for the
+ * iPhone checks) goes to /spike/, with its own upload that deletes only under spike/.
+ * Answers the site's address, or undefined when a dry run finds that the resources are
+ * not made yet.
  *
- * A real run stops at the first failure. A dry run still builds (that needs no AWS), runs
- * the sync with --dryrun to list what would change, and notes what it cannot do.
+ * Both builds come before anything is looked up or uploaded, so a build that fails stops
+ * the publish with nothing changed. A real run stops at the first failure. A dry run still
+ * builds (that needs no AWS), runs each sync with --dryrun to list what would change, and
+ * notes what it cannot do.
  */
 export async function publish(
   options: PublishOptions,
 ): Promise<string | undefined> {
-  const { run, env, report, dryRun, infraDir, distDir } = options;
-  report.say("6. Publish: build the app, upload it, tell CloudFront");
+  const { run, env, report, dryRun, infraDir, distDir, spikeDir } = options;
+  report.say(
+    "6. Publish: build the app and the spike, upload them, tell CloudFront",
+  );
 
   try {
     await run("npm", ["run", "build", "-w", "packages/app"]);
@@ -229,6 +246,24 @@ export async function publish(
         { cause: error },
       );
     }
+  }
+  try {
+    await run("npm", ["run", "spike:build", "-w", "tools"]);
+  } catch (error) {
+    throw new DeployError(
+      "publish",
+      `the spike was not built: ${reasonOf(error)}`,
+      { cause: error },
+    );
+  }
+  try {
+    await stat(join(spikeDir, "index.html"));
+  } catch (error) {
+    throw new DeployError(
+      "publish",
+      `the spike's build has no index.html in ${spikeDir}, so nothing was published`,
+      { cause: error },
+    );
   }
   report.say("   built");
 
@@ -256,7 +291,7 @@ export async function publish(
       );
     }
     report.say(
-      "   would upload the built app to the site's bucket, then tell CloudFront (the bucket does not exist yet)",
+      "   would upload the built app and the spike to the site's bucket, then tell CloudFront (the bucket does not exist yet)",
     );
     return undefined;
   }
@@ -283,6 +318,18 @@ export async function publish(
     "--delete",
     "--exclude",
     "items/*",
+    "--exclude",
+    "spike/*",
+    "--cache-control",
+    "no-cache",
+  ];
+  // The spike's own folder of the bucket: --delete here removes only what is under spike/.
+  const spikeSync = [
+    "s3",
+    "sync",
+    spikeDir,
+    `s3://${bucket}/spike/`,
+    "--delete",
     "--cache-control",
     "no-cache",
   ];
@@ -302,6 +349,16 @@ export async function publish(
     } catch (error) {
       report.note(`the dry-run upload could not run: ${reasonOf(error)}`);
     }
+    report.say(
+      "   would upload the spike to /spike/ (the list is what would change):",
+    );
+    try {
+      showChanges(report, await run("aws", [...spikeSync, "--dryrun"], env));
+    } catch (error) {
+      report.note(
+        `the dry-run upload of the spike could not run: ${reasonOf(error)}`,
+      );
+    }
     report.say(`   would run: aws ${invalidate.join(" ")}`);
     return address;
   }
@@ -314,10 +371,18 @@ export async function publish(
       cause: error,
     });
   }
-  const lines = changes.split("\n");
-  const uploaded = lines.filter((line) => line.startsWith("upload:")).length;
-  const deleted = lines.filter((line) => line.startsWith("delete:")).length;
-  report.say(`   ${String(uploaded)} uploaded, ${String(deleted)} deleted`);
+  report.say(`   ${countChanges(changes)}`);
+  let spikeChanges: string;
+  try {
+    spikeChanges = await run("aws", spikeSync, env);
+  } catch (error) {
+    throw new DeployError(
+      "publish",
+      `the spike upload failed: ${reasonOf(error)}\nThe app was uploaded, but CloudFront was not told, so it may show the old files for a while. Run publish again.`,
+      { cause: error },
+    );
+  }
+  report.say(`   spike: ${countChanges(spikeChanges)}`);
   try {
     await run("aws", invalidate, env);
   } catch (error) {

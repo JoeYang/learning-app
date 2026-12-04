@@ -44,15 +44,17 @@ iPhone ── HTTPS ──► CloudFront ── signed cookies? ── no ──
 | `/items/*`      | yes               | S3          | the items policy: also `Content-Security-Policy: sandbox allow-scripts` |
 | everything else | yes               | S3          | the site policy                                                         |
 
-Only `/login.html` and `/api/login` are open. Without the four signed cookies, CloudFront answers 403 for every other address and shows `/login.html` in its place (never kept: TTL 0). Our own code never answers 403, so a 403 always means "no cookies". See [gate.md](gate.md) for the cookies and the login rules.
+Only `/login.html` and `/api/login` are open. Without the four signed cookies, CloudFront answers 403 for every other address and shows `/login.html` in its place (never kept: TTL 0). Our own code never answers 403, so a 403 always means "no cookies". After a right passcode, the login page reloads the address that it was shown at, which the cookies now let through. Only a page opened as `/login.html` itself goes to `/`. See [gate.md](gate.md) for the cookies and the login rules.
 
 The site policy sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, HSTS for a year, and `X-Robots-Tag: noindex, nofollow`.
+
+**The spike.** Publish also builds `tools/spike`, a throwaway page for the iPhone checks R1 to R4, and uploads it to `/spike/` (gated like the rest, and not part of the app). The page is `/spike/index.html`. The checks are in [spike-checklist.md](spike-checklist.md).
 
 ## Three changes from amanda-study
 
 1. **The frame header is `SAMEORIGIN`, not the deny setting.** The app frames its own pages (the items). A page on another site still cannot frame ours.
 2. **`/items/*` has `Content-Security-Policy: sandbox allow-scripts`.** An item is a page that a feature made. It runs its scripts but gets an opaque origin: no cookies, no storage, no access to the app's pages. If the login page is shown in place of an item, it sees that its `window.origin` is `"null"` and moves to `/login.html`, which has no sandbox.
-3. **The Lambda may write objects under `items/`, and nothing else in S3.** Its one S3 right is `s3:PutObject` on `<bucket>/items/*`: it cannot read, list or delete. The upload of the app never deletes `items/`: its `aws s3 sync` excludes `items/*`.
+3. **The Lambda may write objects under `items/`, and nothing else in S3.** Its one S3 right is `s3:PutObject` on `<bucket>/items/*`: it cannot read, list or delete. The upload of the app never deletes `items/` or `spike/`: its `aws s3 sync` excludes `items/*` and `spike/*`.
 
 The Lambda role's other rights are its own log group, `GetItem`, `PutItem`, `UpdateItem` and `Query` on the one table, `ssm:GetParameters` on `/learning-app/*`, and `kms:Decrypt` only through Parameter Store. `tools/src/deploy/infra.test.ts` reads the Terraform as text and fails if any of this is lost: the role path and boundary, the region, `SAMEORIGIN`, the sandbox on `/items/*`, the single S3 right, and a runtime that matches `.nvmrc`.
 
@@ -67,22 +69,22 @@ npm run deploy -- --profile deploy
 
 The command signs in once with the profile (it asks for an MFA code in your terminal) and gives Terraform and the AWS command line the temporary keys. Then it runs these steps in order. It stops at the first failure and says which step it was. It is safe to run again: what is done is kept.
 
-| Step | What it does                                                                                                                                         | In a dry run                                                                  |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 0    | Sign in: `aws configure export-credentials`.                                                                                                         | A failure is a note; it goes on with the profile alone.                       |
-| 1    | Checks: nothing uncommitted (`git status`), and `npm test` passes.                                                                                   | Uncommitted files are a note. Failing tests still stop it.                    |
-| 2    | The Lambda: esbuild makes one bundle of `packages/api`, fflate zips it to `.deploy/lambda.zip`. The same code gives the same bytes.                  | Done.                                                                         |
-| 3    | The keys: an RSA 2048 pair, made once. The private key goes only to Parameter Store. A laptop that lacks the public half fetches it.                 | Shows what it would store. Plans with a stand-in public key, then removes it. |
-| 4    | Terraform: `init`, `plan` to `.deploy/site.tfplan`, shows the resource lines and the `Plan:` line, asks `Apply this plan? [y/N]`, applies that file. | Plans and shows. Never asks or applies.                                       |
-| 5    | The passcode: from `.deploy/passcode.txt`, or kept if already set. With neither, a real run stops here and says what to do.                          | Says so in a note.                                                            |
-| 6    | Publish: builds the app, `aws s3 sync` to the bucket (without `items/*`), then an invalidation of `/*`.                                              | Builds, and lists with `--dryrun` what the upload would change.               |
-| 7    | The smoke check: what a browser with no cookies gets from the site. See below.                                                                       | Says what it would check.                                                     |
+| Step | What it does                                                                                                                                                                                                            | In a dry run                                                                  |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 0    | Sign in: `aws configure export-credentials`.                                                                                                                                                                            | A failure is a note; it goes on with the profile alone.                       |
+| 1    | Checks: nothing uncommitted (`git status`), and `npm test` passes.                                                                                                                                                      | Uncommitted files are a note. Failing tests still stop it.                    |
+| 2    | The Lambda: esbuild makes one bundle of `packages/api`, fflate zips it to `.deploy/lambda.zip`. The same code gives the same bytes.                                                                                     | Done.                                                                         |
+| 3    | The keys: an RSA 2048 pair, made once. The private key goes only to Parameter Store. A laptop that lacks the public half fetches it.                                                                                    | Shows what it would store. Plans with a stand-in public key, then removes it. |
+| 4    | Terraform: `init`, `plan` to `.deploy/site.tfplan`, shows the resource lines and the `Plan:` line, asks `Apply this plan? [y/N]`, applies that file.                                                                    | Plans and shows. Never asks or applies.                                       |
+| 5    | The passcode: from `.deploy/passcode.txt`, or kept if already set. With neither, a real run stops here and says what to do.                                                                                             | Says so in a note.                                                            |
+| 6    | Publish: builds the app and the spike (`npm run spike:build -w tools`), `aws s3 sync` of the app to the bucket (without `items/*` and `spike/*`), `aws s3 sync` of the spike to `spike/`, then an invalidation of `/*`. | Builds, and lists with `--dryrun` what each upload would change.              |
+| 7    | The smoke check: what a browser with no cookies gets from the site. See below.                                                                                                                                          | Says what it would check.                                                     |
 
 A dry run ends with `Dry run: nothing was changed on AWS.` and its notes, and leaves no plan file and no stand-in key. It works with a profile that cannot sign in: it notes that and shows the rest as far as it can. Try it with `--profile no-such-profile`.
 
 Only `y` or `yes` applies. Any other answer, an empty line, or the end of input stops with nothing applied. `--yes` skips the question.
 
-**The smoke check** asks for four addresses with no cookies: `/` must be a 403 that shows the login page, `/login.html` must be a 200 with `X-Frame-Options: SAMEORIGIN`, and `/api/ping` and `/items/probe.html` must be refused. A timeout or a refused connection is a `PROBLEM` line, not a crash. A new CloudFront site can take ten minutes or more to start answering, so a `PROBLEM` straight after the first deploy may only mean "wait". Check again with `npm run deploy -- publish --profile deploy`.
+**The smoke check** asks for five addresses with no cookies: `/` must be a 403 that shows the login page, `/login.html` must be a 200 with `X-Frame-Options: SAMEORIGIN`, and `/api/ping`, `/items/probe.html` and `/spike/index.html` must be refused. A timeout or a refused connection is a `PROBLEM` line, not a crash. A new CloudFront site can take ten minutes or more to start answering, so a `PROBLEM` straight after the first deploy may only mean "wait". Check again with `npm run deploy -- publish --profile deploy`.
 
 The other actions: `publish` (steps 6 and 7 only), `set-passcode FILE` and `new-keys`. Each takes `--dry-run`. `npm run deploy -- --help` lists them.
 

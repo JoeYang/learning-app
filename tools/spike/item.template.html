@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spike item</title>
+    <!--
+      A stand-in for a deck: one slide, one sound, and reports to the page that shows it.
+      It is one file with the sound inside it (the build puts the data address where the
+      placeholder is) and it names no outside address, so a saved copy plays offline.
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #f4f3ee;
+        color: #1b1b1b;
+        font:
+          18px/1.5 Georgia,
+          "Times New Roman",
+          serif;
+      }
+      main {
+        padding: 1rem;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0 0 0.5rem;
+      }
+      button {
+        font: inherit;
+        min-height: 48px;
+        margin: 0 0.5rem 0.5rem 0;
+        padding: 0 1rem;
+        border: 1px solid #1b1b1b;
+        border-radius: 3px;
+        background: #1b1b1b;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Slide 1: the sound</h1>
+      <p>
+        Tap Play. You should hear a beep every second, and a new pitch every 10
+        seconds.
+      </p>
+      <p>
+        <button id="play" type="button">Play</button>
+        <button id="stop" type="button">Stop</button>
+      </p>
+      <p>
+        If Play makes no sound, try
+        <button id="play-data" type="button">Play (data address)</button>
+      </p>
+      <p>Taps in this frame: <span id="taps">0</span></p>
+      <audio id="clip" preload="auto"></audio>
+      <script id="clip-data" type="text/plain">
+        {{AUDIO_DATA_URI}}
+      </script>
+    </main>
+    <script>
+      (function () {
+        "use strict";
+        var clip = document.getElementById("clip");
+        var tapsLabel = document.getElementById("taps");
+        var dataAddress = document
+          .getElementById("clip-data")
+          .textContent.trim();
+        var taps = 0;
+        var mode = "";
+        var blobAddress = "";
+
+        // The page that shows this frame has another origin, so the target is "*": the
+        // reports hold nothing private. The page accepts them only from this frame.
+        function report(message) {
+          window.parent.postMessage(message, "*");
+        }
+
+        // What a sandbox without allow-same-origin must refuse. Each probe tries to read
+        // something that only the page has, and says what came of it: an error, or
+        // nothing of the page's, is "blocked"; reading the page's data is a failure of
+        // the spike.
+        function probe(readsData) {
+          try {
+            return readsData()
+              ? "allowed: it read the page's data"
+              : "blocked (nothing of the page's is readable)";
+          } catch (error) {
+            return "blocked (" + error.name + ")";
+          }
+        }
+
+        report({
+          type: "hello",
+          origin: String(window.origin),
+          protocol: location.protocol,
+          cookies: probe(function () {
+            return document.cookie.indexOf("spike-probe=") !== -1;
+          }),
+          storage: probe(function () {
+            return window.localStorage.getItem("spike.log") !== null;
+          }),
+          parent: probe(function () {
+            return typeof window.parent.document.title === "string";
+          }),
+        });
+
+        // The same sound as a blob: address that this frame makes of it. A big data
+        // address is refused by some engines, a blob: address is not.
+        function blobOf() {
+          if (blobAddress === "") {
+            var text = atob(dataAddress.slice(dataAddress.indexOf(",") + 1));
+            var bytes = new Uint8Array(text.length);
+            for (var i = 0; i < text.length; i += 1) {
+              bytes[i] = text.charCodeAt(i);
+            }
+            blobAddress = URL.createObjectURL(
+              new Blob([bytes], { type: "audio/wav" }),
+            );
+          }
+          return blobAddress;
+        }
+
+        function load(how) {
+          mode = how;
+          clip.src = how === "blob" ? blobOf() : dataAddress;
+        }
+
+        function start(how) {
+          taps += 1;
+          tapsLabel.textContent = String(taps);
+          report({ type: "tap", count: taps });
+          // A sound that failed to load stays failed until it is loaded again, so a second
+          // tap loads it again.
+          if (mode !== how || clip.error) {
+            load(how);
+          }
+          // The sound is refused (NotAllowedError) or cannot be played: R4.
+          clip.play().catch(function (error) {
+            report({ type: "refused", name: error.name, taps: taps, how: how });
+          });
+        }
+
+        document.getElementById("play").addEventListener("click", function () {
+          start("blob");
+        });
+        document
+          .getElementById("play-data")
+          .addEventListener("click", function () {
+            start("data");
+          });
+
+        document.getElementById("stop").addEventListener("click", function () {
+          clip.pause();
+          report({ type: "stopped", seconds: clip.currentTime });
+        });
+
+        clip.addEventListener("playing", function () {
+          report({ type: "sound", taps: taps, how: mode });
+        });
+        clip.addEventListener("timeupdate", function () {
+          report({ type: "time", seconds: clip.currentTime });
+        });
+        clip.addEventListener("ended", function () {
+          report({ type: "ended" });
+        });
+        clip.addEventListener("error", function () {
+          report({
+            type: "audio-error",
+            code: clip.error ? clip.error.code : 0,
+            how: mode,
+          });
+        });
+
+        // Made ready before the first tap, as a deck would: the blob: address is made at
+        // once, so that it is long known to the browser when the sound is asked for.
+        load("blob");
+      })();
+    </script>
+  </body>
+</html>

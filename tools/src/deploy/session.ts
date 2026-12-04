@@ -29,6 +29,8 @@ export interface Paths {
   readonly deployDir: string;
   /** The built app. */
   readonly distDir: string;
+  /** The built spike, which is published at /spike/. */
+  readonly spikeDir: string;
 }
 
 export function pathsFor(root: string): Paths {
@@ -36,6 +38,7 @@ export function pathsFor(root: string): Paths {
     infraDir: join(root, "infra"),
     deployDir: join(root, ".deploy"),
     distDir: join(root, "packages/app/dist"),
+    spikeDir: join(root, "tools/spike/dist"),
   };
 }
 
