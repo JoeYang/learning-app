@@ -1,11 +1,13 @@
 import {
   MAX_BATCH_EVENTS,
+  REFUSED_REASON_MAX,
   eventBatchAnswerSchema,
   type EventBatchAnswer,
 } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import { DynamoStore } from "./dynamo-store";
 import { postEvents } from "./events";
+import type { StudyStore } from "./store";
 import { FakeDynamo } from "./testing/fake-dynamo";
 import { answerInput } from "./testing/sample";
 import type { Request } from "./types";
@@ -38,6 +40,8 @@ const batch = (...events: unknown[]) => ({ events });
 /** A text that holds `part`, for a comparison with toEqual. */
 const holding = (part: string): string =>
   expect.stringContaining(part) as string;
+/** Any text, for a comparison with toEqual. */
+const someText = (): string => expect.any(String) as string;
 
 /** What the table holds of events: the events themselves, parsed from their items. */
 function storedEvents(fake: FakeDynamo): Record<string, unknown>[] {
@@ -218,5 +222,216 @@ describe("POST /api/events: an id that is used for another event", () => {
       (answer.body as EventBatchAnswer).refused.map((r) => r.index),
     ).toEqual([0, 1]);
     expect((answer.body as EventBatchAnswer).stored).toEqual([]);
+  });
+});
+
+describe("POST /api/events: events that are not valid", () => {
+  it("refuses an input that has received: only the server sets it", async () => {
+    const { fake, post } = setup();
+    const event = answerInput({ received: "2020-01-01T00:00:00.000Z" });
+    const answer = await post(batch(event));
+    expect(answer.body).toEqual({
+      stored: [],
+      refused: [{ index: 0, id: event.id, reason: holding("received") }],
+    });
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it("names each bad event by its place and its id, stores the good ones and keeps going", async () => {
+    const { fake, post } = setup();
+    const good1 = answerInput();
+    const good2 = answerInput();
+    const badType = answerInput({ type: "nope" });
+    const badData = answerInput({
+      data: {
+        q: "obs-3",
+        choice: 9,
+        correct: true,
+        firstTry: true,
+        step: "main",
+      },
+    });
+    const answer = await post(batch(good1, badType, good2, badData));
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({
+      stored: [good1.id, good2.id],
+      refused: [
+        { index: 1, id: badType.id, reason: someText() },
+        {
+          index: 3,
+          id: badData.id,
+          reason: holding("data.choice"),
+        },
+      ],
+    });
+    expect(storedEvents(fake)).toHaveLength(2);
+  });
+
+  it.each([
+    ["null", null, null],
+    ["a number", 7, null],
+    ["a string", "text", null],
+    ["a list", [], null],
+    ["an empty object", {}, null],
+    ["an event with no id", answerInput({ id: undefined }), null],
+    ["an id that is a number", answerInput({ id: 5 }), null],
+    [
+      "an id that is not a UUID",
+      answerInput({ id: "not-a-uuid" }),
+      "not-a-uuid",
+    ],
+    [
+      "an id that is too long to repeat",
+      answerInput({ id: "x".repeat(65) }),
+      null,
+    ],
+    ["an unknown type", answerInput({ type: "nope" }), "keep"],
+    ["no item", answerInput({ item: undefined }), "keep"],
+    ["an item that is not a slug", answerInput({ item: "Not A Slug" }), "keep"],
+    ["no session", answerInput({ session: undefined }), "keep"],
+    ["an at that is not a time", answerInput({ at: "yesterday" }), "keep"],
+    [
+      "an at with an offset",
+      answerInput({ at: "2026-12-04T09:00:00+10:00" }),
+      "keep",
+    ],
+    ["no data", answerInput({ data: undefined }), "keep"],
+    ["data of another type", answerInput({ type: "done" }), "keep"],
+    ["an unknown key", answerInput({ extra: 1 }), "keep"],
+  ])("refuses %s, names it, and stores nothing", async (_name, event, id) => {
+    const { fake, post } = setup();
+    const answer = await post(batch(event));
+    const body = answer.body as EventBatchAnswer;
+    expect(answer.status).toBe(200);
+    expect(body.stored).toEqual([]);
+    expect(body.refused).toHaveLength(1);
+    const expectedId = id === "keep" ? (event as { id: string }).id : id;
+    expect(body.refused[0]).toEqual({
+      index: 0,
+      id: expectedId,
+      reason: someText(),
+    });
+    expect(body.refused[0]?.reason.length).toBeGreaterThan(0);
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it("gives a short reason from the first problem, and never the value that was sent", async () => {
+    const { post } = setup();
+    const secret = "a-very-secret-value";
+    const event = answerInput({
+      data: {
+        q: "obs-3",
+        choice: 0,
+        correct: true,
+        firstTry: true,
+        step: secret,
+      },
+    });
+    const answer = await post(batch(event));
+    const reason = (answer.body as EventBatchAnswer).refused[0]?.reason ?? "";
+    expect(reason).toContain("data.step");
+    expect(reason).not.toContain(secret);
+  });
+
+  it("cuts a reason that would be too long", async () => {
+    const { post } = setup();
+    const event = answerInput({ ["k".repeat(1000)]: 1 });
+    const answer = await post(batch(event));
+    const reason = (answer.body as EventBatchAnswer).refused[0]?.reason ?? "";
+    expect(reason.length).toBeLessThanOrEqual(REFUSED_REASON_MAX);
+    expect(eventBatchAnswerSchema.safeParse(answer.body).success).toBe(true);
+  });
+});
+
+describe("POST /api/events: a batch that is not a batch", () => {
+  it.each([
+    ["no events", {}],
+    ["events that is not a list", { events: {} }],
+    ["events that is null", { events: null }],
+    ["an empty list", { events: [] }],
+    [
+      "more events than a batch may hold",
+      {
+        events: Array.from({ length: MAX_BATCH_EVENTS + 1 }, () =>
+          answerInput(),
+        ),
+      },
+    ],
+    ["an unknown key", { events: [answerInput()], extra: true }],
+    ["a received key", { events: [answerInput()], received: stamp }],
+  ])("is a 400 that stores nothing for %s", async (_name, body) => {
+    const { fake, post } = setup();
+    const answer = await post(body);
+    expect(answer.status).toBe(400);
+    expect(typeof answer.body.error).toBe("string");
+    expect(fake.sent).toEqual([]);
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it("is a 400 for a request that has no body at all", async () => {
+    const { fake, store } = setup();
+    const request: Request = { ...requestOf({}) };
+    delete (request as { body?: unknown }).body;
+    const answer = await postEvents(request, {
+      store,
+      now: () => clock,
+      log: vi.fn(),
+    });
+    expect(answer.status).toBe(400);
+    expect(fake.sent).toEqual([]);
+  });
+});
+
+describe("POST /api/events: the store fails", () => {
+  const down = Object.assign(new Error("connect ECONNREFUSED"), {
+    code: "ECONNREFUSED",
+  });
+
+  it("is a 503 for the whole batch when the store is down at the start, and stores nothing", async () => {
+    const { fake, post, log } = setup();
+    fake.failWith = down;
+    const answer = await post(batch(answerInput(), answerInput()));
+    expect(answer.status).toBe(503);
+    expect(JSON.stringify(answer.body)).not.toContain("ECONNREFUSED");
+    expect(fake.rows.size).toBe(0);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("is a 503 when the store fails midway, and a resend after it is back stores each event once", async () => {
+    const { fake, post } = setup();
+    const events = Array.from({ length: 5 }, () => answerInput());
+    fake.failAfter = 3;
+    const failed = await post(batch(...events));
+    expect(failed.status).toBe(503);
+    expect(storedEvents(fake)).toHaveLength(3);
+    fake.failAfter = undefined;
+    const resent = await post(batch(...events));
+    expect(resent.status).toBe(200);
+    expect(resent.body).toEqual({ stored: idsOf(events), refused: [] });
+    expect(storedEvents(fake)).toHaveLength(5);
+  });
+
+  it("is a 503 even when some events in the batch were bad: nothing is said of them", async () => {
+    const { fake, post } = setup();
+    fake.failWith = down;
+    const answer = await post(
+      batch(answerInput({ type: "nope" }), answerInput()),
+    );
+    expect(answer.status).toBe(503);
+    expect(answer.body).not.toHaveProperty("refused");
+  });
+
+  it("does not hide a bug as a 503: a fault that is not a StoreError goes up", async () => {
+    const bug = new RangeError("a bug");
+    const store = {
+      putEvent: () => Promise.reject(bug),
+    } as unknown as StudyStore;
+    await expect(
+      postEvents(requestOf(batch(answerInput())), {
+        store,
+        now: () => clock,
+        log: vi.fn(),
+      }),
+    ).rejects.toBe(bug);
   });
 });
