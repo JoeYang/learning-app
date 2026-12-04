@@ -261,6 +261,99 @@
     reports[kind](data, event);
   });
 
+  // ---------- what the phone keeps: the Home Screen app's own storage (R3) ----------
+
+  var FIRST_SEEN_KEY = "spike.firstSeen";
+
+  function reportDisplay() {
+    var standalone =
+      navigator.standalone === true ||
+      (window.matchMedia &&
+        window.matchMedia("(display-mode: standalone)").matches);
+    log(
+      "R3 display: " +
+        (standalone ? "Home Screen app" : "Safari or browser tab"),
+    );
+  }
+
+  // The time of the first open: if it is still there a week later, the storage was kept.
+  function reportFirstSeen() {
+    try {
+      var earlier = localStorage.getItem(FIRST_SEEN_KEY);
+      if (earlier) {
+        log("R3 first seen: " + earlier + " (an earlier open)");
+        return;
+      }
+      var now = new Date().toISOString();
+      localStorage.setItem(FIRST_SEEN_KEY, now);
+      log("R3 first seen: " + now + " (this open is the first)");
+    } catch (error) {
+      log("R3 first seen: storage refused (" + error.name + ")");
+    }
+  }
+
+  function reportSavedItem() {
+    return getSavedItem().then(
+      function (saved) {
+        log("R3 saved item: " + (saved ? saved.savedAt : "none"));
+      },
+      function (error) {
+        log("R3 saved item: error (" + error.name + ")");
+      },
+    );
+  }
+
+  function megabytes(bytes) {
+    return (bytes / 1e6).toFixed(1) + " MB";
+  }
+
+  // One call of navigator.storage: a browser without it says "not supported", and a call
+  // that is refused says the name of its error.
+  function askStorage(name, say) {
+    var storage = navigator.storage;
+    if (!storage || typeof storage[name] !== "function") {
+      log("R3 " + name + "(): not supported");
+      return Promise.resolve();
+    }
+    return Promise.resolve()
+      .then(function () {
+        return storage[name]();
+      })
+      .then(
+        function (answer) {
+          log("R3 " + name + "(): " + say(answer));
+        },
+        function (error) {
+          log("R3 " + name + "(): refused (" + error.name + ")");
+        },
+      );
+  }
+
+  function reportStorage() {
+    return askStorage("persist", function (granted) {
+      return granted ? "granted" : "not granted";
+    })
+      .then(function () {
+        return askStorage("persisted", function (kept) {
+          return kept ? "yes" : "no";
+        });
+      })
+      .then(function () {
+        return askStorage("estimate", function (estimate) {
+          var share = estimate.quota
+            ? " (" + Math.round((100 * estimate.usage) / estimate.quota) + "%)"
+            : "";
+          return (
+            "used " +
+            megabytes(estimate.usage) +
+            " of " +
+            megabytes(estimate.quota) +
+            share
+          );
+        });
+      });
+  }
+
   // ---------- the screen kept on, for a deck (R1) ----------
 
   var wakeLock = null;
@@ -559,12 +652,21 @@
     log("the page could not set its probe cookie (" + error.name + ")");
   }
   log("---- opened: " + navigator.userAgent);
+  reportDisplay();
+  reportFirstSeen();
   setupWakeLock();
   setupListen();
   startWorker();
-  loadItem().then(showFrame, function (error) {
-    setReport("item-state", "Item not saved");
-    log("item: not saved, and not fetched: " + error.message);
+  loadItem()
+    .then(showFrame, function (error) {
+      setReport("item-state", "Item not saved");
+      log("item: not saved, and not fetched: " + error.message);
+    })
+    .then(reportSavedItem)
+    .then(reportStorage);
+
+  $("ask-storage").addEventListener("click", function () {
+    reportSavedItem().then(reportStorage);
   });
 
   $("copy").addEventListener("click", function () {
