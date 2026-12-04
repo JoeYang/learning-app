@@ -1,4 +1,9 @@
-import { createPublicKey, generateKeyPair } from "node:crypto";
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPair,
+  randomBytes,
+} from "node:crypto";
 import * as fsp from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -15,16 +20,21 @@ import {
 /**
  * The Parameter Store prefix of the site: the Lambda's PARAMETER_PREFIX (set in
  * infra/main.tf), under which packages/api reads `passcode-hash`, `signing-key` and
- * `site`. `signing-public` is the deploy command's own copy of the key's public half,
- * so that a laptop without .deploy/ can fetch it.
+ * `site`, and `owner-token-hash` when it is set. `signing-public` is the deploy
+ * command's own copy of the key's public half, so that a laptop without .deploy/ can
+ * fetch it.
  */
 const prefix = "/learning-app";
 
 export const parameters = {
   passcodeHash: `${prefix}/passcode-hash`,
+  ownerTokenHash: `${prefix}/owner-token-hash`,
   signingKey: `${prefix}/signing-key`,
   signingPublic: `${prefix}/signing-public`,
 } as const;
+
+/** Where the owner token is kept on this laptop, in the deploy's private folder (.deploy/). */
+export const ownerTokenFile = "owner-token";
 
 /** The public key of the cookies' key pair, as Terraform reads it (infra/main.tf). */
 export const publicKeyFile = "signing-public.pem";
@@ -254,6 +264,74 @@ export async function newKeys(options: SecretsOptions): Promise<void> {
       `the new keys were not stored: ${tail(why)}\nIf this stopped halfway, run new-keys again before anything else.`,
       { cause: error },
     );
+  }
+}
+
+/**
+ * Makes a new owner token, or replaces the old one (design 5.4). The token is 32 random
+ * bytes in base64url. Only its SHA-256, in hex, goes to Parameter Store, as a SecureString
+ * over the old hash, for the Lambda to compare with; the token itself is written to
+ * `<dir>/owner-token`, readable by this user only, for the MCP server to read through
+ * STUDY_OWNER_TOKEN. Neither is on a command line or in a line that is shown: the hash
+ * goes by `file://` of a private temporary file, as the passcode's does, and what is
+ * printed is the path of the token's file.
+ *
+ * The order keeps a token that works at every step. The new token is written to a
+ * temporary file first; then the hash is stored; and only then is the file moved over the
+ * old token file. A failed aws call leaves the old token and the old hash, which still
+ * agree. A move that fails after the hash is stored leaves the new token in the
+ * temporary file, which is the only copy that works, so it is kept and its path said.
+ * A Lambda keeps its settings for 5 minutes, so the old token works for up to that long.
+ * Answers the path of the token's file.
+ */
+export async function newOwnerToken(options: SecretsOptions): Promise<string> {
+  const { report, dryRun } = options;
+  const path = join(options.dir, ownerTokenFile);
+  if (dryRun) {
+    report.say(
+      "   would make a new owner token (32 random bytes) on this laptop",
+    );
+    wouldPut(report, parameters.ownerTokenHash, "SecureString");
+    report.say(`   would write the token to ${path}, for this user only`);
+    return path;
+  }
+  const files = options.files ?? fsp;
+  const temporary = `${path}.new`;
+  let stored = false;
+  let moved = false;
+  try {
+    const token = randomBytes(32).toString("base64url");
+    await files.mkdir(options.dir, { recursive: true, mode: 0o700 });
+    await files.rm(temporary, { force: true });
+    await files.writeFile(temporary, `${token}\n`, { mode: 0o600, flag: "wx" });
+    await putParameter(
+      options,
+      parameters.ownerTokenHash,
+      "SecureString",
+      createHash("sha256").update(token).digest("hex"),
+      "owner-token-hash.tmp",
+    );
+    stored = true;
+    await files.rename(temporary, path);
+    moved = true;
+    report.say(
+      `   a new owner token is stored: its hash in Parameter Store, the token in ${path}`,
+    );
+    return path;
+  } catch (error) {
+    const why = tail(error instanceof Error ? error.message : String(error));
+    throw new DeployError(
+      "owner token",
+      stored
+        ? `the new owner token's hash is stored, but its file could not be put in place: ${why}\nThe new token is in ${temporary}: move it to ${path}. The old token no longer works once the Lambda has read the new hash (within 5 minutes).`
+        : `the new owner token was not stored: ${why}\nThe old token still works.`,
+      { cause: error },
+    );
+  } finally {
+    // After a hash that is stored, the temporary file holds the only token that works.
+    if (!stored || moved) {
+      await files.rm(temporary, { force: true }).catch(() => undefined);
+    }
   }
 }
 

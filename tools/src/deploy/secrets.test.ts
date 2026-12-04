@@ -49,9 +49,10 @@ const publicPem = (): string =>
   }).publicKey;
 
 describe("the parameter names", () => {
-  it("are the three that packages/api reads, under the prefix infra/main.tf sets", () => {
+  it("are the four that the deploy writes, under the prefix infra/main.tf sets", () => {
     expect(parameters).toEqual({
       passcodeHash: "/learning-app/passcode-hash",
+      ownerTokenHash: "/learning-app/owner-token-hash",
       signingKey: "/learning-app/signing-key",
       signingPublic: "/learning-app/signing-public",
     });
@@ -65,7 +66,7 @@ describe("the parameter names", () => {
       new URL("../../../packages/api/src/settings.ts", import.meta.url),
       "utf8",
     );
-    for (const leaf of ["passcode-hash", "signing-key"]) {
+    for (const leaf of ["passcode-hash", "owner-token-hash", "signing-key"]) {
       expect(reader).toContain(`/${leaf}\``);
     }
   });
