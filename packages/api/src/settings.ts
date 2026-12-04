@@ -55,16 +55,24 @@ function checkKey(name: string, pem: string): void {
   throw failure(name, "is not an RSA private key in PEM form");
 }
 
+const sha256Hex = /^[0-9a-fA-F]{64}$/;
+
 /**
  * Reads the gate's settings from Parameter Store: `<prefix>/passcode-hash`,
  * `<prefix>/signing-key` and `<prefix>/site` (JSON with `domain` and `keyPairId`),
- * decrypted. A hash that is not there yet is null, and then nobody can log in. What it
- * read is kept for 300 seconds. A failure is never kept: the next call asks again.
+ * decrypted. A hash that is not there yet is null, and then nobody can log in. Also
+ * `<prefix>/owner-token-hash`, the SHA-256 of the owner token in hex: when it is not
+ * there it is null, and when it is not a SHA-256 it is null too and `log` says so, never
+ * with the value; either way the login keeps working. What it read is kept for 300
+ * seconds. A failure is never kept: the next call asks again.
  */
 export function settingsReader(
   client: SsmClient,
   prefix: string,
   clock: () => number = Date.now,
+  log: (message: string, error: unknown) => void = (message, error) => {
+    console.error(message, error);
+  },
 ): () => Promise<Settings> {
   const root = prefix.endsWith("/") ? prefix.slice(0, -1) : prefix;
   if (!prefixShape.test(root)) {
@@ -74,9 +82,25 @@ export function settingsReader(
   }
   const names = {
     passcodeHash: `${root}/passcode-hash`,
+    ownerTokenHash: `${root}/owner-token-hash`,
     signingKey: `${root}/signing-key`,
     site: `${root}/site`,
   };
+
+  /** The owner token's hash in lower case, or null when it is not set or is damaged (logged, without its value). */
+  function ownerTokenHash(value: string | undefined): string | null {
+    if (value === undefined || value === "") {
+      return null;
+    }
+    if (!sha256Hex.test(value)) {
+      log(
+        `the parameter ${names.ownerTokenHash} is not a SHA-256 in hex: the owner token is not accepted`,
+        new Error("the owner token's hash is damaged"),
+      );
+      return null;
+    }
+    return value.toLowerCase();
+  }
   let kept: { settings: Settings; until: number } | undefined;
 
   async function fetch(): Promise<Settings> {
@@ -108,6 +132,7 @@ export function settingsReader(
       keyPairId,
       signingKey,
       passcodeHash: hash === undefined || hash === "" ? null : hash,
+      ownerTokenHash: ownerTokenHash(values.get(names.ownerTokenHash)),
     };
   }
 

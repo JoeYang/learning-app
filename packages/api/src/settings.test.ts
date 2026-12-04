@@ -1,10 +1,10 @@
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import {
   SSMClient,
   type GetParametersCommand,
   type GetParametersCommandOutput,
 } from "@aws-sdk/client-ssm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { keepSettingsFor, settingsReader, type SsmClient } from "./settings";
 
 // A key made for this run: no key is kept in the repo.
@@ -18,11 +18,15 @@ const site = JSON.stringify({
   keyPairId: "K2ABC",
 });
 const hash = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$stored-by-someone";
+// The owner token is made for this test run; only its SHA-256 is ever stored.
+const ownerToken = "owner-token-for-this-test-run";
+const ownerHash = createHash("sha256").update(ownerToken).digest("hex");
 
 /** Parameter Store, as far as the gate uses it: GetParameters with names. */
 class FakeStore implements SsmClient {
   readonly values = new Map<string, string>([
     ["/study-site/passcode-hash", hash],
+    ["/study-site/owner-token-hash", ownerHash],
     ["/study-site/signing-key", pem],
     ["/study-site/site", site],
   ]);
@@ -52,11 +56,13 @@ class FakeStore implements SsmClient {
 
 function setup(prefix = "/study-site") {
   const store = new FakeStore();
+  const log = vi.fn();
   let clock = 1_000_000;
-  const read = settingsReader(store, prefix, () => clock);
+  const read = settingsReader(store, prefix, () => clock, log);
   return {
     store,
     read,
+    log,
     pass: (seconds: number) => {
       clock += seconds * 1000;
     },
@@ -69,12 +75,13 @@ describe("settingsReader", () => {
     expect(typeof settingsReader(real, "/study-site")).toBe("function");
   });
 
-  it("reads the three parameters in one call, with decryption", async () => {
+  it("reads the four parameters in one call, with decryption", async () => {
     const { store, read } = setup();
     await read();
     expect(store.calls).toHaveLength(1);
     expect(store.calls[0]?.WithDecryption).toBe(true);
     expect([...(store.calls[0]?.Names ?? [])].sort()).toEqual([
+      "/study-site/owner-token-hash",
       "/study-site/passcode-hash",
       "/study-site/signing-key",
       "/study-site/site",
@@ -88,6 +95,7 @@ describe("settingsReader", () => {
       keyPairId: "K2ABC",
       signingKey: pem,
       passcodeHash: hash,
+      ownerTokenHash: ownerHash,
     });
   });
 
@@ -122,6 +130,78 @@ describe("settingsReader", () => {
     const { store, read } = setup();
     store.values.set("/study-site/passcode-hash", "damaged");
     expect((await read()).passcodeHash).toBe("damaged");
+  });
+});
+
+describe("the owner token's hash", () => {
+  it("is null when it is not there yet, and the login settings still read; nothing is logged", async () => {
+    const { store, read, log } = setup();
+    store.values.delete("/study-site/owner-token-hash");
+    const settings = await read();
+    expect(settings.ownerTokenHash).toBeNull();
+    expect(settings.passcodeHash).toBe(hash);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("is null when it is empty", async () => {
+    const { store, read, log } = setup();
+    store.values.set("/study-site/owner-token-hash", "");
+    expect((await read()).ownerTokenHash).toBeNull();
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["too short", ownerHash.slice(0, 63)],
+    ["too long", `${ownerHash}0`],
+    ["not hex", "g".repeat(64)],
+    ["with a line end", `${ownerHash}\n`],
+    ["the token itself", ownerToken],
+    ["words", "damaged hash"],
+  ])(
+    "is null and logged when it is damaged (%s), and the login settings still read",
+    async (_name, value) => {
+      const { store, read, log } = setup();
+      store.values.set("/study-site/owner-token-hash", value);
+      const settings = await read();
+      expect(settings.ownerTokenHash).toBeNull();
+      expect(settings.passcodeHash).toBe(hash);
+      expect(settings.signingKey).toBe(pem);
+      expect(log).toHaveBeenCalledTimes(1);
+      const written = JSON.stringify(log.mock.calls[0], (_key, part) =>
+        part instanceof Error ? part.message : (part as unknown),
+      );
+      expect(written).toContain("/study-site/owner-token-hash");
+      // Neither the value nor anything made from it is written.
+      expect(written).not.toContain(value);
+    },
+  );
+
+  it("is read once for each 300 seconds, so a damaged value is logged once for each", async () => {
+    const { store, read, log, pass } = setup();
+    store.values.set("/study-site/owner-token-hash", "damaged hash");
+    await read();
+    await read();
+    expect(log).toHaveBeenCalledTimes(1);
+    pass(301);
+    await read();
+    expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it("is kept in lower case, whatever case the deploy command wrote", async () => {
+    const { store, read } = setup();
+    store.values.set("/study-site/owner-token-hash", ownerHash.toUpperCase());
+    expect((await read()).ownerTokenHash).toBe(ownerHash);
+  });
+
+  it("is a new value after a replace, within 300 seconds", async () => {
+    const { store, read, pass } = setup();
+    const next = createHash("sha256").update("another token").digest("hex");
+    expect((await read()).ownerTokenHash).toBe(ownerHash);
+    store.values.set("/study-site/owner-token-hash", next);
+    pass(299);
+    expect((await read()).ownerTokenHash).toBe(ownerHash);
+    pass(2);
+    expect((await read()).ownerTokenHash).toBe(next);
   });
 });
 

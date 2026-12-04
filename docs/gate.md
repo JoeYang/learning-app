@@ -94,13 +94,14 @@ The Lambda needs two environment variables:
 | `TABLE`            | the name of the DynamoDB table                                            |
 | `PARAMETER_PREFIX` | the Parameter Store path of the three parameters, such as `/learning-app` |
 
-and three parameters, read in one call with decryption, and kept for 300 seconds, so a new passcode works within minutes:
+and four parameters, read in one call with decryption, and kept for 300 seconds, so a new passcode works within minutes:
 
-| Parameter                          | Holds                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `<PARAMETER_PREFIX>/passcode-hash` | the scrypt hash. Not there yet: no passcode is set and every login is a 503.                      |
-| `<PARAMETER_PREFIX>/signing-key`   | the RSA private key (PEM, PKCS#1 or PKCS#8) that signs the cookies. Only here, never in the repo. |
-| `<PARAMETER_PREFIX>/site`          | JSON: `{"domain": "<lower-case host name>", "keyPairId": "<CloudFront public key id>"}`           |
+| Parameter                             | Holds                                                                                                                                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<PARAMETER_PREFIX>/passcode-hash`    | the scrypt hash. Not there yet: no passcode is set and every login is a 503.                                                                                                                            |
+| `<PARAMETER_PREFIX>/owner-token-hash` | the SHA-256 of the owner token, as 64 hex digits. Not there, or not 64 hex digits (logged, never with the value): no owner token is accepted and every owner route is a 503; the login is not affected. |
+| `<PARAMETER_PREFIX>/signing-key`      | the RSA private key (PEM, PKCS#1 or PKCS#8) that signs the cookies. Only here, never in the repo.                                                                                                       |
+| `<PARAMETER_PREFIX>/site`             | JSON: `{"domain": "<lower-case host name>", "keyPairId": "<CloudFront public key id>"}`                                                                                                                 |
 
 `hashPasscode()` (exported by `packages/api`) makes the value of `passcode-hash`. Setting it is the deploy ticket's job: it passes the passcode to `hashPasscode()` and stores only the result.
 

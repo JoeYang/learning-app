@@ -26,6 +26,7 @@ const settings: Settings = {
   keyPairId: "K2ABC",
   signingKey: rsa.privateKey.export({ type: "pkcs8", format: "pem" }),
   passcodeHash: quickHash("blue42"),
+  ownerTokenHash: null,
 };
 
 function setup() {

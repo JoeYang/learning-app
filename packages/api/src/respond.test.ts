@@ -22,6 +22,7 @@ const settings: Settings = {
   keyPairId: "K2ABC",
   signingKey,
   passcodeHash: quickHash("blue42"),
+  ownerTokenHash: null,
 };
 
 interface Options {

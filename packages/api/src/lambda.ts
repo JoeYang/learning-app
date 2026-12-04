@@ -80,6 +80,7 @@ export function createHandler(
         ssm,
         prefix,
         clock === undefined ? Date.now : () => clock().getTime(),
+        log,
       ),
     };
   }

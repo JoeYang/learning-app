@@ -70,4 +70,9 @@ export interface Settings {
   readonly signingKey: string;
   /** The salted scrypt hash of the passcode, or null before one is set. */
   readonly passcodeHash: string | null;
+  /**
+   * The SHA-256 of the owner token, as 64 hex digits in lower case, or null before one
+   * is set (or when the stored value is damaged). Without it every owner route is a 503.
+   */
+  readonly ownerTokenHash: string | null;
 }
