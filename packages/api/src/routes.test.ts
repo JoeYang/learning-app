@@ -13,7 +13,7 @@ import { FakeDynamo } from "./testing/fake-dynamo";
 import { MemoryTries } from "./testing/memory-tries";
 import { quickHash } from "./testing/quick-hash";
 import { answerInput, sampleEntry, sampleManifest } from "./testing/sample";
-import type { Settings } from "./types";
+import { statuses, type Settings } from "./types";
 
 const table = "study-site";
 const site = "https://d111.cloudfront.net";
@@ -293,5 +293,69 @@ describe("POST /api/events keeps the gate's rules for a POST", () => {
     const answer = await send(deps, "POST", "/api/events", { text });
     expect(answer.status).toBe(400);
     expect(fake.rows.size).toBe(0);
+  });
+});
+
+describe("the routes when the store fails", () => {
+  const down = Object.assign(new Error("connect ECONNREFUSED"), {
+    code: "ECONNREFUSED",
+  });
+
+  it.each([
+    ["POST", "/api/events", { body: { events: [answerInput()] } }],
+    ["GET", "/api/feed", {}],
+    ["GET", "/api/items", {}],
+  ])("answers a 503, not a 500, for %s %s", async (method, path, options) => {
+    const { fake, deps, log } = setup();
+    fake.failWith = down;
+    const answer = await send(deps, method, path, options);
+    expect(answer.status).toBe(503);
+    expect(JSON.stringify(answer.body)).not.toContain("ECONNREFUSED");
+    expect(log).toHaveBeenCalledWith(
+      "the study store failed",
+      expect.anything(),
+    );
+  });
+
+  it("answers a plain 500, which shows nothing, for a feed that is damaged", async () => {
+    const { fake, deps, log } = setup();
+    fake.rows.set("FEED|current", {
+      pk: { S: "FEED" },
+      sk: { S: "current" },
+      version: { N: "2" },
+      entries: { S: "secret-text{" },
+    });
+    const answer = await send(deps, "GET", "/api/feed");
+    expect(answer.status).toBe(500);
+    expect(JSON.stringify(answer.body)).not.toContain("secret-text");
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("does not answer 403 for any request it can get, and every answer is a listed status", async () => {
+    const seen = new Set<number>();
+    for (const [method, path, options, fault] of [
+      ["POST", "/api/events", { body: { events: [answerInput()] } }, false],
+      ["POST", "/api/events", { body: { events: [] } }, false],
+      ["POST", "/api/events", { body: { events: [answerInput()] } }, true],
+      ["GET", "/api/events", {}, false],
+      ["GET", "/api/feed", {}, false],
+      ["GET", "/api/feed", {}, true],
+      ["POST", "/api/feed", { body: {} }, false],
+      ["GET", "/api/items", {}, false],
+      ["GET", "/api/items", {}, true],
+      ["DELETE", "/api/items", {}, false],
+      ["GET", "/api/none", {}, false],
+    ] as const) {
+      const { fake, deps } = setup();
+      if (fault) {
+        fake.failWith = down;
+      }
+      seen.add((await send(deps, method, path, options)).status);
+    }
+    expect(seen.has(403)).toBe(false);
+    for (const status of seen) {
+      expect(statuses).toContain(status);
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual([200, 400, 404, 405, 503]);
   });
 });
