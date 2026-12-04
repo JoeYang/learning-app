@@ -2,6 +2,7 @@ import {
   ConditionalCheckFailedException,
   GetItemCommand,
   PutItemCommand,
+  QueryCommand,
   UpdateItemCommand,
 } from "@aws-sdk/client-dynamodb";
 import { describe, expect, it } from "vitest";
@@ -23,6 +24,14 @@ const get = (pk: string, sk: string, consistent = true) =>
     TableName: "t",
     Key: key(pk, sk),
     ConsistentRead: consistent,
+  });
+const query = (pk: string, over: object = {}) =>
+  new QueryCommand({
+    TableName: "t",
+    KeyConditionExpression: "pk = :pk",
+    ExpressionAttributeValues: { ":pk": { S: pk } },
+    ConsistentRead: true,
+    ...over,
   });
 describe("FakeDynamo: GetItem and PutItem", () => {
   it("gives back what was put, and nothing for a key that is not there", async () => {
@@ -53,6 +62,9 @@ describe("FakeDynamo: GetItem and PutItem", () => {
     await expect(table.send(get("FEED", "current", false))).rejects.toThrow(
       /ConsistentRead/,
     );
+    await expect(
+      table.send(query("ITEM", { ConsistentRead: undefined })),
+    ).rejects.toThrow(/ConsistentRead/);
   });
 
   it("puts over an item with no condition, and only when attribute_not_exists(pk) holds with one", async () => {
@@ -101,6 +113,60 @@ describe("FakeDynamo: GetItem and PutItem", () => {
   });
 });
 
+describe("FakeDynamo: Query", () => {
+  it("answers the items of one pk in order of sk, and no other", async () => {
+    const table = new FakeDynamo();
+    for (const sk of ["c", "a", "b"]) {
+      await table.send(put("ITEM", sk));
+    }
+    await table.send(put("EVENT", "a"));
+    const out = await table.send(query("ITEM"));
+    expect(out.Items?.map((item) => item.sk?.S)).toEqual(["a", "b", "c"]);
+    expect(out.LastEvaluatedKey).toBeUndefined();
+  });
+
+  it("answers in pages, with the key to continue from", async () => {
+    const table = new FakeDynamo();
+    table.pageSize = 2;
+    for (const sk of ["a", "b", "c", "d", "e"]) {
+      await table.send(put("ITEM", sk));
+    }
+    const seen: string[][] = [];
+    let start: Record<string, { S: string }> | undefined;
+    do {
+      const out = await table.send(
+        query("ITEM", start ? { ExclusiveStartKey: start } : {}),
+      );
+      seen.push((out.Items ?? []).map((item) => item.sk?.S ?? ""));
+      start = out.LastEvaluatedKey as typeof start;
+    } while (start);
+    expect(seen).toEqual([["a", "b"], ["c", "d"], ["e"]]);
+  });
+
+  it("gives a key even when a full page is the last, as DynamoDB does, and an empty page follows", async () => {
+    const table = new FakeDynamo();
+    table.pageSize = 2;
+    for (const sk of ["a", "b"]) {
+      await table.send(put("ITEM", sk));
+    }
+    const first = await table.send(query("ITEM"));
+    expect(first.Items).toHaveLength(2);
+    expect(first.LastEvaluatedKey).toEqual(key("ITEM", "b"));
+    const next = await table.send(
+      query("ITEM", { ExclusiveStartKey: first.LastEvaluatedKey }),
+    );
+    expect(next.Items).toEqual([]);
+    expect(next.LastEvaluatedKey).toBeUndefined();
+  });
+
+  it("does not know a key condition it was not taught", async () => {
+    const table = new FakeDynamo();
+    await expect(
+      table.send(query("ITEM", { KeyConditionExpression: "pk > :pk" })),
+    ).rejects.toThrow(/does not know/);
+  });
+});
+
 describe("FakeDynamo: a table that fails", () => {
   it("fails every call with the fault it was given, and mends when it is cleared", async () => {
     const table = new FakeDynamo();
@@ -108,6 +174,7 @@ describe("FakeDynamo: a table that fails", () => {
     table.failWith = fault;
     await expect(table.send(get("A", "1"))).rejects.toBe(fault);
     await expect(table.send(put("A", "1"))).rejects.toBe(fault);
+    await expect(table.send(query("A"))).rejects.toBe(fault);
     table.failWith = undefined;
     await expect(table.send(get("A", "1"))).resolves.toBeDefined();
   });

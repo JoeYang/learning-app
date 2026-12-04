@@ -2,12 +2,15 @@ import {
   ConditionalCheckFailedException,
   GetItemCommand,
   PutItemCommand,
+  QueryCommand,
   UpdateItemCommand,
   type AttributeValue,
   type GetItemCommandInput,
   type GetItemCommandOutput,
   type PutItemCommandInput,
   type PutItemCommandOutput,
+  type QueryCommandInput,
+  type QueryCommandOutput,
   type UpdateItemCommandInput,
   type UpdateItemCommandOutput,
 } from "@aws-sdk/client-dynamodb";
@@ -46,6 +49,8 @@ export class FakeDynamo implements DynamoClient {
   readonly calls: UpdateItemCommandInput[] = [];
   /** The name of every command that arrived, in order, failed ones included. */
   readonly sent: string[] = [];
+  /** How many items a Query answers at most before it gives the key to go on from. */
+  pageSize = 100;
   /** While set, every call fails with this, as a table that is down would. */
   failWith: unknown;
 
@@ -64,8 +69,9 @@ export class FakeDynamo implements DynamoClient {
   send(command: UpdateItemCommand): Promise<UpdateItemCommandOutput>;
   send(command: GetItemCommand): Promise<GetItemCommandOutput>;
   send(command: PutItemCommand): Promise<PutItemCommandOutput>;
+  send(command: QueryCommand): Promise<QueryCommandOutput>;
   async send(
-    command: UpdateItemCommand | GetItemCommand | PutItemCommand,
+    command: UpdateItemCommand | GetItemCommand | PutItemCommand | QueryCommand,
   ): Promise<unknown> {
     await new Promise<void>((resolve) => {
       setImmediate(resolve);
@@ -81,7 +87,10 @@ export class FakeDynamo implements DynamoClient {
     if (command instanceof GetItemCommand) {
       return this.get(command.input);
     }
-    return this.put(command.input);
+    if (command instanceof PutItemCommand) {
+      return this.put(command.input);
+    }
+    return this.query(command.input);
   }
 
   /** Throws the fault of a table that is down, when it is. */
@@ -138,6 +147,38 @@ export class FakeDynamo implements DynamoClient {
     );
     this.rows.set(rowKey(item), structuredClone(item));
     return { $metadata: {} };
+  }
+
+  private query(input: QueryCommandInput): QueryCommandOutput {
+    this.wantConsistent(input.ConsistentRead);
+    if (input.KeyConditionExpression !== "pk = :pk") {
+      throw new Error(
+        `the fake does not know ${input.KeyConditionExpression ?? ""}`,
+      );
+    }
+    const pk = input.ExpressionAttributeValues?.[":pk"]?.S;
+    const after = input.ExclusiveStartKey?.sk?.S;
+    const found = [...this.rows.values()]
+      .filter((row) => row.pk?.S === pk)
+      .filter((row) => after === undefined || (row.sk?.S ?? "") > after)
+      .sort((a, b) => ((a.sk?.S ?? "") < (b.sk?.S ?? "") ? -1 : 1));
+    const size = Math.min(input.Limit ?? this.pageSize, this.pageSize);
+    const page = found.slice(0, size);
+    const last = page.at(-1);
+    return {
+      $metadata: {},
+      Items: structuredClone(page),
+      Count: page.length,
+      // Like DynamoDB: a page that reaches its limit gives a key, even at the very end.
+      ...(found.length >= size && last !== undefined
+        ? {
+            LastEvaluatedKey: {
+              pk: { S: pk ?? "" },
+              sk: { S: last.sk?.S ?? "" },
+            },
+          }
+        : {}),
+    };
   }
 
   /** Throws ConditionalCheckFailedException unless the condition holds for the item there now. */
