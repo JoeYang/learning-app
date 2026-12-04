@@ -29,10 +29,9 @@ export interface ClientOptions {
   readonly fetch?: typeof fetch;
 }
 
-const NO_TOKEN = new StudyError(
-  "config",
-  'STUDY_OWNER_TOKEN is not set. Export it from the file the deploy wrote: STUDY_OWNER_TOKEN="$(cat .deploy/owner-token)", then start Claude Code again.',
-);
+/** What a tool says when there is no token: where it comes from, and what to do. */
+export const NO_TOKEN_MESSAGE =
+  'STUDY_OWNER_TOKEN is not set. Export it from the file the deploy wrote: STUDY_OWNER_TOKEN="$(cat .deploy/owner-token)", then start Claude Code again.';
 
 /** True for an answer that is a web page, which is what the edge shows to a person who is signed out. */
 const isHtml = (response: Response): boolean =>
@@ -61,7 +60,7 @@ export function createOwnerClient(options: ClientOptions): OwnerClient {
     body: unknown,
   ): Promise<T> {
     if (options.token === null) {
-      throw NO_TOKEN;
+      throw new StudyError("config", NO_TOKEN_MESSAGE);
     }
     if (!path.startsWith("/api/owner/")) {
       throw new StudyError(
