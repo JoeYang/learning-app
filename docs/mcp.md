@@ -137,19 +137,20 @@ Nothing else is secret: the site's address is public, and the session file holds
 
 ## The code
 
-| File                                                  | Job                                                                                                                  |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `main.ts`                                             | The entry that Claude Code starts. Only the protocol goes to stdout.                                                 |
-| `server.ts`                                           | `createServer`: the six tools, with `registerTool`, their descriptions, hints and inputs.                            |
-| `context.ts`                                          | Reads the environment and the session on each call; saves renewed cookies.                                           |
-| `client.ts`, `client-errors.ts`                       | The one place that sends the cookies and the token, and turns an answer or a fault into a result or a `StudyError`.  |
-| `results.ts`, `results-file.ts`, `results-summary.ts` | `sync_results`: the pages, the dedupe, the write, the summary.                                                       |
-| `tools.ts`, `item-tools.ts`                           | `get_feed`, `set_feed`, `list_items`, `retire_item`, and `runTool`, which makes an answer from a result or an error. |
-| `publish.ts`, `item-folder.ts`, `upload.ts`           | `publish_item`: the folder rule, the order of the steps, the upload to S3.                                           |
-| `session.ts`, `cookies.ts`, `site.ts`, `config.ts`    | The session file, the cookies, the rule for the site's address, the environment.                                     |
-| `cli/login.ts`, `cli/passcode.ts`                     | `npm run study-login`, and the passcode read from stdin.                                                             |
-| `cli/session-start.ts`                                | The start-of-session note.                                                                                           |
-| `testing/`                                            | The fake site for the tests: the edge, the owner routes, an S3 upload form, and the ways they fail. Tests only.      |
+| File                                                  | Job                                                                                                                                                      |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.ts`                                             | The entry that Claude Code starts. Only the protocol goes to stdout.                                                                                     |
+| `server.ts`                                           | `createServer`: the six tools, with `registerTool`, their descriptions, hints and inputs.                                                                |
+| `context.ts`                                          | Reads the environment and the session on each call; saves renewed cookies.                                                                               |
+| `client.ts`, `client-errors.ts`                       | The one place that sends the cookies and the token, and turns an answer or a fault into a result or a `StudyError`.                                      |
+| `results.ts`, `results-file.ts`, `results-summary.ts` | `sync_results`: the pages, the dedupe, the write, the summary.                                                                                           |
+| `tools.ts`, `item-tools.ts`                           | `get_feed`, `set_feed`, `list_items`, `retire_item`, and `runTool`, which makes an answer from a result or an error.                                     |
+| `publish.ts`, `item-folder.ts`, `upload.ts`           | `publish_item`: the folder rule, the order of the steps, the upload to S3.                                                                               |
+| `safe-read.ts`                                        | `readRegularFile`: opens `manifest.json` and the entry file without following a link, with a size limit, and takes the kind and size from the open file. |
+| `session.ts`, `cookies.ts`, `site.ts`, `config.ts`    | The session file, the cookies, the rule for the site's address, the environment.                                                                         |
+| `cli/login.ts`, `cli/passcode.ts`                     | `npm run study-login`, and the passcode read from stdin.                                                                                                 |
+| `cli/session-start.ts`                                | The start-of-session note.                                                                                                                               |
+| `testing/`                                            | The fake site for the tests: the edge, the owner routes, an S3 upload form, and the ways they fail. Tests only.                                          |
 
 ## Tests
 
