@@ -1,0 +1,300 @@
+// The spike page. A throwaway: it tests R1 to R4 of the design on the phone. Plain
+// JavaScript, with no build step and no library, so that the page is as the browser sees it.
+(function () {
+  "use strict";
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  // ---------- the log: on the screen, and in localStorage so that it outlives the page ----------
+
+  var LOG_KEY = "spike.log";
+  var LOG_LIMIT = 200;
+  var lines = [];
+  try {
+    lines = JSON.parse(localStorage.getItem(LOG_KEY) || "[]");
+    if (!Array.isArray(lines)) {
+      lines = [];
+    }
+  } catch {
+    lines = [];
+  }
+
+  function log(text) {
+    lines.push(new Date().toISOString() + " " + text);
+    if (lines.length > LOG_LIMIT) {
+      lines = lines.slice(-LOG_LIMIT);
+    }
+    try {
+      localStorage.setItem(LOG_KEY, JSON.stringify(lines));
+    } catch {
+      // Storage may be full or refused. The screen still has the line.
+    }
+    $("log").value = lines.join("\n");
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+
+  // ---------- the saved item: IndexedDB, as the app will keep its saved items ----------
+
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var request = indexedDB.open("spike", 1);
+      request.onupgradeneeded = function () {
+        request.result.createObjectStore("items", { keyPath: "id" });
+      };
+      request.onsuccess = function () {
+        resolve(request.result);
+      };
+      request.onerror = function () {
+        reject(request.error);
+      };
+    });
+  }
+
+  // Runs one request on the store of items and closes the database again, so that a test
+  // (or the phone) can delete it at any time.
+  function inStore(mode, make) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var transaction = db.transaction("items", mode);
+        var request = make(transaction.objectStore("items"));
+        transaction.oncomplete = function () {
+          db.close();
+          resolve(request.result);
+        };
+        transaction.onerror = transaction.onabort = function () {
+          db.close();
+          reject(transaction.error || new Error("IndexedDB failed"));
+        };
+      });
+    });
+  }
+
+  function getSavedItem() {
+    return inStore("readonly", function (store) {
+      return store.get("item");
+    });
+  }
+
+  function saveItem(record) {
+    return inStore("readwrite", function (store) {
+      return store.put(record);
+    });
+  }
+
+  // The saved copy if there is one; else the file, which is then saved with its date.
+  function loadItem() {
+    return getSavedItem()
+      .catch(function (error) {
+        log("item: the saved copy could not be read (" + error.name + ")");
+        return undefined;
+      })
+      .then(function (saved) {
+        if (saved) {
+          log("item: using the copy saved " + saved.savedAt);
+          return { record: saved, saved: true };
+        }
+        return fetch("item.html", { credentials: "same-origin" })
+          .then(function (answer) {
+            if (!answer.ok) {
+              throw new Error("item.html answered " + answer.status);
+            }
+            return answer.text();
+          })
+          .then(function (text) {
+            var record = {
+              id: "item",
+              text: text,
+              savedAt: new Date().toISOString(),
+            };
+            return saveItem(record).then(
+              function () {
+                log("item: fetched and saved");
+                return { record: record, saved: true };
+              },
+              function (error) {
+                log("item: fetched, but not saved (" + error.name + ")");
+                return { record: record, saved: false };
+              },
+            );
+          });
+      });
+  }
+
+  // ---------- the frame ----------
+
+  var frame = null;
+  var firstSoundTaps = 0;
+
+  function setReport(id, text) {
+    // textContent only: what the frame says is shown, never run as markup.
+    $(id).textContent = String(text).slice(0, 120);
+  }
+
+  function showFrame(loaded) {
+    var record = loaded.record;
+    // A blob: address of the saved text: a service worker cannot serve a sandboxed frame,
+    // so the app hands it its own copy. The sandbox is set before the address, so that the
+    // first load is already sandboxed. No allow-same-origin: the frame has no origin.
+    var url = URL.createObjectURL(
+      new Blob([record.text], { type: "text/html" }),
+    );
+    frame = document.createElement("iframe");
+    frame.id = "item";
+    frame.title = "Item";
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.src = url;
+    $("item-holder").append(frame);
+    window.addEventListener("pagehide", function () {
+      URL.revokeObjectURL(url);
+    });
+    setReport(
+      "item-state",
+      loaded.saved
+        ? "Item saved " + record.savedAt
+        : "Item shown, but not saved",
+    );
+  }
+
+  function plural(count, word) {
+    return count + " " + word + (count === 1 ? "" : "s");
+  }
+
+  // How the frame made the sound that it was told to play.
+  function how(data) {
+    return data.how === "data"
+      ? "the data address"
+      : "a blob: address made in the frame";
+  }
+
+  var reports = {
+    hello: function (data, event) {
+      setReport("r-origin", data.origin);
+      setReport("r-message-origin", event.origin);
+      setReport("r-protocol", data.protocol);
+      setReport("r-cookies", data.cookies);
+      setReport("r-storage", data.storage);
+      setReport("r-parent", data.parent);
+      log(
+        "item: frame is up; origin " +
+          data.origin +
+          ", cookies " +
+          data.cookies +
+          ", storage " +
+          data.storage +
+          ", page " +
+          data.parent,
+      );
+    },
+    tap: function (data) {
+      setReport("r-taps", Number(data.count));
+    },
+    sound: function (data) {
+      var taps = Number(data.taps);
+      if (firstSoundTaps === 0) {
+        firstSoundTaps = taps;
+        log(
+          "R4 sound started after " +
+            plural(taps, "tap") +
+            ", from " +
+            how(data),
+        );
+      }
+      setReport("r-sound", "started after " + plural(firstSoundTaps, "tap"));
+      setReport("r-how", how(data));
+    },
+    refused: function (data) {
+      log(
+        "R4 sound refused (" +
+          data.name +
+          ") at tap " +
+          Number(data.taps) +
+          ", from " +
+          how(data),
+      );
+      setReport("r-sound", "refused (" + data.name + ")");
+      setReport("r-how", how(data));
+    },
+    time: function (data) {
+      setReport("r-time", Number(data.seconds).toFixed(1) + " s");
+    },
+    stopped: function (data) {
+      setReport("r-time", Number(data.seconds).toFixed(1) + " s");
+      setReport("r-sound", "stopped");
+    },
+    ended: function () {
+      setReport("r-sound", "ended");
+    },
+    "audio-error": function (data) {
+      log(
+        "R4 the frame's audio failed, code " +
+          Number(data.code) +
+          ", from " +
+          how(data),
+      );
+      setReport("r-sound", "failed (code " + Number(data.code) + ")");
+      setReport("r-how", how(data));
+    },
+  };
+
+  // Only what the frame that this page made says is taken in: any other window, and any
+  // message of an unknown kind, is ignored and noted.
+  window.addEventListener("message", function (event) {
+    if (frame === null || event.source !== frame.contentWindow) {
+      log("ignored a message from another window");
+      return;
+    }
+    var data = event.data;
+    var kind = data && typeof data === "object" ? data.type : undefined;
+    if (
+      typeof kind !== "string" ||
+      !Object.prototype.hasOwnProperty.call(reports, kind)
+    ) {
+      log("ignored a message of an unknown kind from the frame");
+      return;
+    }
+    reports[kind](data, event);
+  });
+
+  // ---------- start ----------
+
+  // Something of the page's own for the frame to be refused: the frame looks for it.
+  try {
+    document.cookie = "spike-probe=1; path=/spike/; SameSite=Strict";
+  } catch (error) {
+    log("the page could not set its probe cookie (" + error.name + ")");
+  }
+  log("---- opened: " + navigator.userAgent);
+  loadItem().then(showFrame, function (error) {
+    setReport("item-state", "Item not saved");
+    log("item: not saved, and not fetched: " + error.message);
+  });
+
+  $("copy").addEventListener("click", function () {
+    var box = $("log");
+    function selectIt() {
+      box.focus();
+      box.select();
+      box.setSelectionRange(0, box.value.length);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(box.value).then(
+        function () {
+          log("the log was copied");
+        },
+        function (error) {
+          log(
+            "copy refused (" +
+              error.name +
+              "): the log is selected, copy it by hand",
+          );
+          selectIt();
+        },
+      );
+    } else {
+      log("copy is not supported: the log is selected, copy it by hand");
+      selectIt();
+    }
+  });
+})();
