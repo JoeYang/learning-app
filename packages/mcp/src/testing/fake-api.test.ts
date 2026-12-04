@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { OWNER_TOKEN_HEADER } from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeApi } from "./fake-api";
 import { say } from "./fake-http";
@@ -15,9 +17,61 @@ const cookieHeader = (cookies: Record<string, string>): string =>
     .map(([name, value]) => `${name}=${value}`)
     .join("; ");
 
-/** A request from a signed-in client, unless `cookie` says otherwise. */
-function signedIn(path: string, cookie = cookieHeader(fake.cookies)) {
-  return fetch(`${fake.url}${path}`, { headers: { cookie } });
+/** A request from the owner, unless `cookie` says otherwise. */
+function signedIn(path: string, cookie?: string) {
+  return owner(path, cookie === undefined ? {} : { headers: { cookie } });
+}
+
+const hashOf = (body: string): string =>
+  createHash("sha256").update(body).digest("hex");
+
+/** A request as the owner makes it: cookies, token and, for a POST, the body hash. */
+function owner(
+  path: string,
+  {
+    method = "GET",
+    body,
+    headers = {},
+  }: {
+    method?: string;
+    body?: string;
+    headers?: Record<string, string | undefined>;
+  } = {},
+): Promise<Response> {
+  const all: Record<string, string | undefined> = {
+    cookie: cookieHeader(fake.cookies),
+    [OWNER_TOKEN_HEADER]: fake.token,
+    ...(method === "POST"
+      ? {
+          "content-type": "application/json",
+          "x-amz-content-sha256": hashOf(body ?? ""),
+        }
+      : {}),
+    ...headers,
+  };
+  const sent = Object.fromEntries(
+    Object.entries(all).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
+  return fetch(`${fake.url}${path}`, {
+    method,
+    headers: sent,
+    ...(body === undefined ? {} : { body }),
+  });
+}
+
+function login(passcode: string, headers: Record<string, string> = {}) {
+  const body = JSON.stringify({ passcode });
+  return fetch(`${fake.url}/api/login`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-amz-content-sha256": hashOf(body),
+      ...headers,
+    },
+    body,
+  });
 }
 
 describe("the server", () => {
@@ -65,6 +119,16 @@ describe("the edge", () => {
 
   it("answers a request with wrong cookies the same way", async () => {
     expect((await signedIn("/a", "CloudFront-Policy=wrong")).status).toBe(403);
+  });
+
+  it("shows the login page to a POST that has no body hash, as the Lambda URL does", async () => {
+    const answer = await owner("/api/owner/feed", {
+      method: "POST",
+      body: "{}",
+      headers: { "x-amz-content-sha256": undefined },
+    });
+    expect(answer.status).toBe(403);
+    expect(await answer.text()).toContain("<form>");
   });
 
   it("answers 404 to an address that no route knows, for a signed-in client", async () => {
@@ -152,5 +216,122 @@ describe("the faults", () => {
   it("acts before the gate: a fault answers a request that has no cookies", async () => {
     fake.fail("/api/owner/a", { status: 503, body: {} });
     expect((await fetch(`${fake.url}/api/owner/a`)).status).toBe(503);
+  });
+});
+
+describe("the login", () => {
+  it("gives four cookies for the right passcode", async () => {
+    const answer = await login(fake.passcode);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ ok: true });
+    const names = answer.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split("=")[0]);
+    expect(names).toEqual([
+      "CloudFront-Policy",
+      "CloudFront-Signature",
+      "CloudFront-Key-Pair-Id",
+      "CloudFront-Hash-Algorithm",
+    ]);
+  });
+
+  it("answers 401 to a wrong passcode and gives no cookie", async () => {
+    const answer = await login("wrong");
+    expect(answer.status).toBe(401);
+    expect(answer.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("answers 429 from the sixth wrong try, even to the right passcode", async () => {
+    for (let i = 0; i < 5; i += 1) {
+      expect((await login("wrong")).status).toBe(401);
+    }
+    expect((await login("wrong")).status).toBe(429);
+    expect((await login(fake.passcode)).status).toBe(429);
+  });
+
+  it("applies the rules of a POST: content type, origin and body hash", async () => {
+    expect(
+      (await login(fake.passcode, { "content-type": "text/plain" })).status,
+    ).toBe(415);
+    expect(
+      (await login(fake.passcode, { origin: "https://other.example" })).status,
+    ).toBe(400);
+    expect(
+      (await login(fake.passcode, { "x-amz-content-sha256": "0".repeat(64) }))
+        .status,
+    ).toBe(400);
+    expect((await login(fake.passcode, { origin: fake.url })).status).toBe(200);
+  });
+
+  it("answers 405 to a GET and 400 to a body with no passcode", async () => {
+    expect((await fetch(`${fake.url}/api/login`)).status).toBe(405);
+    const body = "{}";
+    const answer = await fetch(`${fake.url}/api/login`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-amz-content-sha256": hashOf(body),
+      },
+      body,
+    });
+    expect(answer.status).toBe(400);
+  });
+});
+
+describe("the owner token and the rules of a POST", () => {
+  it("answers 401 to a missing or wrong token", async () => {
+    const without = await owner("/api/owner/feed", {
+      headers: { [OWNER_TOKEN_HEADER]: undefined },
+    });
+    const wrong = await owner("/api/owner/feed", {
+      headers: { [OWNER_TOKEN_HEADER]: "wrong" },
+    });
+    expect([without.status, wrong.status]).toEqual([401, 401]);
+  });
+
+  it("applies the rules of a POST after the token", async () => {
+    const post = (headers: Record<string, string>) =>
+      owner("/api/owner/feed", { method: "POST", body: "{}", headers });
+    expect((await post({ "content-type": "text/plain" })).status).toBe(415);
+    expect((await post({ origin: "https://other.example" })).status).toBe(400);
+    expect(
+      (await post({ "x-amz-content-sha256": "0".repeat(64) })).status,
+    ).toBe(400);
+  });
+});
+
+describe("renewed cookies", () => {
+  beforeEach(() => {
+    fake.routes.push(() => ({ status: 200, body: {} }));
+  });
+
+  it("sends a new set with a 200 answer when asked, and accepts the new and the old set", async () => {
+    fake.renewCookies = true;
+    const answer = await owner("/api/owner/a");
+    const renewed = Object.fromEntries(
+      answer.headers.getSetCookie().map((cookie) => {
+        const pair = cookie.split(";")[0] ?? "";
+        return [
+          pair.slice(0, pair.indexOf("=")),
+          pair.slice(pair.indexOf("=") + 1),
+        ];
+      }),
+    );
+    expect(renewed["CloudFront-Policy"]).toBeDefined();
+    expect(renewed["CloudFront-Policy"]).not.toBe(
+      fake.cookies["CloudFront-Policy"],
+    );
+    fake.renewCookies = false;
+    const withNew = await owner("/api/owner/a", {
+      headers: { cookie: cookieHeader(renewed) },
+    });
+    expect(withNew.status).toBe(200);
+    expect((await owner("/api/owner/a")).status).toBe(200);
+  });
+
+  it("sends no cookie with an answer that is not a 200", async () => {
+    fake.renewCookies = true;
+    fake.fail("/api/owner/a", { status: 503, body: {} });
+    expect((await owner("/api/owner/a")).headers.getSetCookie()).toEqual([]);
   });
 });

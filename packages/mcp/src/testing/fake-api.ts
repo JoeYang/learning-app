@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -6,13 +7,16 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
+import { OWNER_TOKEN_HEADER } from "@joes-learning-app/schema";
 import {
   LOGIN_PAGE,
   REQUIRED_COOKIES,
   act,
   cookieSet,
+  postRefusal,
   say,
   send,
+  setCookies,
   type Answer,
   type Reaction,
   type RecordedRequest,
@@ -20,9 +24,10 @@ import {
 
 /*
  * A stand-in for the site, for the tests of this package: CloudFront in front of the Lambda,
- * on 127.0.0.1 and in memory. It answers like them: with no cookies, every address gets the
- * login page (a 403, as the real edge does, or a 200 when `edgeStatus` says so). What each
- * route does is added in `routes`, and a fault is set with `fail`.
+ * on 127.0.0.1 and in memory. It answers like them: with no cookies, every address but the
+ * login gets the login page (a 403, as the real edge does, or a 200 when `edgeStatus` says
+ * so); the owner routes want the token (a 401), and a POST must pass the gate's rules (a 415
+ * or a 400). What each owner route does is added in `routes`.
  */
 
 interface Rule {
@@ -43,10 +48,18 @@ export interface FakeApiOptions {
 
 /** The fake site: its address, its secrets, the requests it was sent and the switches to break it. */
 export class FakeApi {
+  /** The owner token that the fake accepts. */
+  readonly token = randomBytes(32).toString("base64url");
+  /** The passcode that the fake's login accepts. */
+  readonly passcode = randomBytes(9).toString("base64url");
   /** Every request, in the order it came, also those that were refused. */
   readonly requests: RecordedRequest[] = [];
-  /** The sets of cookies that let a request in. */
+  /** The sets of cookies that let a request in. A renewal adds one. */
   readonly cookieSets: Record<string, string>[] = [cookieSet("one")];
+  /** When true, a 200 answer to a signed-in request carries a new set of cookies. */
+  renewCookies = false;
+  /** How many wrong passcodes the login has seen. From the sixth it answers 429. */
+  wrongPasscodes = 0;
   readonly now: () => Date;
   readonly pageSize: number;
   readonly edgeStatus: 200 | 403;
@@ -201,15 +214,70 @@ export class FakeApi {
   }
 
   private answer(request: RecordedRequest): Answer | "edge" {
+    if (request.path === "/api/login") {
+      return this.login(request);
+    }
     if (!this.signedIn(request.headers)) {
       return "edge";
+    }
+    const isPost = request.method === "POST";
+    if (isPost && request.headers["x-amz-content-sha256"] === undefined) {
+      // The Lambda URL refuses a POST with no body hash, and the edge shows the login page.
+      return "edge";
+    }
+    if (
+      request.path.startsWith("/api/owner/") &&
+      request.headers[OWNER_TOKEN_HEADER] !== this.token
+    ) {
+      return say(401, "the owner token is missing or wrong");
+    }
+    if (isPost) {
+      const refusal = postRefusal(request, this.url);
+      if (refusal !== undefined) {
+        return refusal;
+      }
     }
     for (const route of this.routes) {
       const answer = route(request);
       if (answer !== undefined) {
-        return answer;
+        return this.renewCookies && answer.status === 200
+          ? { ...answer, headers: this.renewal() }
+          : answer;
       }
     }
     return say(404, "no such address");
+  }
+
+  private renewal(): Record<string, string[]> {
+    const next = cookieSet(randomBytes(4).toString("hex"));
+    this.cookieSets.push(next);
+    return { "set-cookie": setCookies(next) };
+  }
+
+  private login(request: RecordedRequest): Answer {
+    if (request.method !== "POST") {
+      return say(405, "this address takes POST only");
+    }
+    const refusal = postRefusal(request, this.url);
+    if (refusal !== undefined) {
+      return refusal;
+    }
+    const passcode = (JSON.parse(request.body) as { passcode?: unknown })
+      .passcode;
+    if (typeof passcode !== "string") {
+      return say(400, 'send {"passcode": "<text>"}');
+    }
+    if (this.wrongPasscodes >= 5) {
+      return say(429, "too many wrong tries; try again later");
+    }
+    if (passcode !== this.passcode) {
+      this.wrongPasscodes += 1;
+      return say(401, "wrong passcode");
+    }
+    return {
+      status: 200,
+      body: { ok: true },
+      headers: { "set-cookie": setCookies(this.cookies) },
+    };
   }
 }
