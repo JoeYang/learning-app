@@ -22,6 +22,7 @@ import {
   type RecordedRequest,
 } from "./fake-http";
 import { installOwnerRoutes } from "./fake-owner";
+import { installPublishRoutes } from "./fake-publish";
 import { FakeStore } from "./fake-store";
 import { FakeUploads } from "./fake-upload";
 
@@ -90,6 +91,7 @@ export class FakeApi {
   static async start(options: FakeApiOptions = {}): Promise<FakeApi> {
     const fake = new FakeApi(options);
     installOwnerRoutes(fake);
+    installPublishRoutes(fake);
     await fake.listen(0);
     if (options.uploads === true) {
       await fake.uploads.start();
