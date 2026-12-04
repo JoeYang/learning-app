@@ -1,63 +1,171 @@
 import {
   ConditionalCheckFailedException,
-  type UpdateItemCommand,
+  GetItemCommand,
+  PutItemCommand,
+  UpdateItemCommand,
+  type AttributeValue,
+  type GetItemCommandInput,
+  type GetItemCommandOutput,
+  type PutItemCommandInput,
+  type PutItemCommandOutput,
   type UpdateItemCommandInput,
   type UpdateItemCommandOutput,
 } from "@aws-sdk/client-dynamodb";
 import { expect } from "vitest";
 import type { DynamoClient } from "../dynamo-tries";
 
+type Item = Record<string, AttributeValue>;
+
 const takeExpression = "SET expires = :expires ADD n :one";
 const takeCondition = "attribute_not_exists(n) OR n < :cap";
 const giveExpression = "SET n = n - :one";
 const giveCondition = "n > :zero";
+const fetchCondition = "attribute_not_exists(fetchedAt) OR fetchedAt < :at";
+
+function rowKey(item: Item | undefined): string {
+  return `${item?.pk?.S ?? ""}|${item?.sk?.S ?? ""}`;
+}
+
+function refusal(): ConditionalCheckFailedException {
+  return new ConditionalCheckFailedException({
+    message: "The conditional request failed",
+    $metadata: {},
+  });
+}
 
 /**
- * A table that does what DynamoDB does with the two update expressions the gate uses,
- * one call at a time. It refuses an expression it does not know, so a change to the
- * adapter's expressions has to change this fake on purpose. For tests only.
+ * A table that does what DynamoDB does with the calls the study routes and the gate
+ * make, one call at a time, each atomic. It knows only the expressions they use and
+ * refuses any other, so a change to an expression has to change this fake on purpose.
+ * It also refuses a read that is not consistent. For tests only.
  */
 export class FakeDynamo implements DynamoClient {
-  readonly items = new Map<string, { n: number; expires: number }>();
+  /** Every item of the table, by "pk|sk". */
+  readonly rows = new Map<string, Item>();
+  /** The input of every UpdateItem, in order. */
   readonly calls: UpdateItemCommandInput[] = [];
+  /** The name of every command that arrived, in order, failed ones included. */
+  readonly sent: string[] = [];
+  /** While set, every call fails with this, as a table that is down would. */
   failWith: unknown;
 
-  async send(command: UpdateItemCommand): Promise<UpdateItemCommandOutput> {
+  /** The gate's counts of tries, as `{ n, expires }`. */
+  get items(): Map<string, { n: number; expires: number }> {
+    return new Map(
+      [...this.rows]
+        .filter(([, row]) => row.pk?.S === "TRY")
+        .map(([key, row]) => [
+          key,
+          { n: Number(row.n?.N), expires: Number(row.expires?.N) },
+        ]),
+    );
+  }
+
+  send(command: UpdateItemCommand): Promise<UpdateItemCommandOutput>;
+  send(command: GetItemCommand): Promise<GetItemCommandOutput>;
+  send(command: PutItemCommand): Promise<PutItemCommandOutput>;
+  async send(
+    command: UpdateItemCommand | GetItemCommand | PutItemCommand,
+  ): Promise<unknown> {
     await new Promise<void>((resolve) => {
       setImmediate(resolve);
     });
-    const input = command.input;
-    this.calls.push(input);
+    this.sent.push(command.constructor.name);
+    if (command instanceof UpdateItemCommand) {
+      this.calls.push(command.input);
+    }
+    this.arrive();
+    if (command instanceof UpdateItemCommand) {
+      return this.update(command.input);
+    }
+    if (command instanceof GetItemCommand) {
+      return this.get(command.input);
+    }
+    return this.put(command.input);
+  }
+
+  /** Throws the fault of a table that is down, when it is. */
+  private arrive(): void {
     if (this.failWith !== undefined) {
       // A fault that is not an Error object is one of the cases under test.
       // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw this.failWith;
     }
-    const key = `${input.Key?.pk?.S ?? ""}|${input.Key?.sk?.S ?? ""}`;
+  }
+
+  private update(input: UpdateItemCommandInput): UpdateItemCommandOutput {
+    const key = rowKey(input.Key);
     const values = input.ExpressionAttributeValues ?? {};
-    const item = this.items.get(key);
-    const refused = new ConditionalCheckFailedException({
-      message: "The conditional request failed",
-      $metadata: {},
-    });
+    const row = this.rows.get(key);
+    const n = Number(row?.n?.N ?? 0);
     if (input.UpdateExpression === takeExpression) {
       expect(input.ConditionExpression).toBe(takeCondition);
-      if (item !== undefined && item.n >= Number(values[":cap"]?.N)) {
-        throw refused;
+      if (row !== undefined && n >= Number(values[":cap"]?.N)) {
+        throw refusal();
       }
-      this.items.set(key, {
-        n: (item?.n ?? 0) + 1,
-        expires: Number(values[":expires"]?.N),
+      this.rows.set(key, {
+        ...input.Key,
+        n: { N: String(n + 1) },
+        expires: { N: String(Number(values[":expires"]?.N)) },
       });
     } else if (input.UpdateExpression === giveExpression) {
       expect(input.ConditionExpression).toBe(giveCondition);
-      if (item === undefined || item.n <= 0) {
-        throw refused;
+      if (row === undefined || n <= 0) {
+        throw refusal();
       }
-      this.items.set(key, { ...item, n: item.n - 1 });
+      this.rows.set(key, { ...row, n: { N: String(n - 1) } });
     } else {
       throw new Error(`the fake does not know ${input.UpdateExpression ?? ""}`);
     }
     return { $metadata: {} };
+  }
+
+  private get(input: GetItemCommandInput): GetItemCommandOutput {
+    this.wantConsistent(input.ConsistentRead);
+    const row = this.rows.get(rowKey(input.Key));
+    return {
+      $metadata: {},
+      ...(row === undefined ? {} : { Item: structuredClone(row) }),
+    };
+  }
+
+  private put(input: PutItemCommandInput): PutItemCommandOutput {
+    const item = input.Item ?? {};
+    this.check(
+      input.ConditionExpression,
+      this.rows.get(rowKey(item)),
+      input.ExpressionAttributeValues,
+    );
+    this.rows.set(rowKey(item), structuredClone(item));
+    return { $metadata: {} };
+  }
+
+  /** Throws ConditionalCheckFailedException unless the condition holds for the item there now. */
+  private check(
+    condition: string | undefined,
+    current: Item | undefined,
+    values: Record<string, AttributeValue> | undefined,
+  ): void {
+    if (condition === undefined) {
+      return;
+    }
+    if (condition === "attribute_not_exists(pk)") {
+      if (current !== undefined) {
+        throw refusal();
+      }
+    } else if (condition === fetchCondition) {
+      const had = current?.fetchedAt?.S;
+      if (had !== undefined && had >= (values?.[":at"]?.S ?? "")) {
+        throw refusal();
+      }
+    } else {
+      throw new Error(`the fake does not know ${condition}`);
+    }
+  }
+
+  private wantConsistent(consistent: boolean | undefined): void {
+    if (consistent !== true) {
+      throw new Error("the fake wants ConsistentRead: true on every read");
+    }
   }
 }

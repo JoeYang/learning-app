@@ -1,0 +1,142 @@
+import {
+  ConditionalCheckFailedException,
+  GetItemCommand,
+  PutItemCommand,
+  UpdateItemCommand,
+} from "@aws-sdk/client-dynamodb";
+import { describe, expect, it } from "vitest";
+import { FakeDynamo } from "./fake-dynamo";
+
+const key = (pk: string, sk: string) => ({ pk: { S: pk }, sk: { S: sk } });
+const put = (pk: string, sk: string, extra: Record<string, string> = {}) =>
+  new PutItemCommand({
+    TableName: "t",
+    Item: {
+      ...key(pk, sk),
+      ...Object.fromEntries(
+        Object.entries(extra).map(([k, v]) => [k, { S: v }]),
+      ),
+    },
+  });
+const get = (pk: string, sk: string, consistent = true) =>
+  new GetItemCommand({
+    TableName: "t",
+    Key: key(pk, sk),
+    ConsistentRead: consistent,
+  });
+describe("FakeDynamo: GetItem and PutItem", () => {
+  it("gives back what was put, and nothing for a key that is not there", async () => {
+    const table = new FakeDynamo();
+    await table.send(put("FEED", "current", { note: "x" }));
+    expect((await table.send(get("FEED", "current"))).Item).toEqual({
+      ...key("FEED", "current"),
+      note: { S: "x" },
+    });
+    expect((await table.send(get("FEED", "other"))).Item).toBeUndefined();
+  });
+
+  it("keeps its own copy, so a caller cannot change a stored item", async () => {
+    const table = new FakeDynamo();
+    const command = put("FEED", "current", { note: "x" });
+    await table.send(command);
+    const item = (await table.send(get("FEED", "current"))).Item;
+    if (item) {
+      item.note = { S: "changed" };
+    }
+    expect((await table.send(get("FEED", "current"))).Item?.note).toEqual({
+      S: "x",
+    });
+  });
+
+  it("refuses a read that is not consistent: the store must ask for one", async () => {
+    const table = new FakeDynamo();
+    await expect(table.send(get("FEED", "current", false))).rejects.toThrow(
+      /ConsistentRead/,
+    );
+  });
+
+  it("puts over an item with no condition, and only when attribute_not_exists(pk) holds with one", async () => {
+    const table = new FakeDynamo();
+    await table.send(put("A", "1", { v: "first" }));
+    await table.send(put("A", "1", { v: "second" }));
+    expect((await table.send(get("A", "1"))).Item?.v).toEqual({ S: "second" });
+    const guarded = new PutItemCommand({
+      TableName: "t",
+      Item: key("A", "1"),
+      ConditionExpression: "attribute_not_exists(pk)",
+    });
+    await expect(table.send(guarded)).rejects.toBeInstanceOf(
+      ConditionalCheckFailedException,
+    );
+  });
+
+  it("puts a fetch time only when it is newer than the one there", async () => {
+    const table = new FakeDynamo();
+    const fetched = (at: string) =>
+      new PutItemCommand({
+        TableName: "t",
+        Item: { ...key("FEED", "fetched"), fetchedAt: { S: at } },
+        ConditionExpression:
+          "attribute_not_exists(fetchedAt) OR fetchedAt < :at",
+        ExpressionAttributeValues: { ":at": { S: at } },
+      });
+    await table.send(fetched("2026-12-04T08:00:00.000Z"));
+    await table.send(fetched("2026-12-04T09:00:00.000Z"));
+    await expect(
+      table.send(fetched("2026-12-04T08:30:00.000Z")),
+    ).rejects.toBeInstanceOf(ConditionalCheckFailedException);
+    expect((await table.send(get("FEED", "fetched"))).Item?.fetchedAt).toEqual({
+      S: "2026-12-04T09:00:00.000Z",
+    });
+  });
+
+  it("does not know a condition it was not taught, and says so", async () => {
+    const table = new FakeDynamo();
+    const odd = new PutItemCommand({
+      TableName: "t",
+      Item: key("A", "1"),
+      ConditionExpression: "size(pk) > :n",
+    });
+    await expect(table.send(odd)).rejects.toThrow(/does not know/);
+  });
+});
+
+describe("FakeDynamo: a table that fails", () => {
+  it("fails every call with the fault it was given, and mends when it is cleared", async () => {
+    const table = new FakeDynamo();
+    const fault = new Error("connect ECONNREFUSED");
+    table.failWith = fault;
+    await expect(table.send(get("A", "1"))).rejects.toBe(fault);
+    await expect(table.send(put("A", "1"))).rejects.toBe(fault);
+    table.failWith = undefined;
+    await expect(table.send(get("A", "1"))).resolves.toBeDefined();
+  });
+
+  it("writes nothing when the call fails", async () => {
+    const table = new FakeDynamo();
+    table.failWith = new Error("down");
+    await table.send(put("A", "1")).catch(() => undefined);
+    expect(table.rows.size).toBe(0);
+  });
+});
+
+describe("FakeDynamo: the gate's tries", () => {
+  it("keeps the counts as items of the same table, and shows them as items", async () => {
+    const table = new FakeDynamo();
+    await table.send(
+      new UpdateItemCommand({
+        TableName: "t",
+        Key: key("TRY", "all#9"),
+        UpdateExpression: "SET expires = :expires ADD n :one",
+        ConditionExpression: "attribute_not_exists(n) OR n < :cap",
+        ExpressionAttributeValues: {
+          ":one": { N: "1" },
+          ":cap": { N: "5" },
+          ":expires": { N: "100" },
+        },
+      }),
+    );
+    expect(table.items.get("TRY|all#9")).toEqual({ n: 1, expires: 100 });
+    expect(table.rows.get("TRY|all#9")?.n).toEqual({ N: "1" });
+  });
+});
