@@ -64,7 +64,30 @@ export const bridgeMessageSchema = z.discriminatedUnion("type", [
   doneMessageSchema,
 ]);
 
+/** The themes the app can ask an item to wear. */
+export const THEMES = ["day", "night"] as const;
+
+/**
+ * The one message the app posts to an item, when the frame has loaded: the slide to show
+ * (`at`, 1 for a new session, the saved slide for a resume) and the theme. An item posts
+ * nothing that the app accepts until the app has sent this message.
+ */
+export const startMessageSchema = z.strictObject({
+  bridge: bridgeVersion,
+  type: z.literal("start"),
+  at: z.int().min(1),
+  theme: z.enum(THEMES),
+});
+
+/** A message the app posts to an item. Only `start` for now. */
+export const hostMessageSchema = z.discriminatedUnion("type", [
+  startMessageSchema,
+]);
+
 export type ProgressMessage = z.infer<typeof progressMessageSchema>;
 export type AnswerMessage = z.infer<typeof answerMessageSchema>;
 export type DoneMessage = z.infer<typeof doneMessageSchema>;
 export type BridgeMessage = z.infer<typeof bridgeMessageSchema>;
+export type StartMessage = z.infer<typeof startMessageSchema>;
+export type HostMessage = z.infer<typeof hostMessageSchema>;
+export type Theme = (typeof THEMES)[number];

@@ -13,6 +13,8 @@ describe("@joes-learning-app/schema", () => {
       "answerMessageSchema",
       "doneMessageSchema",
       "bridgeMessageSchema",
+      "startMessageSchema",
+      "hostMessageSchema",
       "studyEventInputSchema",
       "studyEventSchema",
       "feedEntrySchema",
@@ -51,6 +53,7 @@ describe("@joes-learning-app/schema", () => {
     expect(schema.ITEM_KINDS).toEqual(["deck", "quiz", "listen", "html"]);
     expect(schema.BRIDGE_VERSION).toBe(1);
     expect(schema.KNOWN_BRIDGE_VERSIONS).toContain(schema.BRIDGE_VERSION);
+    expect(schema.THEMES).toEqual(["day", "night"]);
     expect(schema.ANSWER_STEPS).toEqual(["warmup", "main", "check"]);
     expect(schema.RATINGS).toEqual(["too-easy", "about-right", "too-hard"]);
     expect(schema.MAX_BATCH_EVENTS).toBe(100);

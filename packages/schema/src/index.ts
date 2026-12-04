@@ -11,16 +11,22 @@ export type { ItemKind, Manifest, Question } from "./manifest";
 export {
   BRIDGE_VERSION,
   KNOWN_BRIDGE_VERSIONS,
+  THEMES,
   answerMessageSchema,
   bridgeMessageSchema,
   doneMessageSchema,
+  hostMessageSchema,
   progressMessageSchema,
+  startMessageSchema,
 } from "./bridge";
 export type {
   AnswerMessage,
   BridgeMessage,
   DoneMessage,
+  HostMessage,
   ProgressMessage,
+  StartMessage,
+  Theme,
 } from "./bridge";
 export {
   ANSWER_STEPS,

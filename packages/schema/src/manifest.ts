@@ -3,7 +3,10 @@ import { LIMITS, boundedText, slugId } from "./common";
 
 export const ITEM_KINDS = ["deck", "quiz", "listen", "html"] as const;
 
-/** One question. `answer` is the index of the right option; `why` is shown after the answer. */
+/**
+ * One question. `answer` is the index of the right option; `why` is shown after the answer.
+ * `slide` is the slide of a deck that teaches it: the done screen links a miss to it.
+ */
 export const questionSchema = z
   .strictObject({
     id: slugId,
@@ -14,6 +17,7 @@ export const questionSchema = z
       .max(LIMITS.optionsMax),
     answer: z.int().min(0),
     why: boundedText(LIMITS.why),
+    slide: z.int().min(1).optional(),
   })
   .refine((q) => q.answer < q.options.length, {
     error: "must be the index of one of the options",
