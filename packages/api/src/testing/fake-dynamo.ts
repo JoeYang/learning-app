@@ -1,6 +1,7 @@
 import {
   ConditionalCheckFailedException,
   GetItemCommand,
+  ResourceNotFoundException,
   PutItemCommand,
   QueryCommand,
   TransactWriteItemsCommand,
@@ -48,6 +49,12 @@ function refusal(): ConditionalCheckFailedException {
  * It also refuses a read that is not consistent. For tests only.
  */
 export class FakeDynamo implements DynamoClient {
+  /**
+   * `table` is the one name this table answers to. A call for another name fails as it
+   * does on DynamoDB, so a store that uses a wrong name is caught. Without it, any name works.
+   */
+  constructor(private readonly table?: string) {}
+
   /** Every item of the table, by "pk|sk". */
   readonly rows = new Map<string, Item>();
   /** The input of every UpdateItem, in order. */
@@ -101,6 +108,7 @@ export class FakeDynamo implements DynamoClient {
       this.calls.push(command.input);
     }
     this.arrive();
+    this.wantTable(command);
     if (command instanceof UpdateItemCommand) {
       return this.update(command.input);
     }
@@ -273,6 +281,21 @@ export class FakeDynamo implements DynamoClient {
       }
     } else {
       throw new Error(`the fake does not know ${condition}`);
+    }
+  }
+
+  private wantTable(command: { input: object }): void {
+    const named =
+      command instanceof TransactWriteItemsCommand
+        ? (command.input.TransactItems ?? []).map(
+            (entry) => entry.Put?.TableName,
+          )
+        : [(command.input as { TableName?: string }).TableName];
+    if (this.table !== undefined && named.some((name) => name !== this.table)) {
+      throw new ResourceNotFoundException({
+        message: "Requested resource not found",
+        $metadata: {},
+      });
     }
   }
 

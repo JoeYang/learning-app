@@ -2,6 +2,7 @@ import {
   ConditionalCheckFailedException,
   GetItemCommand,
   PutItemCommand,
+  ResourceNotFoundException,
   QueryCommand,
   TransactWriteItemsCommand,
   TransactionCanceledException,
@@ -221,6 +222,54 @@ describe("FakeDynamo: TransactWriteItems", () => {
       [{ Code: "TransactionConflict" }, { Code: "TransactionConflict" }],
     );
     expect((await table.send(get("ID", "1"))).Item).toBeUndefined();
+  });
+});
+
+describe("FakeDynamo: the name of the table", () => {
+  const elsewhere = "elsewhere";
+
+  it("answers to the one name it was given, in every kind of call", async () => {
+    const table = new FakeDynamo("t");
+    await table.send(put("A", "1"));
+    const refused = ResourceNotFoundException;
+    await expect(
+      table.send(
+        new PutItemCommand({ TableName: elsewhere, Item: key("A", "1") }),
+      ),
+    ).rejects.toBeInstanceOf(refused);
+    await expect(
+      table.send(
+        new GetItemCommand({
+          TableName: elsewhere,
+          Key: key("A", "1"),
+          ConsistentRead: true,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(refused);
+    await expect(
+      table.send(
+        new QueryCommand({
+          TableName: elsewhere,
+          KeyConditionExpression: "pk = :pk",
+          ExpressionAttributeValues: { ":pk": { S: "A" } },
+          ConsistentRead: true,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(refused);
+    await expect(
+      table.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            { Put: { TableName: elsewhere, Item: key("A", "2") } },
+          ],
+        }),
+      ),
+    ).rejects.toBeInstanceOf(refused);
+    expect([...table.rows.keys()]).toEqual(["A|1"]);
+  });
+
+  it("answers to any name when it was given none", async () => {
+    await expect(new FakeDynamo().send(put("A", "1"))).resolves.toBeDefined();
   });
 });
 
