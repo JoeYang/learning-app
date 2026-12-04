@@ -156,3 +156,94 @@ describe("build: what it writes", () => {
     expect(neighbours()).toEqual(["dist"]);
   });
 });
+
+describe("build: a build that must fail leaves the old output as it was", () => {
+  /** Builds once, then breaks one thing and builds again, and shows that nothing moved. */
+  async function failsAndKeeps(
+    break_: (f: ReturnType<typeof fixture>) => void,
+    message: RegExp,
+  ) {
+    const f = fixture();
+    await build(f.options);
+    const before = snapshot(f.outDir);
+    break_(f);
+    await expect(build(f.options)).rejects.toThrow(message);
+    expect(snapshot(f.outDir)).toEqual(before);
+    expect(neighbours()).toEqual(["dist"]);
+  }
+
+  it("when the template has no placeholder", async () => {
+    await failsAndKeeps((f) => {
+      writeFileSync(f.templatePath, "<!doctype html><title>x</title>");
+    }, /exactly one/);
+  });
+
+  it("when the template has two placeholders", async () => {
+    await failsAndKeeps((f) => {
+      writeFileSync(f.templatePath, `${template}${template}`);
+    }, /exactly one/);
+  });
+
+  it("when the template cannot be read", async () => {
+    await failsAndKeeps((f) => {
+      rmSync(f.templatePath);
+    }, /template/);
+  });
+
+  it("when the template has an address of another site in it", async () => {
+    await failsAndKeeps((f) => {
+      writeFileSync(
+        f.templatePath,
+        `${template}<script src="https://example.com/x.js"></script>`,
+      );
+    }, /outside address/);
+  });
+
+  it("when the site folder is missing", async () => {
+    await failsAndKeeps((f) => {
+      rmSync(f.siteDir, { recursive: true });
+    }, /site folder/);
+  });
+
+  it("when the site folder has no index.html", async () => {
+    await failsAndKeeps((f) => {
+      rmSync(join(f.siteDir, "index.html"));
+    }, /index\.html/);
+  });
+
+  it.each(["listen.wav", "item.html"])(
+    "when the site folder already has a %s, which the build would overwrite",
+    async (name) => {
+      await failsAndKeeps(
+        (f) => {
+          writeFileSync(join(f.siteDir, name), "x");
+        },
+        new RegExp(name.replace(".", "\\.")),
+      );
+    },
+  );
+
+  it.each([
+    ["a listen of 0 seconds", { listenSeconds: 0 }],
+    ["a listen of a negative length", { listenSeconds: -5 }],
+    ["an item clip of 0 seconds", { itemSeconds: 0 }],
+    ["an item clip over 20 minutes", { itemSeconds: 1201 }],
+    ["a length that is not a number", { itemSeconds: Number.NaN }],
+  ])("for %s", async (_name, change) => {
+    const f = fixture();
+    await build(f.options);
+    const before = snapshot(f.outDir);
+    await expect(build({ ...f.options, ...change })).rejects.toThrow(
+      /length of the sound/,
+    );
+    expect(snapshot(f.outDir)).toEqual(before);
+    expect(neighbours()).toEqual(["dist"]);
+  });
+
+  it("and a first build that fails leaves no output at all", async () => {
+    const f = fixture();
+    writeFileSync(f.templatePath, "no placeholder");
+    await expect(build(f.options)).rejects.toThrow(/exactly one/);
+    expect(neighbours()).toEqual([]);
+  });
+});
