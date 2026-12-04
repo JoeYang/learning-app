@@ -57,20 +57,26 @@ A field that is not in the table is refused. A quiz has no `entry`.
 | `options` | 2 to 6 answers, each not blank and at most 200 characters                                  |
 | `answer`  | **the key**: the index, from 0, of the right option. It must be less than the option count |
 | `why`     | **the reason** that is shown after the answer. Not blank, at most 500 characters           |
+| `slide`   | optional: the slide of a deck that teaches the question, a whole number, 1 or more         |
+
+Give `slide` to a question that a deck teaches. When the learner misses it, the done screen of the app links to that slide: "Look again: slide 4". A question with no `slide` shows its `why` only.
 
 The checker words a missing or wrong key and a missing or blank `why` for an author, and names the question by its place and id: `manifest.json: question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.`
 
 ## The bridge
 
-An item tells the app what the learner does by posting messages to its parent window. The script that does this is `bridgeClientScript()` in `packages/kits`. It is one inline `<script>`, and every template already has it. Keep it in your item, unchanged, and do not write the messages by hand. It defines `window.study` with three calls:
+An item tells the app what the learner does by posting messages to its parent window. The script that does this is `bridgeClientScript()` in `packages/kits`. It is one inline `<script>`, and every template already has it. Keep it in your item, unchanged, and do not write the messages by hand. It defines `window.study` with four calls:
 
 | Call                                             | Use it                                                                                                                                                                |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `study.progress({ at, of })`                     | when the learner reaches step `at` of `of` (both whole numbers, 1 or more, `at` at most `of`)                                                                         |
 | `study.answer({ q, choice, correct, firstTry })` | when the learner answers. `q` is the `id` of a question in `manifest.json`. `choice` is the index chosen, from 0 to 5. `correct` and `firstTry` are `true` or `false` |
 | `study.done()`                                   | once, when the item is finished                                                                                                                                       |
+| `study.onStart(fn)`                              | to learn where to open. `fn({ at, theme })` runs when the app starts the item: `at` is the step to show (1 or more), `theme` is `"day"` or `"night"`                  |
 
-Each call posts `{ bridge: 1, type, ...fields }`. The **bridge version** is 1, and the known bridge versions are 1. The version is in every message, not in the manifest. A message with another version, a missing field or an extra field is refused. An answer for a question that is not in the manifest is refused too.
+The first three calls post `{ bridge: 1, type, ...fields }`. The **bridge version** is 1, and the known bridge versions are 1. The version is in every message, not in the manifest. A message with another version, a missing field or an extra field is refused. An answer for a question that is not in the manifest is refused too.
+
+**The start message.** The bridge has one message that goes the other way. When the frame has loaded, the app posts `{ bridge: 1, type: "start", at, theme }` to it. `at` is the step to open: 1 for a new session, and the step the learner stopped at when a session resumes. `theme` is the theme the app uses. The app takes nothing from an item until it has sent `start`, so an item must not rely on a message it posts before then. A `progress` posted before `start` is dropped. Register `study.onStart` and open the step it names: a deck shows that slide, wears the theme, and posts `study.progress` for it. `study.onStart` takes a start only from the parent window and only when it has exactly these fields. It keeps the last start, so a handler that is registered late still gets it. A page that is not in a frame has no app: its handler gets `{ at: 1, theme: "day" }` at once, so the item can be opened on its own. The checker sends the start `{ at: 1, theme: "day" }` when it runs an item. `at` may be larger than the item has steps: open the last one.
 
 A `listen` item has no page, so it has no bridge: the app plays the file. A `quiz` has none either.
 
