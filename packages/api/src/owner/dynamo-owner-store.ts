@@ -10,9 +10,19 @@ import {
   type TransactWriteItemsCommandOutput,
   type UpdateItemCommandOutput,
 } from "@aws-sdk/client-dynamodb";
-import { studyEventSchema, type StudyEvent } from "@joes-learning-app/schema";
-import { fault, type Row } from "../dynamo-store";
-import type { EventsPage, OwnerStore } from "../store";
+import {
+  studyEventSchema,
+  utcTimestamp,
+  type FeedEntry,
+  type StudyEvent,
+} from "@joes-learning-app/schema";
+import { DynamoStore, conditionFailed, fault, type Row } from "../dynamo-store";
+import type {
+  EventsPage,
+  OwnerFeed,
+  OwnerStore,
+  SetFeedResult,
+} from "../store";
 
 /**
  * The part of the DynamoDB client that the owner store uses: the study store's calls and
@@ -28,6 +38,9 @@ export interface OwnerClient {
   ): Promise<TransactWriteItemsCommandOutput>;
 }
 
+/** The part of the owner store that reads events and the feed, and sets the feed. */
+type EventsAndFeed = Pick<OwnerStore, "eventsSince" | "readFeed" | "setFeed">;
+
 /**
  * The owner store on the site's one DynamoDB table, over the layout that `DynamoStore`
  * documents (api.md has the whole table). It reads what the phone wrote and writes what
@@ -36,7 +49,9 @@ export interface OwnerClient {
  * Every read is consistent, so that the owner sees what was just stored. A fault of the
  * table is a StoreError, and a condition that did not hold is a result, never a fault.
  */
-export class DynamoOwnerStore implements Pick<OwnerStore, "eventsSince"> {
+export class DynamoOwnerStore implements EventsAndFeed {
+  private readonly study: DynamoStore;
+
   constructor(
     private readonly client: OwnerClient,
     private readonly table: string,
@@ -46,7 +61,9 @@ export class DynamoOwnerStore implements Pick<OwnerStore, "eventsSince"> {
     ) => {
       console.error(message, error);
     },
-  ) {}
+  ) {
+    this.study = new DynamoStore(client, table, log);
+  }
 
   /**
    * Up to `limit` events from `since`, oldest first. An event's key is its `received`
@@ -113,6 +130,80 @@ export class DynamoOwnerStore implements Pick<OwnerStore, "eventsSince"> {
         error,
       );
       return undefined;
+    }
+  }
+
+  /**
+   * The feed as the phone reads it, and when a phone last fetched it. It reads and
+   * records nothing: the fetch item is the phone route's own.
+   */
+  async readFeed(): Promise<OwnerFeed> {
+    const snapshot = await this.study.readFeed();
+    const fetched = (await this.read("FEED", "fetched"))?.fetchedAt?.S;
+    return {
+      ...snapshot,
+      lastFetchedAt:
+        fetched !== undefined && utcTimestamp.safeParse(fetched).success
+          ? fetched
+          : null,
+    };
+  }
+
+  /**
+   * One conditional write: the feed is stored at `expected + 1` only if the stored
+   * version is `expected`, or there is no feed and `expected` is 0. When the condition
+   * fails, the stored version is read and given back, so that the caller can say it.
+   */
+  async setFeed(
+    expected: number,
+    entries: readonly FeedEntry[],
+    at: string,
+  ): Promise<SetFeedResult> {
+    const version = expected + 1;
+    try {
+      await this.client.send(
+        new PutItemCommand({
+          TableName: this.table,
+          Item: {
+            pk: { S: "FEED" },
+            sk: { S: "current" },
+            version: { N: String(version) },
+            entries: { S: JSON.stringify(entries) },
+            updatedAt: { S: at },
+          },
+          ...(expected === 0
+            ? { ConditionExpression: "attribute_not_exists(pk)" }
+            : {
+                ConditionExpression: "version = :expected",
+                ExpressionAttributeValues: {
+                  ":expected": { N: String(expected) },
+                },
+              }),
+        }),
+      );
+      return { result: "set", version };
+    } catch (error) {
+      if (!conditionFailed(error)) {
+        throw fault(error);
+      }
+    }
+    const current = await this.read("FEED", "current");
+    return { result: "conflict", version: Number(current?.version?.N ?? 0) };
+  }
+
+  /** One consistent read of one item. */
+  private async read(pk: string, sk: string): Promise<Row | undefined> {
+    try {
+      const out = await this.client.send(
+        new GetItemCommand({
+          TableName: this.table,
+          Key: { pk: { S: pk }, sk: { S: sk } },
+          ConsistentRead: true,
+        }),
+      );
+      return out.Item;
+    } catch (error) {
+      throw fault(error);
     }
   }
 }
