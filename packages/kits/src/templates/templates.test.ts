@@ -1,7 +1,12 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ITEM_KINDS, manifestSchema } from "@joes-learning-app/schema";
+import {
+  ITEM_KINDS,
+  bridgeMessageSchema,
+  manifestSchema,
+} from "@joes-learning-app/schema";
+import { chromium } from "playwright";
 import { afterEach, describe, expect, it } from "vitest";
 import { bridgeClientScript } from "../bridge-client";
 import { checkItem } from "../check/check-item";
@@ -202,5 +207,143 @@ describe("the deck template", { timeout: TIMEOUT }, () => {
     const result = await checkItem(folder, { maxClicks: 10 });
     expect(result.problems.map((p) => p.check)).toEqual(["done"]);
     expect(result.problems[0]?.message).toContain("after 10 clicks");
+  });
+});
+
+/**
+ * A page that holds the deck as the app does (one `sandbox="allow-scripts"` frame from a
+ * `blob:` URL) and keeps every message that the frame posts. It is plain text, so this package
+ * needs no DOM types.
+ */
+const HOST = `<!doctype html><html><body><iframe id="item" sandbox="allow-scripts"></iframe>
+<script>
+window.__messages = [];
+var frame = document.getElementById("item");
+window.addEventListener("message", function (event) {
+  if (event.source === frame.contentWindow) window.__messages.push(event.data);
+});
+window.__load = function (html) {
+  return new Promise(function (resolve) {
+    frame.addEventListener("load", resolve, { once: true });
+    frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  });
+};
+window.__start = function (message) { frame.contentWindow.postMessage(message, "*"); };
+</script></body></html>`;
+
+describe("the deck template under the app", { timeout: TIMEOUT }, () => {
+  const html = String(templateFiles("deck", "try-deck")["index.html"]);
+  const browsers: { close(): Promise<void> }[] = [];
+  afterEach(async () => {
+    await Promise.all(browsers.splice(0).map((b) => b.close()));
+  });
+
+  /** Opens the deck in a frame. The deck gets no start until the test sends one. */
+  async function open() {
+    const browser = await chromium.launch({ headless: true });
+    browsers.push(browser);
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    await page.route("https://deck-host.invalid/", (route) =>
+      route.fulfill({ contentType: "text/html", body: HOST }),
+    );
+    await page.goto("https://deck-host.invalid/");
+    await page.evaluate(`window.__load(${JSON.stringify(html)})`);
+    const deck = page.frameLocator("#item");
+    return {
+      deck,
+      start: (message: object) =>
+        page.evaluate(`window.__start(${JSON.stringify(message)})`),
+      posted: () => page.evaluate<unknown[]>("window.__messages"),
+      shown: () => {
+        const item = page.frames().find((f) => f.url().startsWith("blob:"));
+        if (item === undefined) throw new Error("the item frame is not there");
+        return item.evaluate<number[]>(
+          `Array.from(document.querySelectorAll("[data-slide]")).flatMap((slide, i) => (slide.hidden ? [] : [i + 1]))`,
+        );
+      },
+      theme: () => deck.locator("html").getAttribute("data-theme"),
+    };
+  }
+  const start = (at: number, theme = "day") => ({
+    bridge: 1,
+    type: "start",
+    at,
+    theme,
+  });
+
+  it("posts nothing until the app has sent start, and shows the first slide", async () => {
+    const page = await open();
+    expect(await page.posted()).toEqual([]);
+    expect(await page.shown()).toEqual([1]);
+  });
+
+  it.each([1, 2, 3])("opens at slide %j when start says so", async (at) => {
+    const page = await open();
+    await page.start(start(at));
+    await expect.poll(page.posted).toHaveLength(1);
+    expect(await page.shown()).toEqual([at]);
+    expect(bridgeMessageSchema.parse((await page.posted())[0])).toEqual({
+      bridge: 1,
+      type: "progress",
+      at,
+      of: 3,
+    });
+  });
+
+  it("opens at the last slide when start names a slide past the end", async () => {
+    const page = await open();
+    await page.start(start(99));
+    await expect.poll(page.posted).toHaveLength(1);
+    expect(await page.shown()).toEqual([3]);
+    expect((await page.posted())[0]).toMatchObject({ at: 3, of: 3 });
+  });
+
+  it("goes on from the slide it was opened at", async () => {
+    const page = await open();
+    await page.start(start(2));
+    await expect.poll(page.posted).toHaveLength(1);
+    await page.deck.locator("[data-study-choice]").first().click();
+    await page.deck.locator("#after-answer").click();
+    await expect.poll(page.posted).toHaveLength(3);
+    expect(await page.shown()).toEqual([3]);
+    expect(
+      (await page.posted()).map((m) => (m as { type: string }).type),
+    ).toEqual(["progress", "answer", "progress"]);
+  });
+
+  it.each(["day", "night"])(
+    "sets data-theme to %s on its root",
+    async (theme) => {
+      const page = await open();
+      await page.start(start(1, theme));
+      await expect.poll(page.theme).toBe(theme);
+    },
+  );
+
+  it("ignores a start that is malformed", async () => {
+    const page = await open();
+    await page.start({ ...start(2), theme: "dark" });
+    await page.start({ ...start(0) });
+    await page.start({ ...start(2), extra: 1 });
+    expect(await page.posted()).toEqual([]);
+    expect(await page.shown()).toEqual([1]);
+    expect(await page.theme()).toBeNull();
+  });
+
+  it("shows the first slide in the day theme when it is not in a frame", async () => {
+    const browser = await chromium.launch({ headless: true });
+    browsers.push(browser);
+    const page = await browser.newPage();
+    await page.route("https://deck-alone.invalid/", (route) =>
+      route.fulfill({ contentType: "text/html", body: html }),
+    );
+    await page.goto("https://deck-alone.invalid/");
+    await expect
+      .poll(() => page.locator("html").getAttribute("data-theme"))
+      .toBe("day");
+    expect(await page.locator("[data-slide]:not([hidden])").count()).toBe(1);
+    expect(await page.locator("h1").isVisible()).toBe(true);
   });
 });
