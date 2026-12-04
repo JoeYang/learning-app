@@ -5,18 +5,38 @@ import {
   RESULTS_PAGE_MAX,
   SPEECH_MAX_CHARS,
   SPEECH_VOICES,
+  confirmAnswerSchema,
+  confirmInputSchema,
   ownerItemSchema,
   ownerItemsSchema,
+  publishAnswerSchema,
+  publishInputSchema,
   resultsCursorSchema,
   resultsPageSchema,
   resultsQuerySchema,
+  retireAnswerSchema,
+  retireInputSchema,
   setFeedAnswerSchema,
   setFeedInputSchema,
+  speechAnswerSchema,
+  speechInputSchema,
   type OwnerItem,
+  type PublishAnswer,
   type ResultsPage,
   type SetFeedInput,
+  type SpeechInput,
 } from "./owner";
 
+const manifest = (over: object = {}) => ({
+  id: "java-observer-1",
+  version: 1,
+  title: "The Observer pattern",
+  track: "Java design patterns",
+  kind: "deck",
+  minutes: 10,
+  entry: "index.html",
+  ...over,
+});
 const event = (over: object = {}) => ({
   id: randomUUID(),
   type: "done",
@@ -55,6 +75,11 @@ const ownerItem = (over: object = {}) => ({
   firstStudiedAt: "2026-12-04T09:30:00.123Z",
   lastStudiedAt: "2026-12-05T09:30:00.123Z",
   scores: scores(),
+  ...over,
+});
+const upload = (over: object = {}) => ({
+  url: "https://learning-app-123.s3.ap-southeast-2.amazonaws.com/",
+  fields: { key: "items/java-observer-1/2/index.html", policy: "abc" },
   ...over,
 });
 /** The dotted paths of every issue, or [] when the input is accepted. */
@@ -332,5 +357,172 @@ describe("ownerItemSchema and ownerItemsSchema", () => {
       }).success,
     ).toBe(true);
     expect(refusedAt(ownerItemsSchema, {})).toEqual(["items"]);
+  });
+});
+
+describe("publishInputSchema", () => {
+  it("takes a manifest", () => {
+    expect(publishInputSchema.safeParse({ manifest: manifest() }).success).toBe(
+      true,
+    );
+  });
+
+  it("refuses a bad manifest, with the issue inside it, and an unknown key", () => {
+    expect(
+      refusedAt(publishInputSchema, {
+        manifest: manifest({ entry: "a/b.html" }),
+      }),
+    ).toEqual(["manifest.entry"]);
+    expect(refusedAt(publishInputSchema, {})).toEqual(["manifest"]);
+    expect(
+      refusedAt(publishInputSchema, { manifest: manifest(), force: true }),
+    ).toEqual([""]);
+  });
+});
+
+describe("publishAnswerSchema", () => {
+  it("answers a form and the time it expires", () => {
+    const answer: PublishAnswer = publishAnswerSchema.parse({
+      upload: upload(),
+      expiresAt: "2026-12-04T09:40:00.000Z",
+    });
+    expect(answer.upload?.fields.key).toBe(
+      "items/java-observer-1/2/index.html",
+    );
+  });
+
+  it("answers no form for a quiz, which has no entry file", () => {
+    expect(
+      publishAnswerSchema.safeParse({
+        upload: null,
+        expiresAt: "2026-12-04T09:40:00.000Z",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("refuses a form with no url, fields that are not text, and a missing expiry", () => {
+    expect(
+      refusedAt(publishAnswerSchema, {
+        upload: { fields: {} },
+        expiresAt: "2026-12-04T09:40:00.000Z",
+      }),
+    ).toEqual(["upload.url"]);
+    expect(
+      refusedAt(publishAnswerSchema, {
+        upload: upload({ fields: { key: 1 } }),
+        expiresAt: "2026-12-04T09:40:00.000Z",
+      }),
+    ).toEqual(["upload.fields.key"]);
+    expect(refusedAt(publishAnswerSchema, { upload: null })).toEqual([
+      "expiresAt",
+    ]);
+  });
+});
+
+describe("confirmInputSchema and confirmAnswerSchema", () => {
+  it("takes the id and the version that were published", () => {
+    expect(
+      confirmInputSchema.safeParse({ id: "java-observer-1", version: 2 })
+        .success,
+    ).toBe(true);
+  });
+
+  it("refuses an id that is not a slug, a version below 1 and a missing key", () => {
+    expect(refusedAt(confirmInputSchema, { id: "A b", version: 2 })).toEqual([
+      "id",
+    ]);
+    expect(
+      refusedAt(confirmInputSchema, { id: "java-observer-1", version: 0 }),
+    ).toEqual(["version"]);
+    expect(refusedAt(confirmInputSchema, { id: "java-observer-1" })).toEqual([
+      "version",
+    ]);
+  });
+
+  it("answers the live item and when it went live", () => {
+    expect(
+      confirmAnswerSchema.safeParse({
+        id: "java-observer-1",
+        version: 2,
+        publishedAt: "2026-12-04T09:31:00.000Z",
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("retireInputSchema and retireAnswerSchema", () => {
+  it("takes an id and answers that it is retired", () => {
+    expect(retireInputSchema.safeParse({ id: "java-observer-1" }).success).toBe(
+      true,
+    );
+    expect(
+      retireAnswerSchema.safeParse({ id: "java-observer-1", retired: true })
+        .success,
+    ).toBe(true);
+  });
+
+  it("refuses a bad id, an extra key and an answer that is not retired", () => {
+    expect(refusedAt(retireInputSchema, { id: "../x" })).toEqual(["id"]);
+    expect(refusedAt(retireInputSchema, { id: "a-1", hard: true })).toEqual([
+      "",
+    ]);
+    expect(
+      refusedAt(retireAnswerSchema, { id: "a-1", retired: false }),
+    ).toEqual(["retired"]);
+  });
+});
+
+describe("speechInputSchema and speechAnswerSchema", () => {
+  it("takes text, and a voice from the list", () => {
+    const input: SpeechInput = speechInputSchema.parse({
+      text: "Ciao, come stai?",
+      voice: SPEECH_VOICES[1],
+    });
+    expect(input.voice).toBe(SPEECH_VOICES[1]);
+    expect(speechInputSchema.safeParse({ text: "Hello." }).success).toBe(true);
+  });
+
+  it("takes text of exactly the cap, and refuses one character more", () => {
+    expect(
+      speechInputSchema.safeParse({ text: "a".repeat(SPEECH_MAX_CHARS) })
+        .success,
+    ).toBe(true);
+    expect(
+      refusedAt(speechInputSchema, { text: "a".repeat(SPEECH_MAX_CHARS + 1) }),
+    ).toEqual(["text"]);
+  });
+
+  it("refuses blank text, a voice that is not listed, a missing text and an unknown key", () => {
+    expect(refusedAt(speechInputSchema, { text: "" })).toEqual(["text"]);
+    expect(refusedAt(speechInputSchema, { text: "  \n\t " })).toEqual(["text"]);
+    expect(
+      refusedAt(speechInputSchema, { text: "Hi", voice: "Nobody" }),
+    ).toEqual(["voice"]);
+    expect(refusedAt(speechInputSchema, { voice: SPEECH_VOICES[0] })).toEqual([
+      "text",
+    ]);
+    expect(refusedAt(speechInputSchema, { text: "Hi", ssml: true })).toEqual([
+      "",
+    ]);
+    expect(refusedAt(speechInputSchema, { text: 5 })).toEqual(["text"]);
+  });
+
+  it("answers an MP3 as base64 text", () => {
+    expect(
+      speechAnswerSchema.safeParse({ format: "mp3", audio: "SUQzBAAAAAAA" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("refuses another format, audio that is not base64 and empty audio", () => {
+    expect(
+      refusedAt(speechAnswerSchema, { format: "wav", audio: "SUQz" }),
+    ).toEqual(["format"]);
+    expect(
+      refusedAt(speechAnswerSchema, { format: "mp3", audio: "not base64!" }),
+    ).toEqual(["audio"]);
+    expect(refusedAt(speechAnswerSchema, { format: "mp3", audio: "" })).toEqual(
+      ["audio"],
+    );
   });
 });

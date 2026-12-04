@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIMITS, boundedText, slugId, utcTimestamp } from "./common";
-import { ITEM_KINDS } from "./manifest";
+import { ITEM_KINDS, manifestSchema } from "./manifest";
 import { RATINGS, studyEventSchema } from "./event";
 import { feedSchema } from "./feed";
 
@@ -119,9 +119,72 @@ export const ownerItemsSchema = z.strictObject({
   items: z.array(ownerItemSchema),
 });
 
+/** What Claude POSTs to publish: the manifest of the version. */
+export const publishInputSchema = z.strictObject({ manifest: manifestSchema });
+
+/** A short-lived form for one POST to S3: the address and the fields to send with the file. */
+const uploadFormSchema = z.strictObject({
+  url: z.url(),
+  fields: z.record(z.string(), z.string()),
+});
+
+/**
+ * The answer to a publish: the form to upload the entry file with, or null for a quiz,
+ * which has no entry file; and when the form stops working.
+ */
+export const publishAnswerSchema = z.strictObject({
+  upload: uploadFormSchema.nullable(),
+  expiresAt: utcTimestamp,
+});
+
+/** What Claude POSTs when the upload is done: the item and version that it published. */
+export const confirmInputSchema = z.strictObject({
+  id: slugId,
+  version: z.int().min(1),
+});
+
+/** The answer to a confirm: the version that is live now, and when it went live. */
+export const confirmAnswerSchema = z.strictObject({
+  id: slugId,
+  version: z.int().min(1),
+  publishedAt: utcTimestamp,
+});
+
+/** What Claude POSTs to retire an item. */
+export const retireInputSchema = z.strictObject({ id: slugId });
+
+/** The answer to a retire. Retiring an item again gives the same answer. */
+export const retireAnswerSchema = z.strictObject({
+  id: slugId,
+  retired: z.literal(true),
+});
+
+/** What Claude POSTs to turn text into speech: the text, and the voice (default: the first of the list). */
+export const speechInputSchema = z.strictObject({
+  text: z
+    .string()
+    .max(SPEECH_MAX_CHARS)
+    .refine((text) => text.trim() !== "", "must not be blank"),
+  voice: z.enum(SPEECH_VOICES).optional(),
+});
+
+/** The answer to a speech request: an MP3, as base64 text. */
+export const speechAnswerSchema = z.strictObject({
+  format: z.literal("mp3"),
+  audio: z.base64().min(1),
+});
+
 export type ResultsQuery = z.infer<typeof resultsQuerySchema>;
 export type ResultsPage = z.infer<typeof resultsPageSchema>;
 export type SetFeedInput = z.infer<typeof setFeedInputSchema>;
 export type SetFeedAnswer = z.infer<typeof setFeedAnswerSchema>;
 export type OwnerItem = z.infer<typeof ownerItemSchema>;
 export type OwnerItems = z.infer<typeof ownerItemsSchema>;
+export type PublishInput = z.infer<typeof publishInputSchema>;
+export type PublishAnswer = z.infer<typeof publishAnswerSchema>;
+export type ConfirmInput = z.infer<typeof confirmInputSchema>;
+export type ConfirmAnswer = z.infer<typeof confirmAnswerSchema>;
+export type RetireInput = z.infer<typeof retireInputSchema>;
+export type RetireAnswer = z.infer<typeof retireAnswerSchema>;
+export type SpeechInput = z.infer<typeof speechInputSchema>;
+export type SpeechAnswer = z.infer<typeof speechAnswerSchema>;
