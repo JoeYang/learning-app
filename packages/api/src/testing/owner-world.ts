@@ -1,11 +1,16 @@
+import { S3Client } from "@aws-sdk/client-s3";
 import { vi } from "vitest";
 import { DynamoStore } from "../dynamo-store";
 import { DynamoOwnerStore } from "../owner/dynamo-owner-store";
 import type { OwnerDeps } from "../owner/deps";
-import type { Request } from "../types";
+import { PUBLISH_PATH, postPublish, type PublishDeps } from "../owner/publish";
+import { S3Uploads, presignWith } from "../owner/s3-uploads";
+import type { Answer, Request } from "../types";
 import { FakeDynamo } from "./fake-dynamo";
+import { FakeS3, type FormToPost } from "./fake-s3";
 
 export const table = "study-site";
+export const bucket = "learning-app-123456789012";
 
 /** The server's time in every owner test: when a route reads the clock, this is what it gets. */
 export const now = new Date("2026-12-12T06:30:00.000Z");
@@ -20,6 +25,53 @@ export function ownerWorld() {
   const study = new DynamoStore(fake, table, log);
   const deps: OwnerDeps = { store, now: () => now, log };
   return { fake, store, study, log, deps };
+}
+
+// Keys made up for the tests: they only sign a form, and nothing is sent anywhere.
+const signer = new S3Client({
+  region: "ap-southeast-2",
+  credentials: {
+    accessKeyId: "AKIAFAKEKEYFORTESTS0",
+    secretAccessKey: "fake-secret-access-key-for-tests-only",
+    sessionToken: "fake-session-token-for-tests",
+  },
+});
+
+/** The owner world, with S3 in memory beside it and the real S3 adapter over it. */
+export function publishWorld() {
+  const world = ownerWorld();
+  const s3 = new FakeS3(bucket);
+  const uploads = new S3Uploads(s3, presignWith(signer), bucket, world.log);
+  const deps: PublishDeps = { ...world.deps, uploads };
+  return { ...world, s3, uploads, deps };
+}
+
+/** The publish route, called with a manifest. */
+export function callPublish(
+  world: { deps: PublishDeps },
+  manifest: unknown,
+): Promise<Answer> {
+  return postPublish(
+    ownerRequest("POST", PUBLISH_PATH, { body: { manifest } }),
+    world.deps,
+  );
+}
+
+/**
+ * What Claude's side does with an answer to a publish: it posts the file to the form
+ * that the answer holds, with S3 (here, the fake) checking the form's policy.
+ */
+export function uploadTo(
+  world: { s3: FakeS3 },
+  answer: Answer,
+  bytes: Buffer,
+  at: Date = now,
+): void {
+  const { upload } = answer.body as { upload: FormToPost | null };
+  if (upload === null) {
+    throw new Error("the answer holds no form");
+  }
+  world.s3.postForm(upload, bytes, at);
 }
 
 /** A request for an owner route, as the gate hands it over after its checks. */
