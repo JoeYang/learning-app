@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   GetItemCommand,
   PutItemCommand,
@@ -18,13 +19,21 @@ import {
   type Manifest,
   type StudyEvent,
 } from "@joes-learning-app/schema";
-import { DynamoStore, conditionFailed, fault, type Row } from "../dynamo-store";
+import {
+  DynamoStore,
+  cancelled,
+  conditionFailed,
+  fault,
+  type Row,
+} from "../dynamo-store";
 import type {
   EventsPage,
+  FeedSnapshot,
   ItemRecord,
   OwnerFeed,
   OwnerStore,
   PutLiveResult,
+  RetireResult,
   SetFeedResult,
 } from "../store";
 
@@ -42,8 +51,8 @@ export interface OwnerClient {
   ): Promise<TransactWriteItemsCommandOutput>;
 }
 
-/** The part of the owner store that is done: results, the feed and the items. Retiring is next. */
-type WithoutRetire = Omit<OwnerStore, "retireItem">;
+/** How many times a retire reads and writes again when the feed changed under it. */
+const retireTries = 3;
 
 /**
  * The owner store on the site's one DynamoDB table, over the layout that `DynamoStore`
@@ -53,7 +62,7 @@ type WithoutRetire = Omit<OwnerStore, "retireItem">;
  * Every read is consistent, so that the owner sees what was just stored. A fault of the
  * table is a StoreError, and a condition that did not hold is a result, never a fault.
  */
-export class DynamoOwnerStore implements WithoutRetire {
+export class DynamoOwnerStore implements OwnerStore {
   private readonly study: DynamoStore;
 
   constructor(
@@ -268,6 +277,90 @@ export class DynamoOwnerStore implements WithoutRetire {
     return { result: "conflict", version: versionOf(current) };
   }
 
+  /**
+   * Marks the item retired and, when the feed names it (an entry of it, or a warm-up
+   * question from it), writes the feed without them at the next version. Both writes are
+   * one transaction, so that no phone can see the item gone from the feed and still in
+   * the index, or the other way round; and the feed is written only at the version that
+   * was read, so that a set feed that arrives meanwhile is not overwritten with a stale
+   * list. A lost race reads and writes again, up to 3 times in all, and then it is a
+   * `conflict`. A retired item that is retired again keeps the time it was first retired.
+   */
+  async retireItem(id: string, at: string): Promise<RetireResult> {
+    for (let attempt = 0; attempt < retireTries; attempt++) {
+      const item = await this.read("ITEM", id);
+      if (item === undefined) {
+        return "not-found";
+      }
+      const feed = await this.study.readFeed();
+      const entries = withoutItem(feed.entries, id);
+      const feedChanges = !isDeepStrictEqual(entries, feed.entries);
+      const retire = item.retired?.BOOL !== true;
+      if (!feedChanges && !retire) {
+        return "retired";
+      }
+      try {
+        await this.writeRetire(
+          id,
+          at,
+          retire,
+          feedChanges ? { feed, entries } : undefined,
+        );
+        return "retired";
+      } catch (error) {
+        if (!conditionFailed(error) && !cancelled(error)) {
+          throw fault(error);
+        }
+        // The item or the feed is not as it was read: read it again.
+      }
+    }
+    return "conflict";
+  }
+
+  /** The writes of one retire: the item's mark and the feed, together when both are needed. */
+  private async writeRetire(
+    id: string,
+    at: string,
+    retire: boolean,
+    feed: { feed: FeedSnapshot; entries: FeedEntry[] } | undefined,
+  ): Promise<void> {
+    const mark = {
+      TableName: this.table,
+      Key: { pk: { S: "ITEM" }, sk: { S: id } },
+      UpdateExpression: "SET retired = :retired, retiredAt = :at",
+      ConditionExpression: "attribute_exists(pk)",
+      ExpressionAttributeValues: {
+        ":retired": { BOOL: true },
+        ":at": { S: at },
+      },
+    };
+    const rewrite = (change: { feed: FeedSnapshot; entries: FeedEntry[] }) => ({
+      TableName: this.table,
+      Item: {
+        pk: { S: "FEED" },
+        sk: { S: "current" },
+        version: { N: String(change.feed.version + 1) },
+        entries: { S: JSON.stringify(change.entries) },
+        updatedAt: { S: at },
+      },
+      ConditionExpression: "version = :expected",
+      ExpressionAttributeValues: {
+        ":expected": { N: String(change.feed.version) },
+      },
+    });
+    if (feed === undefined) {
+      await this.client.send(new UpdateItemCommand(mark));
+    } else if (!retire) {
+      await this.client.send(new PutItemCommand(rewrite(feed)));
+    } else {
+      await this.client.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [{ Update: mark }, { Put: rewrite(feed) }],
+        }),
+      );
+    }
+  }
+
   /** The record a row holds, or undefined when it is damaged. A damaged one is logged by id. */
   private recordOf(row: Row): ItemRecord | undefined {
     const id = row.sk?.S ?? "";
@@ -311,6 +404,16 @@ export class DynamoOwnerStore implements WithoutRetire {
       throw fault(error);
     }
   }
+}
+
+/** The feed's entries without the item's own, and without the warm-up questions that come from it. */
+function withoutItem(entries: readonly FeedEntry[], id: string): FeedEntry[] {
+  return entries
+    .filter((entry) => entry.item !== id)
+    .map((entry) => ({
+      ...entry,
+      warmup: entry.warmup.filter((question) => question.item !== id),
+    }));
 }
 
 /**
