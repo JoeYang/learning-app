@@ -168,7 +168,7 @@ describe("uploadEntry", () => {
       expect(fake.uploads.received).toEqual([]);
     });
 
-    it.each(["../deck.html", "sub/deck.html", "/etc/passwd", ""])(
+    it.each(["../deck.html", "sub/deck.html", "/etc/passwd", "", "..", "."])(
       "is refused when its name is %j: it must be a bare file name",
       async (entry) => {
         const error = await failureOf(upload(form(), entry));

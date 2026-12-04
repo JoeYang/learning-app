@@ -1,4 +1,3 @@
-import { readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { CheckResult } from "@joes-learning-app/kits";
 import {
@@ -9,7 +8,7 @@ import {
   type Manifest,
 } from "@joes-learning-app/schema";
 import { resolveItemFolder } from "./item-folder";
-import { codeOf } from "./session";
+import { readRegularFile } from "./safe-read";
 import { issueLines } from "./tools";
 import { StudyError, type OwnerClient, type Paths } from "./types";
 import { uploadEntry } from "./upload";
@@ -65,24 +64,21 @@ async function runCheck(deps: PublishDeps, folder: string): Promise<void> {
 }
 
 async function readManifest(folder: string): Promise<Manifest> {
-  const file = join(folder, "manifest.json");
   let text: string;
   try {
-    if ((await stat(file)).size > MANIFEST_MAX_BYTES) {
-      throw new StudyError(
-        "local-file",
-        "manifest.json is bigger than the most that a manifest may be.",
-      );
-    }
-    text = await readFile(file, "utf8");
+    const { bytes } = await readRegularFile({
+      file: join(folder, "manifest.json"),
+      what: `manifest.json of ${basename(folder)}`,
+      maxBytes: MANIFEST_MAX_BYTES,
+      limit: "256 KiB",
+    });
+    text = bytes.toString("utf8");
   } catch (error) {
-    if (error instanceof StudyError) {
-      throw error;
-    }
-    throw new StudyError(
-      "local-file",
-      `manifest.json of ${basename(folder)} could not be read (${codeOf(error)}).`,
-    );
+    // A manifest that is missing, a link or too big is a fault of the folder, as one that is
+    // not valid is.
+    throw error instanceof StudyError
+      ? new StudyError("local-file", error.message)
+      : error;
   }
   let value: unknown;
   try {

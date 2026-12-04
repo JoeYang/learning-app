@@ -1,7 +1,8 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { ITEM_MAX_BYTES } from "@joes-learning-app/schema";
 import { errorForFault } from "./client-errors";
+import { readRegularFile } from "./safe-read";
 import { codeOf } from "./session";
 import { isLoopbackUrl } from "./site";
 import { StudyError, UPLOAD_TIMEOUT_MS } from "./types";
@@ -79,20 +80,18 @@ async function readEntry(
       `the entry file ${entry} is a link that leaves the folder, so it was not uploaded.`,
     );
   }
-  const info = await stat(real);
-  if (!info.isFile() || info.size < 1) {
-    throw new StudyError(
-      "rejected",
-      `the entry file ${entry} is empty or is not a file.`,
-    );
+  // `real` has no link in it, and it is opened without following one, so a file that is swapped
+  // for a link after the check above is refused, and the size is the one of the open file.
+  const { bytes } = await readRegularFile({
+    file: real,
+    what: `the entry file ${entry}`,
+    maxBytes: ITEM_MAX_BYTES,
+    limit: "25 MiB",
+  });
+  if (bytes.length < 1) {
+    throw new StudyError("rejected", `the entry file ${entry} is empty.`);
   }
-  if (info.size > ITEM_MAX_BYTES) {
-    throw new StudyError(
-      "rejected",
-      `the entry file ${entry} is over 25 MiB, which is the most that an item may have.`,
-    );
-  }
-  return readFile(real);
+  return bytes;
 }
 
 /** The `<Code>` of an S3 error answer, such as `AccessDenied`; undefined when there is none. */

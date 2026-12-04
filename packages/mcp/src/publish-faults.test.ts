@@ -1,4 +1,4 @@
-import { rm, symlink, writeFile } from "node:fs/promises";
+import { readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { publishItem } from "./publish";
@@ -167,6 +167,43 @@ describe("a fault before the confirm leaves version 1 live", () => {
     expect(error.kind).toBe("local-file");
     expect(world.fake.requests).toEqual([]);
     expect(liveVersion()).toBe(1);
+  });
+});
+
+describe("a manifest that is not a plain file leaves version 1 live", () => {
+  const manifestFile = (): string =>
+    join(world.repo.paths.contentDir, "java-observer-deck", "manifest.json");
+
+  it("when manifest.json is a link, even to a file in the folder", async () => {
+    const real = join(
+      world.repo.paths.contentDir,
+      "java-observer-deck",
+      "real.json",
+    );
+    await writeFile(real, await readFile(manifestFile()));
+    await rm(manifestFile());
+    await symlink(real, manifestFile());
+    const error = await failureOf(publishItem(world.deps(), FOLDER));
+    expect(error.kind).toBe("local-file");
+    expect(error.message).toContain("link");
+    expect(world.fake.requests).toEqual([]);
+    expect(liveVersion()).toBe(1);
+  });
+
+  it("when manifest.json is a link to a device that never ends", async () => {
+    await rm(manifestFile());
+    await symlink("/dev/zero", manifestFile());
+    const error = await failureOf(publishItem(world.deps(), FOLDER));
+    expect(error.kind).toBe("local-file");
+    expect(world.fake.requests).toEqual([]);
+  });
+
+  it("when manifest.json is missing", async () => {
+    await rm(manifestFile());
+    const error = await failureOf(publishItem(world.deps(), FOLDER));
+    expect(error.kind).toBe("local-file");
+    expect(error.message).toContain("missing");
+    expect(world.fake.requests).toEqual([]);
   });
 });
 
