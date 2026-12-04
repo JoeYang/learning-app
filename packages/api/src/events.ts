@@ -23,7 +23,7 @@ export interface EventsDeps {
 }
 
 /** The first problem of a failed parse, as a short text: where it is and what is wrong. Never the value. */
-function reasonOf(error: {
+export function reasonOf(error: {
   readonly issues: readonly {
     readonly path: readonly PropertyKey[];
     readonly message: string;
