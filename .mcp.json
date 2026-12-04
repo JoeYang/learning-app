@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "study": {
+      "type": "stdio",
+      "command": "${CLAUDE_PROJECT_DIR:-.}/node_modules/.bin/tsx",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/packages/mcp/src/main.ts"],
+      "env": {
+        "STUDY_OWNER_TOKEN": "${STUDY_OWNER_TOKEN:-}",
+        "STUDY_SESSION_FILE": "${STUDY_SESSION_FILE:-}"
+      }
+    }
+  }
+}
