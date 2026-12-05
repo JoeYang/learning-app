@@ -10,7 +10,8 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "build:e2e": "APP_BUILD=e2e-a vite build --outDir build/e2e-a --emptyOutDir && APP_BUILD=e2e-b vite build --outDir build/e2e-b --emptyOutDir"
   },
   "dependencies": {
     "@joes-learning-app/schema": "*",
