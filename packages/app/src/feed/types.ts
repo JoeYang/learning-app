@@ -31,7 +31,7 @@ export interface QuestionRef {
   readonly q: string;
 }
 
-/** What `fallbackWarmups` reads. */
+/** What the warm-up rule reads. */
 export interface WarmupInput {
   /** Every question that may be asked, in the order that breaks ties. */
   readonly questions: readonly QuestionRef[];
