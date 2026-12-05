@@ -1,0 +1,111 @@
+import type { Feed, ItemsIndex } from "@joes-learning-app/schema";
+import type { SavedStore } from "../offline/types";
+import {
+  ContentError,
+  type ContentErrorKind,
+  type ContentSource,
+  type EntryManifest,
+} from "./source";
+
+/**
+ * The kinds of failure after which the copy on the phone is used: no network, a stall, a
+ * login that has run out, and a server that answers with a fault. A file that is not there, an
+ * answer the schema refuses and a file that is too big are not about the network: they stay
+ * errors.
+ */
+const FALL_BACK: readonly ContentErrorKind[] = [
+  "offline",
+  "timeout",
+  "signed-out",
+  "status",
+];
+
+/**
+ * Puts the phone's own copies in front of `network` (design 5.3).
+ *
+ * - `feed` and `items` ask the network first. A success is kept as the copy, and the time is
+ *   recorded as the last sync. When the network fails (offline, a timeout, signed out, a
+ *   fault of the server) the copy answers, if there is one; signed out also sets the flag. With
+ *   no copy, the first error is thrown again.
+ * - `entry` uses the saved file of that id and version first, and the network when there is none.
+ * - Two identical calls made at once share one request.
+ *
+ * A failure of the store never fails a call: the network's answer, or the copy that could be
+ * read, is still given.
+ */
+export function withSaved(
+  network: ContentSource,
+  store: SavedStore,
+  now: () => Date = () => new Date(),
+): ContentSource {
+  const inFlight = new Map<string, Promise<unknown>>();
+
+  /** Runs `make` once for as long as another call with the same key is waiting. */
+  function shared<T>(key: string, make: () => Promise<T>): Promise<T> {
+    const running = inFlight.get(key);
+    if (running !== undefined) return running as Promise<T>;
+    const started = make().finally(() => {
+      inFlight.delete(key);
+    });
+    inFlight.set(key, started);
+    return started;
+  }
+
+  const synced = () =>
+    store
+      .setSync({ lastSyncedAt: now().toISOString(), signedOut: false })
+      .catch(() => undefined);
+
+  /** The network first, then the copy. */
+  async function networkFirst<T>(
+    fetchNetwork: () => Promise<T>,
+    keep: (value: T) => Promise<void>,
+    copy: () => Promise<T | null>,
+  ): Promise<T> {
+    let failure: unknown;
+    try {
+      const value = await fetchNetwork();
+      await keep(value).catch(() => undefined);
+      await synced();
+      return value;
+    } catch (error) {
+      failure = error;
+    }
+    if (failure instanceof ContentError && FALL_BACK.includes(failure.kind)) {
+      if (failure.kind === "signed-out") {
+        await store.setSync({ signedOut: true }).catch(() => undefined);
+      }
+      const saved = await copy().catch(() => null);
+      if (saved !== null) return saved;
+    }
+    throw failure;
+  }
+
+  return {
+    feed: (): Promise<Feed> =>
+      shared("feed", () =>
+        networkFirst(
+          () => network.feed(),
+          (feed) => store.putFeed(feed),
+          () => store.getFeed(),
+        ),
+      ),
+
+    items: (): Promise<ItemsIndex> =>
+      shared("items", () =>
+        networkFirst(
+          () => network.items(),
+          (index) => store.putIndex(index),
+          () => store.getIndex(),
+        ),
+      ),
+
+    entry: (manifest: EntryManifest): Promise<Blob> =>
+      shared(`entry/${manifest.id}/${String(manifest.version)}`, async () => {
+        const saved = await store
+          .getEntry(manifest.id, manifest.version)
+          .catch(() => null);
+        return saved ?? network.entry(manifest);
+      }),
+  };
+}
