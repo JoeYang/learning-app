@@ -57,6 +57,21 @@ export default defineConfig(
     },
   },
   {
+    // The page script of a narrated deck (packages/kits/src/deck/deck.js) is a plain script for a
+    // browser too. It runs in a sandboxed frame, so it names only the globals of a page.
+    files: ["packages/kits/src/deck/deck.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: {
+        document: "readonly",
+        history: "readonly",
+        localStorage: "readonly",
+        location: "readonly",
+        window: "readonly",
+      },
+    },
+  },
+  {
     files: ["tools/spike/site/sw.js"],
     languageOptions: {
       sourceType: "script",
