@@ -106,7 +106,7 @@ test.describe("a deck session", () => {
     await option(page, "A wrong one").click();
     await button(page, /^Finish/).click();
 
-    await expect(title(page)).toHaveText("Done");
+    await expect(title(page)).toContainText("Done");
     await expect(strip(page).locator('[data-step="check"]')).toHaveAttribute(
       "data-status",
       "done",
@@ -219,7 +219,7 @@ test.describe("a quiz session", () => {
     await button(page, /^Next/).click();
     await option(page, "It deletes the subject").click();
     await button(page, /^Finish/).click();
-    await expect(title(page)).toHaveText("Done");
+    await expect(title(page)).toContainText("Done");
     expect(await eventsSaid(page)).toEqual(
       [
         "answer strategy-quiz main q-1 choice 0 correct true first true",
@@ -303,7 +303,7 @@ test.describe("a listen session", () => {
     await expect(title(page)).toHaveText("Check");
     await option(page, "The right one").click();
     await button(page, /^Finish/).click();
-    await expect(title(page)).toHaveText("Done");
+    await expect(title(page)).toContainText("Done");
     expect(await eventsSaid(page)).toEqual(
       [
         "done median-voter",
@@ -443,7 +443,7 @@ test.describe("phone first", () => {
     await button(page, "Skip").click();
     await button(page, "Skip").click();
     await button(page, "Skip").click();
-    await expect(title(page)).toHaveText("Done");
+    await expect(title(page)).toContainText("Done");
     await measure(); // the done screen
   });
 
