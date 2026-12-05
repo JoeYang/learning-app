@@ -422,3 +422,28 @@ body {
   font-size: 12px;
   line-height: 16px;
 }
+
+/* The card of a session that was left in the middle. */
+.resume {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-md);
+}
+
+.resume .pp-tag {
+  margin: 0;
+}
+
+.resume__title {
+  margin: var(--space-1) 0;
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.resume__where {
+  margin: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
