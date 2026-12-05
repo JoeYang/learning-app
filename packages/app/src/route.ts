@@ -8,6 +8,7 @@ export type Route =
   | { kind: "home" }
   | { kind: "library" }
   | { kind: "progress" }
+  | { kind: "settings" }
   | { kind: "start"; item: string }
   | { kind: "session" }
   | { kind: "look"; item: string; slide: number };
@@ -17,6 +18,7 @@ const HOME: Route = { kind: "home" };
 export const homeHash = () => "#/";
 export const libraryHash = () => "#/library";
 export const progressHash = () => "#/progress";
+export const settingsHash = () => "#/settings";
 export const sessionHash = () => "#/session";
 export const startHash = (item: string) =>
   `#/start/${encodeURIComponent(item)}`;
@@ -49,7 +51,7 @@ function slideNumber(segment: string | undefined): number | null {
 }
 
 /**
- * Reads `location.hash`: `#/`, `#/library`, `#/progress`, `#/start/<item>`, `#/session` or
+ * Reads `location.hash`: `#/`, `#/library`, `#/progress`, `#/settings`, `#/start/<item>`, `#/session` or
  * `#/look/<item>/<slide>`.
  * Anything else, a bad item id and a bad slide included, is the home screen.
  */
@@ -60,6 +62,7 @@ export function parseHash(hash: string): Route {
   if (head === "session" && parts.length === 1) return { kind: "session" };
   if (head === "library" && parts.length === 1) return { kind: "library" };
   if (head === "progress" && parts.length === 1) return { kind: "progress" };
+  if (head === "settings" && parts.length === 1) return { kind: "settings" };
   if (head === "start" && parts.length === 2) {
     const item = itemId(first);
     return item === null ? HOME : { kind: "start", item };
