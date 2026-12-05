@@ -1,7 +1,7 @@
 import { ITEM_MAX_BYTES } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { deckManifest, listenManifest } from "../testing/fixtures";
-import type { EntryManifest } from "./source";
+import { ContentError, type EntryManifest } from "./source";
 import { FETCH_TIMEOUT_MS, createHttpSource } from "./http-source";
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
@@ -156,3 +156,141 @@ describe("the size of an entry", () => {
     ).rejects.toMatchObject({ kind: "too-big" });
   });
 });
+
+/** The three calls, so that each failure is shown for each of them. */
+const calls = [
+  ["feed", (s: ReturnType<typeof createHttpSource>) => s.feed()],
+  ["items", (s: ReturnType<typeof createHttpSource>) => s.items()],
+  ["entry", (s: ReturnType<typeof createHttpSource>) => s.entry(deck)],
+] as const;
+
+describe.each(calls)("a failure of %s", (_name, call) => {
+  const fails = (handler: Handler, options = {}) =>
+    call(createHttpSource(fakeFetch(handler).fetchFn, options));
+
+  it("is offline when the request never reached a server (a TypeError)", async () => {
+    const promise = fails(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(promise).rejects.toBeInstanceOf(ContentError);
+    await expect(promise).rejects.toMatchObject({ kind: "offline" });
+  });
+
+  it.each(["AbortError", "TimeoutError"])(
+    "is a timeout for a %s",
+    async (name) => {
+      await expect(
+        fails(() => {
+          throw new DOMException("too slow", name);
+        }),
+      ).rejects.toMatchObject({ kind: "timeout" });
+    },
+  );
+
+  it("is a timeout when the server does not answer in time", async () => {
+    await expect(
+      fails(
+        (_url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => {
+              reject(init.signal?.reason as Error);
+            });
+          }),
+        { timeoutMs: 20 },
+      ),
+    ).rejects.toMatchObject({ kind: "timeout" });
+  });
+
+  it("is signed-out for a 403, the answer of the gate", async () => {
+    await expect(
+      fails(() => new Response("login", { status: 403 })),
+    ).rejects.toMatchObject({
+      kind: "signed-out",
+    });
+  });
+
+  it("is not-found for a 404", async () => {
+    await expect(
+      fails(() => new Response("", { status: 404 })),
+    ).rejects.toMatchObject({
+      kind: "not-found",
+    });
+  });
+
+  it.each([400, 401, 410, 429, 500, 502, 503])(
+    "is a status error for %j, with the status",
+    async (status) => {
+      await expect(
+        fails(() => new Response("", { status })),
+      ).rejects.toMatchObject({
+        kind: "status",
+        status,
+      });
+    },
+  );
+
+  it("is a status error for any other error that is thrown", async () => {
+    await expect(
+      fails(() => {
+        throw new RangeError("odd");
+      }),
+    ).rejects.toMatchObject({ kind: "status" });
+  });
+
+  it("is offline when the connection drops while the body is read", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new TypeError("network error"));
+      },
+    });
+    await expect(fails(() => new Response(body))).rejects.toMatchObject({
+      kind: "offline",
+    });
+  });
+});
+
+describe.each(calls.slice(0, 2))(
+  "an answer to %s that is not what the schema says",
+  (_name, call) => {
+    const fails = (handler: Handler) =>
+      call(createHttpSource(fakeFetch(handler).fetchFn));
+
+    it("is invalid when it is not JSON", async () => {
+      await expect(
+        fails(() => new Response("<html>login</html>")),
+      ).rejects.toMatchObject({
+        kind: "invalid",
+      });
+    });
+
+    it("is invalid when it is an empty body", async () => {
+      await expect(fails(() => new Response(""))).rejects.toMatchObject({
+        kind: "invalid",
+      });
+    });
+
+    it.each([null, [], "text", 5, {}, { version: "x" }])(
+      "is invalid when it is %j",
+      async (body) => {
+        await expect(fails(() => json(body))).rejects.toMatchObject({
+          kind: "invalid",
+        });
+      },
+    );
+
+    it("is invalid when a record has an extra key", async () => {
+      const extra = { ...feed, ...index, extra: true };
+      await expect(fails(() => json(extra))).rejects.toMatchObject({
+        kind: "invalid",
+      });
+    });
+
+    it("says what was wrong in its message", async () => {
+      const error = await fails(() => json({})).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ContentError);
+      expect((error as ContentError).message).toMatch(
+        /not what the app expects/,
+      );
+    });
+  },
+);
