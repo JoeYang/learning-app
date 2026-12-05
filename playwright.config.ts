@@ -38,7 +38,7 @@ export default defineConfig({
       // The built app (two builds, A and B, so that an update can be tested), under the fake
       // site of e2e/support/fake-api.ts.
       command:
-        "npm run build:e2e -w packages/app && npm exec -w packages/app -- vite preview --config ../../e2e/vite.app.config.ts",
+        "npm run build:e2e -w packages/app && npx tsx e2e/support/serve-app.ts",
       url: builtURL,
       reuseExistingServer: false,
       timeout: 240_000,

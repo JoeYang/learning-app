@@ -30,6 +30,12 @@ export interface RunControl {
   failPosts(count: number, status: number): Promise<void>;
   /** Makes the files under `/assets/` of build B answer with `status`, or with their own answer when null. */
   breakAssets(status: number | null): Promise<void>;
+  /**
+   * Cuts the site off: every request of the run, a worker's included, is dropped as if there
+   * were no network. `restore` undoes it. (`context.setOffline` does not reach a service worker.)
+   */
+  cut(): Promise<void>;
+  restore(): Promise<void>;
   /** The events the site has received. */
   events(): Promise<Received[]>;
   /** The API and item requests the site has seen, as `METHOD path`. */
@@ -77,6 +83,8 @@ function controlOf(id: string): RunControl {
     useBuild: (build) => post("build", { build }),
     failPosts: (count, status) => post("fail-posts", { count, status }),
     breakAssets: (status) => post("break-assets", { status }),
+    cut: () => post("network", { down: true }),
+    restore: () => post("network", { down: false }),
     events: async () => (await get<{ events: Received[] }>("events")).events,
     requests: async () =>
       (await get<{ requests: string[] }>("requests")).requests,
@@ -85,12 +93,16 @@ function controlOf(id: string): RunControl {
 
 export const test = base.extend<{ run: RunControl }>({
   baseURL: appURL,
-  run: async ({ context }, use) => {
-    const run = controlOf(randomUUID());
-    await context.addCookies([{ name: COOKIE, value: run.id, url: appURL }]);
-    await run.seed();
-    await use(run);
-  },
+  // `auto`: every test has a run, whether it names it or not.
+  run: [
+    async ({ context }, use) => {
+      const run = controlOf(randomUUID());
+      await context.addCookies([{ name: COOKIE, value: run.id, url: appURL }]);
+      await run.seed();
+      await use(run);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };
