@@ -105,8 +105,9 @@ describe("the feed version of a record", () => {
   };
 
   it("loads as null when the record has no feedVersion key", () => {
-    const state: Partial<SessionState> = sessionState();
-    delete state.feedVersion;
+    const state = Object.fromEntries(
+      Object.entries(sessionState()).filter(([key]) => key !== "feedVersion"),
+    );
     const result = parseSaved({ version: SAVED_VERSION, state });
     expect(result.ok && result.state.feedVersion).toBeNull();
   });
