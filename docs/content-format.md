@@ -178,7 +178,9 @@ A deck with a voice, or a listen, is **built**, not written by hand. You write a
 2. Build it: `npm run build-item content/src/<id>.ts`. The item is written to `content/<id>`. Use `-- --out <folder>` to put it somewhere else, and `-- --cache <folder>` to keep the spoken clips somewhere else (the default is `.cache/narration`, which version control ignores).
 3. The build checks the source first, and **stops before any speech call** on a problem, so a fault costs nothing. Each problem is one line, `FAIL <where>: <message>`, and `<where>` names the slide, chapter or question. Fix every line and run it again.
 
-Speech comes from the owner API of the site, so the command needs three environment variables: `STUDY_SITE_URL` (an https address), `STUDY_PASSCODE` and `STUDY_OWNER_TOKEN`. It names each one that is missing. It logs in only when a clip must be spoken, so a rebuild in which no text changed makes no request at all: a clip is kept in the cache by the SHA-256 of its voice, its format and its text, and only a changed text is spoken again. No message or log holds the passcode, the token or a cookie.
+**The speech engine.** A source may say `engine: "polly"` (the default: with no `engine`, the build is what it always was) or `engine: "edge-tts"`. The voice must be one of the engine's own: a Polly voice (`SPEECH_VOICES`) for `polly`, and `en-GB-RyanNeural` or `en-GB-ThomasNeural` (`EDGE_TTS_VOICES`) for `edge-tts`. A voice of the other engine is refused before any speech. The `edge-tts` engine makes no owner API request and needs no `STUDY_*` variable: it runs the `edge-tts` tool through `uvx`, so [uv](https://docs.astral.sh/uv/) must be installed (a missing `uvx` is exit 2, with a message that says so). **The narration text is sent to Microsoft**, because `edge-tts` is an unofficial client of the Edge read-aloud service. The built deck says who spoke it in its data block: `"narration": {"engine": "edge-tts", "voice": "en-GB-RyanNeural"}`, or `"silent"` for a `--silent` build.
+
+With the `polly` engine, speech comes from the owner API of the site, so the command needs three environment variables: `STUDY_SITE_URL` (an https address), `STUDY_PASSCODE` and `STUDY_OWNER_TOKEN`. It names each one that is missing. It logs in only when a clip must be spoken, so a rebuild in which no text changed makes no request at all: a clip is kept in the cache by the SHA-256 of its voice, its format and its text, and only a changed text is spoken again. No message or log holds the passcode, the token or a cookie.
 
 `--silent --out <folder>` makes silence in place of speech. It needs no site, no passcode and no cost, and it is for looking at the layout and the controls. It needs `--out`, so that an item with no narration is never written to `content/`, and it warns that the item is not for publishing.
 
@@ -186,7 +188,7 @@ The exit code is **0** when the item is built and passes the checker, **1** for 
 
 ### The rules of a deck
 
-A deck is a `DeckSource`: `{ id, version, title, track, voice?, slides }`. A slide is a title slide, a teaching slide or a question slide, made with the helpers `titleSlide`, `slide` and `questionSlide`. The helpers `env`, `figure`, `table`, `hl`, `steps`, `cols` and `code` make the markup of a slide. The markup is yours: only `code` escapes its text. Each slide has `say`, the text that the voice reads, which is not the text on the slide. The build refuses a deck in which:
+A deck is a `DeckSource`: `{ id, version, title, track, engine?, voice?, slides }`. A slide is a title slide, a teaching slide or a question slide, made with the helpers `titleSlide`, `slide` and `questionSlide`. The helpers `env`, `figure`, `table`, `hl`, `steps`, `cols` and `code` make the markup of a slide. The markup is yours: only `code` escapes its text. Each slide has `say`, the text that the voice reads, which is not the text on the slide. The build refuses a deck in which:
 
 - there are no slides, or a slide has blank `say`;
 - `say` is over 3000 characters, or has a symbol that a voice reads badly: use letters, numbers, spaces and `. , ; : ? ! ' ’ " “ ” ( ) - – —` only;
@@ -194,7 +196,7 @@ A deck is a `DeckSource`: `{ id, version, title, track, voice?, slides }`. A sli
 - a question has no text, or no unique id (a slug), or fewer than 3 or more than 5 different options, or an `answer` that is not one of them, or no `why`;
 - with 3 or more questions, the right answer is always in one place, or is the longest option in most questions;
 - the figures are not numbered 1, 2, 3 in order;
-- the `voice` is not one of the voices of the speech route.
+- the `engine` is not `polly` or `edge-tts`, or the `voice` is not one of the voices of that engine.
 
 ### The rules a deck keeps with the app
 
@@ -209,7 +211,7 @@ The controls are Back, Listen, Read the words, 1.2× speed, Night and Next, as i
 
 ### The rules of a listen
 
-A listen is a `ListenSource`: `{ id, version, title, track, voice?, chapters: [{ title, text }], questions? }`. It has at least one chapter, and each chapter has a title and text. A long chapter is cut at the ends of sentences into pieces that the voice takes, and the pieces are joined into **one MP3**, `listen.mp3`. The manifest has `chapters: [{ title, at }]`, in which `at` is the second where the chapter starts: the first is at 0, and each later one starts where the clips before it end. The schema refuses chapters that are out of order, and refuses `chapters` on any other kind. A listen of more than 60 minutes is refused. The `questions` are plain text and follow the rules of a deck's questions.
+A listen is a `ListenSource`: `{ id, version, title, track, engine?, voice?, chapters: [{ title, text }], questions? }`. It has at least one chapter, and each chapter has a title and text. A long chapter is cut at the ends of sentences into pieces that the voice takes, and the pieces are joined into **one MP3**, `listen.mp3`. The manifest has `chapters: [{ title, at }]`, in which `at` is the second where the chapter starts: the first is at 0, and each later one starts where the clips before it end. The schema refuses chapters that are out of order, and refuses `chapters` on any other kind. A listen of more than 60 minutes is refused. The `questions` are plain text and follow the rules of a deck's questions.
 
 ## Worked examples
 

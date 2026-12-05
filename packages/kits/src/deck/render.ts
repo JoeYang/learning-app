@@ -10,6 +10,7 @@ import type {
   DeckSource,
   QuestionSlideSource,
   QuestionSource,
+  SpeechEngine,
 } from "../types";
 import { deckManifest } from "./manifest";
 import { cols, env } from "./markup";
@@ -28,17 +29,22 @@ function asset(path: string): string {
   return readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 }
 
+/** Who spoke the deck, as the data block says it: an engine and a voice, or `silent`. */
+export type NarrationVoice = { engine: SpeechEngine; voice: string } | "silent";
+
 /**
  * Makes the one HTML file of a deck, and its manifest, from the source and one clip of sound
  * for each slide. It refuses a deck that has problems (see `validateDeck`) and a number of
  * clips that is not the number of slides. The page holds Preprint (`.lavish/preprint.css`,
  * with its five font faces as data: URIs, and both themes), `deck.css`, the slides, a JSON
- * block with the narration, the sound and the length of each slide, the bridge client, and
+ * block with the narration, the sound and the length of each slide, and the engine and the voice
+ * that spoke it (or `"silent"`), the bridge client, and
  * `deck.js`. There is no address in it, so it runs offline from a `blob:` URL.
  */
 export function renderDeck(
   source: DeckSource,
   clips: readonly Clip[],
+  narration: NarrationVoice = "silent",
 ): RenderedDeck {
   const problems = validateDeck(source);
   if (problems.length > 0) throw new BuildError(problems);
@@ -55,6 +61,7 @@ export function renderDeck(
   const manifest = parseManifest(source, minutes, seconds);
 
   const data = {
+    narration,
     say: source.slides.map((slide) => slide.say),
     audio: clips.map(
       (clip) =>
