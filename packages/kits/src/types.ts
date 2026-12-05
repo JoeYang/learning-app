@@ -128,6 +128,8 @@ export interface BuildOptions {
   speaker: Speaker;
   cacheDir?: string;
   maxBytes?: number;
+  /** True when the speaker makes silence: the data block of a deck then says `silent`. */
+  silent?: boolean;
   check?: (folder: string, options?: CheckOptions) => Promise<CheckResult>;
   writeFile?: (path: string, data: string | Uint8Array) => Promise<void>;
 }

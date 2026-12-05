@@ -150,6 +150,7 @@ The order is: parse the arguments; load the source; validate it (`validateDeck` 
 
 - **Exit 1:** the source has problems, or the checker refused the item. It prints one `FAIL <where>: <message>` line for each problem (`where` is `slide 3`, `chapter 2`, `question 1` or `check urls`) to stdout. A `MarkupError` thrown while the source loads (a ragged table, an unknown environment) is one `FAIL markup:` line.
 - **Exit 2:** a usage or environment error, which is printed to stderr as `build-item: error: <message>`: no source, two sources, an option that does not exist, `--silent` without `--out`, a source that cannot be loaded, a module with no deck or listen, a variable that is not set (every missing one is named), the site that did not answer after the tries or refused the passcode or the token, a fault of the disk, and Chromium that would not start (a `check browser` problem, which prints as a `FAIL` line, with exit 2).
+- **The engine** of the source picks the speaker. With no `engine`, or `polly`, it is the owner API client, from the `STUDY_*` variables, as before. With `engine: "edge-tts"` it is `edgeTtsSpeaker`, which needs no variable and makes no owner API request; `deps.run` lets a test give a fake process runner. A missing `uvx` is exit 2 (`uvx was not found. Install uv ...`). The voice is checked against the list of the engine by `validateDeck` and `validateListen` (`voiceProblems(voice, where, engine)` in `src/narration/rules.ts`), before any speech.
 - **`--silent`** uses `silentSpeaker` (`src/narration/silent.ts`): silence as long as a voice would read the text. It makes no request, so it needs no variable, and it warns that the item has no narration and is not for publishing. It needs `--out`, so that such an item is never written to `content/`, and it refuses `--cache`: it builds in a cache folder of its own that it removes, so silence is never read as speech by a later build.
 - **No secret is printed.** The messages come from the owner client, which hides the passcode, the token and every cookie value (see above).
 
@@ -223,6 +224,8 @@ These work on the bytes of MP3 sound, with no decoder. A narration clip is MPEG 
 - The temp folder is removed in a `finally`, whatever happened.
 
 The tests give a fake `run` and make no network call.
+
+`narrate({ engine?, voice? })` keeps the key of a Polly clip as it was (the SHA-256 of the voice, the format and the text), and puts the engine in front of the key of any other engine, so two engines never share a clip. The voice defaults to the first voice of the engine, and `narrate` answers it as `voice`. `renderDeck(source, clips, narration)` writes `narration` into the data block of the page: `{ engine, voice }`, or `"silent"` (`BuildOptions.silent`, set by `--silent`).
 
 ### The owner API client (`src/owner/client.ts`)
 

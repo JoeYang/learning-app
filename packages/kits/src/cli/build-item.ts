@@ -9,6 +9,7 @@ import { MarkupError } from "../deck/markup";
 import { validateDeck } from "../deck/validate";
 import { BuildError, WriteError } from "../errors";
 import { validateListen } from "../listen/validate";
+import { edgeTtsSpeaker, type Run } from "../narration/edge-tts";
 import { NarrationError } from "../narration/narrate";
 import { silentSpeaker } from "../narration/silent";
 import { ownerClient, ownerSpeaker } from "../owner/client";
@@ -29,7 +30,9 @@ content/<id>, or to --out, and it must pass check-item before it is put in place
                     no narration, so it is not for publishing.
   -h, --help        This text.
 
-Speech comes from the owner API of the site. Set STUDY_SITE_URL, STUDY_PASSCODE and STUDY_OWNER_TOKEN.
+Speech comes from the owner API of the site (Amazon Polly) unless the source says engine: "edge-tts".
+Set STUDY_SITE_URL, STUDY_PASSCODE and STUDY_OWNER_TOKEN for the owner API. The edge-tts engine needs
+none of them: it runs edge-tts through uvx (install uv first), and sends the narration text to Microsoft.
 Exit code 0: the item is built and passes. 1: the source has problems, or the checker refused the item.
 2: a usage or environment error: no source, a module with no deck or listen, a variable that is not set,
 the site that did not answer, Chromium that would not start.`;
@@ -46,6 +49,8 @@ export interface BuildItemDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Loads the default export of a module. Default: `import()`. */
   load?: (path: string) => Promise<unknown>;
+  /** Runs a program, for the edge-tts engine: a test gives a fake, so that no process starts. */
+  run?: Run;
   /** The checker, for a test that makes it refuse. */
   check?: (folder: string) => Promise<CheckResult>;
 }
@@ -120,17 +125,26 @@ export async function main(
   const id = (source as { id: string }).id;
   const folder = resolve(cwd, out ?? join("content", id));
 
+  // The engine picks the speaker. A source with no engine uses Polly, through the owner API.
+  const engine = (source as { engine?: unknown }).engine;
   let speaker: Speaker;
   try {
-    speaker = silent
-      ? silentSpeaker
-      : ownerSpeaker(
-          ownerClient({
-            ...fromEnv(deps.env ?? process.env),
-            ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
-            ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
-          }),
-        );
+    if (silent) {
+      speaker = silentSpeaker;
+    } else if (engine === "edge-tts") {
+      speaker = edgeTtsSpeaker({
+        ...(deps.run === undefined ? {} : { run: deps.run }),
+        ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
+      });
+    } else {
+      speaker = ownerSpeaker(
+        ownerClient({
+          ...fromEnv(deps.env ?? process.env),
+          ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+          ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
+        }),
+      );
+    }
   } catch (error) {
     return fault(io, messageOf(error));
   }
@@ -150,6 +164,7 @@ export async function main(
     const result = await buildItem(source as ItemSource, {
       outDir: folder,
       speaker,
+      ...(silent ? { silent: true } : {}),
       ...(cacheDir === undefined ? {} : { cacheDir }),
       ...(deps.check === undefined ? {} : { check: deps.check }),
     });

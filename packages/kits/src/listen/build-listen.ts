@@ -43,6 +43,7 @@ export async function buildListen(
     pieces.map((p) => p.piece),
     {
       speaker: options.speaker,
+      ...(source.engine === undefined ? {} : { engine: source.engine }),
       ...(source.voice === undefined ? {} : { voice: source.voice }),
       ...(options.cacheDir === undefined ? {} : { cacheDir: options.cacheDir }),
       label: (i) => `chapter ${String((pieces[i]?.chapter ?? 0) + 1)}`,

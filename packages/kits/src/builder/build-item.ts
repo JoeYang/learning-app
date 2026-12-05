@@ -141,6 +141,7 @@ async function make(source: ItemSource, options: BuildOptions): Promise<Made> {
       deck.slides.map((slide) => slide.say),
       {
         speaker: options.speaker,
+        ...(deck.engine === undefined ? {} : { engine: deck.engine }),
         ...(deck.voice === undefined ? {} : { voice: deck.voice }),
         ...(options.cacheDir === undefined
           ? {}
@@ -148,7 +149,13 @@ async function make(source: ItemSource, options: BuildOptions): Promise<Made> {
         label: (i) => `slide ${String(i + 1)}`,
       },
     );
-    const rendered = renderDeck(deck, narration.clips);
+    const rendered = renderDeck(
+      deck,
+      narration.clips,
+      options.silent === true
+        ? "silent"
+        : { engine: deck.engine ?? "polly", voice: narration.voice },
+    );
     return {
       manifest: rendered.manifest,
       entryName: DECK_ENTRY,
