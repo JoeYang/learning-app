@@ -77,7 +77,7 @@ describe.each(SESSIONS.map((s) => [s.source.id, s.source] as const))(
       "has an entry under ITEM_MAX_BYTES with narration by edge-tts",
       async () => {
         const m = await manifest();
-        const entry = join(folder, m.entry ?? "index.html");
+        const entry = join(folder, "entry" in m ? m.entry : "index.html");
         expect((await stat(entry)).size).toBeLessThan(ITEM_MAX_BYTES);
         const html = await readFile(entry, "utf8");
         expect(html).toContain(
