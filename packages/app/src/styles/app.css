@@ -514,6 +514,40 @@ body {
   width: 100%;
 }
 
+/* The offline mark of a card, and the Save button when auto-save is off. */
+.offline-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.offline-badge:empty {
+  display: none;
+}
+
+.offline-badge__text {
+  margin: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.offline-badge__text--saved {
+  color: var(--green);
+}
+
+/* The line under the title of the feed: "Synced 08:12 · 3 waiting". */
+.sync-status {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
 .later > summary {
   display: flex;
   align-items: center;
@@ -649,4 +683,32 @@ body {
     font-size: 12px;
     font-weight: 400;
   }
+}
+
+/* The settings screen. */
+.setting {
+  margin: 0 0 var(--space-4);
+}
+
+.setting__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
+
+.setting__row input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.setting__help {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
 }

@@ -1,8 +1,8 @@
 # The app
 
-`packages/app` is the phone app: React and Vite, the Preprint look, phone first. This file describes what the session player does and the rules it follows (design 5.1, Figure 1 B to D). It also describes the feed, the Library and Progress screens and the two-pane layout (T-12). It is the source for T-13 (offline saving and sending), which builds on it.
+`packages/app` is the phone app: React and Vite, the Preprint look, phone first. This file describes what the session player does and the rules it follows (design 5.1, Figure 1 B to D). It also describes the feed, the Library and Progress screens and the two-pane layout (T-12). T-13 built the offline layer on it (saving items for offline use, sending the outbox, the service worker, the Settings screen and the wake lock): that is in [offline.md](offline.md).
 
-Out of scope here: saving items for offline use, and sending the outbox. The player queues events in a local outbox. It never sends them.
+The player itself queues each answer as an event in a local outbox. It never sends them: the sender of the offline layer does, with `services.offline`.
 
 ## The spike results this build relies on
 
@@ -34,6 +34,7 @@ CloudFront has no single-page fallback: an unknown path is a 403 that shows the 
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `#/` (or none)          | The feed, today's cards (`screens/Home.tsx`; T-13's plan calls it `Feed.tsx`), with the Resume card on top when a session was left in the middle. See "The feed".                                                                                                                   |
 | `#/library`             | The Library: every live item by track. See "Library and Progress".                                                                                                                                                                                                                  |
+| `#/settings`            | Settings (`screens/Settings.tsx`): the auto-save switch, the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                                                                                                                          |
 | `#/progress`            | Progress: what this phone has finished. See "Library and Progress".                                                                                                                                                                                                                 |
 | `#/start/<item>`        | Builds a session on the item from the index and the warm-ups that `warmupsFor` picks (the feed entry's, else the fallback's), saves it with the feed version, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
 | `#/session`             | The current session, at the step where it is.                                                                                                                                                                                                                                       |
@@ -116,17 +117,20 @@ When the frame has loaded, the app posts it `{ bridge: 1, type: "start", at, the
 
 ## The content source
 
-`content/source.ts` is the interface (`feed()`, `items()`, `entry(manifest)`), and `content/http-source.ts` reads from the site with same-origin credentials and a limit of 15 seconds on each request. T-13 puts saved items in front of it. The feed and the index are parsed with the schema. The entry is `GET /items/<id>/<version>/<entry>`, read as a Blob, and refused when it is over `ITEM_MAX_BYTES` (by `Content-Length` first, then while it is read). A failure is a `ContentError` with a kind: `offline` (the request never reached a server), `timeout`, `signed-out` (a 403, the gate), `not-found` (404), `status` (any other answer), `invalid` (not JSON, or a record the schema refuses) and `too-big`.
+`content/source.ts` is the interface (`feed()`, `items()`, `entry(manifest)`), and `content/http-source.ts` reads from the site with same-origin credentials and a limit of 15 seconds on each request. `offline/create-offline.ts` puts the saved copies in front of it (`withSaved`, see [offline.md](offline.md)). The feed and the index are parsed with the schema. The entry is `GET /items/<id>/<version>/<entry>`, read as a Blob, and refused when it is over `ITEM_MAX_BYTES` (by `Content-Length` first, then while it is read). A failure is a `ContentError` with a kind: `offline` (the request never reached a server), `timeout`, `signed-out` (a 403, the gate), `not-found` (404), `status` (any other answer), `invalid` (not JSON, or a record the schema refuses) and `too-big`.
 
 ## The saved session and the outbox (IndexedDB)
 
-`store/idb-store.ts` keeps the database `study`, version 1. T-12 and T-13 build on this layout.
+`store/db.ts` opens the database `study`, version 2, and `store/idb-store.ts` keeps the sessions and the outbox in it. The offline stores (`offline/idb-offline.ts`, see [offline.md](offline.md)) use the same connection layout. Version 1 had the first three stores; version 2 adds the last three. An upgrade keeps everything that is there. A connection closes when another tab wants a newer version, and an open that another tab blocks is a `StoreError` of kind `open`.
 
-| Store      | Key                            | Value                                                                                                                                                              |
-| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sessions` | the session id (out of line)   | a saved record `{ version: 1, state }` (`session/saved.ts`). The state is the whole `SessionState`: the manifest, the warm-up, the step, the answers and the rest. |
-| `meta`     | `"current"`                    | the id of the current session                                                                                                                                      |
-| `outbox`   | the event id (`keyPath: "id"`) | one event, as `studyEventInput` has it. An index `at` on its `at` lets T-13 read the oldest first.                                                                 |
+| Store      | Key                            | Value                                                                                                                                                                                       |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions` | the session id (out of line)   | a saved record `{ version: 1, state }` (`session/saved.ts`). The state is the whole `SessionState`: the manifest, the warm-up, the step, the answers and the rest.                          |
+| `meta`     | `"current"`                    | the id of the current session                                                                                                                                                               |
+| `outbox`   | the event id (`keyPath: "id"`) | one event, as `studyEventInput` has it. An index `at` on its `at` lets T-13 read the oldest first.                                                                                          |
+| `saved`    | `[id, version]` (`keyPath`)    | a saved entry file: `{ id, version, bytes, type, savedAt }` (the bytes and the type, not a `Blob`: see [offline.md](offline.md)). An index `id` lists the versions of one item. (version 2) |
+| `sync`     | `"feed"`, `"index"`, `"state"` | the copy of the feed, the copy of the items index, and `{ lastSyncedAt, signedOut }`. (version 2)                                                                                           |
+| `refused`  | the event id (`keyPath: "id"`) | an event the server will never store: `{ id, event, reason, at }`. It is kept and counted, not sent again. (version 2)                                                                      |
 
 - A save writes the state, the id of the current session and its new events in **one transaction**, so the state and the queue never disagree. A put that throws aborts the whole save. Events are written with `put` by id, so an event is in the outbox once, however often it is saved.
 - Every call waits for the one before it (50 quick saves leave the last one stored). A failed call changes nothing and does not stop the next.

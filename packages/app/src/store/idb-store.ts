@@ -1,111 +1,18 @@
-import type { StudyEventInput } from "@joes-learning-app/schema";
+import type { Manifest, StudyEventInput } from "@joes-learning-app/schema";
 import { parseSaved, toSaved } from "../session/saved";
 import type { SessionState } from "../session/types";
 import {
-  StoreError,
-  type LoadedSession,
-  type SessionStore,
-  type StoreErrorKind,
-} from "./types";
+  META,
+  OUTBOX,
+  SESSIONS,
+  committed,
+  openStudyDb,
+  request,
+  storeError,
+} from "./db";
+import type { LoadedSession, SessionStore } from "./types";
 
-/**
- * The layout of the database, which T-12 and T-13 build on:
- *
- * - `sessions`: a saved session (`toSaved`), under the id of the session. Finished sessions stay.
- * - `meta`: the id of the current session, under the key `current`.
- * - `outbox`: every event that waits to be sent, under its own id, with an index on `at`, so
- *   that the oldest can be read first.
- */
-export const DB_NAME = "study";
-export const DB_VERSION = 1;
-const SESSIONS = "sessions";
-const META = "meta";
-const OUTBOX = "outbox";
 const CURRENT = "current";
-
-/** An IDBRequest as a promise. */
-function request<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => {
-      resolve(req.result);
-    };
-    req.onerror = () => {
-      reject(req.error ?? new Error("the request failed"));
-    };
-  });
-}
-
-/** Resolves when the transaction has committed, rejects when it is aborted or fails. */
-function committed(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => {
-      resolve();
-    };
-    tx.onerror = () => {
-      reject(tx.error ?? new Error("the transaction failed"));
-    };
-    tx.onabort = () => {
-      reject(tx.error ?? new DOMException("aborted", "AbortError"));
-    };
-  });
-}
-
-/** A StoreError from whatever IndexedDB threw: a full disk is its own kind. */
-function storeError(
-  kind: StoreErrorKind,
-  what: string,
-  cause: unknown,
-): StoreError {
-  if (cause instanceof StoreError) return cause;
-  if (cause instanceof DOMException && cause.name === "QuotaExceededError") {
-    return new StoreError(
-      "quota",
-      `${what}: the phone has no room left.`,
-      cause,
-    );
-  }
-  return new StoreError(kind, `${what}: the browser's storage failed.`, cause);
-}
-
-/** Opens `study`, and makes its stores when it is new. */
-function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    let req: IDBOpenDBRequest;
-    try {
-      req = factory.open(DB_NAME, DB_VERSION);
-    } catch (error) {
-      reject(
-        storeError("open", "The saved sessions could not be opened", error),
-      );
-      return;
-    }
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(SESSIONS))
-        db.createObjectStore(SESSIONS);
-      if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
-      if (!db.objectStoreNames.contains(OUTBOX)) {
-        db.createObjectStore(OUTBOX, { keyPath: "id" }).createIndex("at", "at");
-      }
-    };
-    req.onsuccess = () => {
-      resolve(req.result);
-    };
-    req.onerror = () => {
-      reject(
-        storeError("open", "The saved sessions could not be opened", req.error),
-      );
-    };
-    req.onblocked = () => {
-      reject(
-        new StoreError(
-          "open",
-          "The saved sessions could not be opened: another tab holds them.",
-        ),
-      );
-    };
-  });
-}
 
 /**
  * The session store on IndexedDB. A save writes the state and its events in one transaction,
@@ -113,11 +20,7 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
  * state saved is the one that is kept. A failed call changes nothing and does not stop the next.
  */
 export async function openIdbStore(factory: IDBFactory): Promise<SessionStore> {
-  const db = await openDatabase(factory);
-  // Another tab that wants a newer database must not wait for this one.
-  db.onversionchange = () => {
-    db.close();
-  };
+  const db = await openStudyDb(factory);
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T>(job: () => Promise<T>): Promise<T> => {
     const result = queue.then(job, job);
@@ -161,6 +64,27 @@ export async function openIdbStore(factory: IDBFactory): Promise<SessionStore> {
           }
           await done;
           return { state: parsed.state, dropped: null };
+        } catch (error) {
+          throw storeError(
+            "read",
+            "The saved session could not be read",
+            error,
+          );
+        }
+      }),
+
+    peekCurrent: () =>
+      enqueue(async (): Promise<Manifest | null> => {
+        try {
+          const tx = db.transaction([SESSIONS, META], "readonly");
+          const id = await request<unknown>(tx.objectStore(META).get(CURRENT));
+          if (typeof id !== "string") return null;
+          const parsed = parseSaved(
+            await request<unknown>(tx.objectStore(SESSIONS).get(id)),
+          );
+          return parsed.ok && parsed.state.id === id
+            ? parsed.state.manifest
+            : null;
         } catch (error) {
           throw storeError(
             "read",

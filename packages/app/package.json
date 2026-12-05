@@ -10,7 +10,8 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "build:e2e": "APP_BUILD=e2e-a vite build --outDir build/e2e-a --emptyOutDir && APP_BUILD=e2e-b vite build --outDir build/e2e-b --emptyOutDir"
   },
   "dependencies": {
     "@joes-learning-app/schema": "*",
@@ -23,6 +24,8 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "fake-indexeddb": "6.2.8",
-    "vite": "8.4.0"
+    "vite": "8.4.0",
+    "vite-plugin-pwa": "2.0.0",
+    "workbox-window": "7.4.1"
   }
 }

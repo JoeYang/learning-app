@@ -4,6 +4,9 @@ import { defineConfig, devices } from "@playwright/test";
 const port = 5180;
 const baseURL = `http://127.0.0.1:${String(port)}`;
 const spikeURL = "http://127.0.0.1:5181/spike/index.html";
+// The built app, with a fake of the site (e2e/vite.app.config.ts). e2e/support/offline-fixture.ts
+// names the same port.
+const builtURL = "http://127.0.0.1:5182/";
 
 // The iPhone 14's own viewport (390 x 664) leaves out Safari's toolbars. The design
 // page tests at its full screen size, 390 x 844, so the viewport is set to that.
@@ -30,6 +33,15 @@ export default defineConfig({
       command: "npm run spike:serve -w tools",
       url: spikeURL,
       reuseExistingServer: false,
+    },
+    {
+      // The built app (two builds, A and B, so that an update can be tested), under the fake
+      // site of e2e/support/fake-api.ts.
+      command:
+        "npm run build:e2e -w packages/app && npx tsx e2e/support/serve-app.ts",
+      url: builtURL,
+      reuseExistingServer: false,
+      timeout: 240_000,
     },
   ],
   projects: [

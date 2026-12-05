@@ -22,26 +22,6 @@ async function fresh() {
 }
 
 describe("the layout of the database", () => {
-  it("is `study` at version 1, with sessions, meta and outbox", async () => {
-    const { factory } = await fresh();
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = factory.open("study");
-      req.onsuccess = () => {
-        resolve(req.result);
-      };
-      req.onerror = () => {
-        reject(req.error ?? new Error("open failed"));
-      };
-    });
-    expect(db.version).toBe(1);
-    expect([...db.objectStoreNames].sort()).toEqual([
-      "meta",
-      "outbox",
-      "sessions",
-    ]);
-    db.close();
-  });
-
   it("has an index on `at` in the outbox, for T-13 to read the oldest first", async () => {
     const { factory } = await fresh();
     expect(await indexNames(factory, "outbox")).toEqual(["at"]);
@@ -144,6 +124,28 @@ describe("the outbox", () => {
     await store.save(sessionState({ rev: 1 }), [eventN(1)]);
     await store.clearCurrent();
     expect((await rawAll(factory, "outbox")).values).toHaveLength(1);
+  });
+});
+
+describe("peekCurrent", () => {
+  it("gives the manifest of the current session, and changes nothing", async () => {
+    const { factory, store } = await fresh();
+    expect(await store.peekCurrent()).toBeNull();
+    const state = sessionState();
+    await store.save(state, []);
+    expect(await store.peekCurrent()).toEqual(state.manifest);
+    expect((await rawAll(factory, "sessions")).keys).toEqual([state.id]);
+  });
+
+  it("gives null for a record that cannot be read, and leaves it for loadCurrent to drop", async () => {
+    const { factory, store } = await fresh();
+    const state = sessionState();
+    await store.save(state, []);
+    await rawPut(factory, "sessions", "garbage", state.id);
+    expect(await store.peekCurrent()).toBeNull();
+    expect((await rawAll(factory, "sessions")).keys).toEqual([state.id]);
+    const loaded = await store.loadCurrent();
+    expect(loaded.dropped).toMatch(/^damaged: /);
   });
 });
 

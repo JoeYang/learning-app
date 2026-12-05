@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { BridgeMessage } from "@joes-learning-app/schema";
 import { BottomBar } from "../components/BottomBar";
 import { LoadError } from "../components/LoadError";
+import { useWakeLock } from "../device/wake-lock";
 import type { EntryManifest } from "../content/source";
 import { ItemFrame } from "../item/ItemFrame";
 import { useEntry } from "../item/useEntry";
@@ -52,6 +53,10 @@ export function MainStep({
   const { state: entry, retry } = useEntry(source, manifest);
   const [theme] = useState(() => appliedTheme(themeEnv));
   const isListen = manifest.kind === "listen";
+  // A deck plays for minutes with no touch: the screen stays on while it is on the screen.
+  useWakeLock(
+    manifest.kind === "deck" && entry.status === "ready" && !state.mainFinished,
+  );
   const place =
     state.progress === null
       ? undefined
