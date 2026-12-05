@@ -62,6 +62,7 @@ const stateSchema: z.ZodType<SessionState> = z
     startedAt: utcTimestamp,
     finishedAt: utcTimestamp.nullable(),
     rev: z.int().min(0),
+    feedVersion: z.int().min(0).nullable().default(null),
   })
   .superRefine((s, ctx) => {
     const fail = (path: string, message: string) => {

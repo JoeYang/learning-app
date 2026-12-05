@@ -73,6 +73,11 @@ export interface SessionState {
   /** An ISO time, set when the session reaches the done screen. */
   readonly finishedAt: string | null;
   readonly rev: number;
+  /**
+   * The feed version the session started under, null for a session saved before T-12. An item
+   * done under the current feed version drops off the feed.
+   */
+  readonly feedVersion: number | null;
 }
 
 /** What can happen to a session. `reduce` in `machine.ts` turns each into a new state and events. */
