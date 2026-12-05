@@ -1,16 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { mockApi } from "./support/api";
+import { expectFeed } from "./support/drive";
 
-test("the home screen renders", async ({ page }) => {
+test("the home screen renders", async ({ page, context }) => {
+  await mockApi(context);
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Joe's Learning App",
   );
-  await expect(page.getByText("No session in progress")).toBeVisible();
+  await expectFeed(page);
 });
 
-test("an unknown hash shows the home screen", async ({ page }) => {
+test("an unknown hash shows the home screen", async ({ page, context }) => {
+  await mockApi(context);
   await page.goto("/#/nowhere");
-  await expect(page.getByText("No session in progress")).toBeVisible();
+  await expectFeed(page);
 });
 
 const DAY_PAPER = "rgb(253, 253, 251)";
@@ -71,7 +75,8 @@ test.describe("the Night theme", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "day");
   });
 
-  test("is on the page before the first render", async ({ page }) => {
+  test("is on the page before the first render", async ({ page, context }) => {
+    await mockApi(context);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.addInitScript(() => {
       const seen: { atFirstRender: string | null } = { atFirstRender: "never" };
@@ -87,7 +92,7 @@ test.describe("the Night theme", () => {
       watch.observe(document, { childList: true, subtree: true });
     });
     await page.goto("/");
-    await expect(page.getByText("No session in progress")).toBeVisible();
+    await expectFeed(page);
     const seen = await page.evaluate(
       () =>
         (window as unknown as { __seen: { atFirstRender: string | null } })
