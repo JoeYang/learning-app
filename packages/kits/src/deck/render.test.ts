@@ -1,13 +1,32 @@
+import { Buffer } from "node:buffer";
 import { describe, expect, it } from "vitest";
 import { scanHtml } from "../check/html-scan";
 import { BuildError } from "../errors";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach } from "vitest";
+import { checkItem } from "../check/check-item";
 import { clipsFor, smallDeck } from "../testing/deck";
 import { slide, titleSlide } from "./markup";
-import { renderDeck } from "./render";
+import { dataBlock, renderDeck } from "./render";
+
+/** The JSON block of a rendered page, read back. */
+function readData(html: string) {
+  const match =
+    /<script type="application\/json" id="deck-data">(.*?)<\/script>/s.exec(
+      html,
+    );
+  return JSON.parse(match?.[1] ?? "{}") as {
+    say: string[];
+    audio: string[];
+    secs: number[];
+  };
+}
 
 const deck = smallDeck();
 const clips = clipsFor(deck);
-const { html } = renderDeck(deck, clips);
+const { html, manifest } = renderDeck(deck, clips);
 
 describe("renderDeck: what it refuses", () => {
   it("refuses a deck with problems, and answers them all", () => {
@@ -95,4 +114,334 @@ describe("renderDeck: the page is one file with no address", () => {
     expect(page).toContain("<title>A &lt;b&gt;&amp;&quot;deck&quot;</title>");
     expect(page).not.toContain("<i>x</i>");
   });
+});
+
+describe("renderDeck: the sound, the words and the length of each slide", () => {
+  it("gives every slide its narration, its clip as a data: URI and its seconds", () => {
+    const data = readData(html);
+    expect(data.say).toEqual(deck.slides.map((s) => s.say));
+    expect(data.audio).toHaveLength(deck.slides.length);
+    expect(data.secs).toHaveLength(deck.slides.length);
+    data.audio.forEach((uri, i) => {
+      expect(uri.startsWith("data:audio/mpeg;base64,")).toBe(true);
+      const bytes = Buffer.from(
+        uri.slice("data:audio/mpeg;base64,".length),
+        "base64",
+      );
+      expect(bytes.equals(Buffer.from(clips[i]?.bytes ?? []))).toBe(true);
+      expect(data.secs[i]).toBeCloseTo(clips[i]?.seconds ?? -1, 3);
+    });
+  });
+
+  it("escapes every < in the data block, so that no text can close it", () => {
+    const block = dataBlock({
+      say: ["</script><script>alert(1)</script>", "<!-- x"],
+    });
+    expect(block).not.toContain("</script><script>");
+    expect(block.match(/<(?!script|\/script)/g)).toBeNull();
+    const json = /id="deck-data">(.*)<\/script>/s.exec(block)?.[1] ?? "";
+    expect(JSON.parse(json)).toEqual({
+      say: ["</script><script>alert(1)</script>", "<!-- x"],
+    });
+  });
+
+  it("holds the data block once, before the scripts", () => {
+    expect(html.match(/id="deck-data"/g)).toHaveLength(1);
+    expect(html.indexOf('id="deck-data"')).toBeLessThan(
+      html.indexOf("window.study = Object.freeze"),
+    );
+  });
+});
+
+describe("renderDeck: the slides", () => {
+  it("numbers the footers: Page i of n", () => {
+    for (let i = 1; i <= 7; i++) {
+      expect(html).toContain(
+        `<div class="pp-page__footer">Page ${String(i)} of 7</div>`,
+      );
+    }
+  });
+
+  it("shows only the first slide", () => {
+    expect(
+      html.match(
+        /<section class="slide pp slide--\w+" data-i="\d+"( hidden)?>/g,
+      ),
+    ).toHaveLength(7);
+    expect(html).toContain('data-i="1">');
+    expect(html.match(/data-i="\d+" hidden>/g)).toHaveLength(6);
+  });
+
+  it("puts the title and the track in the running header of each slide", () => {
+    expect(
+      html.match(
+        /<div class="pp-page__header"><span>A small deck<\/span><span>Test track<\/span><\/div>/g,
+      ),
+    ).toHaveLength(7);
+  });
+
+  it("opens with a title block and numbers the headings of the other slides", () => {
+    expect(html).toContain('<h1 class="pp-title__title">A small deck</h1>');
+    expect(html).toContain("<b>In this deck. </b>A subject keeps a list");
+    for (let n = 1; n <= 6; n++) {
+      expect(html).toContain(
+        `<h2 class="pp pp-h pp-h--1"><span class="pp-h__num">${String(n)}</span>`,
+      );
+    }
+  });
+
+  it("gives each question its id, its key and a hidden Solution", () => {
+    const questions = [
+      ...html.matchAll(
+        /<div class="pp pp-q" data-q="([^"]+)" data-answer="(\d+)">/g,
+      ),
+    ];
+    expect(questions.map((m) => [m[1], m[2]])).toEqual([
+      ["obs-1", "0"],
+      ["obs-2", "1"],
+      ["obs-3", "2"],
+    ]);
+    expect(
+      html.match(/class="pp pp-env pp-env--solution" hidden>/g),
+    ).toHaveLength(3);
+    expect(html).toContain("The subject notifies every observer it holds.");
+  });
+
+  it("numbers the questions 1, 2, 3", () => {
+    expect(
+      [...html.matchAll(/<span class="pp-q__num">(\d+)<\/span>/g)].map(
+        (m) => m[1],
+      ),
+    ).toEqual(["1", "2", "3"]);
+  });
+
+  it("gives each choice a letter, its index and data-study-choice", () => {
+    expect(html.match(/data-study-choice/g)).toHaveLength(9);
+    expect(html).toContain(
+      '<li class="pp-choice" role="button" tabindex="0" data-study-choice data-index="2"><span class="pp-choice__letter">C</span><span>Nobody</span></li>',
+    );
+  });
+
+  it("gives the Next button data-study-next, and it is the only one", () => {
+    expect(html.match(/data-study-next/g)).toHaveLength(1);
+    expect(html).toContain(
+      '<button id="next" type="button" data-study-next>Next</button>',
+    );
+  });
+});
+
+describe("renderDeck: the layouts of a question", () => {
+  const body = (id: string) => {
+    const at = html.indexOf(`data-q="${id}"`);
+    const start = html.lastIndexOf("<h2", at);
+    return html.slice(start, html.indexOf("</section>", at));
+  };
+
+  it("puts a figure beside its question in a narrow left column", () => {
+    const slide = body("obs-1");
+    expect(slide).toContain('<div class="cols cols--narrow"><div><figure');
+    expect(slide.indexOf("<figure")).toBeLessThan(slide.indexOf("pp-q__stem"));
+  });
+
+  it("gives a wide figure half the slide", () => {
+    const slide = body("obs-2");
+    expect(slide).toContain('<div class="cols"><div><svg');
+    expect(slide).not.toContain("cols--narrow");
+  });
+
+  it("puts no columns on a question that has no figure beside it", () => {
+    expect(body("obs-3")).not.toContain('class="cols');
+  });
+
+  it("sets the layout of the choices", () => {
+    expect(html).toContain('class="pp pp-choices pp-choices--stacked"');
+    expect(html).toContain('class="pp pp-choices pp-choices--inline"');
+  });
+
+  it("puts a figure above the question when it is not beside it", () => {
+    const above = renderDeck(
+      smallDeck({
+        slides: smallDeck().slides.map((slide) =>
+          slide.kind === "question"
+            ? { ...slide, question: { ...slide.question, beside: false } }
+            : slide,
+        ),
+      }),
+      clips,
+    ).html;
+    const at = above.indexOf('data-q="obs-1"');
+    const start = above.lastIndexOf("<h2", at);
+    const slide = above.slice(start, above.indexOf("</section>", at));
+    expect(slide).not.toContain('class="cols');
+    expect(slide.indexOf("<figure")).toBeLessThan(slide.indexOf("pp-q__stem"));
+  });
+});
+
+describe("renderDeck: the controls", () => {
+  it("has Back, Listen, Read the words, 1.2x speed, Night and Next, in that order", () => {
+    const labels = [
+      ...html.matchAll(
+        /<button id="(\w+)" type="button"[^>]*>([^<]+)<\/button>/g,
+      ),
+    ].map((m) => m[2]);
+    expect(labels).toEqual([
+      "Back",
+      "Listen",
+      "Read the words",
+      "1.2\u00d7 speed",
+      "Night",
+      "Next",
+    ]);
+  });
+
+  it("plays the narration at 1.2 times the speed when asked, and keeps the pitch", () => {
+    expect(html).toContain('<audio id="narration" preload="auto"></audio>');
+    expect(html).toContain(
+      "audio.defaultPlaybackRate = audio.playbackRate = fast ? 1.2 : 1",
+    );
+    expect(html).not.toContain("preservesPitch = false");
+  });
+
+  it("switches the theme between paper and night", () => {
+    expect(html).toContain('"data-theme"');
+    expect(html).toContain('night ? "night" : "paper"');
+  });
+
+  it("says to turn a phone sideways, and has the short labels for a phone", () => {
+    expect(html).toContain("Turn your phone sideways for a bigger slide.");
+    expect(html).toContain("@media (max-width: 600px)");
+  });
+
+  it("reports to the app: progress, an answer for each tap and done", () => {
+    expect(html).toContain("study.progress({ at: at + 1, of: slides.length })");
+    expect(html).toContain("study.answer({");
+    expect(html).toContain("firstTry: first");
+    expect(html).toContain("study.done()");
+  });
+});
+
+describe("renderDeck: the last slide counts the first tries", () => {
+  it("has the count on the last slide only, when the deck has questions", () => {
+    expect(html.match(/<p class="tally" data-tally>/g)).toHaveLength(1);
+    const last = html.slice(html.lastIndexOf('<section class="slide'));
+    expect(last).toContain("You have answered 0 of the 3 questions so far.");
+  });
+
+  it("has no count when the deck has no question", () => {
+    const plain = smallDeck({ slides: smallDeck().slides.slice(0, 2) });
+    const page = renderDeck(plain, clipsFor(plain)).html;
+    expect(page).not.toContain('<p class="tally"');
+    expect(page).not.toContain('class="tally"');
+  });
+});
+
+describe("renderDeck: the manifest", () => {
+  it("is a deck with its entry file and the fields of the source", () => {
+    expect(manifest).toMatchObject({
+      id: "small-deck",
+      version: 1,
+      title: "A small deck",
+      track: "Test track",
+      kind: "deck",
+      entry: "index.html",
+    });
+  });
+
+  it("has minutes from the clips, rounded up, and at least 1", () => {
+    const seconds = clips.reduce((sum, c) => sum + c.seconds, 0);
+    expect(manifest.minutes).toBe(Math.ceil(seconds / 60));
+    const tiny = clipsFor(deck).map((c) => ({ ...c, seconds: 0.5 }));
+    expect(renderDeck(deck, tiny).manifest.minutes).toBe(1);
+    const sixty = clipsFor(deck).map((c) => ({ ...c, seconds: 60 * 8 }));
+    expect(renderDeck(deck, sixty).manifest.minutes).toBe(56);
+  });
+
+  it("rounds up a clip that makes a minute and a bit", () => {
+    const over = clipsFor(deck).map((c, i) => ({
+      ...c,
+      seconds: i === 0 ? 61 : 0,
+    }));
+    expect(renderDeck(deck, over).manifest.minutes).toBe(2);
+  });
+
+  it("has the questions of the slides as plain text, with their ids, keys and reasons", () => {
+    expect(manifest.kind === "deck" ? manifest.questions : undefined).toEqual([
+      {
+        id: "obs-1",
+        prompt: "Who is told when the subject changes?",
+        options: ["The observers", "The subject", "Nobody"],
+        answer: 0,
+        why: "The subject notifies every observer it holds.",
+      },
+      {
+        id: "obs-2",
+        prompt: "What does an observer do when it is told?",
+        options: [
+          "It deletes the subject",
+          "It reads the new state",
+          "It ignores the message entirely",
+        ],
+        answer: 1,
+        why: "The observer reads the new state from the subject.",
+      },
+      {
+        id: "obs-3",
+        prompt: "Which call comes first?",
+        options: ["notify", "detach", "attach"],
+        answer: 2,
+        why: "An observer is attached before anything is notified.",
+      },
+    ]);
+  });
+
+  it("strips the markup from the text of a question", () => {
+    const marked = smallDeck({
+      slides: smallDeck().slides.map((slide) =>
+        slide.kind === "question" && slide.question.id === "obs-1"
+          ? {
+              ...slide,
+              question: {
+                ...slide.question,
+                stem: "Who is <em>told</em> &amp; when?",
+                why: "<p>Because <b>so</b>.</p>",
+              },
+            }
+          : slide,
+      ),
+    });
+    const made = renderDeck(marked, clipsFor(marked)).manifest;
+    const first = made.kind === "deck" ? made.questions?.[0] : undefined;
+    expect(first?.prompt).toBe("Who is told & when?");
+    expect(first?.why).toBe("Because so.");
+  });
+
+  it("has no questions when the deck asks none", () => {
+    const plain = smallDeck({ slides: smallDeck().slides.slice(0, 2) });
+    const made = renderDeck(plain, clipsFor(plain)).manifest;
+    expect(
+      made.kind === "deck" ? made.questions : "wrong kind",
+    ).toBeUndefined();
+  });
+});
+
+describe("renderDeck: a page that the checker passes", () => {
+  const folders: string[] = [];
+  afterEach(async () => {
+    await Promise.all(
+      folders.splice(0).map((f) => rm(f, { recursive: true, force: true })),
+    );
+  });
+
+  it("is written with its manifest to a folder, and passes checkItem", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "render-deck-"));
+    folders.push(folder);
+    await writeFile(
+      join(folder, "manifest.json"),
+      JSON.stringify(manifest, null, 2),
+    );
+    await writeFile(join(folder, "index.html"), html);
+    const result = await checkItem(folder);
+    expect(result.problems).toEqual([]);
+    expect(result.ok).toBe(true);
+  }, 60_000);
 });
