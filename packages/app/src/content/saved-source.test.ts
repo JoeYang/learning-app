@@ -138,6 +138,27 @@ describe("the feed and the items", () => {
     ).rejects.toMatchObject({ kind: "offline" });
   });
 
+  it("say whether the last answers were the copy", async () => {
+    const store = memorySaved();
+    let down = false;
+    const { source } = fakeSource({
+      feed: () => (down ? fail("offline")() : Promise.resolve(feed)),
+      items: () => (down ? fail("offline")() : Promise.resolve(index)),
+    });
+    const saved = withSaved(source, store, () => NOW);
+    expect(saved.servedFromCopy()).toBe(false);
+    await saved.feed();
+    await saved.items();
+    expect(saved.servedFromCopy()).toBe(false);
+    down = true;
+    await saved.feed();
+    expect(saved.servedFromCopy()).toBe(true);
+    down = false;
+    await saved.feed();
+    await saved.items();
+    expect(saved.servedFromCopy()).toBe(false);
+  });
+
   it("share one request between two identical calls at once", async () => {
     const store = memorySaved();
     const { source, calls } = fakeSource();
