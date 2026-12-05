@@ -94,6 +94,25 @@ describe("the make-study-item skill: what it tells the session", () => {
   it("tells the session not to change the checker to make an item pass", () => {
     expect(body).toMatch(/do not change the checker/i);
   });
+
+  it("tells the session to build a narrated deck or a listen from a sample with build-item", () => {
+    expect(body).toContain("npm run build-item content/src/<id>.ts");
+    expect(body).toContain("packages/kits/src/samples/observer-deck.ts");
+    expect(body).toContain("observer-listen.ts");
+    expect(body).toContain("--silent --out <folder>");
+    expect(body).toMatch(/must exit 0/);
+    expect(fields.get("description")).toContain("npm run build-item");
+  });
+
+  it("names the three variables that the speech needs", () => {
+    for (const name of [
+      "STUDY_SITE_URL",
+      "STUDY_PASSCODE",
+      "STUDY_OWNER_TOKEN",
+    ]) {
+      expect(body).toContain(`\`${name}\``);
+    }
+  });
 });
 
 describe("the make-study-item skill: what it points at exists", () => {
@@ -107,13 +126,22 @@ describe("the make-study-item skill: what it points at exists", () => {
     expect(existsSync(resolve(root, "docs/content-format.md"))).toBe(true);
   });
 
-  it("points at the two root scripts, and they exist", () => {
+  it("points at the three root scripts, and they exist", () => {
     expect(scripts["new-item"]).toContain("new-item.ts");
     expect(scripts["check-item"]).toContain("check-item.ts");
-    for (const name of ["new-item", "check-item"]) {
+    expect(scripts["build-item"]).toContain("build-item.ts");
+    for (const name of ["new-item", "check-item", "build-item"]) {
       const target = /(\S+\.ts)/.exec(scripts[name] ?? "")?.[1];
       expect(target).toBeDefined();
       expect(existsSync(resolve(root, target ?? "missing"))).toBe(true);
+    }
+  });
+
+  it("points at the samples, and they exist", () => {
+    for (const sample of ["observer-deck.ts", "observer-listen.ts"]) {
+      expect(
+        existsSync(resolve(root, "packages/kits/src/samples", sample)),
+      ).toBe(true);
     }
   });
 
