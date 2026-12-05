@@ -1,12 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  mkdir,
-  readdir,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { ITEM_MAX_BYTES, type Manifest } from "@joes-learning-app/schema";
 import { checkItem } from "../check/check-item";
@@ -81,24 +74,36 @@ export async function buildItem(
   }
 
   const out = resolve(options.outDir);
-  const temp = join(dirname(out), `${basename(out)}.tmp-${randomUUID().slice(0, 8)}`);
+  const temp = join(
+    dirname(out),
+    `${basename(out)}.tmp-${randomUUID().slice(0, 8)}`,
+  );
   const write = options.writeFile ?? ((path, data) => writeFile(path, data));
   try {
     await refuseToReplaceOther(out);
     await mkdir(temp, { recursive: true });
-    await write(join(temp, "manifest.json"), `${JSON.stringify(made.manifest, null, 2)}\n`);
+    await write(
+      join(temp, "manifest.json"),
+      `${JSON.stringify(made.manifest, null, 2)}\n`,
+    );
     await write(join(temp, made.entryName), made.entry);
     const result = await (options.check ?? checkItem)(temp, { maxBytes });
     if (!result.ok) {
       throw new BuildError(
-        result.problems.map((p) => ({ where: `check ${p.check}`, message: p.message })),
+        result.problems.map((p) => ({
+          where: `check ${p.check}`,
+          message: p.message,
+        })),
       );
     }
     await swap(temp, out);
   } catch (error) {
     await rm(temp, { recursive: true, force: true }).catch(() => undefined);
     if (error instanceof BuildError || error instanceof WriteError) throw error;
-    throw new WriteError(`could not write the item to ${out}: ${codeOf(error)}.`, { cause: error });
+    throw new WriteError(
+      `could not write the item to ${out}: ${codeOf(error)}.`,
+      { cause: error },
+    );
   }
   return {
     path: out,
@@ -137,7 +142,9 @@ async function make(source: ItemSource, options: BuildOptions): Promise<Made> {
       {
         speaker: options.speaker,
         ...(deck.voice === undefined ? {} : { voice: deck.voice }),
-        ...(options.cacheDir === undefined ? {} : { cacheDir: options.cacheDir }),
+        ...(options.cacheDir === undefined
+          ? {}
+          : { cacheDir: options.cacheDir }),
         label: (i) => `slide ${String(i + 1)}`,
       },
     );
@@ -203,7 +210,8 @@ async function swap(temp: string, out: string): Promise<void> {
     if (moved) await rename(aside, out).catch(() => undefined);
     throw error;
   }
-  if (moved) await rm(aside, { recursive: true, force: true }).catch(() => undefined);
+  if (moved)
+    await rm(aside, { recursive: true, force: true }).catch(() => undefined);
 }
 
 function codeOf(error: unknown): string {
