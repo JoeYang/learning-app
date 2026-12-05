@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-This repo holds the toolchain, the schema, the tools for study content, the login gate, the study routes, the owner API, the deploy to AWS and a throwaway iPhone test page (the spike) so far. `packages/app` is the phone app. Its session player runs a study session (a warm-up, one item, a check and a done screen) from `#/start/<item>`, resumes it where it stopped, and queues each answer as an event in IndexedDB (see [docs/app.md](docs/app.md)); the home screen is today's feed (Claude's order, each card with its reason, and the app's own order when Claude has not set one), with a Library and a Progress screen and a two-pane layout on wide screens; saving items for offline use and sending the events come later. `packages/schema` holds the zod definitions of the records. `packages/kits` holds the item checker, the bridge script, the starter templates and the builders of narrated decks and listens. `packages/api` holds the login gate (see [docs/gate.md](docs/gate.md)) and the routes that store events and serve the feed and the items (see [docs/api.md](docs/api.md)). The owner API, under `/api/owner/*`, is how Claude reads results, sets the feed, publishes and retires items and makes speech with Amazon Polly, with an owner token and no AWS keys (see [docs/api.md](docs/api.md) and [docs/gate.md](docs/gate.md)). `packages/mcp` is the study MCP server that lets a Claude Code session pull your results, set your feed and publish content with those routes, with `npm run study-login` to sign in once (see [docs/mcp.md](docs/mcp.md)). `tools` holds the deploy command and the spike page, and `infra` the Terraform (see [docs/deploy.md](docs/deploy.md)). The other packages have a placeholder `src/index.ts` and a test, and `packages/app` also has the login page.
+The app has a login gate, a feed of cards (Claude's order, each with its reason), a Library, a Progress screen and a session player that works offline and queues each answer as an event. A study MCP server lets a Claude Code session sync results, set the feed and publish items. Terraform and a deploy command put it on AWS. Each part has a page in `docs/`, listed below. [docs/first-session.md](docs/first-session.md) is the run sheet for the first real session on the iPhone.
 
 ## Layout
 
@@ -55,6 +55,7 @@ You also need a JDK 21 or newer, because the content tests compile and run the J
 
 ## Docs
 
+- [docs/first-session.md](docs/first-session.md): the run sheet for the first study session on the real site and the iPhone, step by step, with the result of each.
 - [docs/gate.md](docs/gate.md): how the login gate works, its rules, and what the infrastructure must provide.
 - [docs/api.md](docs/api.md): the routes behind the gate: the phone's (events in, feed and items out) and the owner's (results, feed, items, publish, retire, speech), each with its answers, and the table layout.
 - [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, how to set the passcode and the owner token, and what only the person can run.
