@@ -7,6 +7,7 @@ import {
   progressHash,
   sessionHash,
   startHash,
+  settingsHash,
 } from "./route";
 
 describe("parseHash", () => {
@@ -137,6 +138,12 @@ describe("the hash builders", () => {
       item: "obs-1",
       slide: 7,
     });
+  });
+
+  it("reads the settings screen, and only the exact address", () => {
+    expect(parseHash("#/settings")).toEqual({ kind: "settings" });
+    expect(parseHash("#/settings/x")).toEqual({ kind: "home" });
+    expect(settingsHash()).toBe("#/settings");
   });
 
   it("write the routes of the design", () => {

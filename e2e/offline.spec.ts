@@ -207,3 +207,49 @@ test.describe("when it fails", () => {
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
   });
 });
+
+test.describe("the setting that swaps auto-save for a Save button", () => {
+  test("with auto-save off nothing is saved, and Save on a card saves that item", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("study.autoSave", "off");
+    });
+    await page.goto("/");
+    await expect(card(page, 0)).toContainText("The Observer pattern");
+    await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
+    for (const place of [0, 1, 2]) {
+      await expect(card(page, place)).not.toContainText("Saved for offline");
+    }
+    await card(page, 0).getByRole("button", { name: /^Save/ }).click();
+    await expect(card(page, 0)).toContainText("Saved for offline");
+    await expect(card(page, 1)).not.toContainText("Saved for offline");
+    await expect(
+      card(page, 0).getByRole("button", { name: /^Save/ }),
+    ).toHaveCount(0);
+  });
+
+  test("the switch on the Settings screen turns auto-save on, and the next round saves the top 3", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem("study.autoSave") === null) {
+        localStorage.setItem("study.autoSave", "off");
+      }
+    });
+    await page.goto("/#/settings");
+    const toggle = page.getByRole("switch", {
+      name: /Save the top 3 sessions/,
+    });
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+    await expect(toggle).toBeChecked();
+    expect(
+      await page.evaluate(() => localStorage.getItem("study.autoSave")),
+    ).toBe("on");
+    await page.goto("/#/");
+    for (const place of [0, 1, 2]) {
+      await expect(card(page, place)).toContainText("Saved for offline");
+    }
+  });
+});
