@@ -1,5 +1,7 @@
+import { manifestSchema } from "@joes-learning-app/schema";
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
+import { buildCatalog } from "./support/catalog";
 import { readOutbox, readSession } from "./support/idb";
 
 /** The bar of the main buttons, at the bottom of every screen of a session. */
@@ -308,5 +310,191 @@ test.describe("a listen session", () => {
         "answer median-voter check m-1 choice 0 correct true first true",
       ].sort(),
     );
+  });
+});
+
+test.describe("when something fails", () => {
+  test("an entry that fails to download shows a failure with Retry, and Retry works", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context);
+    // Every request fails until the test says otherwise: the dev build asks twice for a file.
+    api.entryStatus = 500;
+    await page.goto("/#/start/observer-deck");
+    await button(page, "Skip").click();
+    await button(page, "Skip").click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("the server answered 500");
+    api.entryStatus = 200;
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect(frame(page).locator("h1")).toBeVisible();
+    await expect(alert).toBeHidden();
+  });
+
+  test("a signed-out answer shows a link to the login page", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context);
+    api.itemsStatus = 403;
+    await page.goto("/#/start/observer-deck");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("signed out");
+    await expect(alert.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login.html",
+    );
+  });
+
+  test("an unknown item says so, with a way home", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/no-such-item");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("no-such-item");
+    await alert.getByRole("link", { name: "Home" }).click();
+    await expect(page.getByText("No session in progress")).toBeVisible();
+  });
+
+  test("a feed that fails shows Retry, and Retry starts the session", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context);
+    api.feedStatus = 500;
+    await page.goto("/#/start/strategy-quiz");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("the server answered 500");
+    api.feedStatus = 200;
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect(title(page)).toHaveText("Strategy quiz");
+  });
+
+  test("with no IndexedDB the session runs, and says that it is not saved", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "indexedDB", {
+        value: undefined,
+        configurable: true,
+      });
+    });
+    await page.goto("/#/start/strategy-quiz");
+    await expect(title(page)).toHaveText("Strategy quiz");
+    await expect(page.getByRole("status").first()).toContainText("not saved");
+    await option(page, "The observers").click();
+    await expect(page.locator(".question__why")).toContainText("Right.");
+  });
+
+  test("an IndexedDB that fails to open is the same: the session runs, not saved", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "indexedDB", {
+        value: {
+          open() {
+            throw new DOMException("denied", "SecurityError");
+          },
+        },
+        configurable: true,
+      });
+    });
+    await page.goto("/#/start/strategy-quiz");
+    await expect(title(page)).toHaveText("Strategy quiz");
+    await expect(page.getByRole("status").first()).toContainText("not saved");
+  });
+});
+
+test.describe("phone first", () => {
+  test("each button of the bottom bar is at least 44 px high, on every screen of a session", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    const measure = async () => {
+      const buttons = bar(page).locator("button, a");
+      const count = await buttons.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i += 1) {
+        const box = await buttons.nth(i).boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      }
+    };
+    await page.goto("/#/start/observer-deck");
+    await expect(button(page, "Skip")).toBeVisible();
+    await measure(); // a warm-up question
+    await option(page, "The observers").click();
+    await measure();
+    await button(page, /^Next/).click();
+    await button(page, "Skip").click();
+    await expect(frame(page).locator("h1")).toBeVisible();
+    await measure(); // the deck
+    await button(page, "Finish").click();
+    await expect(title(page)).toHaveText("Check");
+    await measure(); // the check
+    await button(page, "Skip").click();
+    await button(page, "Skip").click();
+    await button(page, "Skip").click();
+    await expect(title(page)).toHaveText("Done");
+    await measure(); // the done screen
+  });
+
+  test("the options of a question are at least 44 px high", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    const options = page.locator(".question .choice");
+    await expect(options.first()).toBeVisible();
+    const count = await options.count();
+    expect(count).toBe(3);
+    for (let i = 0; i < count; i += 1) {
+      const box = await options.nth(i).boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test("shows the text of a question as text, never as HTML", async ({
+    page,
+    context,
+  }) => {
+    const markup = `<b>bold</b><img src=x onerror="window.pwned = 1">`;
+    const manifest = manifestSchema.parse({
+      id: "markup-quiz",
+      version: 1,
+      title: "Markup quiz",
+      track: "Tests",
+      kind: "quiz",
+      minutes: 1,
+      questions: [
+        {
+          id: "m-1",
+          prompt: markup,
+          options: [markup, "Plain"],
+          answer: 0,
+          why: markup,
+        },
+      ],
+    });
+    await mockApi(context, buildCatalog([{ manifest, entry: null }]));
+    await page.goto("/#/start/markup-quiz");
+    await expect(page.locator(".question__prompt")).toHaveText(markup);
+    await option(page, "bold").click();
+    await expect(page.locator(".question__why")).toContainText(markup);
+    expect(
+      await page
+        .locator(".question img, .question__prompt b, .choice b")
+        .count(),
+    ).toBe(0);
+    expect(await page.evaluate(() => "pwned" in window)).toBe(false);
   });
 });
