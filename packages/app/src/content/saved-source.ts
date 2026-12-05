@@ -20,6 +20,12 @@ const FALL_BACK: readonly ContentErrorKind[] = [
   "status",
 ];
 
+/** A content source that can say whether its last answers came from the copy on the phone. */
+export interface SavedContentSource extends ContentSource {
+  /** True when the last answer to `feed` or to `items` was the copy, because the network failed. */
+  servedFromCopy(): boolean;
+}
+
 /**
  * Puts the phone's own copies in front of `network` (design 5.3).
  *
@@ -37,7 +43,8 @@ export function withSaved(
   network: ContentSource,
   store: SavedStore,
   now: () => Date = () => new Date(),
-): ContentSource {
+): SavedContentSource {
+  const fromCopy = { feed: false, items: false };
   const inFlight = new Map<string, Promise<unknown>>();
 
   /** Runs `make` once for as long as another call with the same key is waiting. */
@@ -58,6 +65,7 @@ export function withSaved(
 
   /** The network first, then the copy. */
   async function networkFirst<T>(
+    which: "feed" | "items",
     fetchNetwork: () => Promise<T>,
     keep: (value: T) => Promise<void>,
     copy: () => Promise<T | null>,
@@ -67,6 +75,7 @@ export function withSaved(
       const value = await fetchNetwork();
       await keep(value).catch(() => undefined);
       await synced();
+      fromCopy[which] = false;
       return value;
     } catch (error) {
       failure = error;
@@ -76,15 +85,21 @@ export function withSaved(
         await store.setSync({ signedOut: true }).catch(() => undefined);
       }
       const saved = await copy().catch(() => null);
-      if (saved !== null) return saved;
+      if (saved !== null) {
+        fromCopy[which] = true;
+        return saved;
+      }
     }
     throw failure;
   }
 
   return {
+    servedFromCopy: () => fromCopy.feed || fromCopy.items,
+
     feed: (): Promise<Feed> =>
       shared("feed", () =>
         networkFirst(
+          "feed",
           () => network.feed(),
           (feed) => store.putFeed(feed),
           () => store.getFeed(),
@@ -94,6 +109,7 @@ export function withSaved(
     items: (): Promise<ItemsIndex> =>
       shared("items", () =>
         networkFirst(
+          "items",
           () => network.items(),
           (index) => store.putIndex(index),
           () => store.getIndex(),

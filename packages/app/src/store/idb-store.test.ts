@@ -127,6 +127,28 @@ describe("the outbox", () => {
   });
 });
 
+describe("peekCurrent", () => {
+  it("gives the manifest of the current session, and changes nothing", async () => {
+    const { factory, store } = await fresh();
+    expect(await store.peekCurrent()).toBeNull();
+    const state = sessionState();
+    await store.save(state, []);
+    expect(await store.peekCurrent()).toEqual(state.manifest);
+    expect((await rawAll(factory, "sessions")).keys).toEqual([state.id]);
+  });
+
+  it("gives null for a record that cannot be read, and leaves it for loadCurrent to drop", async () => {
+    const { factory, store } = await fresh();
+    const state = sessionState();
+    await store.save(state, []);
+    await rawPut(factory, "sessions", "garbage", state.id);
+    expect(await store.peekCurrent()).toBeNull();
+    expect((await rawAll(factory, "sessions")).keys).toEqual([state.id]);
+    const loaded = await store.loadCurrent();
+    expect(loaded.dropped).toMatch(/^damaged: /);
+  });
+});
+
 describe("the writes are in order", () => {
   it("stores the last of 50 quick saves, and every event once", async () => {
     const { factory, store } = await fresh();
