@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
 import { buildCatalog } from "./support/catalog";
+import { readSession } from "./support/idb";
 import {
   button,
   feedCards,
@@ -108,7 +109,7 @@ test.describe("today's feed", () => {
       .click();
     await expect(page).toHaveURL(/#\/session$/);
     await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
-    await button(page, "Home").click();
+    await button(page, "Today").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(feedCards(page)).toHaveCount(3);
     await expect(feedCards(page).nth(0).getByRole("heading")).toHaveText(
@@ -264,6 +265,90 @@ test.describe("when something fails", () => {
     });
     await page.goto("/");
     await expect(feedCards(page).first()).toContainText("The Observer pattern");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+test.describe("the done screen", () => {
+  test("offers Today and Start next, with the title of the next card", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/observer-deck");
+    await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await expect(button(page, "Today")).toBeVisible();
+    await expect(button(page, /^Start next/)).toContainText("The median voter");
+  });
+
+  test("Start next opens the session of the next item, and forgets the done one", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/observer-deck");
+    await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await button(page, /^Start next/).click();
+    await expect(page).toHaveURL(/#\/session$/);
+    // The entry has no warm-up, so the fallback picks one from what was just done.
+    await expect(title(page)).toHaveText("Warm-up");
+    expect((await readSession(page))?.state.manifest.id).toBe("median-voter");
+  });
+
+  test("Today shows the feed without the finished card, and clears the current session", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/observer-deck");
+    await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    expect(await readSession(page)).not.toBeNull();
+    await button(page, "Today").click();
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(feedCards(page).first()).toContainText("The median voter");
+    await expect(page.getByText("The Observer pattern")).toHaveCount(0);
+    await expect(resumeCard(page)).toHaveCount(0);
+    expect(await readSession(page)).toBeNull();
+  });
+
+  test("shows only Today when there is nothing next", async ({
+    page,
+    context,
+  }) => {
+    const catalog = buildCatalog();
+    const quiz = catalog.items.filter((i) => i.manifest.id === "strategy-quiz");
+    catalog.items = quiz;
+    catalog.index = {
+      items: catalog.index.items.filter(
+        (i) => i.manifest.id === "strategy-quiz",
+      ),
+    };
+    await mockApi(context, catalog);
+    await page.goto("/#/start/strategy-quiz");
+    await option(page, "The observers").click();
+    await button(page, /^Next/).click();
+    await option(page, "It asks the subject for the new state").click();
+    await button(page, /^Finish/).click();
+    await expect(title(page)).toContainText("Done");
+    await expect(button(page, "Today")).toBeVisible();
+    await expect(button(page, /^Start next/)).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("shows only Today, and no alert, when the feed fails", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    await option(page, "The observers").click();
+    await button(page, /^Next/).click();
+    await option(page, "It asks the subject for the new state").click();
+    api.feedStatus = 500;
+    await button(page, /^Finish/).click();
+    await expect(title(page)).toContainText("Done");
+    await expect(button(page, "Today")).toBeVisible();
+    await expect(button(page, /^Start next/)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 });
