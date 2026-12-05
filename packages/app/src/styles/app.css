@@ -30,7 +30,8 @@ body {
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  /* A phone fills the width. A wide screen gets one centred column: the two-pane layout is T-12's. */
+  /* A phone fills the width. A wide screen gets one centred column, with today's list beside it
+     during a session (the two-pane layout, at the end of this file). */
   max-width: var(--measure);
   margin: 0 auto;
   background: var(--paper);
@@ -590,4 +591,62 @@ body {
   margin: 0 0 var(--space-3);
   font-family: var(--font-sans);
   font-size: 16px;
+}
+
+/* The two-pane layout (Figure 2): today's list beside a session, from 720 px wide. */
+.aside {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .twopane {
+    display: grid;
+    grid-template-columns: 260px minmax(0, var(--measure));
+    justify-content: center;
+    gap: var(--space-4);
+  }
+
+  .twopane__main {
+    min-width: 0;
+  }
+
+  .aside {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    padding: var(--space-4) 0 var(--space-4) var(--space-4);
+    font-family: var(--font-sans);
+  }
+
+  .aside__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .aside__item {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2);
+    border: var(--line-hair) solid var(--rule-soft);
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .aside__item[aria-current="true"] {
+    border-color: var(--ink);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .aside__meta {
+    font-size: 12px;
+    font-weight: 400;
+  }
 }
