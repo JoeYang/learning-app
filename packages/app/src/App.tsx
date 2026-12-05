@@ -1,5 +1,7 @@
 import { Home } from "./screens/Home";
+import { Library } from "./screens/Library";
 import { LookAgain } from "./screens/LookAgain";
+import { Progress } from "./screens/Progress";
 import { Session } from "./screens/Session";
 import { Start } from "./screens/Start";
 import { useRoute } from "./useRoute";
@@ -19,6 +21,10 @@ export function App() {
           slide={route.slide}
         />
       );
+    case "library":
+      return <Library />;
+    case "progress":
+      return <Progress />;
     case "home":
       return <Home />;
   }
