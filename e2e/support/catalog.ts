@@ -1,0 +1,120 @@
+import {
+  manifestSchema,
+  type Feed,
+  type ItemsIndex,
+  type Manifest,
+} from "@joes-learning-app/schema";
+import { templateFiles } from "../../packages/kits/src/templates";
+
+/** What the pages of the app get from the (mocked) site: three items, a feed and their files. */
+
+export interface FixtureItem {
+  manifest: Manifest;
+  /** The entry file, or null for a quiz. */
+  entry: { body: Buffer | string; contentType: string } | null;
+}
+
+export interface Catalog {
+  items: FixtureItem[];
+  index: ItemsIndex;
+  feed: Feed;
+}
+
+const PUBLISHED = "2026-12-04T09:00:00.000Z";
+
+const fileText = (body: string | Buffer | undefined): string => {
+  if (body === undefined) throw new Error("a template file is missing");
+  return body.toString();
+};
+
+/** The manifest of a template, as the schema parses it. */
+function manifestOf(
+  files: ReturnType<typeof templateFiles>,
+  over: object,
+): Manifest {
+  const base: unknown = JSON.parse(fileText(files["manifest.json"]));
+  return manifestSchema.parse({ ...(base as object), ...over });
+}
+
+const extra = (id: string, slide?: number) => ({
+  id,
+  prompt: `Question ${id}: which one is right?`,
+  options: ["The right one", "A wrong one", "Another wrong one"],
+  answer: 0,
+  why: `Because ${id} says so.`,
+  ...(slide === undefined ? {} : { slide }),
+});
+
+/** The quiz that the warm-ups come from: `strategy-quiz`, questions q-1 and q-2. */
+export function strategyQuiz(): FixtureItem {
+  const files = templateFiles("quiz", "strategy-quiz");
+  return {
+    manifest: manifestOf(files, { title: "Strategy quiz" }),
+    entry: null,
+  };
+}
+
+/**
+ * The deck: T-5's template, with the three manifest questions of the plan. Its slide 2 asks
+ * `q-1`; `q-2` and `q-3` are for the check. `q-1` names slide 2 and `q-2` names slide 3.
+ */
+export function observerDeck(): FixtureItem {
+  const files = templateFiles("deck", "observer-deck");
+  const base = manifestOf(files, {});
+  const first = base.questions?.[0];
+  if (first === undefined) throw new Error("the deck template has no question");
+  return {
+    manifest: manifestOf(files, {
+      title: "The Observer pattern",
+      questions: [{ ...first, slide: 2 }, extra("q-2", 3), extra("q-3")],
+    }),
+    entry: {
+      body: fileText(files["index.html"]),
+      contentType: "text/html; charset=utf-8",
+    },
+  };
+}
+
+/** The listen: T-5's silent MP3, with one question for the check. */
+export function medianVoter(): FixtureItem {
+  const files = templateFiles("listen", "median-voter");
+  const audio = files["audio.mp3"];
+  if (audio === undefined || typeof audio === "string") {
+    throw new Error("the listen template has no audio");
+  }
+  return {
+    manifest: manifestOf(files, {
+      title: "The median voter",
+      questions: [extra("m-1")],
+    }),
+    entry: { body: audio, contentType: "audio/mpeg" },
+  };
+}
+
+/** The feed: the deck is warmed up with the first two questions of the quiz. */
+export function buildCatalog(extraItems: FixtureItem[] = []): Catalog {
+  const items = [strategyQuiz(), observerDeck(), medianVoter(), ...extraItems];
+  const entries: Feed["entries"] = [
+    {
+      item: "observer-deck",
+      rank: 1,
+      why: "Builds on Strategy.",
+      warmup: [
+        { item: "strategy-quiz", q: "q-1" },
+        { item: "strategy-quiz", q: "q-2" },
+      ],
+    },
+    { item: "median-voter", rank: 2, why: "New.", warmup: [] },
+    { item: "strategy-quiz", rank: 3, why: "A drill.", warmup: [] },
+  ];
+  return {
+    items,
+    index: {
+      items: items.map((i) => ({
+        manifest: i.manifest,
+        publishedAt: PUBLISHED,
+      })),
+    },
+    feed: { version: 1, entries, lastFetchedAt: null },
+  };
+}
