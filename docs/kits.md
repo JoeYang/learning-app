@@ -198,3 +198,19 @@ These work on the bytes of MP3 sound, with no decoder. A narration clip is MPEG 
 - **A new clip** is written to a temp file with a name of its own (`<key>.mp3.<pid>.<uuid>.tmp`), then renamed onto its key. A reader never sees half a file. Two runs at once on the same texts leave valid files and no temp file.
 - **A fault** throws `NarrationError`, and its message begins with the place from `label(index)` (`slide 3`, `chapter 2`; the default is `clip 1`): no speech was made, speech that is not MP3, or a clip that could not be saved. A temp file is never left. A cache folder that cannot be made fails first (`could not use the narration cache folder ...: ENOTDIR`), with no speech call. Clips that were spoken before a fault stay in the cache, so a retry does not pay for them again.
 - **The default folder** is `.cache/narration` at the root of the repository (`DEFAULT_CACHE_DIR`). The folder `.cache/` is ignored by version control.
+
+### The owner API client (`src/owner/client.ts`)
+
+`ownerClient({ siteUrl, passcode, token, fetch?, sleep?, timeoutMs? })` is the part of the owner API that the builders use: the speech route. It answers `{ speech(text, voice?) }`, and `ownerSpeaker(client)` makes a `Speaker` from it. A test gives its own `fetch` and `sleep`.
+
+- **The address** must be https, with no path, query or user name (`OwnerError` of kind `config`; the message never repeats the address).
+- **Login is lazy and happens once.** The first `speech` posts `{ passcode }` as JSON to `/api/login`, with the `x-amz-content-sha256` header (the hash of the body) and `origin`. It keeps the `name=value` part of each `Set-Cookie`. A build whose clips are all in the cache makes no request at all. A refused login is kept, so the same client does not log in again and does not count another wrong try against the site's limit.
+- **`speech` checks its input first.** A text that is blank or over `SPEECH_MAX_CHARS`, or a voice that is not in `SPEECH_VOICES`, is refused with no call. Then it posts `{ text, voice }` to `/api/owner/speech` with the cookies, the owner token (`OWNER_TOKEN_HEADER`) and the hash of the body. The answer is checked with `speechAnswerSchema`, decoded from base64, and must pass `isMp3`. A voice that is not named is left out of the request, so the route uses its default.
+- **Every call has a timeout** (`REQUEST_TIMEOUT_MS`, 30 s), and a redirect is never followed.
+- **A network fault, a timeout and an answer of 500, 502, 503 or 504 are tried again**, up to 3 tries in all (`TRIES`), after 0.5 s and then 1 s (`BACKOFF_MS`, doubled each time). A 5xx page from the edge is retried too.
+- **Everything else stops at once with a plain message:** 400, 401, 403, 404, 429 and any other status; a redirect; an answer that is not JSON, which is what the gate's login page is; an answer that is not what the route documents; audio that is not MP3 sound. A wrong passcode, a wrong token and a locked address (429) each say what to check.
+- **No secret in any message.** A message is made of what the client knows (a status, a system code) and of the API's own `error` text, with the passcode, the token and every cookie value replaced by `[hidden]`. An error's own text is never repeated, and no log is written.
+
+`fromEnv(env?)` reads `STUDY_SITE_URL`, `STUDY_PASSCODE` and `STUDY_OWNER_TOKEN`. It throws an `OwnerError` that names every variable that is missing or blank, and never repeats a value.
+
+`OwnerError` has a `kind`: `config`, `rejected` (the request was wrong), `refused` (the site would not take the passcode, the token or the cookies), `unavailable` (the site did not answer after the tries) or `unexpected` (the answer is not what the API documents).
