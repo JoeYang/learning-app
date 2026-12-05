@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FeedCard } from "../components/FeedCard";
+import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
+import { TabBar } from "../components/TabBar";
+import { todayCards } from "../feed/today";
+import { useTodayData } from "../feed/useTodayData";
 import { clock } from "../listen/clock";
-import { sessionHash } from "../route";
+import { libraryHash, sessionHash } from "../route";
 import { useServices } from "../services";
 import type { SessionState } from "../session/types";
 
@@ -38,15 +43,21 @@ export function whereItStopped(state: SessionState): string {
   }
 }
 
+/** How many cards show at first. The rest are under "Later". */
+const SHOWN = 3;
+
 /**
- * The home screen. When a session was left in the middle, a card offers to resume it (it opens at
- * the step, the question, the slide or the listen position where it stopped) or to discard it.
- * When the saved session could not be read, a note says it was dropped, and there is nothing to
- * resume.
+ * The home screen, which is today's feed (Figure 1A). When a session was left in the middle, a
+ * card offers to resume it (it opens at the step, the question, the slide or the listen
+ * position where it stopped) or to discard it; it stays on top, and while it is there the
+ * other cards cannot be started. When the saved session could not be read, a note says it was
+ * dropped. Below come the first three cards of `todayCards`, and the rest under "Later". A
+ * failure of the feed or the index shows Retry; the Resume card shows anyway.
  */
 export function Home() {
   const services = useServices();
   const [current, setCurrent] = useState<Current>({ status: "loading" });
+  const { data, retry } = useTodayData();
 
   // The load is kept in a ref: a strict-mode dev build runs the effect twice, and a second read
   // would not see a record that the first one dropped, so the note would be lost.
@@ -83,8 +94,14 @@ export function Home() {
     })();
   }, [services]);
 
+  const inProgress = current.status === "ready" && current.state !== null;
+  const cards =
+    data.status === "ready"
+      ? todayCards(data.feed, data.index, data.finished)
+      : [];
+
   return (
-    <Screen title="Study">
+    <Screen title="Today" bottom={<TabBar current="today" />}>
       <h1 className="pp-h pp-h--1">Joe's Learning App</h1>
       {current.status === "ready" && current.dropped !== null && (
         <p className="notice notice--warn" role="status">
@@ -106,8 +123,42 @@ export function Home() {
           </div>
         </section>
       )}
-      {current.status === "ready" && current.state === null && (
-        <p>No session in progress</p>
+      {data.status === "loading" && <p className="notice">Loading…</p>}
+      {data.status === "failed" && (
+        <LoadError error={data.error} onRetry={retry} />
+      )}
+      {data.status === "ready" && cards.length === 0 && (
+        <p className="notice">
+          Everything is done. <a href={libraryHash()}>Open the Library</a> to
+          start any item again.
+        </p>
+      )}
+      {cards.length > 0 && (
+        <>
+          <ol className="cards" aria-label="Today">
+            {cards.slice(0, SHOWN).map((card) => (
+              <FeedCard
+                key={card.manifest.id}
+                card={card}
+                disabled={inProgress}
+              />
+            ))}
+          </ol>
+          {cards.length > SHOWN && (
+            <details className="later">
+              <summary>Later ({cards.length - SHOWN})</summary>
+              <ol className="cards">
+                {cards.slice(SHOWN).map((card) => (
+                  <FeedCard
+                    key={card.manifest.id}
+                    card={card}
+                    disabled={inProgress}
+                  />
+                ))}
+              </ol>
+            </details>
+          )}
+        </>
       )}
     </Screen>
   );
