@@ -142,6 +142,17 @@ It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the 
 
 `--help` prints the usage and exits 0.
 
+### `npm run build-item <source.ts> [-- --out <folder>] [--cache <folder>] [--silent]` (`src/cli/build-item.ts`)
+
+`main(argv, io, deps)` builds a narrated deck or a listen from a TypeScript source and answers the exit code. It parses its arguments with `parseArgs` from `node:util`. `deps` lets a test set the environment (`env`), the working folder (`cwd`), `fetch` and `sleep` for the owner API, `load` (the function that imports the source) and `check` (the checker). The source is a module whose default export is a deck (it has `slides`) or a listen (it has `chapters`), such as `content/src/<id>.ts`; the folder is `content/<id>`, or `--out`.
+
+The order is: parse the arguments; load the source; validate it (`validateDeck` or `validateListen`), which needs no site, so an author sees every content problem first; make the speaker; then `buildItem`. On success it prints one line, `build-item: <folder>  <size> MB  <n> slides  <n> min  (<n> spoken, <n> from the cache)`, and exits **0**.
+
+- **Exit 1:** the source has problems, or the checker refused the item. It prints one `FAIL <where>: <message>` line for each problem (`where` is `slide 3`, `chapter 2`, `question 1` or `check urls`) to stdout. A `MarkupError` thrown while the source loads (a ragged table, an unknown environment) is one `FAIL markup:` line.
+- **Exit 2:** a usage or environment error, which is printed to stderr as `build-item: error: <message>`: no source, two sources, an option that does not exist, `--silent` without `--out`, a source that cannot be loaded, a module with no deck or listen, a variable that is not set (every missing one is named), the site that did not answer after the tries or refused the passcode or the token, a fault of the disk, and Chromium that would not start (a `check browser` problem, which prints as a `FAIL` line, with exit 2).
+- **`--silent`** uses `silentSpeaker` (`src/narration/silent.ts`): silence as long as a voice would read the text. It makes no request, so it needs no variable, and it warns that the item has no narration and is not for publishing. It needs `--out`, so that such an item is never written to `content/`, and it refuses `--cache`: it builds in a cache folder of its own that it removes, so silence is never read as speech by a later build.
+- **No secret is printed.** The messages come from the owner client, which hides the passcode, the token and every cookie value (see above).
+
 ## The templates (`src/templates`)
 
 `templateFiles(kind, id)` answers the files of a new item as a map from file name to content: `manifest.json`, and the entry for every kind except a quiz. Each folder passes `check-item` as it is, and the tests check that for every kind. The id is not checked here (the caller checks it with the schema). A kind that does not exist throws `unknown kind "slides". The kinds are deck, quiz, listen, html.`, and so does the name of an object property such as `constructor`.
@@ -160,12 +171,12 @@ The manifest has the id, `version: 1`, a title made from the id (`try-deck` beco
 `SKILL.md` is a Claude Code project skill. A Claude Code session started in this repository lists it, and loads it when it is asked to make or change an item under `content/`. Its description says that. The body tells the session to:
 
 1. read [content-format.md](content-format.md);
-2. start from a template with `npm run new-item -- --kind <kind> --id <id>`;
+2. start from a template with `npm run new-item -- --kind <kind> --id <id>`, or, for a narrated deck or a listen, from a sample in `src/samples` with `npm run build-item content/src/<id>.ts` (it must exit 0);
 3. keep the bridge script and the one-file rule, give every question a key and a `why`, and give every screen of a deck or html item a `[data-study-next]` button;
 4. run `npm run check-item content/<id>` until it passes, and show its output before it says the item is done;
 5. not change the checker, the schema or the templates to make an item pass.
 
-`src/skill.test.ts` keeps it true: the name matches the folder, the description is set (at most 1024 characters, and it starts with `Use when`), the body names the guide and both commands, and the guide and both root scripts exist.
+`src/skill.test.ts` keeps it true: the name matches the folder, the description is set (at most 1024 characters, and it starts with `Use when`), the body names the guide and the three commands, and the guide, the three root scripts and the two samples exist.
 
 ## The builders (`src/types.ts` and the folders below)
 
@@ -299,3 +310,11 @@ It works in this order, and stops at the first fault:
 A content problem, a speech fault, a check refusal and a write fault each leave the old folder as it was and no temp folder. A content problem or a check refusal throws `BuildError` (with `problems`), a speech fault throws `NarrationError`, and a fault of the disk throws `WriteError`. An `outDir` that already exists is replaced only when it is empty or has a `manifest.json`, so that a wrong `--out` can never wipe a folder that holds other things.
 
 It answers `{ path, bytes, count, minutes, spoken, cached }`: the folder, the size of the entry, the number of slides or chapters, the `minutes` of the manifest, and the number of clips that were spoken and that were read from the cache.
+
+### The samples (`src/samples`)
+
+`observer-deck.ts` is a deck of 7 slides about the Observer pattern: a title slide; four teaching slides that use `env`, a figure with an inline drawing, a table, `steps`, `cols` and `code`; and two questions that mark themselves. `observer-listen.ts` is a listen of 3 chapters with 2 questions. An author copies one to `content/src/<id>.ts` and changes it. `samples.test.ts` builds both over the real owner client with a fake `fetch` (`src/testing/fake-site.ts`), and shows that they pass `checkItem`, that a second build with the same cache folder makes **no request at all** (no login and no speech), and that after one narration changes the rebuild makes exactly one speech call.
+
+### The end-to-end test (`e2e/deck.spec.ts`)
+
+The test runs the `build-item` command with `tsx` and `--silent` on the sample deck, into a temp folder, and imports no code of the kits. For each test, `page.route` serves a host page (`e2e/fixtures/item-host.html`) and the deck from a fake https origin. The host does what the app's host must do: it makes a `blob:` URL of the deck, sets `sandbox="allow-scripts"` on the frame before the `src`, passes its own hash on, and records a message only when `event.source` is that frame. The tests run in the four projects (Chromium and WebKit, at iPhone and desktop size) and cover Listen and Pause, Next and Back, the order of the progress messages, Read the words, the 1.2× speed (which holds after Next), Night, a wrong and a right tap (the cross, the tick, the Solution, and the first-try rule of the answer messages), the first-try count and Finish on the last slide, `#3`, no overflow of any slide with every Solution shown, the iPhone layout (the slide is whole, and each control is 44 px tall), and no error in the frame though storage is blocked.
