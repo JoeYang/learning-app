@@ -9,9 +9,11 @@ export interface Reduced {
 }
 
 /** The question on screen, with the item it belongs to. */
-interface Current {
+export interface Current {
   readonly step: "warmup" | "main" | "check";
   readonly item: string;
+  /** The title of that item. */
+  readonly title: string;
   readonly question: Question;
 }
 
@@ -26,20 +28,20 @@ export function currentQuestion(state: SessionState): Current | null {
     const w = state.warmup[state.index];
     return w === undefined
       ? null
-      : { step: "warmup", item: w.item, question: w.question };
+      : { step: "warmup", item: w.item, title: w.title, question: w.question };
   }
   if (state.step === "main" && manifest.kind === "quiz") {
     const question = manifest.questions[state.index];
     return question === undefined
       ? null
-      : { step: "main", item: manifest.id, question };
+      : { step: "main", item: manifest.id, title: manifest.title, question };
   }
   if (state.step === "check") {
     const id = state.check[state.index];
     const question = manifest.questions?.find((q) => q.id === id);
     return question === undefined
       ? null
-      : { step: "check", item: manifest.id, question };
+      : { step: "check", item: manifest.id, title: manifest.title, question };
   }
   return null;
 }
