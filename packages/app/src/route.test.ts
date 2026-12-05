@@ -1,10 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { homeHash, lookHash, parseHash, sessionHash, startHash } from "./route";
+import {
+  homeHash,
+  libraryHash,
+  lookHash,
+  parseHash,
+  progressHash,
+  sessionHash,
+  startHash,
+} from "./route";
 
 describe("parseHash", () => {
   it.each(["", "#", "#/", "/"])("%j is the home screen", (hash) => {
     expect(parseHash(hash)).toEqual({ kind: "home" });
   });
+
+  it("reads #/library and #/progress", () => {
+    expect(parseHash("#/library")).toEqual({ kind: "library" });
+    expect(parseHash("#/progress")).toEqual({ kind: "progress" });
+    expect(libraryHash()).toBe("#/library");
+    expect(progressHash()).toBe("#/progress");
+  });
+
+  it.each(["#/library/x", "#/progress/x", "#/library/", "#/Library"])(
+    "%j goes home",
+    (hash) => {
+      expect(parseHash(hash)).toEqual({ kind: "home" });
+    },
+  );
 
   it("reads #/session", () => {
     expect(parseHash("#/session")).toEqual({ kind: "session" });

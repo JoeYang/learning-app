@@ -138,6 +138,29 @@ body {
   flex: 1;
 }
 
+/* The tab bar: Today, Library, Progress. */
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.tab[aria-current="page"] {
+  background: var(--paper-shade);
+  font-weight: 700;
+}
+
+.tab:focus-visible {
+  outline: var(--line-heavy) solid var(--rule);
+  outline-offset: 2px;
+}
+
 /* Every button and link that is pressed is at least 44 px high and wide. */
 .btn,
 .icon-btn {
