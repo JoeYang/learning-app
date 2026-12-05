@@ -350,6 +350,27 @@ describe("an html entry", () => {
     expect(message?.startsWith("urls: page.html:1: ")).toBe(true);
   });
 
+  it("lets the payload of a data: URI hold two slashes, as base64 sound and fonts do, and still refuses an outside host after it", async () => {
+    const font = (payload: string) =>
+      `@font-face { font-family: "F"; src: url(data:font/woff2;base64,${payload}) format("woff2"); }`;
+    const folder = await item({
+      "manifest.json": deck,
+      "index.html": `<!doctype html>\n<style>${font("d09GMk9UVE8//ab//cd==")}</style>\n<link href="//cdn.example.com/a.css">`,
+    });
+    expect(await problems(folder)).toEqual([
+      'urls: index.html:3: "//cdn.example.com/a.css" is an outside URL. An item must work offline, so put the content inside the file or remove the link.',
+    ]);
+  });
+
+  it("passes an html entry whose data: payloads hold two slashes", async () => {
+    const payload = "d09GMk9UVE8//ab//cd/".repeat(50);
+    const folder = await item({
+      "manifest.json": deck,
+      "index.html": `<!doctype html><style>@font-face{src:url("data:font/woff2;base64,${payload}==")}</style><audio src="data:audio/mpeg;base64,//uQxA${payload}"></audio>`,
+    });
+    expect(await problems(folder)).toEqual([]);
+  });
+
   it("is not scanned when it is over the size limit", async () => {
     const folder = await item({
       "manifest.json": deck,
