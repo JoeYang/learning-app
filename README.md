@@ -16,6 +16,7 @@ packages/
 tools/      the deploy command (docs/deploy.md) and the iPhone spike page (tools/spike)
 infra/      Terraform for AWS: CloudFront, S3, the Lambda, DynamoDB
 content/    the study items, the Java their slides show, and the tests of both (docs/content.md)
+results/    the events synced from the phone (events.jsonl); not in the repo yet, the first sync creates it
 e2e/        Playwright tests: Chromium and WebKit, iPhone size and desktop size
 docs/       one file per part
 ```
