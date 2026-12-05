@@ -1,13 +1,26 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { silentMp3 } from "../templates/silent-mp3";
 import { FakeSpeaker, secondsFor } from "../testing/speaker";
 import { mp3Info } from "./mp3";
-import { DEFAULT_CACHE_DIR, DEFAULT_VOICE, narrate } from "./narrate";
+import {
+  DEFAULT_CACHE_DIR,
+  DEFAULT_VOICE,
+  NarrationError,
+  narrate,
+} from "./narrate";
 
 let dir: string;
 let cacheDir: string;
@@ -149,5 +162,195 @@ describe("narrate: speaking and the cache", () => {
     expect(
       existsSync(join(DEFAULT_CACHE_DIR, "..", "..", "package.json")),
     ).toBe(true);
+  });
+});
+
+describe("narrate: a damaged cache", () => {
+  const cachedFile = async () => join(cacheDir, (await files())[0] ?? "");
+
+  it.each([
+    ["is empty", () => new Uint8Array()],
+    [
+      "holds text",
+      () => new TextEncoder().encode("<html>oops</html>".repeat(100)),
+    ],
+    ["is shorter than a clip can be", () => silentMp3(1).subarray(0, 800)],
+    ["is cut short inside a frame", () => silentMp3(1).subarray(0, 5000)],
+    ["is zeros", () => new Uint8Array(5000)],
+  ])("speaks the text again when the cached file %s", async (_name, damage) => {
+    await narrate(["Hello there."], { speaker, cacheDir });
+    await writeFile(await cachedFile(), damage());
+    const next = new FakeSpeaker();
+    const result = await narrate(["Hello there."], { speaker: next, cacheDir });
+    expect(next.calls).toHaveLength(1);
+    expect(result).toMatchObject({ spoken: 1, cached: 0 });
+    mp3Info(await readFile(await cachedFile())); // the file is whole again
+  });
+
+  it("fails cleanly, after trying to speak, when a folder has the name of the clip", async () => {
+    await narrate(["Hello there."], { speaker, cacheDir });
+    const path = await cachedFile();
+    await rm(path);
+    await mkdir(path);
+    const next = new FakeSpeaker();
+    await expect(
+      narrate(["Hello there."], { speaker: next, cacheDir }),
+    ).rejects.toThrow(NarrationError);
+    expect(next.calls).toHaveLength(1);
+  });
+
+  it("does not read a cached file that is far too big", async () => {
+    await narrate(["Hello there."], { speaker, cacheDir });
+    const path = await cachedFile();
+    await writeFile(path, Buffer.alloc(5_000_000));
+    const next = new FakeSpeaker();
+    const result = await narrate(["Hello there."], { speaker: next, cacheDir });
+    expect(result.spoken).toBe(1);
+    expect((await stat(path)).size).toBeLessThan(1_000_000);
+  });
+});
+
+describe("narrate: faults", () => {
+  const cases: [string, () => Uint8Array][] = [
+    ["nothing", () => new Uint8Array()],
+    [
+      "text, such as a login page",
+      () => new TextEncoder().encode("<html>sign in</html>".repeat(100)),
+    ],
+    ["a short clip", () => silentMp3(1).subarray(0, 600)],
+    ["sound that is cut short", () => silentMp3(2).subarray(0, 3000)],
+  ];
+
+  it.each(cases)(
+    "refuses speech that is %s, names the slide and caches nothing",
+    async (_name, bad) => {
+      speaker.make = (text) => (text === "Bad one." ? bad() : silentMp3(1));
+      const label = (i: number) => `slide ${String(i + 1)}`;
+      const run = narrate(["Good one.", "Bad one."], {
+        speaker,
+        cacheDir,
+        label,
+      });
+      await expect(run).rejects.toThrow(NarrationError);
+      await expect(run).rejects.toThrow(/^slide 2: /);
+      expect(await files()).toHaveLength(1); // only the good clip
+    },
+  );
+
+  it("wraps a speaker that throws, names the slide, and leaves no file", async () => {
+    speaker.failWith = new Error("the site did not answer");
+    const run = narrate(["Anything."], {
+      speaker,
+      cacheDir,
+      label: () => "slide 4",
+    });
+    await expect(run).rejects.toThrow(NarrationError);
+    await expect(run).rejects.toThrow(/^slide 4: .*the site did not answer/);
+    expect(await files()).toEqual([]);
+  });
+
+  it("keeps the cause of a speech fault", async () => {
+    const cause = new Error("boom");
+    speaker.failWith = cause;
+    const error = await narrate(["Anything."], { speaker, cacheDir }).catch(
+      (e: unknown) => e,
+    );
+    expect((error as Error).cause).toBe(cause);
+  });
+
+  it("wraps a speaker that throws something that is not an Error", async () => {
+    speaker.failWith = "just a string";
+    await expect(narrate(["Anything."], { speaker, cacheDir })).rejects.toThrow(
+      /just a string/,
+    );
+  });
+
+  it("names the clip by its place when no label is given", async () => {
+    speaker.failWith = new Error("down");
+    await expect(
+      narrate(["One.", "Two."], { speaker, cacheDir }),
+    ).rejects.toThrow(/^clip 1: /);
+  });
+
+  it("stops at the first fault: later texts are not spoken", async () => {
+    speaker.failWith = new Error("down");
+    await narrate(["One.", "Two.", "Three."], { speaker, cacheDir }).catch(
+      () => undefined,
+    );
+    expect(speaker.calls).toHaveLength(1);
+  });
+
+  it("keeps the clips that were spoken before a fault, so a retry does not speak them again", async () => {
+    speaker.make = (text) => {
+      if (text === "Two.") throw new Error("down");
+      return silentMp3(1);
+    };
+    await narrate(["One.", "Two."], { speaker, cacheDir }).catch(
+      () => undefined,
+    );
+    const retry = new FakeSpeaker();
+    await narrate(["One.", "Two."], { speaker: retry, cacheDir });
+    expect(retry.calls.map((c) => c.text)).toEqual(["Two."]);
+  });
+
+  it("fails cleanly when the cache folder cannot be made, with no call", async () => {
+    const blocker = join(dir, "blocker");
+    await writeFile(blocker, "a file, not a folder");
+    const run = narrate(["Anything."], {
+      speaker,
+      cacheDir: join(blocker, "cache"),
+    });
+    await expect(run).rejects.toThrow(NarrationError);
+    await expect(run).rejects.toThrow(/cache folder.*ENOTDIR/);
+    expect(speaker.calls).toEqual([]);
+  });
+
+  it("fails cleanly when a clip cannot be saved, and leaves no temp file", async () => {
+    await mkdir(cacheDir);
+    speaker.onCall = async () => {
+      await rm(cacheDir, { recursive: true });
+      await writeFile(cacheDir, "now a file");
+    };
+    const run = narrate(["Anything."], {
+      speaker,
+      cacheDir,
+      label: () => "slide 2",
+    });
+    await expect(run).rejects.toThrow(NarrationError);
+    await expect(run).rejects.toThrow(/^slide 2: .*could not save/);
+    expect(await readFile(cacheDir, "utf8")).toBe("now a file");
+  });
+});
+
+describe("narrate: runs at the same time", () => {
+  it("leaves valid files and no temp file when two runs speak the same texts", async () => {
+    const texts = Array.from(
+      { length: 12 },
+      (_, i) => `Text number ${String(i)}, spoken twice.`,
+    );
+    const a = new FakeSpeaker();
+    const b = new FakeSpeaker();
+    const slow = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+    a.onCall = slow;
+    b.onCall = slow;
+    const [one, two] = await Promise.all([
+      narrate(texts, { speaker: a, cacheDir }),
+      narrate(texts, { speaker: b, cacheDir }),
+    ]);
+    expect(one.clips).toHaveLength(12);
+    expect(two.clips).toHaveLength(12);
+    const names = await files();
+    expect(names).toHaveLength(12);
+    for (const name of names) {
+      expect(name).toMatch(/\.mp3$/);
+      expect(
+        mp3Info(await readFile(join(cacheDir, name))).frames,
+      ).toBeGreaterThan(0);
+    }
+    const third = new FakeSpeaker();
+    const again = await narrate(texts, { speaker: third, cacheDir });
+    expect(again).toMatchObject({ spoken: 0, cached: 12 });
   });
 });
