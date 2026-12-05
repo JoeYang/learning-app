@@ -9,7 +9,7 @@ import {
   join,
   type FrameSpec,
 } from "../testing/mp3";
-import { Mp3Error, isMp3, mp3Info } from "./mp3";
+import { Mp3Error, isMp3, joinMp3, mp3Info } from "./mp3";
 
 /** The length of one frame, in seconds, for a format. */
 function frameSeconds(version: 1 | 2 | 2.5, hz: number): number {
@@ -251,5 +251,106 @@ describe("mp3Info", () => {
       const sound = join([frames(5), frames(5, { mode: 3 })]);
       expect(refused(sound)).toMatch(/channel mode/);
     });
+  });
+});
+
+describe("joinMp3", () => {
+  it("joins pieces into one stream that lasts as long as the pieces together", () => {
+    const a = silentMp3(1);
+    const b = silentMp3(2);
+    const joined = joinMp3([a, b]);
+    const info = mp3Info(joined);
+    expect(info.frames).toBe(mp3Info(a).frames + mp3Info(b).frames);
+    expect(info.seconds).toBeCloseTo(
+      mp3Info(a).seconds + mp3Info(b).seconds,
+      9,
+    );
+    expect(joined.length).toBe(a.length + b.length);
+  });
+
+  it("answers one piece as that piece", () => {
+    const a = silentMp3(1);
+    expect(Buffer.from(joinMp3([a])).equals(Buffer.from(a))).toBe(true);
+  });
+
+  it("strips an ID3v2 tag and a Xing, Info or VBRI frame from each piece", () => {
+    const piece = (tag: "Xing" | "Info" | "VBRI", n: number) =>
+      join([id3v2(64), infoFrame(tag), frames(n), id3v1()]);
+    const joined = joinMp3([
+      piece("Xing", 10),
+      piece("Info", 20),
+      piece("VBRI", 30),
+    ]);
+    const info = mp3Info(joined);
+    expect(info.frames).toBe(60);
+    expect(joined.length).toBe(60 * 417);
+    const text = Buffer.from(joined).toString("latin1");
+    expect(text).not.toContain("ID3");
+    expect(text).not.toContain("Xing");
+    expect(text).not.toContain("Info");
+    expect(text).not.toContain("VBRI");
+    expect(text).not.toContain("TAG");
+  });
+
+  it("starts with an MPEG frame, so that the checker takes it for sound", () => {
+    const joined = joinMp3([join([id3v2(64), frames(10)]), frames(10)]);
+    expect(joined[0]).toBe(0xff);
+    expect(isMp3(joined)).toBe(true);
+  });
+
+  it("keeps the sound of each piece in its place", () => {
+    const first = frame({ padding: true });
+    first.fill(0x11, 4);
+    const second = frame();
+    second.fill(0x22, 4);
+    const joined = joinMp3([
+      join([first, first, first]),
+      join([second, second, second]),
+    ]);
+    expect(joined[4]).toBe(0x11);
+    expect(joined[3 * first.length + 4]).toBe(0x22);
+  });
+
+  it("joins pieces of MPEG 2 mono sound, as Polly makes it", () => {
+    const spec: FrameSpec = { version: 2, hz: 24000, kbps: 48, mode: 3 };
+    const joined = joinMp3([frames(40, spec), frames(60, spec)]);
+    expect(mp3Info(joined)).toMatchObject({ frames: 100, sampleRate: 24000 });
+  });
+
+  it("refuses no pieces", () => {
+    expect(() => joinMp3([])).toThrow(Mp3Error);
+  });
+
+  it("refuses pieces with different sample rates, and names the pieces", () => {
+    expect(() =>
+      joinMp3([frames(5), frames(5), frames(5, { hz: 48000 })]),
+    ).toThrow(/piece 3 .*48000 Hz.*44100 Hz/);
+  });
+
+  it("refuses an MPEG 1 piece and an MPEG 2 piece", () => {
+    expect(() =>
+      joinMp3([frames(5), frames(5, { version: 2, hz: 24000, kbps: 48 })]),
+    ).toThrow(/sample rate/);
+  });
+
+  it("refuses pieces with different channel modes", () => {
+    expect(() => joinMp3([frames(5), frames(5, { mode: 3 })])).toThrow(
+      /piece 2 .*channel mode/,
+    );
+  });
+
+  it("refuses a piece that is not MP3, and names it", () => {
+    expect(() => joinMp3([frames(5), new Uint8Array(100)])).toThrow(/piece 2/);
+  });
+
+  it("refuses a piece that is cut short", () => {
+    const cut = frames(5).subarray(0, 2000);
+    expect(() => joinMp3([frames(5), cut])).toThrow(/piece 2.*cut short/);
+  });
+
+  it("refuses a piece that holds only a tag and no sound", () => {
+    expect(() =>
+      joinMp3([frames(5), join([id3v2(10), infoFrame("Xing")])]),
+    ).toThrow(/piece 2.*no MP3 frame/);
   });
 });

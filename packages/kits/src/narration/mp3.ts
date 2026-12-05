@@ -62,6 +62,46 @@ export function mp3Info(bytes: Uint8Array): Mp3Info {
   return { frames, sampleRate, channelMode, seconds: samples / sampleRate };
 }
 
+/**
+ * Joins MP3 clips into one stream. Each clip keeps only its frames of sound: its ID3v2 tag, its
+ * Xing, Info or VBRI frame and its ID3v1 tag are dropped. It refuses clips that are not
+ * whole MP3 sound, and clips that differ in sample rate or channel mode, because a player cannot
+ * play a stream that changes its format. The message names the clip by its place (`piece 2`).
+ */
+export function joinMp3(pieces: readonly Uint8Array[]): Uint8Array {
+  if (pieces.length === 0) throw new Mp3Error("there is no sound to join");
+  const sound: Uint8Array[] = [];
+  let first: Scan | undefined;
+  pieces.forEach((piece, i) => {
+    const place = `piece ${String(i + 1)}`;
+    let read: Scan;
+    try {
+      read = scan(piece);
+    } catch (error) {
+      throw new Mp3Error(`${place}: ${messageOf(error)}`, { cause: error });
+    }
+    if (first === undefined) {
+      first = read;
+    } else if (read.sampleRate !== first.sampleRate) {
+      throw new Mp3Error(
+        `${place} has a sample rate of ${String(read.sampleRate)} Hz, but piece 1 has ${String(first.sampleRate)} Hz. Sound of two formats cannot be joined.`,
+      );
+    } else if (read.channelMode !== first.channelMode) {
+      throw new Mp3Error(
+        `${place} has channel mode ${String(read.channelMode)}, but piece 1 has ${String(first.channelMode)}. Sound of two formats cannot be joined.`,
+      );
+    }
+    sound.push(piece.subarray(read.soundStart, read.soundEnd));
+  });
+  const out = new Uint8Array(sound.reduce((n, s) => n + s.length, 0));
+  let at = 0;
+  for (const part of sound) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
 interface Scan extends Omit<Mp3Info, "seconds"> {
   /** The samples in all the frames of sound. */
   samples: number;
@@ -234,4 +274,8 @@ function afterId3v2(bytes: Uint8Array, at: number): number {
     );
   }
   return end;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
