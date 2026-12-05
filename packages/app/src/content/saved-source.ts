@@ -8,16 +8,15 @@ import {
 } from "./source";
 
 /**
- * The kinds of failure after which the copy on the phone is used: no network, a stall, a
- * login that has run out, and a server that answers with a fault. A file that is not there, an
+ * The kinds of failure after which the copy on the phone is used: no network, a stall, and a
+ * login that has run out. A server that answers with a fault, a file that is not there, an
  * answer the schema refuses and a file that is too big are not about the network: they stay
- * errors.
+ * errors, so that a fault of the server is shown and not hidden behind an old copy.
  */
 const FALL_BACK: readonly ContentErrorKind[] = [
   "offline",
   "timeout",
   "signed-out",
-  "status",
 ];
 
 /** A content source that can say whether its last answers came from the copy on the phone. */
@@ -30,8 +29,8 @@ export interface SavedContentSource extends ContentSource {
  * Puts the phone's own copies in front of `network` (design 5.3).
  *
  * - `feed` and `items` ask the network first. A success is kept as the copy, and the time is
- *   recorded as the last sync. When the network fails (offline, a timeout, signed out, a
- *   fault of the server) the copy answers, if there is one; signed out also sets the flag. With
+ *   recorded as the last sync. When the network fails (offline, a timeout, signed out) the copy
+ *   answers, if there is one; signed out also sets the flag. With
  *   no copy, the first error is thrown again.
  * - `entry` uses the saved file of that id and version first, and the network when there is none.
  * - Two identical calls made at once share one request.
