@@ -40,6 +40,8 @@ export {
   titleSlide,
   visibleText,
 } from "./deck/markup";
+export { SnippetError, listSnippets, snippet } from "./deck/snippet";
+export type { Snippet } from "./deck/snippet";
 export { validateDeck } from "./deck/validate";
 export { BuildError, WriteError } from "./errors";
 export { validateListen } from "./listen/validate";

@@ -260,6 +260,12 @@ These make the slides of a deck, ported from `lesson_common.py` in amanda-study.
 
 An answer that is not a whole number, a wrong option count and the like are not checked here: `validateDeck` reports them, and names the slide. A helper throws `MarkupError` only for what it cannot make markup of: an unknown environment, a ragged table row, a `beside` that is not `true`, `false` or `"wide"`, and a layout that is not one of the three.
 
+### The snippet helper (`src/deck/snippet.ts`)
+
+Code on a slide is taken from a source file that a test can compile. `snippet(file, name)` answers the lines between `// snippet:<name>` and `// end-snippet:<name>` in `file`. It takes off the indent that all the lines share, trims blank lines at both ends, and drops the marker lines of any region inside it (so a region may hold another). `listSnippets(file)` answers every region as `{ name, line, code }`, in the order of the opening markers.
+
+Both refuse, with a `SnippetError` whose message names the file and the region: an unknown name (it lists the names the file has), a region opened twice, a region never closed, an end with no start, and an empty region (no code, or only blank lines and inner markers). The whole file is read each time, so a fault in any region is refused. A marker is a line that holds only the comment, so the same text inside a string is not a marker.
+
 ### The validation (`src/deck/validate.ts`, `src/questions.ts`, `src/narration/rules.ts`)
 
 `validateDeck(source)` answers every problem of a deck as a list of `{ where, message }`, in the order of the slides: an empty list means the deck is sound. `where` is `slide 3`, `questions`, `figures` or `deck`. **The build stops on any problem before it makes a speech call**, so a fault costs nothing. The rules are the ones that `validate()` makes in amanda-study:
