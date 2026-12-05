@@ -1,8 +1,16 @@
 import { createHash } from "node:crypto";
+import { MAX_BATCH_EVENTS } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import { eventN } from "../testing/idb";
 import { events, fakeTimers, memoryOutbox } from "../testing/offline";
-import { createOutboxSender, type Locks } from "./outbox-sender";
+import {
+  BATCH_MAX_BYTES,
+  KICK_DELAY_MS,
+  batchOf,
+  createOutboxSender,
+  startSender,
+  type Locks,
+} from "./outbox-sender";
 import type { OutboxStore, SyncState } from "./types";
 
 const NOW = new Date("2026-12-05T08:12:30.000Z");
@@ -279,5 +287,260 @@ describe("the answers of the API", () => {
     const { sender } = setup({ fetchFn: f.fn, store });
     expect(await sender.send()).toBe("retry");
     expect(f.calls).toHaveLength(0);
+  });
+});
+
+describe("the retries", () => {
+  it("wait 5 s, 15 s, 60 s, then every 2 minutes, and a success starts again", async () => {
+    let up = false;
+    const calls: number[] = [];
+    const fn = vi.fn((_url: unknown, init?: RequestInit) => {
+      calls.push(1);
+      const body = JSON.parse(bodyText(init)) as {
+        events: { id: string }[];
+      };
+      return Promise.resolve(
+        up
+          ? answer(body.events.map((e) => e.id))
+          : new Response("down", { status: 503 }),
+      );
+    });
+    const { sender, timers, outbox } = setup({
+      fetchFn: fn as unknown as typeof fetch,
+    });
+    const waits: number[] = [];
+    await sender.send();
+    for (let i = 0; i < 5; i++) {
+      waits.push(...timers.waits);
+      timers.fire();
+      await vi.waitFor(() => {
+        expect(calls).toHaveLength(i + 2);
+        expect(timers.waits).toHaveLength(1);
+      });
+    }
+    expect(waits).toEqual([5_000, 15_000, 60_000, 120_000, 120_000]);
+    up = true;
+    timers.fire();
+    await vi.waitFor(() => {
+      expect(outbox.waiting).toHaveLength(0);
+    });
+    // A new failure starts again at 5 s.
+    outbox.waiting.push(eventN(50));
+    up = false;
+    await sender.send();
+    expect(timers.waits).toEqual([5_000]);
+  });
+
+  it("set no timer while the page is hidden, and the timer that is set goes when it hides", async () => {
+    const f = fakeFetch(() => new Response("down", { status: 503 }));
+    const { sender, timers, visible } = setup({ fetchFn: f.fn });
+    visible.value = false;
+    expect(await sender.send()).toBe("retry");
+    expect(timers.waits).toEqual([]);
+    sender.kick();
+    expect(timers.waits).toEqual([]);
+    visible.value = true;
+    await sender.send();
+    expect(timers.waits).toEqual([5_000]);
+    sender.pause();
+    expect(timers.waits).toEqual([]);
+  });
+
+  it("do not send when the timer fires on a hidden page", async () => {
+    const f = fakeFetch(() => new Response("down", { status: 503 }));
+    const { sender, timers, visible } = setup({ fetchFn: f.fn });
+    await sender.send();
+    visible.value = false;
+    timers.fire();
+    await Promise.resolve();
+    expect(f.calls).toHaveLength(1);
+  });
+});
+
+describe("the batches", () => {
+  it("hold at most 100 events", async () => {
+    const f = storing();
+    const { sender, outbox } = setup({ initial: 250, fetchFn: f.fn });
+    expect(await sender.send()).toBe("sent");
+    expect(f.calls.map((c) => c.ids.length)).toEqual([100, 100, 50]);
+    expect(MAX_BATCH_EVENTS).toBe(100);
+    expect(outbox.waiting).toHaveLength(0);
+    // Oldest first.
+    expect(f.calls[0]?.ids[0]).toBe(eventN(1).id);
+    expect(f.calls[1]?.ids[0]).toBe(eventN(101).id);
+  });
+
+  it("hold at most 48 KiB of JSON", () => {
+    const big = (n: number) => ({
+      ...eventN(n),
+      data: { at: 1, of: 5, pad: "x".repeat(4000) },
+    });
+    const many = Array.from({ length: 30 }, (_, i) => big(i + 1));
+    const batch = batchOf(many as never);
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({ events: batch }),
+    ).byteLength;
+    expect(batch.length).toBeGreaterThan(5);
+    expect(batch.length).toBeLessThan(30);
+    expect(bytes).toBeLessThanOrEqual(BATCH_MAX_BYTES);
+    expect(
+      new TextEncoder().encode(
+        JSON.stringify({ events: many.slice(0, batch.length + 1) }),
+      ).byteLength,
+    ).toBeGreaterThan(BATCH_MAX_BYTES);
+  });
+
+  it("always take the oldest event, even when it is bigger than the cap", () => {
+    const huge = {
+      ...eventN(1),
+      data: { at: 1, of: 5, pad: "x".repeat(60_000) },
+    };
+    expect(batchOf([huge as never, eventN(2)])).toHaveLength(1);
+  });
+});
+
+describe("one send at a time", () => {
+  it("makes one request for concurrent sends", async () => {
+    const f = storing();
+    const { sender } = setup({ fetchFn: f.fn });
+    const results = await Promise.all([
+      sender.send(),
+      sender.send(),
+      sender.send(),
+    ]);
+    expect(results).toEqual(["sent", "sent", "sent"]);
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it("makes one request for kicks in a burst, a second after the last", async () => {
+    const f = storing();
+    const { sender, timers } = setup({ fetchFn: f.fn });
+    sender.kick();
+    sender.kick();
+    sender.kick();
+    expect(timers.waits).toEqual([KICK_DELAY_MS]);
+    timers.fire();
+    await vi.waitFor(() => {
+      expect(f.calls).toHaveLength(1);
+    });
+  });
+
+  it("sends an event that was queued during a send in the same run", async () => {
+    const outbox = memoryOutbox(events(2));
+    const sentBatches: string[][] = [];
+    let queued = false;
+    const fn = vi.fn((_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(bodyText(init)) as {
+        events: { id: string }[];
+      };
+      const sent = body.events.map((e) => e.id);
+      sentBatches.push(sent);
+      if (!queued) {
+        queued = true;
+        outbox.waiting.push(eventN(3));
+      }
+      return Promise.resolve(answer(sent));
+    });
+    const sender = createOutboxSender({
+      store: outbox.store,
+      setSync: () => Promise.resolve(),
+      fetch: fn,
+      now: () => NOW,
+      timers: fakeTimers(),
+      isVisible: () => true,
+    });
+    expect(await sender.send()).toBe("sent");
+    expect(sentBatches).toEqual([ids(2), [eventN(3).id]]);
+    expect(outbox.waiting).toEqual([]);
+  });
+
+  it("does not send when another tab holds the lock", async () => {
+    const locks: Locks = {
+      request: (_name, _options, callback) => callback(null),
+    };
+    const f = storing();
+    const { sender } = setup({ fetchFn: f.fn, locks });
+    expect(await sender.send()).toBe("busy");
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("sends under the lock when it is free", async () => {
+    const asked: string[] = [];
+    const locks: Locks = {
+      request: (name, _options, callback) => {
+        asked.push(name);
+        return callback({});
+      },
+    };
+    const f = storing();
+    const { sender } = setup({ fetchFn: f.fn, locks });
+    expect(await sender.send()).toBe("sent");
+    expect(asked).toEqual(["study-outbox-send"]);
+  });
+
+  it("tells its listeners when a send ends", async () => {
+    const f = storing();
+    const { sender } = setup({ fetchFn: f.fn });
+    const heard = vi.fn();
+    const stop = sender.subscribe(heard);
+    await sender.send();
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+    await sender.send();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the triggers", () => {
+  function page() {
+    const win = new EventTarget();
+    const state: { visibilityState: DocumentVisibilityState } = {
+      visibilityState: "visible",
+    };
+    const doc = Object.assign(new EventTarget(), state);
+    return { win, doc };
+  }
+
+  async function started() {
+    const f = storing();
+    const ctx = setup({ fetchFn: f.fn });
+    const { win, doc } = page();
+    const stop = startSender(ctx.sender, {
+      window: win,
+      document: doc,
+    });
+    await vi.waitFor(() => {
+      expect(f.calls).toHaveLength(1);
+    });
+    return { ...ctx, f, win, doc, stop };
+  }
+
+  it("send at the start, on online, on pageshow and when the page is visible again", async () => {
+    const { f, win, doc, outbox } = await started();
+    let seen = 1;
+    const expectSend = async (fire: () => void) => {
+      outbox.waiting.push(eventN(100 + seen));
+      fire();
+      seen += 1;
+      await vi.waitFor(() => {
+        expect(f.calls).toHaveLength(seen);
+      });
+    };
+    await expectSend(() => win.dispatchEvent(new Event("online")));
+    await expectSend(() => win.dispatchEvent(new Event("pageshow")));
+    await expectSend(() => doc.dispatchEvent(new Event("visibilitychange")));
+  });
+
+  it("stop the timers when the page hides, and stop listening when stopped", async () => {
+    const { f, win, doc, timers, stop, outbox } = await started();
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(timers.waits).toEqual([]);
+    expect(f.calls).toHaveLength(1);
+    stop();
+    outbox.waiting.push(eventN(200));
+    win.dispatchEvent(new Event("online"));
+    await Promise.resolve();
+    expect(f.calls).toHaveLength(1);
   });
 });
