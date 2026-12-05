@@ -9,7 +9,7 @@ import {
   join,
   type FrameSpec,
 } from "../testing/mp3";
-import { isMp3, mp3Info } from "./mp3";
+import { Mp3Error, isMp3, mp3Info } from "./mp3";
 
 /** The length of one frame, in seconds, for a format. */
 function frameSeconds(version: 1 | 2 | 2.5, hz: number): number {
@@ -141,5 +141,115 @@ describe("mp3Info", () => {
     const info = mp3Info(frames(100, spec));
     expect(info.sampleRate).toBe(24000);
     expect(info.seconds).toBeCloseTo(2.4, 9);
+  });
+
+  describe("refuses", () => {
+    const refused = (bytes: Uint8Array) => {
+      expect(() => mp3Info(bytes)).toThrow(Mp3Error);
+      try {
+        mp3Info(bytes);
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return "";
+    };
+
+    it("nothing", () => {
+      expect(refused(new Uint8Array())).toMatch(/no MP3 frame|empty/i);
+    });
+
+    it("bytes with no frame in them", () => {
+      expect(refused(new Uint8Array(2000))).toMatch(
+        /not a valid MP3 frame at byte 0/,
+      );
+    });
+
+    it("text", () => {
+      expect(refused(new TextEncoder().encode("<html>hello</html>"))).toMatch(
+        /not a valid MP3 frame/,
+      );
+    });
+
+    it("an ID3 tag with no frame after it", () => {
+      expect(refused(id3v2(100))).toMatch(/no MP3 frame/);
+    });
+
+    it("an ID3 tag that is longer than the file", () => {
+      expect(refused(id3v2(100).subarray(0, 50))).toMatch(/ID3 tag/);
+    });
+
+    it("sound that is cut short inside a frame", () => {
+      const sound = frames(10);
+      expect(refused(sound.subarray(0, sound.length - 10))).toMatch(
+        /cut short inside the frame at byte 3753/,
+      );
+    });
+
+    it("sound that is cut short inside a frame header", () => {
+      const sound = frames(3);
+      expect(refused(sound.subarray(0, sound.length - 414))).toMatch(
+        /cut short/,
+      );
+    });
+
+    it("sound that is cut at 1 byte of a frame", () => {
+      expect(refused(join([frames(3), Uint8Array.from([0xff])]))).toMatch(
+        /cut short/,
+      );
+    });
+
+    it("garbage between frames", () => {
+      const bad = join([frames(3), Uint8Array.from([1, 2, 3, 4]), frames(3)]);
+      expect(refused(bad)).toMatch(/not a valid MP3 frame at byte 1251/);
+    });
+
+    it("zeros after the last frame", () => {
+      expect(refused(join([frames(3), new Uint8Array(40)]))).toMatch(
+        /not a valid MP3 frame at byte 1251/,
+      );
+    });
+
+    it.each<[string, FrameSpec]>([
+      ["Layer I", { layer: 3 }],
+      ["Layer II", { layer: 2 }],
+      ["the reserved layer", { layer: 0 as never }],
+    ])("%s, which is not Layer III", (_name, spec) => {
+      expect(refused(join([frame({ ...spec, kbps: 128 }), frames(3)]))).toMatch(
+        /Layer III/,
+      );
+    });
+
+    it("a free-format frame, whose size cannot be known", () => {
+      const sound = join([frames(3, { bitrateIndex: 0 })]);
+      expect(refused(sound)).toMatch(/free-format/);
+    });
+
+    it("the bad bitrate index 15", () => {
+      expect(refused(join([frame({ bitrateIndex: 15 }), frames(3)]))).toMatch(
+        /bitrate/,
+      );
+    });
+
+    it("the reserved sample rate", () => {
+      expect(refused(join([frame({ rateIndex: 3 }), frames(3)]))).toMatch(
+        /sample rate/,
+      );
+    });
+
+    it("the reserved version", () => {
+      const sound = frames(5);
+      sound[1] = 0xe0 | (1 << 3) | (1 << 1) | 1;
+      expect(refused(sound)).toMatch(/version/);
+    });
+
+    it("a stream that changes its sample rate", () => {
+      const sound = join([frames(5), frames(5, { hz: 48000 })]);
+      expect(refused(sound)).toMatch(/changes from 44100 Hz to 48000 Hz/);
+    });
+
+    it("a stream that changes its channel mode", () => {
+      const sound = join([frames(5), frames(5, { mode: 3 })]);
+      expect(refused(sound)).toMatch(/channel mode/);
+    });
   });
 });
