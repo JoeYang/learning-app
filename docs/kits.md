@@ -178,3 +178,12 @@ The builders make a narrated item from a source written in TypeScript: a **deck*
 - `ListenSource` is `{ id, version, title, track, voice?, chapters, questions? }`. A chapter is `{ title, text }`. `questions` are the manifest's own questions, in plain text.
 - `BuildProblem` is `{ where, message }`: one fault in a source, with the slide, chapter or question that it is in.
 - `BuildOptions` is `{ outDir, speaker, cacheDir?, maxBytes?, check? }`, and `BuildResult` is `{ path, bytes, count, minutes, spoken, cached }`.
+
+### The MP3 helpers (`src/narration/mp3.ts`)
+
+These work on the bytes of MP3 sound, with no decoder. A narration clip is MPEG audio, Layer III. Its frames have a 4-byte header that gives each frame's size, so a walk over the headers gives the exact length, and shows a clip that was cut short.
+
+- `isMp3(bytes)` is the quick check that `lesson_tts.is_mp3` makes in amanda-study: 1000 bytes or more, starting with an ID3 tag or an MPEG frame sync.
+- `mp3Info(bytes)` answers `{ frames, sampleRate, channelMode, seconds }`. It reads MPEG 1, 2 and 2.5, Layer III. It skips an ID3v2 tag in front (with or without a footer), a Xing, Info or VBRI frame before the sound (which holds no sound and is not counted) and an ID3v1 tag at the end. It throws `Mp3Error` for bytes with no valid frame, a stream that is cut short inside a header or a frame, anything between or after the frames that is not a frame, Layer I and II, a free-format frame, and a stream that changes its sample rate or channel mode.
+- `joinMp3(pieces)` joins clips into one stream. It keeps only the frames of sound of each clip, so the tags are dropped. It refuses a clip that `mp3Info` refuses (the message names it, `piece 2: ...`), and clips whose sample rate or channel mode differ from the first.
+- `silentMp3(seconds)` (`src/templates/silent-mp3.ts`) makes silent sound of that length, to within one frame (26 ms). With no argument it still makes the 39 frames of the `listen` template. A length that is not above 0 throws a `RangeError`.
