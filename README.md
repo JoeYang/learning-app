@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-The app has a login gate, a feed of cards (Claude's order, each with its reason), a Library, a Progress screen and a session player that works offline and queues each answer as an event. A study MCP server lets a Claude Code session sync results, set the feed and publish items. Terraform and a deploy command put it on AWS. Each part has a page in `docs/`, listed below. [docs/first-session.md](docs/first-session.md) is the run sheet for the first real session on the iPhone.
+The app has a login gate, a feed of cards (Claude's order, each with its reason), a Library, a Progress screen and a session player that works offline and queues each answer as an event (see [docs/offline.md](docs/offline.md)). A study MCP server lets a Claude Code session sync results, set the feed and publish items. Terraform and a deploy command put it on AWS. Each part has a page in `docs/`, listed below. [docs/first-session.md](docs/first-session.md) is the run sheet for the first real session on the iPhone.
 
 ## Layout
 
@@ -68,4 +68,5 @@ You also need a JDK 21 or newer, because the content tests compile and run the J
 - [docs/mcp.md](docs/mcp.md): the study MCP server in `packages/mcp`: how to set it up (`study-login`, the owner token), its six tools (`sync_results`, `get_feed`, `set_feed`, `list_items`, `publish_item`, `retire_item`), the note at the start of a session, its files, its errors and its two secrets.
 - [docs/app.md](docs/app.md): the phone app in `packages/app`: the routes, the feed, the fallback rules, the Library and Progress screens, the session rules, the item host and its message rules, the start message, the IndexedDB layout (the saved session and the outbox), Night, and how to run its tests.
 - [docs/dependencies.md](docs/dependencies.md): every dependency, with its version, its last release and its CVE check.
+- [docs/offline.md](docs/offline.md): the service worker, saving for offline, the outbox, the status line, the wake lock and how they are tested.
 - [docs/spike-checklist.md](docs/spike-checklist.md): the throwaway page at `/spike/` that tests offline play, sound and the lock screen on the iPhone (design Section 6, R1 to R4), and the steps to run it.
