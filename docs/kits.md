@@ -211,3 +211,20 @@ These work on the bytes of MP3 sound, with no decoder. A narration clip is MPEG 
 `fromEnv(env?)` reads `STUDY_SITE_URL`, `STUDY_PASSCODE` and `STUDY_OWNER_TOKEN`. It throws an `OwnerError` that names every variable that is missing or blank, and never repeats a value.
 
 `OwnerError` has a `kind`: `config`, `rejected` (the request was wrong), `refused` (the site would not take the passcode, the token or the cookies), `unavailable` (the site did not answer after the tries) or `unexpected` (the answer is not what the API documents).
+
+### The deck markup helpers (`src/deck/markup.ts`)
+
+These make the slides of a deck, ported from `lesson_common.py` in amanda-study. They are plain functions that answer a string or a slide. **The markup is the author's, as in amanda-study:** a helper puts the text it is given into the page as it is, so a slide can hold `<em>`, `<b>` or a drawing. Only `code` escapes its text.
+
+| Helper                                                                      | Gives                                                                                                                                      |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `titleSlide(abstract, say)`                                                 | the opening slide                                                                                                                          |
+| `slide(heading, html, say)`                                                 | a teaching slide                                                                                                                           |
+| `questionSlide({ id, heading, stem, options, answer, why, say, ... })`      | a self-marking question; `figure`, `layout` (`stacked`, `inline` or `grid`) and `beside` (`true` or `"wide"`) are optional                 |
+| `env(kind, body, { number?, title?, label?, hidden? })`                     | a Definition, Theorem, Example, Note, Warning or Solution; `label` renames the kind; `hidden` starts it hidden                             |
+| `figure(drawing, number, caption)`, `table(number, caption, columns, rows)` | a numbered figure and a numbered ruled table; a row with the wrong number of cells is refused                                              |
+| `hl(text)`, `steps(items)`, `cols(left, right, { narrow? })`                | the key-term marker, a numbered list, and two columns (`narrow` keeps the left one for an upright drawing)                                 |
+| `code(text)`                                                                | text in a `<pre><code>`, with `&`, `<`, `>` and quotes escaped; lines and indent are kept                                                  |
+| `visibleText(markup)`                                                       | the words a reader sees: no tags, no `<svg>`, entities decoded, white space made single; the tag of a block, an item or a cell ends a word |
+
+An answer that is not a whole number, a wrong option count and the like are not checked here: `validateDeck` reports them, and names the slide. A helper throws `MarkupError` only for what it cannot make markup of: an unknown environment, a ragged table row, a `beside` that is not `true`, `false` or `"wide"`, and a layout that is not one of the three.

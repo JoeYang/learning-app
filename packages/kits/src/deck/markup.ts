@@ -199,3 +199,65 @@ export function cols(
 export function code(text: string): string {
   return `<pre><code>${escapeHtml(text)}</code></pre>`;
 }
+
+const ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  times: "×",
+  divide: "÷",
+  minus: "−",
+  plusmn: "±",
+  deg: "°",
+  middot: "·",
+  rarr: "→",
+  larr: "←",
+  frac12: "½",
+  frac14: "¼",
+  frac34: "¾",
+  copy: "©",
+};
+
+function decodeEntities(text: string): string {
+  return text.replace(
+    /&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z][a-z0-9]{1,15});/gi,
+    (whole, name: string) => {
+      if (name.startsWith("#")) {
+        const point =
+          name[1] === "x" || name[1] === "X"
+            ? Number.parseInt(name.slice(2), 16)
+            : Number.parseInt(name.slice(1), 10);
+        return point > 0 && point <= 0x10ffff
+          ? String.fromCodePoint(point)
+          : whole;
+      }
+      return ENTITIES[name] ?? whole;
+    },
+  );
+}
+
+/** Tags that end a word: the cells of a table, the items of a list and the blocks of a page. */
+const BLOCK_TAG =
+  /<\/?(?:p|div|li|ul|ol|br|tr|td|th|table|thead|tbody|figure|figcaption|h[1-6]|pre|section|header|footer|blockquote)\b[^>]*>/gi;
+
+/**
+ * The words a reader sees in some markup: no tags, no drawings, entities decoded, and white
+ * space made single. A tag of a block, a list item or a table cell ends a word, so that two
+ * cells are two words; a tag inside a line (`<em>`, `<b>`) does not. The limit on the words
+ * of a slide counts these.
+ */
+export function visibleText(markup: string): string {
+  const noDrawings = markup.replace(/<svg\b[\s\S]*?<\/svg>/gi, " ");
+  const noTags = noDrawings.replace(BLOCK_TAG, " ").replace(/<[^>]+>/g, "");
+  return decodeEntities(noTags).replace(/\s+/g, " ").trim();
+}
