@@ -15,6 +15,7 @@ packages/
   kits/     item checker, bridge script, starter templates, builders for narrated decks and listens
 tools/      the deploy command (docs/deploy.md) and the iPhone spike page (tools/spike)
 infra/      Terraform for AWS: CloudFront, S3, the Lambda, DynamoDB
+content/    the study items, the Java their slides show, and the tests of both (docs/content.md)
 e2e/        Playwright tests: Chromium and WebKit, iPhone size and desktop size
 docs/       one file per part
 ```
@@ -28,6 +29,8 @@ nvm install
 npm ci
 npx playwright install chromium webkit
 ```
+
+You also need a JDK 21 or newer, because the content tests compile and run the Java of the decks, and [uv](https://docs.astral.sh/uv/) to narrate a deck with the `edge-tts` engine (build only, not test).
 
 `nvm install` reads `.nvmrc` (Node 26, the newest LTS that AWS Lambda runs). WebKit on Linux needs system libraries: see [docs/dependencies.md](docs/dependencies.md).
 

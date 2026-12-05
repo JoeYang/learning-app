@@ -280,7 +280,7 @@ Both refuse, with a `SnippetError` whose message names the file and the region: 
 | a question has some text, a unique id that is a slug, 3 to 5 different options, an answer that is one of them, and a why                          | the slide                            |
 | from 3 questions: the right answer is not always in one place, and is not the longest option in most questions                                    | `questions`                          |
 | figures are numbered 1, 2, 3 in order (`<b>Figure N</b>`)                                                                                         | `figures`                            |
-| the voice is one of `SPEECH_VOICES`                                                                                                               | `deck`                               |
+| the voice is one of `SPEECH_VOICES` (`polly`) or `EDGE_TTS_VOICES` (`edge-tts`)                                                                   | `deck`                               |
 | the manifest that the deck would make passes the schema: the id, version, title and track, and the size of a question's text, an option and a why | `deck`, or the slide of the question |
 
 The question rules are in `src/questions.ts`, so that a listen uses them too: `questionProblems(entries, { markup })` takes the questions with the place of each, and `markup` says whether their text is markup (a deck) or plain text (a listen). The narration rules are in `src/narration/rules.ts`: `narrationProblems` and `voiceProblems`. The schema check at the end keeps out what the question rules say already, so a fault is reported once.
