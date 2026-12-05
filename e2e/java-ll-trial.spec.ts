@@ -58,6 +58,20 @@ for (const entry of feed.entries) {
         if (message.type() === "error") problems.push(message.text());
       });
       await mockApi(context, trialCatalog());
+      // The outbox sends the answers on the done screen: the site takes them all as stored.
+      await context.route("**/api/events", async (route) => {
+        const sent = (
+          route.request().postDataJSON() as { events?: { id: string }[] }
+        ).events;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            stored: (sent ?? []).map((e) => e.id),
+            refused: [],
+          }),
+        });
+      });
       await page.goto(`/#/start/${id}`);
       await expect(page).toHaveURL(/#\/session$/);
 
