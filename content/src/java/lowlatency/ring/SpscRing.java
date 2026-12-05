@@ -73,8 +73,8 @@ public final class SpscRing {
     }
     // end-snippet:publish
 
-    // snippet:consume
     public int consume(Handler handler) {
+        // snippet:consume
         long next = consumer.position + 1;
         if (next > consumer.seen) {
             consumer.seen = published.getAcquire();
@@ -88,9 +88,9 @@ public final class SpscRing {
         }
         consumer.position = highest;
         consumed.setRelease(highest);
+        // end-snippet:consume
         return (int) (highest - next + 1);
     }
-    // end-snippet:consume
 }
 
 /** Two plain longs that one thread owns, with padding on both sides. */

@@ -77,8 +77,8 @@ public final class MatchingEngine {
         return lastSeq;
     }
 
-    // snippet:apply
     public void apply(Command c, Events out) {
+        // snippet:apply
         if (c.seq != lastSeq + 1) {
             throw new IllegalStateException("gap at " + c.seq);
         }
@@ -90,8 +90,8 @@ public final class MatchingEngine {
             default -> throw new IllegalStateException(
                 "command type " + c.type);
         }
+        // end-snippet:apply
     }
-    // end-snippet:apply
 
     private void newOrder(Command c, Events out) {
         if (c.quantity <= 0) {
@@ -112,9 +112,9 @@ public final class MatchingEngine {
         }
     }
 
-    // snippet:match
     private void match(Order taker, Events out) {
         while (taker.quantity > 0) {
+            // snippet:match
             Order maker = book.best(!taker.buy);
             if (maker == null || !crosses(taker, maker)) {
                 return;
@@ -127,9 +127,9 @@ public final class MatchingEngine {
             if (maker.quantity == 0) {
                 book.remove(maker);
             }
+            // end-snippet:match
         }
     }
-    // end-snippet:match
 
     private static boolean crosses(Order taker, Order maker) {
         return taker.buy
@@ -179,8 +179,8 @@ public final class MatchingEngine {
     }
     // end-snippet:snapshot
 
-    // snippet:restore
     public static MatchingEngine restore(byte[] bytes) {
+        // snippet:restore
         ByteBuffer buf = ByteBuffer.wrap(bytes)
             .order(ByteOrder.LITTLE_ENDIAN);
         MatchingEngine engine = new MatchingEngine();
@@ -193,9 +193,9 @@ public final class MatchingEngine {
         for (; n > 0; n--) {
             engine.book.add(readOrder(buf));
         }
+        // end-snippet:restore
         return engine;
     }
-    // end-snippet:restore
 
     private static Order readOrder(ByteBuffer buf) {
         long id = buf.getLong();
