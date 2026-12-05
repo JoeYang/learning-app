@@ -1,0 +1,50 @@
+<!doctype html>
+<!--
+  A stand-in for the app's item host, for e2e/deck.spec.ts. It does what the host must do:
+  it makes a blob: URL of the item, sets sandbox="allow-scripts" on the frame BEFORE the src,
+  passes the hash of its own address on (the start slide), and writes down a message only when
+  its source is that frame. It holds no other code of the app.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Item host</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="item" title="Item"></iframe>
+    <script>
+      var frame = document.getElementById("item");
+      // What the frame posted, in order. A test reads it.
+      window.__posted = [];
+      window.addEventListener("message", function (event) {
+        if (event.source !== frame.contentWindow) return;
+        window.__posted.push(event.data);
+      });
+      fetch("/item/index.html")
+        .then(function (response) {
+          return response.text();
+        })
+        .then(function (html) {
+          var url = URL.createObjectURL(
+            new Blob([html], { type: "text/html" }),
+          );
+          frame.setAttribute("sandbox", "allow-scripts");
+          frame.src = url + location.hash;
+        });
+    </script>
+  </body>
+</html>
