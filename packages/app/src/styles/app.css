@@ -195,3 +195,94 @@ body {
 .icon-btn[aria-pressed="true"] {
   background: var(--paper-shade);
 }
+
+/* A note on a screen: loading, a failure (with Retry), or a warning. */
+.notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: var(--line-hair) solid var(--rule-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper-shade);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice--error {
+  background: var(--red-tint);
+  border-color: var(--red);
+}
+
+.notice--warn {
+  background: var(--amber-tint);
+  border-color: var(--amber);
+}
+
+.notice__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* A question: the prompt, the options (each a button of at least 44 px), and the why. */
+.question__from {
+  margin: 0 0 var(--space-2);
+}
+
+.question__prompt {
+  margin: 0 0 var(--space-4);
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.pp-choices .pp-choice {
+  display: block;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: 2em 1fr;
+  column-gap: var(--space-1);
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: var(--line-hair) solid var(--rule-soft);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.choice:disabled {
+  cursor: default;
+  color: var(--ink);
+}
+
+.pp-choice--correct .choice {
+  border-color: var(--green);
+}
+
+.pp-choice--wrong .choice {
+  border-color: var(--red);
+}
+
+.question__why {
+  margin-top: var(--space-4);
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.question__why p {
+  margin: 0;
+}
+
