@@ -22,8 +22,10 @@ export type {
   QuestionSource,
   SlideSource,
   Speaker,
+  SpeechEngine,
   TitleSlideSource,
 } from "./types";
+export { EDGE_TTS_VOICES } from "./types";
 export { buildItem, sourceKind } from "./builder/build-item";
 export {
   cols,
