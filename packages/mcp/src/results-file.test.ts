@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { loadConfig } from "./config";
 import {
   appendEvents,
   exclusive,
@@ -205,5 +206,14 @@ describe("exclusive", () => {
     const next = exclusive(file, () => Promise.resolve("second"));
     await expect(failing).rejects.toThrow("first");
     await expect(next).resolves.toBe("second");
+  });
+});
+
+describe("the repo's results file", () => {
+  it("parses on every line, and holds each event id once", async () => {
+    // A missing file reads as empty, so this passes before the first sync.
+    const { resultsFile } = loadConfig({ env: {} }).paths;
+    const ids = (await readLocalEvents(resultsFile)).map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
