@@ -16,6 +16,8 @@ export interface WakeLockHost {
   /** Hears when the page goes to the back or comes to the front. */
   onVisibility(listener: () => void): () => void;
   isVisible(): boolean;
+  /** Says why no lock is held (a console note, not an error). */
+  note(message: string): void;
 }
 
 /**
@@ -27,7 +29,12 @@ export interface WakeLockHost {
  */
 export function holdScreenOn(host: WakeLockHost): () => void {
   const api = host.wakeLock;
-  if (api === undefined) return () => undefined;
+  if (api === undefined) {
+    host.note(
+      "Screen wake lock: not supported here, the screen follows the phone's timeout.",
+    );
+    return () => undefined;
+  }
   let handle: WakeLockHandle | null = null;
   let asking = false;
   let stopped = false;
@@ -47,8 +54,12 @@ export function holdScreenOn(host: WakeLockHost): () => void {
           if (handle === taken) handle = null;
         });
       },
-      () => {
+      (error: unknown) => {
         asking = false;
+        const name = error instanceof Error ? error.name : "an error";
+        host.note(
+          `Screen wake lock: refused (${name}), the screen follows the phone's timeout.`,
+        );
       },
     );
   };
@@ -73,6 +84,9 @@ const pageHost = (): WakeLockHost => ({
     };
   },
   isVisible: () => document.visibilityState === "visible",
+  note: (message) => {
+    console.info(message);
+  },
 });
 
 /** Keeps the screen on while `active` is true and the component is mounted. */

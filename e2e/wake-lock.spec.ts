@@ -95,6 +95,27 @@ test("the lock is taken again when the page comes back to the front after the br
   await expect.poll(() => lockStates(page)).toEqual([true, false]);
 });
 
+test("a listen takes no lock", async ({ page, context }) => {
+  await mockApi(context);
+  await page.addInitScript(fakeWakeLock);
+  await page.goto("/#/start/median-voter");
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  await expect(play).toBeVisible();
+  await play.click();
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  expect(await lockStates(page)).toEqual([]);
+});
+
+test("a quiz takes no lock", async ({ page, context }) => {
+  await mockApi(context);
+  await page.addInitScript(fakeWakeLock);
+  await page.goto("/#/start/strategy-quiz");
+  await expect(option(page, "The observers")).toBeVisible();
+  expect(await lockStates(page)).toEqual([]);
+});
+
 test("a browser with no wake lock plays the deck all the same", async ({
   page,
   context,

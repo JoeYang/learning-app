@@ -19,6 +19,7 @@ class Lock extends EventTarget implements WakeLockHandle {
 
 function setup(over: { refuse?: boolean; api?: boolean } = {}) {
   const locks: Lock[] = [];
+  const notes: string[] = [];
   let visible = true;
   const listeners = new Set<() => void>();
   const api: WakeLockApi = {
@@ -38,10 +39,14 @@ function setup(over: { refuse?: boolean; api?: boolean } = {}) {
       return () => listeners.delete(listener);
     },
     isVisible: () => visible,
+    note: (message) => {
+      notes.push(message);
+    },
   };
   return {
     host,
     locks,
+    notes,
     listeners,
     setVisible(next: boolean) {
       visible = next;
@@ -105,6 +110,8 @@ describe("holdScreenOn", () => {
     const stop = holdScreenOn(refused.host);
     await settle();
     expect(refused.locks).toHaveLength(0);
+    expect(refused.notes).toHaveLength(1);
+    expect(refused.notes[0]).toContain("NotAllowedError");
     expect(() => {
       stop();
     }).not.toThrow();
@@ -112,5 +119,6 @@ describe("holdScreenOn", () => {
     expect(() => {
       holdScreenOn(none.host)();
     }).not.toThrow();
+    expect(none.notes).toHaveLength(1);
   });
 });
