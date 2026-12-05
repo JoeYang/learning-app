@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  deckManifest,
   htmlManifest,
   listenManifest,
+  question,
   quizManifest,
   sessionState,
 } from "../testing/fixtures";
-import { NOW, ids, progress, run } from "../testing/run";
+import {
+  NOW,
+  answer,
+  ids,
+  itemAnswer,
+  itemDone,
+  next,
+  progress,
+  run,
+  skip,
+} from "../testing/run";
 import { reduce } from "./machine";
 import type { SessionAction, SessionState } from "./types";
 
@@ -90,5 +102,234 @@ describe("progress from the item", () => {
     ["a quiz", deck({ manifest: quizManifest() })],
   ])("is ignored in %s", (_name, before) => {
     ignored(before, progress(2));
+  });
+});
+
+describe("an answer from the item", () => {
+  it("is kept with the step, the item and the slide, and makes one answer event", () => {
+    const { state, events } = run(deck(), progress(4), itemAnswer("q-1", 1));
+    expect(state.answers).toEqual([
+      {
+        step: "main",
+        item: "observer-1",
+        q: "q-1",
+        choice: 1,
+        correct: false,
+        firstTry: true,
+        slide: 4,
+      },
+    ]);
+    expect(events.at(-1)).toMatchObject({
+      type: "answer",
+      item: "observer-1",
+      data: {
+        q: "q-1",
+        choice: 1,
+        correct: false,
+        firstTry: true,
+        step: "main",
+      },
+    });
+  });
+
+  it("records the slide that the item last reported", () => {
+    const { state } = run(
+      deck(),
+      progress(3),
+      itemAnswer("q-3", 0),
+      progress(7),
+      itemAnswer("q-2", 0),
+    );
+    expect(state.answers.map((a) => a.slide)).toEqual([3, 7]);
+  });
+
+  it("records the slide of the manifest when the item reported none", () => {
+    const { state } = run(deck(), itemAnswer("q-1", 0), itemAnswer("q-3", 0));
+    expect(state.answers.map((a) => a.slide)).toEqual([2, null]);
+  });
+
+  it("marks it by the key of the manifest, whatever the item says", () => {
+    const wrongButSaid = run(deck(), itemAnswer("q-1", 2, { correct: true }));
+    expect(wrongButSaid.state.answers[0]?.correct).toBe(false);
+    expect(wrongButSaid.events[0]).toMatchObject({ data: { correct: false } });
+    const rightButSaid = run(deck(), itemAnswer("q-1", 0, { correct: false }));
+    expect(rightButSaid.state.answers[0]?.correct).toBe(true);
+  });
+
+  it("keeps a retry as its own answer, with firstTry false", () => {
+    const { state, events } = run(
+      deck(),
+      itemAnswer("q-1", 1),
+      itemAnswer("q-1", 0, { firstTry: false }),
+    );
+    expect(state.answers.map((a) => [a.choice, a.correct, a.firstTry])).toEqual(
+      [
+        [1, false, true],
+        [0, true, false],
+      ],
+    );
+    expect(events).toHaveLength(2);
+  });
+
+  it("works for an html item", () => {
+    const { events } = run(
+      deck({ manifest: htmlManifest() }),
+      itemAnswer("h-1", 0),
+    );
+    expect(events[0]).toMatchObject({ item: "drill-page", data: { q: "h-1" } });
+  });
+
+  it.each([
+    ["a question that the manifest does not have", itemAnswer("nope", 0)],
+    ["a choice past the last option", itemAnswer("q-1", 3)],
+    ["a negative choice", itemAnswer("q-1", -1)],
+    ["a fractional choice", itemAnswer("q-1", 0.5)],
+  ])("is ignored for %s", (_name, action) => {
+    ignored(deck(), action);
+  });
+
+  it.each([
+    ["the warm-up", sessionState()],
+    ["the check", sessionState({ step: "check", check: ["q-1"] })],
+    [
+      "the done screen",
+      sessionState({ step: "done", finishedAt: NOW.toISOString() }),
+    ],
+    ["a listen", listen()],
+    ["a quiz", deck({ manifest: quizManifest() })],
+  ])("is ignored in %s", (_name, before) => {
+    ignored(before, itemAnswer("q-1", 0));
+  });
+
+  it("is ignored for an item with no questions", () => {
+    ignored(
+      deck({ manifest: deckManifest({ questions: undefined }) }),
+      itemAnswer("q-1", 0),
+    );
+  });
+});
+
+describe("done from the item", () => {
+  it("finishes the main step, and makes one done event for the main item", () => {
+    const { state, events } = run(deck(), itemDone);
+    expect(state).toMatchObject({ step: "main", mainFinished: true });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: "done",
+      item: "observer-1",
+      data: {},
+    });
+  });
+
+  it("is ignored the second time: done twice makes one event", () => {
+    const once = run(deck(), itemDone);
+    ignored(once.state, itemDone);
+  });
+
+  it.each([
+    ["the warm-up", sessionState()],
+    [
+      "the done screen",
+      sessionState({ step: "done", finishedAt: NOW.toISOString() }),
+    ],
+    ["a listen", listen()],
+    ["a quiz", deck({ manifest: quizManifest() })],
+  ])("is ignored in %s", (_name, before) => {
+    ignored(before, itemDone);
+  });
+
+  it("does not move on by itself: the person taps Continue", () => {
+    expect(run(deck(), itemDone).state.step).toBe("main");
+  });
+});
+
+describe("leaving the main step", () => {
+  it("does not move on before the item is finished", () => {
+    ignored(deck(), next);
+  });
+
+  it("goes to the check after done, with up to 3 questions: the missed first", () => {
+    const { state } = run(
+      deck(),
+      itemAnswer("q-1", 0),
+      itemAnswer("q-2", 2),
+      itemDone,
+      next,
+    );
+    expect(state).toMatchObject({
+      step: "check",
+      index: 0,
+      check: ["q-2", "q-3", "q-1"],
+    });
+  });
+
+  it("asks only as many check questions as the item has, up to 3", () => {
+    const manifest = deckManifest({
+      questions: ["a", "b", "c", "d", "e"].map((id) => question(id)),
+    });
+    const { state } = run(deck({ manifest }), itemDone, next);
+    expect(state.check).toEqual(["a", "b", "c"]);
+  });
+
+  it("goes straight to the done screen when the item has no questions", () => {
+    const { state } = run(
+      deck({ manifest: deckManifest({ questions: undefined }) }),
+      itemDone,
+      next,
+    );
+    expect(state).toMatchObject({
+      step: "done",
+      check: [],
+      finishedAt: NOW.toISOString(),
+    });
+  });
+
+  it("moves on once, however often Continue is tapped", () => {
+    const once = run(deck(), itemDone, next);
+    ignored(once.state, next);
+  });
+
+  it("takes the check questions from the main step, and not from the warm-up", () => {
+    const { state } = run(
+      sessionState(),
+      answer("w-1", 2),
+      next,
+      skip,
+      itemAnswer("q-3", 0),
+      itemDone,
+      next,
+    );
+    expect(state.check).toEqual(["q-1", "q-2", "q-3"]);
+  });
+
+  it("lets the person leave with Finish when the item never calls done, with no done event", () => {
+    const { state, events } = run(deck(), { type: "finishMain" });
+    expect(events).toEqual([]);
+    expect(state).toMatchObject({
+      step: "check",
+      mainFinished: true,
+      check: ["q-1", "q-2", "q-3"],
+    });
+  });
+
+  it("goes from Finish to the done screen when there is no check", () => {
+    const { state } = run(
+      deck({ manifest: htmlManifest({ questions: undefined }) }),
+      {
+        type: "finishMain",
+      },
+    );
+    expect(state.step).toBe("done");
+  });
+
+  it("ignores Finish once the item is finished, in a quiz and in other steps", () => {
+    const finished = run(deck(), itemDone).state;
+    ignored(finished, { type: "finishMain" });
+    ignored(deck({ manifest: quizManifest() }), { type: "finishMain" });
+    ignored(sessionState(), { type: "finishMain" });
+  });
+
+  it("lets the person finish a listen with Finish too", () => {
+    expect(run(listen(), { type: "finishMain" }).state.step).toBe("check");
   });
 });
