@@ -1,0 +1,75 @@
+# Offline
+
+A tunnel never stops a session or loses an answer (design 5.3, T-13). This file says how the app keeps working with no signal, and what it does when the signal returns. The code is in `packages/app/src/offline/`, with the wiring in `services.ts`.
+
+Out of scope: the API and the schemas. T-13 changes neither; the events route and its answers are as [api.md](api.md) has them. There is no background sync (`SyncManager`, `periodicSync`): iPhones do not have it, so everything runs while the page is open.
+
+## What is kept, and where
+
+| What                      | Kept in                                                 | By                                                              |
+| ------------------------- | ------------------------------------------------------- | --------------------------------------------------------------- |
+| The app shell             | the Workbox precache (a Cache Storage cache)            | the service worker (`vite.config.ts`, `offline/register-sw.ts`) |
+| The feed and the index    | IndexedDB `study`, store `sync` (keys `feed`, `index`)  | the sync round (`offline/sync.ts`)                              |
+| The entry files of items  | IndexedDB, store `saved`, key `[id, version]`           | `offline/saver.ts`                                              |
+| The answers not yet sent  | IndexedDB, store `outbox`                               | the session player, then `offline/outbox-sender.ts`             |
+| The last sync, signed out | IndexedDB, store `sync`, key `state`                    | `offline/sync.ts`                                               |
+| Events the site refused   | IndexedDB, store `refused`                              | `offline/idb-offline.ts`                                        |
+| Auto-save and the picks   | `localStorage`, `study.autoSave` and `study.savedPicks` | `offline/settings.ts`                                           |
+
+The database is `study`, version 2 (a refactor commit first moved the opening into `store/db.ts`; version 1 had `sessions`, `meta` and `outbox`). An upgrade keeps everything.
+
+A saved entry is kept as its bytes and its type (`{ id, version, bytes, type, savedAt }`), not as a `Blob`. WebKit, in a private or ephemeral browsing context (which is what a test browser is, and a phone in private browsing), refuses to store a `Blob` with `UnknownError: Error preparing Blob/File data to be stored in object store`. `getEntry` makes the `Blob` again. This was found by the e2e tests in WebKit; Chromium stores a `Blob` without complaint.
+
+## The service worker
+
+Workbox, built by `vite-plugin-pwa` (`generateSW`, mode `prompt`). Only the files of the app shell are precached: the page, its scripts and styles, and the icons. The worker has no runtime caching: the API, the items and `/login.html` are never in a cache of the worker (a test lists the caches and fails on anything else). The page goes to the worker; the worker never answers `/login.html`, so that the gate's login page is always the site's own. The worker is registered only in the production build (`import.meta.env.PROD`), so the dev server has none.
+
+**Versions.** The build number is `APP_BUILD` (or the package version), put in the page as `data-app-version` on `#root`. A new worker installs and then waits: `skipWaiting` is off. The page checks for a new version at its start, when it comes back to the front, and on `pageshow`. A waiting version is applied only when the person is on Home (`offline/sw-update.ts`, `mayApplyUpdate`): the page tells the worker to take over, and reloads when it has. A session, a look-again screen and the Settings screen are never reloaded from under the person. The check is made again each time the address changes, so the update lands as soon as the person is back on Home; a session in progress is kept in IndexedDB and Resume finds it. A check with no network changes nothing. A new version whose files fail to download does not install, and the old one keeps working offline (`cleanupOutdatedCaches` removes the old precache only when the new worker activates).
+
+## Saving for offline
+
+On each open with signal (and when the page returns to the front, at most once in 2 minutes), the sync round (`sync.ts`) reads the feed and the index from the network, keeps copies of them, and runs `saveRound`:
+
+1. `itemsToKeep` (`keep.ts`) picks what to keep: with auto-save on, the first 3 cards of Today (`KEEP_TOP`); with it off, only the items whose Save button was tapped. The item of the session in progress is always kept, at the version that session began with.
+2. The entry file of each is downloaded and stored. A quiz has no entry file: the saved index is enough, and its questions are the warm-ups of other items. The warm-up questions come from the quizzes of the index, so the kept index is what the warm-ups play from.
+3. Saved files that are no longer kept are deleted, after the downloads. The old version of an item whose new version could not be saved stays.
+
+`withSaved` (`content/saved-source.ts`) puts the copies in front of the network. It asks the network first. When the network fails with `offline`, `timeout` or `signed-out`, the copy answers, and the page knows that a copy answered. A fault of the server (`status`), a record the schema refuses and a file that is too big are errors: they are shown, not hidden behind an old copy.
+
+**A phone with no room** answers `QuotaExceededError`. That item is `Not saved: phone storage is full`, and the round goes on. Any other failure is `Not saved: the download failed`. Either way the session still plays from the network.
+
+**The setting.** Settings (`#/settings`, the gear on Home) has one switch: "Save the top 3 sessions on each open". Off, nothing is saved by itself, and each card that is not saved shows a Save button. A tap keeps that item (`study.savedPicks`) and saves it.
+
+**`navigator.storage.persist()`** is asked for after each round that saves, and its answer is shown on Settings with the usage and the quota from `estimate()`. A browser with none, or a refusal, is not an error.
+
+## The cards and the status line
+
+Each card (`components/OfflineBadge.tsx`) says one of `Saved for offline`, `Saving…`, `Not saved: phone storage is full`, `Not saved: the download failed`. A card that is not saved while the phone has no network also says `needs signal`; a card that is saved never does. The line under the title of Today (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
+
+## The outbox
+
+Every answer is an event in the `outbox` store, written in the same transaction as the saved session. The sender (`outbox-sender.ts`) runs on open, on `online`, when the page returns to the front, and after each save of a session. It takes the oldest events (at most 100 and 48 KiB of body), and posts `{ events }` to `/api/events` with the header `x-amz-content-sha256`.
+
+| Answer                          | What the app does                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 200 `{ stored, refused }`       | Deletes the stored events. Moves each refused event to the `refused` store, with its reason, and counts it.                                                                                 |
+| 400, 413, 415                   | Sends the events one by one, so that one bad event does not hold the others.                                                                                                                |
+| 403                             | Marks the app signed out (the status line says `Signed out`), and keeps every event. The next trigger (open, `online`, return to the front) tries again, and a good answer clears the mark. |
+| 5xx, a network error, a timeout | Keeps every event. Tries again after 5 s, 15 s, 60 s, and then every 2 minutes, and only while the page is visible.                                                                         |
+
+The server stores an event by its id, so an event that is sent twice is stored once. A lock (`navigator.locks`) keeps two tabs from sending the same events together; without locks (an older browser) the id makes it harmless.
+
+## The screen stays on
+
+While the main step of a deck is on the screen, `device/wake-lock.ts` holds a screen wake lock. The browser lets it go when the page goes to the back, so it is asked for again when the page returns to the front. A refusal or a browser with no wake lock is quiet: the screen follows the phone's own timeout. A listen does not take one (it plays with the screen locked, by design).
+
+## The iPhone checks this build relies on
+
+The person ran the spike checks on 2026-12-05 on an iPhone (iOS 27.x); see [spike-checklist.md](spike-checklist.md). Checks 1 to 7 passed: the shell and the frame load with no network (R2), a deck keeps the screen on and a listen plays with the screen locked (R1), the first tap makes sound (R4), and the Home Screen app kept its login (R3). Check 8 (a week in flight mode) is due on or after 2026-12-12 and is not run. R3's fallback is what this ticket builds: the feed and the items are fetched again at each open with signal, and `persist()` is asked for. If check 8 fails, the saved items are gone on the phone, and the next open with signal saves them again.
+
+## The tests
+
+- Unit tests sit beside each module (`offline/*.test.ts`, `store/db.test.ts`, `device/wake-lock.test.ts`), on `fake-indexeddb` and fake timers.
+- The e2e tests run in four projects (Chromium and WebKit, at iPhone and desktop size). `service-worker.spec.ts`, `offline.spec.ts` run on the built app (port 5182) against a fake of the site (`e2e/support/fake-api.ts`), with a run of its own for each test, named by the cookie `e2e-run`. `wake-lock.spec.ts` runs on the dev server with a fake wake lock.
+- A test cuts the network with the fake site (`run.cut()`), not with `context.setOffline`, because Playwright's offline switch does not reach a service worker's requests.
+- Two builds, A and B (`APP_BUILD=e2e-a` and `e2e-b`), let a test serve a new version and check the update.
