@@ -18,6 +18,7 @@
     "audit": "npm audit",
     "check-item": "tsx packages/kits/src/cli/check-item.ts",
     "new-item": "tsx packages/kits/src/cli/new-item.ts",
+    "build-item": "tsx packages/kits/src/cli/build-item.ts",
     "study-login": "tsx packages/mcp/src/cli/login.ts",
     "deploy": "tsx tools/src/deploy/cli.ts"
   },
