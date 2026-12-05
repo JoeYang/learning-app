@@ -22,6 +22,7 @@ import type { Plugin } from "vite";
  * - `POST seed` replaces the feed, the items and the item files.
  * - `POST build` chooses the build whose files the run is served: `a` or `b`.
  * - `POST fail-posts` makes the next N posts to `/api/events` fail with a status.
+ * - `POST network` with `{down: true}` drops every request of the run, as if there were no network.
  * - `POST break-assets` makes the files under `/assets/` of build B answer with a status.
  * - `GET events` lists the events the server received, with how many times each id arrived.
  * - `GET requests` lists the API and item requests, as `METHOD path`.
@@ -52,6 +53,7 @@ interface Run {
   build: "a" | "b";
   failPosts: { count: number; status: number };
   brokenAssets: number | null;
+  down: boolean;
   received: Map<string, { count: number; json: string }>;
   requests: string[];
 }
@@ -124,6 +126,7 @@ export function fakeApi(options: FakeApiOptions): Plugin {
         build: "a",
         failPosts: { count: 0, status: 503 },
         brokenAssets: null,
+        down: false,
         received: new Map(),
         requests: [],
       };
@@ -140,8 +143,8 @@ export function fakeApi(options: FakeApiOptions): Plugin {
   ): Promise<void> {
     const run = runFor(id);
     const body = (): Promise<unknown> =>
-      readBody(req).then(
-        (b): unknown => JSON.parse(b.toString("utf8") || "{}"),
+      readBody(req).then((b): unknown =>
+        JSON.parse(b.toString("utf8") || "{}"),
       );
     if (req.method === "GET" && action === "events") {
       sendJson(res, 200, {
@@ -175,9 +178,11 @@ export function fakeApi(options: FakeApiOptions): Plugin {
           status: Number(given.status),
         };
         break;
+      case "network":
+        run.down = given.down === true;
+        break;
       case "break-assets":
-        run.brokenAssets =
-          given.status === null ? null : Number(given.status);
+        run.brokenAssets = given.status === null ? null : Number(given.status);
         break;
       default:
         send(res, 404, "no such control");
@@ -311,6 +316,11 @@ export function fakeApi(options: FakeApiOptions): Plugin {
           }
           const id = runOf(req);
           const run = id === null ? null : runFor(id);
+          if (run?.down === true) {
+            // No answer at all, as when the network is gone.
+            req.socket.destroy();
+            return;
+          }
           if (path.startsWith("/api/") || path.startsWith("/items/")) {
             if (run === null) {
               send(res, 403, "no run");
