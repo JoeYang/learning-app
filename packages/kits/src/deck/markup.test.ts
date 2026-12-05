@@ -11,6 +11,7 @@ import {
   steps,
   table,
   titleSlide,
+  visibleText,
 } from "./markup";
 
 const asked = {
@@ -260,5 +261,58 @@ describe("hl, steps, cols and code", () => {
       "A <i>head</i>",
     );
     expect(hl("<b>x</b>")).toBe('<span class="pp-hl"><b>x</b></span>');
+  });
+});
+
+describe("visibleText", () => {
+  it("leaves out tags and drawings", () => {
+    expect(
+      visibleText("<p>Half <em>of</em> it.</p><svg><text>1/2</text></svg>"),
+    ).toBe("Half of it.");
+  });
+
+  it("leaves out a drawing that has attributes and runs over lines", () => {
+    const html =
+      '<p>Before</p><svg viewBox="0 0 1 1"\n width="3">\n<text>no</text>\n</svg><p>After</p>';
+    expect(visibleText(html)).toBe("Before After");
+  });
+
+  it("leaves out each of two drawings and keeps the words between", () => {
+    expect(visibleText("a<svg>1</svg>b<svg>2</svg>c")).toBe("a b c");
+  });
+
+  it("collapses runs of space and new lines, and trims", () => {
+    expect(visibleText("  <p>one   two\n\n three</p>  ")).toBe("one two three");
+  });
+
+  it("decodes entities, named and numbered", () => {
+    expect(
+      visibleText(
+        "a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39; &#x41; &#65; &nbsp;f",
+      ),
+    ).toBe("a & b <c> \"d\" 'e' A A f");
+  });
+
+  it("keeps an entity that it does not know", () => {
+    expect(visibleText("&notanentity;")).toBe("&notanentity;");
+  });
+
+  it("is empty for markup with no words", () => {
+    expect(visibleText("<svg></svg><div></div>")).toBe("");
+    expect(visibleText("")).toBe("");
+  });
+
+  it("counts the words of a slide the way the limit does", () => {
+    const words = visibleText(table(1, "Two rows.", ["A", "B"], [["x", "y"]]));
+    expect(words.split(" ")).toEqual([
+      "Table",
+      "1",
+      "Two",
+      "rows.",
+      "A",
+      "B",
+      "x",
+      "y",
+    ]);
   });
 });
