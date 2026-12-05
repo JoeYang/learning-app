@@ -1,3 +1,4 @@
+import { escapeHtml } from "../templates/common";
 import type {
   ChoiceLayout,
   ContentSlideSource,
@@ -17,6 +18,17 @@ import type {
 export class MarkupError extends Error {
   override name = "MarkupError";
 }
+
+/** The environments of Preprint, and the label that each one shows. */
+export const ENV_NAMES = {
+  definition: "Definition",
+  theorem: "Theorem",
+  example: "Example",
+  note: "Note",
+  warning: "Warning",
+  solution: "Solution",
+} as const;
+export type EnvKind = keyof typeof ENV_NAMES;
 
 export const LAYOUTS = ["stacked", "inline", "grid"] as const;
 
@@ -93,4 +105,97 @@ function isBeside(value: unknown): value is boolean | "wide" {
 
 function isLayout(value: unknown): value is ChoiceLayout {
   return LAYOUTS.some((layout) => layout === value);
+}
+
+export interface EnvOptions {
+  number?: number | string;
+  title?: string;
+  /** Renames the kind: a Theorem can be shown as a Rule. */
+  label?: string;
+  /** Starts hidden: a Solution shows when its question is answered. */
+  hidden?: boolean;
+}
+
+/** A Definition, Theorem, Example, Note, Warning or Solution block. */
+export function env(
+  kind: EnvKind,
+  body: string,
+  options: EnvOptions = {},
+): string {
+  if (!Object.hasOwn(ENV_NAMES, kind)) {
+    throw new MarkupError(
+      `unknown environment ${JSON.stringify(kind)}; use one of ${Object.keys(ENV_NAMES).join(", ")}.`,
+    );
+  }
+  const head =
+    (options.label ?? ENV_NAMES[kind]) +
+    (options.number === undefined ? "" : ` ${String(options.number)}`);
+  const name =
+    options.title === undefined || options.title === ""
+      ? ""
+      : `<span class="pp-env__title">${options.title}</span>`;
+  const inner = body.trimStart().startsWith("<") ? body : `<p>${body}</p>`;
+  return (
+    `<div class="pp pp-env pp-env--${kind}"${options.hidden === true ? " hidden" : ""}>` +
+    `<span class="pp-env__label">${head}${name}.</span>` +
+    `<div class="pp-env__body">${inner}</div></div>`
+  );
+}
+
+/** A drawing, or any markup, with a numbered caption. Figures are numbered 1, 2, 3 in order. */
+export function figure(
+  drawing: string,
+  number: number,
+  caption: string,
+): string {
+  return (
+    `<figure class="pp pp-fig">${drawing}` +
+    `<figcaption class="pp-fig__cap"><b>Figure ${String(number)}</b> ${caption}</figcaption></figure>`
+  );
+}
+
+/** A ruled table with its numbered caption above it. A row with the wrong number of cells is refused. */
+export function table(
+  number: number,
+  caption: string,
+  columns: readonly string[],
+  rows: readonly (readonly string[])[],
+): string {
+  if (rows.some((row) => row.length !== columns.length)) {
+    throw new MarkupError(
+      `Table ${String(number)}: every row needs ${String(columns.length)} cells.`,
+    );
+  }
+  const head = columns.map((c) => `<th scope="col">${c}</th>`).join("");
+  const body = rows
+    .map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`)
+    .join("");
+  return (
+    `<div class="pp pp-table"><div class="pp-table__cap"><b>Table ${String(number)}</b> ${caption}</div>` +
+    `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+  );
+}
+
+/** The marker over a key term, once, where it is defined. */
+export function hl(text: string): string {
+  return `<span class="pp-hl">${text}</span>`;
+}
+
+/** A numbered list: the steps of a method or of a worked example. */
+export function steps(items: readonly string[]): string {
+  return `<ol>${items.map((item) => `<li>${item}</li>`).join("")}</ol>`;
+}
+
+/** Two columns. `narrow` keeps the left one just wide enough for an upright drawing. */
+export function cols(
+  left: string,
+  right: string,
+  options: { narrow?: boolean } = {},
+): string {
+  return `<div class="cols${options.narrow === true ? " cols--narrow" : ""}"><div>${left}</div><div>${right}</div></div>`;
+}
+
+/** Code, as text: it is escaped, so `<` and `&` show as they are written. Lines and indent are kept. */
+export function code(text: string): string {
+  return `<pre><code>${escapeHtml(text)}</code></pre>`;
 }
