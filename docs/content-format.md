@@ -170,6 +170,10 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 
 `Chromium would not start: ...`. Run `npx playwright install chromium`, then check again. This is an environment error, so the exit code is 2.
 
+## Code on a slide comes from `snippet()`
+
+A narrated deck that shows code never writes the code inline. The code lives in a real source file (for Java, a `.java` file under `content/src/java`), and the slide takes it with `snippet(file, name)` from `@joes-learning-app/kits`, which answers the lines between `// snippet:<name>` and `// end-snippet:<name>`. So the file that a test compiles is the file that the slide shows. A region that is unknown, opened twice, never closed, ended with no start, or empty is refused with a message that names the file and the region. See [content.md](content.md) for how the content tests compile the files.
+
 ## Narrated decks and listens
 
 A deck with a voice, or a listen, is **built**, not written by hand. You write a source in TypeScript, and the `build-item` command makes the item folder from it: the narration is spoken (or read from a cache), the page or the audio file is made, and the folder must pass the checker before it is put in place. The code is described in [kits.md](kits.md).
