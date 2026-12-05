@@ -1,15 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
+import { button, frame, option, title } from "./support/drive";
 import { readOutbox, readSession } from "./support/idb";
 
-const bar = (page: Page) =>
-  page.getByRole("navigation", { name: "Session controls" });
-const button = (page: Page, name: string | RegExp) =>
-  bar(page).getByRole("button", { name });
-const option = (page: Page, text: string | RegExp) =>
-  page.locator(".question").getByRole("button", { name: text });
-const frame = (page: Page) => page.frameLocator("iframe.item-frame");
-const title = (page: Page) => page.locator(".topbar__title");
 const resume = (page: Page) => page.getByRole("link", { name: "Resume" });
 
 /** Writes junk over the saved session, as a crash or an old build could leave it. */
