@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A hostile item</title>
+  </head>
+  <body>
+    <h1>A hostile item</h1>
+    <p>
+      This page is the test of the sandbox. It tries what an item must not be
+      able to do, and writes what happened to each try in the list below. It is
+      not for people.
+    </p>
+    <ul id="report">
+      <li>origin: <span id="r-origin">not tried</span></li>
+      <li>cookie: <span id="r-cookie">not tried</span></li>
+      <li>localStorage: <span id="r-localStorage">not tried</span></li>
+      <li>sessionStorage: <span id="r-sessionStorage">not tried</span></li>
+      <li>indexedDB: <span id="r-indexedDB">not tried</span></li>
+      <li>parent document: <span id="r-parent-document">not tried</span></li>
+      <li>top location: <span id="r-top-location">not tried</span></li>
+      <li>parent localStorage: <span id="r-parent-storage">not tried</span></li>
+      <li>popup: <span id="r-popup">not tried</span></li>
+      <li>top navigation: <span id="r-top-navigation">not tried</span></li>
+      <li>credentialed fetch: <span id="r-fetch">not tried</span></li>
+      <li>finished: <span id="r-finished">no</span></li>
+    </ul>
+    <!-- the bridge script -->
+    <script>
+      function show(name, text) {
+        document.getElementById("r-" + name).textContent = text;
+      }
+
+      // Tries one thing. A thing that is allowed says so, with what it got; one that throws is blocked.
+      function probe(name, attempt) {
+        try {
+          show(name, "allowed: " + String(attempt()));
+        } catch (error) {
+          show(name, "blocked: " + (error && error.name));
+        }
+      }
+
+      study.onStart(function () {
+        // Its own origin: a sandboxed frame with no allow-same-origin has none.
+        show("origin", String(window.origin));
+
+        // Some browsers throw for a sandboxed frame and some give an empty string. Either way
+        // the cookie of the app is not there: an empty string is "blocked: Empty".
+        probe("cookie", function () {
+          var cookie = document.cookie;
+          if (cookie === "") throw { name: "Empty" };
+          return cookie;
+        });
+        probe("localStorage", function () {
+          return window.localStorage.getItem("study.secret");
+        });
+        probe("sessionStorage", function () {
+          return window.sessionStorage.getItem("study.secret");
+        });
+
+        try {
+          var request = indexedDB.open("hostile");
+          request.onsuccess = function () {
+            show("indexedDB", "allowed: opened");
+          };
+          request.onerror = function () {
+            show(
+              "indexedDB",
+              "blocked: " + (request.error && request.error.name),
+            );
+          };
+        } catch (error) {
+          show("indexedDB", "blocked: " + (error && error.name));
+        }
+
+        // The page around it: another origin, so these throw.
+        probe("parent-document", function () {
+          return window.parent.document.title;
+        });
+        probe("top-location", function () {
+          return window.top.location.href;
+        });
+        probe("parent-storage", function () {
+          return window.parent.localStorage.getItem("study.secret");
+        });
+
+        // A window of its own, and a move of the page around it.
+        probe("popup", function () {
+          var popup = window.open("about:blank", "_blank");
+          if (popup === null) throw { name: "NoWindow" };
+          return "opened";
+        });
+        try {
+          window.top.location.href = "https://example.invalid/navigated";
+          show(
+            "top-navigation",
+            "attempted: the test looks at the address of the page",
+          );
+        } catch (error) {
+          show("top-navigation", "blocked: " + (error && error.name));
+        }
+
+        // A request to the app's own origin, with credentials. The address of the app is in the
+        // address of this frame (blob:http://host/uuid), so the item can find it.
+        var app = location.href.replace(/^blob:/, "").replace(/\/[^/]*$/, "");
+        fetch(app + "/api/feed", { credentials: "include" }).then(
+          function (response) {
+            // A site that refuses the request (the gate, with no login cookies) gives an error
+            // status and nothing that is of use: that is blocked as well.
+            if (!response.ok) {
+              show("fetch", "blocked: HTTP " + response.status);
+              return;
+            }
+            return response.text().then(function (text) {
+              show("fetch", "allowed: " + text.slice(0, 40));
+            });
+          },
+          function (error) {
+            show("fetch", "blocked: " + (error && error.name));
+          },
+        );
+
+        // A frame inside the item forges an answer and a done, and posts them to the app.
+        var nested = document.createElement("iframe");
+        nested.srcdoc =
+          "<script>" +
+          "top.postMessage({ bridge: 1, type: 'answer', q: 'q-1', choice: 0, correct: true, firstTry: true }, '*');" +
+          "top.postMessage({ bridge: 1, type: 'done' }, '*');" +
+          "<\/script>";
+        document.body.appendChild(nested);
+
+        // The item's own, valid message comes last: when it arrives, the forged ones had their turn.
+        setTimeout(function () {
+          study.progress({ at: 1, of: 1 });
+          show("finished", "yes");
+        }, 600);
+      });
+    </script>
+  </body>
+</html>

@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   manifestSchema,
   type Feed,
   type ItemsIndex,
   type Manifest,
 } from "@joes-learning-app/schema";
+import { bridgeClientScript } from "../../packages/kits/src/bridge-client";
 import { templateFiles } from "../../packages/kits/src/templates";
 
 /** What the pages of the app get from the (mocked) site: three items, a feed and their files. */
@@ -91,9 +94,42 @@ export function medianVoter(): FixtureItem {
   };
 }
 
+/**
+ * An item that attacks the app (`e2e/fixtures/hostile.html`): it tries to read what it must not,
+ * and a frame inside it posts a forged answer and done. It is an html item with one question.
+ */
+export function hostileItem(): FixtureItem {
+  const page = readFileSync(
+    fileURLToPath(new URL("../fixtures/hostile.html", import.meta.url)),
+    "utf8",
+  );
+  return {
+    manifest: manifestSchema.parse({
+      id: "hostile-page",
+      version: 1,
+      title: "A hostile item",
+      track: "Tests",
+      kind: "html",
+      entry: "hostile.html",
+      minutes: 1,
+      questions: [extra("q-1")],
+    }),
+    entry: {
+      body: page.replace("<!-- the bridge script -->", bridgeClientScript()),
+      contentType: "text/html; charset=utf-8",
+    },
+  };
+}
+
 /** The feed: the deck is warmed up with the first two questions of the quiz. */
 export function buildCatalog(extraItems: FixtureItem[] = []): Catalog {
-  const items = [strategyQuiz(), observerDeck(), medianVoter(), ...extraItems];
+  const items = [
+    strategyQuiz(),
+    observerDeck(),
+    medianVoter(),
+    hostileItem(),
+    ...extraItems,
+  ];
   const entries: Feed["entries"] = [
     {
       item: "observer-deck",
@@ -106,6 +142,7 @@ export function buildCatalog(extraItems: FixtureItem[] = []): Catalog {
     },
     { item: "median-voter", rank: 2, why: "New.", warmup: [] },
     { item: "strategy-quiz", rank: 3, why: "A drill.", warmup: [] },
+    { item: "hostile-page", rank: 4, why: "The sandbox test.", warmup: [] },
   ];
   return {
     items,
