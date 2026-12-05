@@ -99,6 +99,7 @@ describe("startSession", () => {
     const failing: SessionStore = {
       persistent: true,
       loadCurrent: () => Promise.resolve({ state: null, dropped: null }),
+      peekCurrent: () => Promise.resolve(null),
       save: () => Promise.reject(new StoreError("quota", "no room")),
       clearCurrent: () => Promise.resolve(),
       listFinished: () => Promise.resolve([]),
@@ -161,6 +162,7 @@ describe("startSession", () => {
     const failing: SessionStore = {
       persistent: true,
       loadCurrent: () => Promise.resolve({ state: null, dropped: null }),
+      peekCurrent: () => Promise.resolve(null),
       save: () => Promise.resolve(),
       clearCurrent: () => Promise.resolve(),
       listFinished: () => Promise.reject(new StoreError("read", "no")),

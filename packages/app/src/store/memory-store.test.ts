@@ -75,6 +75,18 @@ describe("the memory store", () => {
   });
 });
 
+describe("peekCurrent", () => {
+  it("gives the manifest of the current session, or null", async () => {
+    const store = new MemoryStore();
+    expect(await store.peekCurrent()).toBeNull();
+    const state = sessionState();
+    await store.save(state, []);
+    expect(await store.peekCurrent()).toEqual(state.manifest);
+    await store.clearCurrent();
+    expect(await store.peekCurrent()).toBeNull();
+  });
+});
+
 describe("openStore", () => {
   it("opens the IndexedDB store when there is an IndexedDB", async () => {
     const { IDBFactory } = await import("fake-indexeddb");

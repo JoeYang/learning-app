@@ -116,7 +116,7 @@ describe("a connection and a newer database", () => {
       (error: unknown) =>
         error instanceof StoreError &&
         error.kind === "open" &&
-        error.message.includes('another tab'),
+        error.message.includes("another tab"),
     );
     stubborn.close();
   });
