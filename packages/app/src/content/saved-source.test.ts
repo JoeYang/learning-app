@@ -60,7 +60,7 @@ describe("the feed and the items", () => {
     });
   });
 
-  it.each(["offline", "timeout", "status"] as const)(
+  it.each(["offline", "timeout"] as const)(
     "come from the copy after a failure of kind %s",
     async (kind) => {
       const store = memorySaved();
@@ -101,7 +101,7 @@ describe("the feed and the items", () => {
     expect(store.state.sync.signedOut).toBe(true);
   });
 
-  it.each(["invalid", "not-found", "too-big"] as const)(
+  it.each(["status", "invalid", "not-found", "too-big"] as const)(
     "do not use the copy for a failure of kind %s",
     async (kind) => {
       const store = memorySaved();
