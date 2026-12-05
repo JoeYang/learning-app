@@ -39,3 +39,6 @@ npm-debug.log*
 
 # The deploy command's private working files: the Lambda zip, plans, keys, the passcode file
 .deploy/
+
+# Narration clips that the builders have spoken, kept so that a rebuild does not pay for them again
+.cache/
