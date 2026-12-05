@@ -2,19 +2,16 @@ import { manifestSchema } from "@joes-learning-app/schema";
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
 import { buildCatalog } from "./support/catalog";
+import {
+  bar,
+  button,
+  frame,
+  option,
+  playDeck,
+  strip,
+  title,
+} from "./support/drive";
 import { readOutbox, readSession } from "./support/idb";
-
-/** The bar of the main buttons, at the bottom of every screen of a session. */
-const bar = (page: Page) =>
-  page.getByRole("navigation", { name: "Session controls" });
-const button = (page: Page, name: string | RegExp) =>
-  bar(page).getByRole("button", { name });
-const option = (page: Page, text: string | RegExp) =>
-  page.locator(".question").getByRole("button", { name: text });
-const frame = (page: Page) => page.frameLocator("iframe.item-frame");
-const title = (page: Page) => page.locator(".topbar__title");
-const strip = (page: Page) =>
-  page.getByRole("list", { name: "Steps of this session" });
 
 /** A short text of what an event says, so that a test can compare the events as a set. */
 function say(event: {
@@ -498,33 +495,6 @@ test.describe("phone first", () => {
     expect(await page.evaluate(() => "pwned" in window)).toBe(false);
   });
 });
-
-/** Plays the deck session to its done screen with the answers that the test asks for. */
-async function playDeck(
-  page: Page,
-  answers: {
-    warm: [number, number];
-    deck: number;
-    check: [number, number, number];
-  },
-) {
-  await page.goto("/#/start/observer-deck");
-  await option(page, /./).nth(answers.warm[0]).click();
-  await button(page, /^Next/).click();
-  await option(page, /./).nth(answers.warm[1]).click();
-  await button(page, /^Start/).click();
-  const deck = frame(page);
-  await deck.locator("[data-study-next]:visible").first().click();
-  await deck.locator("[data-study-choice]").nth(answers.deck).click();
-  await deck.locator("#after-answer").click();
-  await deck.locator("[data-study-next]:visible").first().click();
-  await button(page, /^Continue/).click();
-  for (const [i, choice] of answers.check.entries()) {
-    await option(page, /./).nth(choice).click();
-    await button(page, i === 2 ? /^Finish/ : /^Next/).click();
-  }
-  await expect(title(page)).toContainText("Done");
-}
 
 const misses = (page: Page) => page.locator(".misses > li");
 
