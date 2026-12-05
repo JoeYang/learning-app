@@ -10,6 +10,19 @@ export interface Speaker {
   speak(text: string, voice: string): Promise<Uint8Array>;
 }
 
+/**
+ * Who makes the speech of an item. `polly` is the default: the owner API of the site, which asks
+ * Amazon Polly. `edge-tts` is the unofficial Edge read-aloud service, run on this machine by the
+ * `edge-tts` tool. A source with no engine uses `polly`.
+ */
+export type SpeechEngine = "polly" | "edge-tts";
+
+/** The voices that the `edge-tts` engine takes: male British voices for the trial content. */
+export const EDGE_TTS_VOICES = [
+  "en-GB-RyanNeural",
+  "en-GB-ThomasNeural",
+] as const;
+
 /** How the choices of a question are laid out: one under another, in a row, or in two columns. */
 export type ChoiceLayout = "stacked" | "inline" | "grid";
 
@@ -57,14 +70,16 @@ export type SlideSource =
 
 /**
  * A narrated deck. Each slide has one narration text (`say`). The questions of the slides go
- * into the manifest, in the order of the slides. `voice` is a name from `SPEECH_VOICES`; left
- * out, the speech route uses its default.
+ * into the manifest, in the order of the slides. `engine` says who speaks (default `polly`).
+ * `voice` is a name from `SPEECH_VOICES` for `polly`, or from `EDGE_TTS_VOICES` for `edge-tts`;
+ * left out, the engine uses its default.
  */
 export interface DeckSource {
   id: string;
   version: number;
   title: string;
   track: string;
+  engine?: SpeechEngine;
   voice?: string;
   slides: SlideSource[];
 }
@@ -84,6 +99,7 @@ export interface ListenSource {
   version: number;
   title: string;
   track: string;
+  engine?: SpeechEngine;
   voice?: string;
   chapters: ChapterSource[];
   questions?: Question[];
