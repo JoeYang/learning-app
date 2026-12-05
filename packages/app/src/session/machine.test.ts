@@ -1,40 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { quizManifest, sessionState } from "../testing/fixtures";
+import { LATER, NOW, answer, ids, next, run, skip } from "../testing/run";
 import { reduce } from "./machine";
-import type { SessionAction, SessionState } from "./types";
-
-const NOW = new Date("2026-12-05T09:05:00.000Z");
-const LATER = new Date("2026-12-05T09:17:00.000Z");
-
-/** An id maker that counts, so that every event of a test has its own UUID. */
-function ids() {
-  let n = 0;
-  return () => `00000000-0000-4000-8000-${String((n += 1)).padStart(12, "0")}`;
-}
-
-/** Runs the actions one after the other, and answers the last state and every event. */
-function run(
-  state: SessionState,
-  ...actions: SessionAction[]
-): { state: SessionState; events: ReturnType<typeof reduce>["events"] } {
-  const newId = ids();
-  const events: ReturnType<typeof reduce>["events"][number][] = [];
-  let current = state;
-  for (const action of actions) {
-    const result = reduce(current, action, NOW, newId);
-    current = result.state;
-    events.push(...result.events);
-  }
-  return { state: current, events };
-}
-
-const answer = (q: string, choice: number): SessionAction => ({
-  type: "answer",
-  q,
-  choice,
-});
-const next: SessionAction = { type: "next" };
-const skip: SessionAction = { type: "skip" };
+import type { SessionState } from "./types";
 
 const quiz = () =>
   sessionState({ manifest: quizManifest(), warmup: [], step: "main" });
