@@ -55,7 +55,13 @@ describe("newSession: the main item", () => {
       rating: null,
       finishedAt: null,
       rev: 0,
+      feedVersion: 1,
     });
+  });
+
+  it("records the version of the feed it started under", () => {
+    const feed = { ...feedOf("observer-1"), version: 9 };
+    expect(start("observer-1", feed, published(deck)).feedVersion).toBe(9);
   });
 
   it("gives each session a new id from the id maker", () => {

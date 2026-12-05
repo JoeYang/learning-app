@@ -95,6 +95,31 @@ describe("a saved record", () => {
   });
 });
 
+describe("the feed version of a record", () => {
+  const withKey = (value: unknown) => {
+    const { state } = toSaved(sessionState());
+    return parseSaved({
+      version: SAVED_VERSION,
+      state: { ...state, feedVersion: value },
+    });
+  };
+
+  it("loads as null when the record has no feedVersion key", () => {
+    const { feedVersion: _gone, ...rest } = sessionState();
+    const result = parseSaved({ version: SAVED_VERSION, state: rest });
+    expect(result.ok && result.state.feedVersion).toBeNull();
+  });
+
+  it("keeps a number through a round trip", () => {
+    const state = sessionState({ feedVersion: 7 });
+    expect(parseSaved(toSaved(state))).toEqual({ ok: true, state });
+  });
+
+  it.each([-1, 1.5, "3"])("is damaged when it is %j", (value) => {
+    expect(withKey(value).ok).toBe(false);
+  });
+});
+
 describe("a record in another format version", () => {
   it.each([0, 2, 99, -1, 1.5])(
     "is refused for version %j, and names it",

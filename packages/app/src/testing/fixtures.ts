@@ -109,6 +109,7 @@ export function sessionState(over: Partial<SessionState> = {}): SessionState {
     startedAt: START,
     finishedAt: null,
     rev: 0,
+    feedVersion: null,
     ...over,
   };
 }

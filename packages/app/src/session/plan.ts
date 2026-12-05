@@ -78,6 +78,7 @@ export function newSession(
       startedAt: now.toISOString(),
       finishedAt: null,
       rev: 0,
+      feedVersion: feed.version,
     },
   };
 }
