@@ -7,7 +7,8 @@ import {
   question,
   quizManifest,
 } from "../testing/fixtures";
-import { newSession } from "./plan";
+import { CHECK_MAX, newSession, pickCheck } from "./plan";
+import type { SessionAnswer } from "./types";
 
 const NOW = new Date("2026-12-05T09:00:00.000Z");
 const ID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
@@ -231,5 +232,98 @@ describe("newSession: the warm-up", () => {
     };
     expect(start("observer-1", feed, index).warmup).toEqual([]);
     expect(start("strategy-quiz", feed, index).warmup).toHaveLength(1);
+  });
+});
+
+const answerOf = (
+  q: string,
+  over: Partial<SessionAnswer> = {},
+): SessionAnswer => ({
+  step: "main",
+  item: "observer-1",
+  q,
+  choice: 0,
+  correct: true,
+  firstTry: true,
+  slide: null,
+  ...over,
+});
+const wrong = (q: string) => answerOf(q, { choice: 1, correct: false });
+
+describe("pickCheck", () => {
+  const six = deckManifest({
+    questions: ["a", "b", "c", "d", "e", "f"].map((id) => question(id)),
+  });
+
+  it("is at most 3", () => {
+    expect(CHECK_MAX).toBe(3);
+    expect(pickCheck(six, [])).toHaveLength(3);
+  });
+
+  it("takes the questions that were missed first, then those not asked, then the rest", () => {
+    const answers = [
+      answerOf("a"),
+      wrong("d"),
+      answerOf("b"),
+      wrong("f"),
+      answerOf("e"),
+    ];
+    // missed: d f. not asked: c. the rest: a b e. Only 3 fit.
+    expect(pickCheck(six, answers)).toEqual(["d", "f", "c"]);
+  });
+
+  it("keeps the order of the manifest inside each group", () => {
+    const answers = [wrong("e"), wrong("b"), wrong("c")];
+    expect(pickCheck(six, answers)).toEqual(["b", "c", "e"]);
+  });
+
+  it("fills the rest from the questions that were not asked, in manifest order", () => {
+    const answers = [wrong("c"), answerOf("a"), answerOf("b")];
+    expect(pickCheck(six, answers)).toEqual(["c", "d", "e"]);
+  });
+
+  it("fills the rest from the questions that were answered right, when all were asked", () => {
+    const answers = ["a", "b", "c", "d", "e", "f"].map((q) => answerOf(q));
+    expect(pickCheck(six, answers)).toEqual(["a", "b", "c"]);
+  });
+
+  it("takes all of them when the item has fewer than 3", () => {
+    const two = deckManifest({ questions: [question("a"), question("b")] });
+    expect(pickCheck(two, [answerOf("a")])).toEqual(["b", "a"]);
+  });
+
+  it("counts a question as missed when its first answer was wrong, even if a retry was right", () => {
+    const answers = [
+      wrong("e"),
+      answerOf("e", { firstTry: false }),
+      answerOf("a"),
+    ];
+    expect(pickCheck(six, answers)[0]).toBe("e");
+  });
+
+  it("does not count a question as missed for a first answer that was right", () => {
+    const answers = [answerOf("a"), wrong("a")];
+    expect(pickCheck(six, answers)).toEqual(["b", "c", "d"]);
+  });
+
+  it("ignores answers of other steps", () => {
+    const answers = [
+      answerOf("e", { step: "warmup", correct: false }),
+      answerOf("d", { step: "check", correct: false }),
+    ];
+    expect(pickCheck(six, answers)).toEqual(["a", "b", "c"]);
+  });
+
+  it("ignores an answer for a question that is not in the manifest", () => {
+    expect(pickCheck(six, [wrong("zzz")])).toEqual(["a", "b", "c"]);
+  });
+
+  it("is empty for an item with no questions", () => {
+    expect(pickCheck(listenManifest({ questions: undefined }), [])).toEqual([]);
+    expect(pickCheck(deckManifest({ questions: undefined }), [])).toEqual([]);
+  });
+
+  it("is empty for a quiz: it has no check step", () => {
+    expect(pickCheck(strategy, [wrong("s-1")])).toEqual([]);
   });
 });
