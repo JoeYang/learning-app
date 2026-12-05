@@ -1,15 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
+import {
+  button,
+  expectFeed,
+  frame,
+  option,
+  resumeCard,
+  title,
+} from "./support/drive";
 import { readOutbox, readSession } from "./support/idb";
 
-const bar = (page: Page) =>
-  page.getByRole("navigation", { name: "Session controls" });
-const button = (page: Page, name: string | RegExp) =>
-  bar(page).getByRole("button", { name });
-const option = (page: Page, text: string | RegExp) =>
-  page.locator(".question").getByRole("button", { name: text });
-const frame = (page: Page) => page.frameLocator("iframe.item-frame");
-const title = (page: Page) => page.locator(".topbar__title");
 const resume = (page: Page) => page.getByRole("link", { name: "Resume" });
 
 /** Writes junk over the saved session, as a crash or an old build could leave it. */
@@ -60,8 +60,10 @@ test.describe("closing the page and opening it again", () => {
     const again = await context.newPage();
     await again.goto("/");
     await expect(resume(again)).toBeVisible();
-    await expect(again.getByText("The Observer pattern")).toBeVisible();
-    await expect(again.getByText("Warm-up")).toBeVisible();
+    await expect(
+      resumeCard(again).getByText("The Observer pattern"),
+    ).toBeVisible();
+    await expect(resumeCard(again).getByText("Warm-up")).toBeVisible();
     await resume(again).click();
 
     await expect(again).toHaveURL(/#\/session$/);
@@ -107,7 +109,9 @@ test.describe("closing the page and opening it again", () => {
 
     const again = await context.newPage();
     await again.goto("/");
-    await expect(again.getByText("Resume at slide 2")).toBeVisible();
+    await expect(
+      resumeCard(again).getByText("Resume at slide 2"),
+    ).toBeVisible();
     await resume(again).click();
 
     // The deck step, and the deck is at slide 2.
@@ -192,7 +196,7 @@ test.describe("closing the page and opening it again", () => {
 
     const again = await context.newPage();
     await again.goto("/");
-    await expect(again.getByText("Check")).toBeVisible();
+    await expect(resumeCard(again).getByText("Check")).toBeVisible();
     await resume(again).click();
     await expect(title(again)).toHaveText("Check");
     await expect(again.locator(".topbar__side")).toContainText("2 of 3");
@@ -258,7 +262,7 @@ test.describe("closing the page and opening it again", () => {
       });
     });
     await again.goto("/");
-    await expect(again.getByText("Resume at 0:00")).toBeVisible();
+    await expect(resumeCard(again).getByText("Resume at 0:00")).toBeVisible();
     await resume(again).click();
     await expect(title(again)).toHaveText("The median voter");
     // A phone loads the audio when it is played, so play it: it starts at the saved position.
@@ -287,7 +291,7 @@ test.describe("a saved session that cannot be read", () => {
     await expect(note).toContainText("saved session");
     await expect(note).toContainText("damaged");
     await expect(resume(page)).toHaveCount(0);
-    await expect(page.getByText("No session in progress")).toBeVisible();
+    await expectFeed(page);
     // The record is dropped: the note is shown once.
     await page.reload();
     await expect(page.getByRole("status")).toHaveCount(0);
@@ -324,7 +328,7 @@ test.describe("a saved session that cannot be read", () => {
     await page.reload();
     await expect(resume(page)).toBeVisible();
     await page.getByRole("button", { name: "Discard" }).click();
-    await expect(page.getByText("No session in progress")).toBeVisible();
+    await expectFeed(page);
     expect(await readSession(page)).toBeNull();
   });
 });

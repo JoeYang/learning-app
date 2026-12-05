@@ -2,19 +2,17 @@ import { manifestSchema } from "@joes-learning-app/schema";
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
 import { buildCatalog } from "./support/catalog";
+import {
+  bar,
+  button,
+  expectFeed,
+  frame,
+  option,
+  playDeck,
+  strip,
+  title,
+} from "./support/drive";
 import { readOutbox, readSession } from "./support/idb";
-
-/** The bar of the main buttons, at the bottom of every screen of a session. */
-const bar = (page: Page) =>
-  page.getByRole("navigation", { name: "Session controls" });
-const button = (page: Page, name: string | RegExp) =>
-  bar(page).getByRole("button", { name });
-const option = (page: Page, text: string | RegExp) =>
-  page.locator(".question").getByRole("button", { name: text });
-const frame = (page: Page) => page.frameLocator("iframe.item-frame");
-const title = (page: Page) => page.locator(".topbar__title");
-const strip = (page: Page) =>
-  page.getByRole("list", { name: "Steps of this session" });
 
 /** A short text of what an event says, so that a test can compare the events as a set. */
 function say(event: {
@@ -356,7 +354,7 @@ test.describe("when something fails", () => {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("no-such-item");
     await alert.getByRole("link", { name: "Home" }).click();
-    await expect(page.getByText("No session in progress")).toBeVisible();
+    await expectFeed(page);
   });
 
   test("a feed that fails shows Retry, and Retry starts the session", async ({
@@ -499,33 +497,6 @@ test.describe("phone first", () => {
   });
 });
 
-/** Plays the deck session to its done screen with the answers that the test asks for. */
-async function playDeck(
-  page: Page,
-  answers: {
-    warm: [number, number];
-    deck: number;
-    check: [number, number, number];
-  },
-) {
-  await page.goto("/#/start/observer-deck");
-  await option(page, /./).nth(answers.warm[0]).click();
-  await button(page, /^Next/).click();
-  await option(page, /./).nth(answers.warm[1]).click();
-  await button(page, /^Start/).click();
-  const deck = frame(page);
-  await deck.locator("[data-study-next]:visible").first().click();
-  await deck.locator("[data-study-choice]").nth(answers.deck).click();
-  await deck.locator("#after-answer").click();
-  await deck.locator("[data-study-next]:visible").first().click();
-  await button(page, /^Continue/).click();
-  for (const [i, choice] of answers.check.entries()) {
-    await option(page, /./).nth(choice).click();
-    await button(page, i === 2 ? /^Finish/ : /^Next/).click();
-  }
-  await expect(title(page)).toContainText("Done");
-}
-
 const misses = (page: Page) => page.locator(".misses > li");
 
 test.describe("the done screen", () => {
@@ -665,7 +636,7 @@ test.describe("the done screen", () => {
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 
-  test("Home clears the current session", async ({ page, context }) => {
+  test("Today clears the current session", async ({ page, context }) => {
     await mockApi(context);
     await page.goto("/#/start/strategy-quiz");
     await option(page, "The observers").click();
@@ -673,9 +644,9 @@ test.describe("the done screen", () => {
     await option(page, "It asks the subject for the new state").click();
     await button(page, /^Finish/).click();
     expect(await readSession(page)).not.toBeNull();
-    await button(page, "Home").click();
+    await button(page, "Today").click();
     await expect(page).toHaveURL(/#\/$/);
-    await expect(page.getByText("No session in progress")).toBeVisible();
+    await expectFeed(page);
     expect(await readSession(page)).toBeNull();
     // The events stay in the outbox, for T-13 to send.
     expect((await readOutbox(page)).length).toBeGreaterThan(0);

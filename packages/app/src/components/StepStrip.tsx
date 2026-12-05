@@ -1,31 +1,42 @@
+import type { Manifest } from "@joes-learning-app/schema";
+import { CHECK_MAX } from "../session/plan";
 import type { SessionState, Step } from "../session/types";
 
 const ORDER: readonly Step[] = ["warmup", "main", "check", "done"];
 
 /**
- * The strip of Figure 1: warm-up, the main step, check. It is the same on every screen, so that
- * the person always knows how far through the session they are. A step that this session does
- * not have (no warm-up, or a quiz, which has no check) is dashed.
+ * The strip of Figure 1, drawn from what a session has: the kind of the main step, how many
+ * warm-up and check questions it holds, and the step it is at (null: none yet, all to do).
+ * A step with no question is dashed.
  */
-export function StepStrip({ state }: { state: SessionState }) {
-  const { manifest } = state;
-  const hasCheck =
-    manifest.kind !== "quiz" && (manifest.questions?.length ?? 0) > 0;
+export function Strip({
+  kind,
+  warmups,
+  checks,
+  step,
+  label,
+}: {
+  kind: Manifest["kind"];
+  warmups: number;
+  checks: number;
+  step: Step | null;
+  label: string;
+}) {
   const steps = [
     {
       key: "warmup",
       label: "warm-up",
       main: false,
-      skipped: state.warmup.length === 0,
+      skipped: warmups === 0,
     },
-    { key: "main", label: manifest.kind, main: true, skipped: false },
-    { key: "check", label: "check", main: false, skipped: !hasCheck },
+    { key: "main", label: kind, main: true, skipped: false },
+    { key: "check", label: "check", main: false, skipped: checks === 0 },
   ] as const;
-  const here = ORDER.indexOf(state.step);
+  const here = step === null ? -1 : ORDER.indexOf(step);
   return (
-    <ol className="strip" aria-label="Steps of this session">
-      {steps.map((step, i) => {
-        const status = step.skipped
+    <ol className="strip" aria-label={label}>
+      {steps.map((entry, i) => {
+        const status = entry.skipped
           ? "skipped"
           : i < here
             ? "done"
@@ -33,23 +44,41 @@ export function StepStrip({ state }: { state: SessionState }) {
               ? "now"
               : "todo";
         const classes = ["strip__step"];
-        if (step.main) classes.push("strip__step--main");
+        if (entry.main) classes.push("strip__step--main");
         if (status === "now") classes.push("strip__step--now");
         if (status === "skipped") classes.push("strip__step--skipped");
         return (
           <li
-            key={step.key}
+            key={entry.key}
             className={classes.join(" ")}
             aria-current={status === "now" ? "step" : undefined}
-            data-step={step.key}
+            data-step={entry.key}
             data-status={status}
           >
-            {step.label}
+            {entry.label}
             {status === "done" ? " ✓" : ""}
             {status === "skipped" ? " (none)" : ""}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** The strip of a session in progress: it keeps its output and its label. */
+export function StepStrip({ state }: { state: SessionState }) {
+  const { manifest } = state;
+  const checks =
+    manifest.kind === "quiz"
+      ? 0
+      : Math.min(CHECK_MAX, manifest.questions?.length ?? 0);
+  return (
+    <Strip
+      kind={manifest.kind}
+      warmups={state.warmup.length}
+      checks={checks}
+      step={state.step}
+      label="Steps of this session"
+    />
   );
 }

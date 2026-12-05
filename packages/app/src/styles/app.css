@@ -30,7 +30,8 @@ body {
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  /* A phone fills the width. A wide screen gets one centred column: the two-pane layout is T-12's. */
+  /* A phone fills the width. A wide screen gets one centred column, with today's list beside it
+     during a session (the two-pane layout, at the end of this file). */
   max-width: var(--measure);
   margin: 0 auto;
   background: var(--paper);
@@ -136,6 +137,29 @@ body {
 
 .bottombar > * {
   flex: 1;
+}
+
+/* The tab bar: Today, Library, Progress. */
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.tab[aria-current="page"] {
+  background: var(--paper-shade);
+  font-weight: 700;
+}
+
+.tab:focus-visible {
+  outline: var(--line-heavy) solid var(--rule);
+  outline-offset: 2px;
 }
 
 /* Every button and link that is pressed is at least 44 px high and wide. */
@@ -446,4 +470,183 @@ body {
   color: var(--ink-muted);
   font-family: var(--font-sans);
   font-size: 14px;
+}
+
+/* The feed: a list of cards, the first three open and the rest under "Later". */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  padding: var(--space-3);
+  border: var(--line-hair) solid var(--rule-soft);
+  border-radius: var(--radius-md);
+}
+
+.card__meta {
+  margin: 0;
+}
+
+.card__title {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.card .strip {
+  padding: 0;
+}
+
+.card__why {
+  margin: var(--space-2) 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.card__start {
+  width: 100%;
+}
+
+.later > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.btn--stack {
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The title of the next item, under "Start next". */
+.btn__sub {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Library and Progress lists. */
+.track {
+  margin: 0 0 var(--space-4);
+}
+
+.track__name {
+  margin: 0 0 var(--space-2);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.shelf__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-hair) solid var(--rule-soft);
+  border-radius: var(--radius-md);
+}
+
+.shelf__text {
+  min-width: 0;
+}
+
+.shelf__title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.shelf__meta {
+  margin: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.progress__total {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
+
+/* The two-pane layout (Figure 2): today's list beside a session, from 720 px wide. */
+.aside {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .twopane {
+    display: grid;
+    grid-template-columns: 260px minmax(0, var(--measure));
+    justify-content: center;
+    gap: var(--space-4);
+  }
+
+  .twopane__main {
+    min-width: 0;
+  }
+
+  .aside {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    padding: var(--space-4) 0 var(--space-4) var(--space-4);
+    font-family: var(--font-sans);
+  }
+
+  .aside__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .aside__item {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2);
+    border: var(--line-hair) solid var(--rule-soft);
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .aside__item[aria-current="true"] {
+    border-color: var(--ink);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .aside__meta {
+    font-size: 12px;
+    font-weight: 400;
+  }
 }

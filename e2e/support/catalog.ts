@@ -23,7 +23,13 @@ export interface Catalog {
   feed: Feed;
 }
 
-const PUBLISHED = "2026-12-04T09:00:00.000Z";
+/** The items are published one hour apart, in the order of the list, from this time. */
+const FIRST_PUBLISHED = Date.parse("2026-12-04T09:00:00.000Z");
+const HOUR = 3_600_000;
+
+/** The time an item at this place of the list was published. */
+export const publishedAt = (place: number): string =>
+  new Date(FIRST_PUBLISHED + place * HOUR).toISOString();
 
 const fileText = (body: string | Buffer | undefined): string => {
   if (body === undefined) throw new Error("a template file is missing");
@@ -121,8 +127,16 @@ export function hostileItem(): FixtureItem {
   };
 }
 
+/** What a test can change in the catalog: the feed. The default is the version 1 feed below. */
+export interface CatalogOptions {
+  feed?: Feed;
+}
+
 /** The feed: the deck is warmed up with the first two questions of the quiz. */
-export function buildCatalog(extraItems: FixtureItem[] = []): Catalog {
+export function buildCatalog(
+  extraItems: FixtureItem[] = [],
+  options: CatalogOptions = {},
+): Catalog {
   const items = [
     strategyQuiz(),
     observerDeck(),
@@ -147,11 +161,51 @@ export function buildCatalog(extraItems: FixtureItem[] = []): Catalog {
   return {
     items,
     index: {
-      items: items.map((i) => ({
+      items: items.map((i, place) => ({
         manifest: i.manifest,
-        publishedAt: PUBLISHED,
+        publishedAt: publishedAt(place),
       })),
     },
-    feed: { version: 1, entries, lastFetchedAt: null },
+    feed: options.feed ?? { version: 1, entries, lastFetchedAt: null },
+  };
+}
+
+/** A quiz of the template, with its own id, title and track. Its two questions are q-1 and q-2. */
+function trackQuiz(id: string, title: string, track: string): FixtureItem {
+  return {
+    manifest: manifestOf(templateFiles("quiz", id), { title, track }),
+    entry: null,
+  };
+}
+
+/**
+ * Three quizzes for the fallback rules: `a-1` (Track A, published first), `b-1` (Track B,
+ * second) and `a-2` (Track A, third), each with the template's two questions. The feed is
+ * version 0 with no entries. With `claudeFeed` it is a version 1 feed whose one entry is `a-1`.
+ */
+export function fallbackCatalog(
+  options: { claudeFeed?: boolean } = {},
+): Catalog {
+  const items = [
+    trackQuiz("a-1", "Track A part 1", "Track A"),
+    trackQuiz("b-1", "Track B part 1", "Track B"),
+    trackQuiz("a-2", "Track A part 2", "Track A"),
+  ];
+  const feed: Feed = options.claudeFeed
+    ? {
+        version: 1,
+        entries: [{ item: "a-1", rank: 1, why: "Start with A.", warmup: [] }],
+        lastFetchedAt: null,
+      }
+    : { version: 0, entries: [], lastFetchedAt: null };
+  return {
+    items,
+    index: {
+      items: items.map((i, place) => ({
+        manifest: i.manifest,
+        publishedAt: publishedAt(place),
+      })),
+    },
+    feed,
   };
 }
