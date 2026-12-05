@@ -498,3 +498,199 @@ test.describe("phone first", () => {
     expect(await page.evaluate(() => "pwned" in window)).toBe(false);
   });
 });
+
+/** Plays the deck session to its done screen with the answers that the test asks for. */
+async function playDeck(
+  page: Page,
+  answers: {
+    warm: [number, number];
+    deck: number;
+    check: [number, number, number];
+  },
+) {
+  await page.goto("/#/start/observer-deck");
+  await option(page, /./).nth(answers.warm[0]).click();
+  await button(page, /^Next/).click();
+  await option(page, /./).nth(answers.warm[1]).click();
+  await button(page, /^Start/).click();
+  const deck = frame(page);
+  await deck.locator("[data-study-next]:visible").first().click();
+  await deck.locator("[data-study-choice]").nth(answers.deck).click();
+  await deck.locator("#after-answer").click();
+  await deck.locator("[data-study-next]:visible").first().click();
+  await button(page, /^Continue/).click();
+  for (const [i, choice] of answers.check.entries()) {
+    await option(page, /./).nth(choice).click();
+    await button(page, i === 2 ? /^Finish/ : /^Next/).click();
+  }
+  await expect(title(page)).toContainText("Done");
+}
+
+const misses = (page: Page) => page.locator(".misses > li");
+
+test.describe("the done screen", () => {
+  test("shows the score of each step", async ({ page, context }) => {
+    await mockApi(context);
+    // Warm-up: 1 of 2. Deck: the one question wrong. Check: q-1 wrong, q-2 and q-3 right.
+    await playDeck(page, { warm: [0, 1], deck: 1, check: [1, 0, 0] });
+    const score = page.locator(".score");
+    await expect(score.locator('[data-score="warmup"]')).toHaveText(
+      "Warm-up1 of 2",
+    );
+    await expect(score.locator('[data-score="main"]')).toHaveText(
+      "Deck questions0 of 1 first try",
+    );
+    await expect(score.locator('[data-score="check"]')).toHaveText(
+      "Check2 of 3",
+    );
+    await expect(title(page)).toContainText("Done · ");
+    await expect(page.getByText("Saved on this phone")).toBeVisible();
+  });
+
+  test("shows a warm-up miss with its why and the item it came from, and no link", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await playDeck(page, { warm: [0, 1], deck: 0, check: [0, 0, 0] });
+    const miss = misses(page).filter({ hasText: "From: Strategy quiz" });
+    await expect(miss).toHaveCount(1);
+    await expect(miss).toContainText(
+      "What does an observer do when it is told?",
+    );
+    await expect(miss).toContainText("It deletes the subject");
+    await expect(miss).toContainText("It asks the subject for the new state");
+    await expect(miss).toContainText("The observer reads the new state");
+    await expect(miss.getByRole("link")).toHaveCount(0);
+  });
+
+  test("links a deck miss to its slide, which opens the item there with no new events, and Back returns", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await playDeck(page, { warm: [0, 0], deck: 1, check: [0, 0, 0] });
+    const link = page.getByRole("link", { name: "Look again: slide 2" });
+    await expect(link).toHaveAttribute("href", "#/look/observer-deck/2");
+    const before = await readOutbox(page);
+
+    await link.click();
+    await expect(page).toHaveURL(/#\/look\/observer-deck\/2$/);
+    // The deck opens at the slide, and the question slide is the one that is shown.
+    const deck = frame(page);
+    await expect(deck.locator("[data-slide]:not([hidden]) h2")).toHaveText(
+      "Who is told when the subject changes?",
+    );
+    // What the deck does in here is not heard: it answers, and goes on.
+    await deck.locator("[data-study-choice]").nth(0).click();
+    await deck.locator("#after-answer").click();
+    await deck.locator("[data-study-next]:visible").first().click();
+    await expect(deck.locator("[data-slide]:not([hidden]) h2")).toHaveText(
+      "That is the deck",
+    );
+    expect(await readOutbox(page)).toEqual(before);
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page).toHaveURL(/#\/session$/);
+    await expect(title(page)).toContainText("Done · ");
+    expect(await readOutbox(page)).toEqual(before);
+  });
+
+  test("links a check miss to the slide that its question names, and only when it names one", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    // The check asks q-1 (slide 2), q-2 (slide 3) and q-3 (no slide): miss all three.
+    await playDeck(page, { warm: [0, 0], deck: 0, check: [1, 1, 1] });
+    await expect(
+      page.getByRole("link", { name: "Look again: slide 2" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Look again: slide 3" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /Look again/ })).toHaveCount(2);
+    await expect(misses(page)).toHaveCount(3);
+  });
+
+  test("shows the why only for a miss of a quiz", async ({ page, context }) => {
+    await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    await option(page, "The subject").click();
+    await button(page, /^Next/).click();
+    await option(page, "It asks the subject for the new state").click();
+    await button(page, /^Finish/).click();
+    await expect(misses(page)).toHaveCount(1);
+    await expect(misses(page).first()).toContainText(
+      "The subject keeps a list of observers",
+    );
+    await expect(page.getByRole("link", { name: /Look again/ })).toHaveCount(0);
+    await expect(page.locator('[data-score="main"]')).toHaveText(
+      "Quiz1 of 2 first try",
+    );
+  });
+
+  test("takes the rating with one tap, and each change is one rating event", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    await option(page, "The observers").click();
+    await button(page, /^Next/).click();
+    await option(page, "It asks the subject for the new state").click();
+    await button(page, /^Finish/).click();
+    const rate = (name: string) =>
+      page
+        .getByRole("group", { name: "How was it?" })
+        .getByRole("button", { name });
+    await expect(rate("About right")).toHaveAttribute("aria-pressed", "false");
+
+    await rate("Too hard").click();
+    await expect(rate("Too hard")).toHaveAttribute("aria-pressed", "true");
+    await rate("About right").click();
+    await expect(rate("About right")).toHaveAttribute("aria-pressed", "true");
+    await expect(rate("Too hard")).toHaveAttribute("aria-pressed", "false");
+    await rate("About right").click(); // the same again: nothing new
+
+    expect(
+      (await eventsSaid(page)).filter((e) => e.startsWith("rating")),
+    ).toEqual([
+      "rating strategy-quiz about-right",
+      "rating strategy-quiz too-hard",
+    ]);
+    const saved = await readSession(page);
+    expect(saved?.state.rating).toBe("about-right");
+    const box = await rate("Too easy").boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  });
+
+  test("Home clears the current session", async ({ page, context }) => {
+    await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    await option(page, "The observers").click();
+    await button(page, /^Next/).click();
+    await option(page, "It asks the subject for the new state").click();
+    await button(page, /^Finish/).click();
+    expect(await readSession(page)).not.toBeNull();
+    await button(page, "Home").click();
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(page.getByText("No session in progress")).toBeVisible();
+    expect(await readSession(page)).toBeNull();
+    // The events stay in the outbox, for T-13 to send.
+    expect((await readOutbox(page)).length).toBeGreaterThan(0);
+  });
+
+  test("keeps a finished session on the done screen after a reload", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await playDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await page.reload();
+    await expect(title(page)).toContainText("Done · ");
+    await expect(page.locator('[data-score="warmup"]')).toHaveText(
+      "Warm-up2 of 2",
+    );
+  });
+});
