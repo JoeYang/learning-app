@@ -75,6 +75,26 @@ describe("the memory store", () => {
   });
 });
 
+describe("asOutbox", () => {
+  it("reads the oldest events first, settles them, and keeps the refused ones apart", async () => {
+    const store = new MemoryStore();
+    await store.save(sessionState(), [eventN(3), eventN(1), eventN(2)]);
+    const outbox = store.asOutbox();
+    expect((await outbox.oldest(2)).map((e) => e.id)).toEqual([
+      eventN(1).id,
+      eventN(2).id,
+    ]);
+    expect(await outbox.count()).toBe(3);
+    await outbox.settle(
+      [eventN(1).id, "00000000-0000-4000-8000-0000000000ff"],
+      [{ id: eventN(2).id, reason: "bad" }],
+    );
+    expect((await outbox.oldest(10)).map((e) => e.id)).toEqual([eventN(3).id]);
+    expect(await outbox.refusedCount()).toBe(1);
+    expect(store.outbox().map((e) => e.id)).toEqual([eventN(3).id]);
+  });
+});
+
 describe("peekCurrent", () => {
   it("gives the manifest of the current session, or null", async () => {
     const store = new MemoryStore();

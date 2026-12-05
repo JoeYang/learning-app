@@ -1,5 +1,6 @@
 import type { Manifest, StudyEventInput } from "@joes-learning-app/schema";
 import type { SessionState } from "../session/types";
+import type { OutboxStore } from "../offline/types";
 import type { LoadedSession, SessionStore } from "./types";
 
 /**
@@ -12,6 +13,7 @@ export class MemoryStore implements SessionStore {
   readonly persistent = false;
   readonly #sessions = new Map<string, SessionState>();
   readonly #events = new Map<string, StudyEventInput>();
+  readonly #refused = new Map<string, string>();
   #current: string | null = null;
 
   loadCurrent(): Promise<LoadedSession> {
@@ -54,5 +56,30 @@ export class MemoryStore implements SessionStore {
   /** The events that wait to be sent, in the order they were first saved. */
   outbox(): StudyEventInput[] {
     return [...this.#events.values()];
+  }
+
+  /**
+   * The events as an outbox that the sender can use, so that a phone that cannot open
+   * IndexedDB still sends the answers of the session while the page is open. Oldest first by
+   * the time of the event; ties keep the order they were saved in.
+   */
+  asOutbox(): OutboxStore {
+    return {
+      oldest: (limit) =>
+        Promise.resolve(
+          [...this.#events.values()]
+            .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+            .slice(0, Math.max(0, limit)),
+        ),
+      count: () => Promise.resolve(this.#events.size),
+      settle: (stored, refused) => {
+        for (const id of stored) this.#events.delete(id);
+        for (const { id, reason } of refused) {
+          if (this.#events.delete(id)) this.#refused.set(id, reason);
+        }
+        return Promise.resolve();
+      },
+      refusedCount: () => Promise.resolve(this.#refused.size),
+    };
   }
 }

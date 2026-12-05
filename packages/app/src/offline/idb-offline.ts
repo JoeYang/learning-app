@@ -35,7 +35,9 @@ const STATE = "state";
 interface SavedRecord {
   readonly id: string;
   readonly version: number;
-  readonly blob: Blob;
+  /** The bytes and the type, not a Blob: WebKit cannot always store a Blob. */
+  readonly bytes: ArrayBuffer;
+  readonly type: string;
   readonly savedAt: string;
 }
 
@@ -155,16 +157,27 @@ export async function openIdbOffline(
         (tx) => request<unknown>(tx.objectStore(SAVED).get([id, version])),
         read("The saved file could not be read"),
       );
-      return isRecord(record) && record.blob instanceof Blob
-        ? record.blob
+      return isRecord(record) && record.bytes instanceof ArrayBuffer
+        ? new Blob([record.bytes], {
+            type: typeof record.type === "string" ? record.type : "",
+          })
         : null;
     },
 
-    putEntry(id, version, blob) {
+    async putEntry(id, version, blob) {
+      // WebKit refuses a Blob in some storage ("Error preparing Blob/File data to be stored"),
+      // so the bytes and the type are kept, and the Blob is made again when it is read.
+      let bytes: ArrayBuffer;
+      try {
+        bytes = await blob.arrayBuffer();
+      } catch (cause) {
+        throw storeError("write", "The file could not be saved", cause);
+      }
       const record: SavedRecord = {
         id,
         version,
-        blob,
+        bytes,
+        type: blob.type,
         savedAt: now().toISOString(),
       };
       return inTransaction(
