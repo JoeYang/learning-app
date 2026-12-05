@@ -59,12 +59,12 @@ public final class Journal {
         return count;
     }
 
-    // snippet:append
     public long append(int type, int side, long id, long price,
             int qty, long time) {
         if (count == capacity) {
             throw new IllegalStateException("journal full");
         }
+        // snippet:append
         int at = count * RECORD_BYTES;
         long seq = ++count;
         records.putLong(at + SEQ_AT, seq);
@@ -74,9 +74,9 @@ public final class Journal {
         records.putInt(at + QUANTITY_AT, qty);
         records.put(at + TYPE_AT, (byte) type);
         records.put(at + SIDE_AT, (byte) side);
+        // end-snippet:append
         return seq;
     }
-    // end-snippet:append
 
     /** Reads record {@code seq} into {@code out}. */
     public void read(long seq, Command out) {
