@@ -1,4 +1,5 @@
-import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
+import type { ItemsIndex, Manifest } from "@joes-learning-app/schema";
+import type { QuestionRef } from "../feed/types";
 import type { SessionAnswer, SessionState, WarmupQuestion } from "./types";
 
 /** The most questions in the check step. */
@@ -13,17 +14,15 @@ export type NewSession =
     };
 
 /**
- * The warm-up of an entry: its refs in order. A ref to an item that is not published, to an
- * item that has no such question, or that repeats an earlier ref is left out.
+ * The warm-up questions for the given refs, in order. A ref to an item that is not published,
+ * to an item that has no such question, or that repeats an earlier ref is left out.
  */
 function warmupOf(
-  itemId: string,
-  feed: Feed,
+  refs: readonly QuestionRef[],
   index: ItemsIndex,
 ): WarmupQuestion[] {
-  const entry = feed.entries.find((e) => e.item === itemId);
   const questions: WarmupQuestion[] = [];
-  for (const ref of entry?.warmup ?? []) {
+  for (const ref of refs) {
     if (questions.some((w) => w.item === ref.item && w.question.id === ref.q)) {
       continue;
     }
@@ -39,16 +38,17 @@ function warmupOf(
 }
 
 /**
- * Makes the state of a new session on `itemId`, from the feed entry (its warm-up) and the
- * index (the manifests). The session starts at the warm-up when it has questions, else at
- * the main step. The main manifest and the warm-up questions are copied into the state, so
- * a resume needs neither the feed nor the index, and keeps the version it began with.
- * An item that is not in the index is `not-found`.
+ * Makes the state of a new session on `itemId`, from the index (the manifests), the warm-up
+ * refs that `warmupsFor` chose, and the version of the feed it starts under. The session
+ * starts at the warm-up when it has questions, else at the main step. The main manifest and
+ * the warm-up questions are copied into the state, so a resume needs neither the feed nor the
+ * index, and keeps the version it began with. An item that is not in the index is `not-found`.
  */
 export function newSession(
   itemId: string,
-  feed: Feed,
   index: ItemsIndex,
+  warmupRefs: readonly QuestionRef[],
+  feedVersion: number | null,
   now: Date,
   newId: () => string = () => crypto.randomUUID(),
 ): NewSession {
@@ -60,7 +60,7 @@ export function newSession(
       message: `There is no item "${itemId}" to study.`,
     };
   }
-  const warmup = warmupOf(itemId, feed, index);
+  const warmup = warmupOf(warmupRefs, index);
   return {
     ok: true,
     state: {
@@ -78,7 +78,7 @@ export function newSession(
       startedAt: now.toISOString(),
       finishedAt: null,
       rev: 0,
-      feedVersion: feed.version,
+      feedVersion,
     },
   };
 }
