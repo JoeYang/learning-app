@@ -2,6 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MarkupError } from "../deck/markup";
 import { FakeSite } from "../testing/fake-site";
 import { listen } from "../testing/listen";
 import { smallDeck } from "../testing/deck";
@@ -115,5 +116,224 @@ describe("build-item: a good build exits 0", () => {
     const r = await cli(["--help"]);
     expect(r.code).toBe(0);
     expect(r.out).toEqual([USAGE]);
+  });
+});
+
+describe("build-item: content problems exit 1", () => {
+  it("prints one FAIL line for each problem, and makes no request", async () => {
+    const deck = smallDeck();
+    const slides = [...deck.slides];
+    slides[1] = { ...slides[1]!, say: "   " };
+    slides[3] = { ...slides[3]!, say: "" };
+    const r = await cli([give("deck.ts", { ...deck, slides }), "--cache", "c"]);
+    expect(r.code).toBe(1);
+    const fails = r.out.filter((line) => line.startsWith("FAIL "));
+    expect(fails.length).toBeGreaterThanOrEqual(2);
+    expect(fails.some((line) => /^FAIL slide 2: /.test(line))).toBe(true);
+    expect(fails.some((line) => /^FAIL slide 4: /.test(line))).toBe(true);
+    expect(site.requests).toHaveLength(0);
+    await expect(readdir(join(root, "content"))).rejects.toThrow();
+  });
+
+  it("stops a listen with no chapters before any request", async () => {
+    const r = await cli([give("listen.ts", listen({ chapters: [] }))]);
+    expect(r.code).toBe(1);
+    expect(r.out.join("\n")).toMatch(/^FAIL /);
+    expect(site.requests).toHaveLength(0);
+  });
+
+  it("exits 1 when the checker refuses the item, and leaves nothing in content/", async () => {
+    const r = await cli([give("deck.ts", smallDeck()), "--cache", "cache"], {
+      check: () =>
+        Promise.resolve({
+          ok: false,
+          problems: [{ check: "url", message: "an outside address" }],
+        }),
+    });
+    expect(r.code).toBe(1);
+    expect(r.out).toEqual(["FAIL check url: an outside address"]);
+    // Neither the item nor the temp folder that it was built in is left behind.
+    expect(await readdir(join(root, "content"))).toEqual([]);
+  });
+
+  it("exits 1 for a source that breaks the markup rules when it loads", async () => {
+    const r = await cli([
+      give("deck.ts", new MarkupError("a table row has 2 cells, not 3")),
+    ]);
+    expect(r.code).toBe(1);
+    expect(r.out).toEqual(["FAIL markup: a table row has 2 cells, not 3"]);
+  });
+});
+
+describe("build-item: usage and environment errors exit 2", () => {
+  it("exits 2 with the usage when there is no source", async () => {
+    const r = await cli([]);
+    expect(r.code).toBe(2);
+    expect(r.err.join("\n")).toContain("give the source file");
+    expect(r.err).toContain(USAGE);
+  });
+
+  it("exits 2 for two sources, and for an option it does not know", async () => {
+    expect((await cli(["a.ts", "b.ts"])).code).toBe(2);
+    expect((await cli(["a.ts", "--nope"])).code).toBe(2);
+  });
+
+  it("exits 2 when --silent has no --out, and when it has a --cache", async () => {
+    const file = give("deck.ts", smallDeck());
+    const noOut = await cli([file, "--silent"]);
+    expect(noOut.code).toBe(2);
+    expect(noOut.err.join("\n")).toContain("--silent needs --out");
+    const withCache = await cli([
+      file,
+      "--silent",
+      "--out",
+      "o",
+      "--cache",
+      "c",
+    ]);
+    expect(withCache.code).toBe(2);
+    expect(site.requests).toHaveLength(0);
+  });
+
+  it("exits 2 when the source cannot be loaded", async () => {
+    const r = await cli(["missing.ts"], {
+      load: () => Promise.reject(new Error("Cannot find module")),
+    });
+    expect(r.code).toBe(2);
+    expect(r.err.join("\n")).toContain("could not load missing.ts");
+  });
+
+  it.each([undefined, null, {}, "text", { slides: "no" }])(
+    "exits 2 for a module with no deck or listen: %j",
+    async (value) => {
+      const r = await cli([give("x.ts", value)]);
+      expect(r.code).toBe(2);
+      expect(r.err.join("\n")).toContain("no deck or listen");
+    },
+  );
+
+  it("exits 2, and names each variable, when the environment lacks them", async () => {
+    const r = await cli([give("deck.ts", smallDeck())], { env: {} });
+    expect(r.code).toBe(2);
+    for (const name of [
+      "STUDY_SITE_URL",
+      "STUDY_PASSCODE",
+      "STUDY_OWNER_TOKEN",
+    ]) {
+      expect(r.err.join("\n")).toContain(name);
+    }
+    expect(site.requests).toHaveLength(0);
+  });
+
+  it("exits 2 when the site cannot be reached, after the tries", async () => {
+    site.queue(
+      { fault: new TypeError("fetch failed") },
+      { fault: new TypeError("fetch failed") },
+      { fault: new TypeError("fetch failed") },
+    );
+    const r = await cli([give("deck.ts", smallDeck()), "--cache", "cache"]);
+    expect(r.code).toBe(2);
+    expect(r.err.join("\n")).toMatch(/^build-item: error: /);
+    expect(site.requests).toHaveLength(3);
+    await expect(readdir(join(root, "content"))).rejects.toThrow();
+  });
+
+  it("exits 2 when the site refuses the passcode", async () => {
+    const r = await cli([give("deck.ts", smallDeck()), "--cache", "cache"], {
+      env: { ...env(), STUDY_PASSCODE: "not-the-passcode-000" },
+    });
+    expect(r.code).toBe(2);
+    expect(site.logins).toHaveLength(1);
+  });
+
+  it("exits 2 when Chromium would not start", async () => {
+    const r = await cli([give("deck.ts", smallDeck()), "--cache", "cache"], {
+      check: () =>
+        Promise.resolve({
+          ok: false,
+          problems: [
+            { check: "browser", message: "Chromium is not installed" },
+          ],
+        }),
+    });
+    expect(r.code).toBe(2);
+    expect(r.out).toEqual(["FAIL check browser: Chromium is not installed"]);
+  });
+});
+
+describe("build-item --silent", () => {
+  it("builds with no site, no variables and no request, and warns", async () => {
+    const out = join(root, "silent-out");
+    const r = await cli(
+      [give("deck.ts", smallDeck()), "--silent", "--out", out],
+      {
+        env: {},
+        fetch: () => Promise.reject(new Error("a silent build must not fetch")),
+      },
+    );
+    expect(r.code).toBe(0);
+    expect(r.err.join("\n")).toMatch(/warning: .*not for publishing/);
+    expect(r.out[0]).toMatch(/7 slides/);
+    expect(await readdir(out)).toContain("manifest.json");
+    expect(site.requests).toHaveLength(0);
+  });
+
+  it("builds a silent listen", async () => {
+    const out = join(root, "silent-listen");
+    const r = await cli(
+      [give("listen.ts", listen()), "--silent", "--out", out],
+      { env: {} },
+    );
+    expect(r.code).toBe(0);
+    expect(await readdir(out)).toContain("listen.mp3");
+  });
+
+  it("does not leave silence in a cache that a later spoken build reads", async () => {
+    const file = give("deck.ts", smallDeck());
+    await cli([file, "--silent", "--out", join(root, "silent")]);
+    const spoken = await cli([file, "--cache", "cache"]);
+    expect(spoken.out[0]).toMatch(/\(7 spoken, 0 from the cache\)/);
+  });
+});
+
+describe("build-item: no secret is printed", () => {
+  const SECRETS = [PASSCODE, TOKEN, "policy-value-1", "signature-value-2"];
+  const noSecret = (text: string) => {
+    for (const secret of SECRETS) expect(text).not.toContain(secret);
+  };
+
+  it("prints none on a good build", async () => {
+    noSecret((await cli([give("deck.ts", smallDeck()), "--cache", "c"])).text);
+  });
+
+  it("prints none when the passcode is refused", async () => {
+    const wrong = `${PASSCODE}-wrong`;
+    const r = await cli([give("deck.ts", smallDeck()), "--cache", "c"], {
+      env: { ...env(), STUDY_PASSCODE: wrong },
+    });
+    expect(r.code).toBe(2);
+    noSecret(r.text);
+    expect(r.text).not.toContain(wrong);
+  });
+
+  it("prints none when the owner token is refused", async () => {
+    const wrong = `${TOKEN}-wrong`;
+    const r = await cli([give("deck.ts", smallDeck()), "--cache", "c"], {
+      env: { ...env(), STUDY_OWNER_TOKEN: wrong },
+    });
+    expect(r.code).toBe(2);
+    noSecret(r.text);
+    expect(r.text).not.toContain(wrong);
+  });
+
+  it("prints none when the site is down", async () => {
+    site.queue(
+      { fault: new Error(`socket closed for ${PASSCODE} and ${TOKEN}`) },
+      { fault: new Error("again") },
+      { fault: new Error("again") },
+    );
+    const r = await cli([give("deck.ts", smallDeck()), "--cache", "c"]);
+    expect(r.code).toBe(2);
+    noSecret(r.text);
   });
 });
