@@ -40,7 +40,7 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 - iPhone projects use the Playwright `iPhone 14` device with the viewport set to its screen size, 390 x 844. (The device's own viewport, 390 x 664, leaves out Safari's toolbars.)
 - Desktop projects use `Desktop Chrome` and `Desktop Safari` (1280 x 720).
 - `webServer` starts the app's dev server on the fixed port 5180 before the tests and never reuses a server that is already running.
-- Tests are in `e2e/`. `e2e/placeholder.spec.ts` checks the heading, the line that `main.ts` sets, and the viewport size of each project. `e2e/login.spec.ts` drives the login page (`packages/app/public/login.html`) against a stand-in for `/api/login`, including the page that a sandbox gives no origin.
+- Tests are in `e2e/`. `e2e/app-shell.spec.ts` checks the home screen, the Night theme and the viewport size of each project. The player is tested by `e2e/session.spec.ts`, `e2e/item-sandbox.spec.ts` and `e2e/resume.spec.ts` (see [app.md](app.md)). `e2e/login.spec.ts` drives the login page (`packages/app/public/login.html`) against a stand-in for `/api/login`, including the page that a sandbox gives no origin.
 
 `npx playwright install chromium webkit` downloads the browsers. See `docs/dependencies.md` for what WebKit needs on Linux.
 
@@ -56,4 +56,4 @@ Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.conf
 
 ## Out of scope for now
 
-There is no app feature, no React, no Workbox, no routes in the app. Apart from `packages/schema` (see [schema.md](schema.md)), `packages/api`, which holds the login gate and the study routes (see [gate.md](gate.md) and [api.md](api.md)), `packages/kits` (see [kits.md](kits.md)) and `packages/mcp`, the study MCP server (see [mcp.md](mcp.md)), the packages hold only a placeholder `src/index.ts` and its test. `packages/app` also has a placeholder page, `index.html` and `src/main.ts`, for the browser tests, and the login page, `public/login.html`.
+There is no Workbox and no saved item yet. `packages/app` is a React app with hash routes (see [app.md](app.md)), and it has the login page, `public/login.html`. `packages/schema` (see [schema.md](schema.md)), `packages/api`, which holds the login gate and the study routes (see [gate.md](gate.md) and [api.md](api.md)), `packages/kits` (see [kits.md](kits.md)) and `packages/mcp`, the study MCP server (see [mcp.md](mcp.md)), hold their own code.
