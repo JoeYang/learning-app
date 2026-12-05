@@ -7,7 +7,7 @@ import { TabBar } from "../components/TabBar";
 import { todayCards } from "../feed/today";
 import { useTodayData } from "../feed/useTodayData";
 import { clock } from "../listen/clock";
-import { libraryHash, sessionHash } from "../route";
+import { libraryHash, sessionHash, settingsHash } from "../route";
 import { useServices } from "../services";
 import type { SessionState } from "../session/types";
 
@@ -102,7 +102,15 @@ export function Home() {
       : [];
 
   return (
-    <Screen title="Today" bottom={<TabBar current="today" />}>
+    <Screen
+      title="Today"
+      right={
+        <a className="icon-btn" href={settingsHash()} aria-label="Settings">
+          <span aria-hidden="true">⚙</span>
+        </a>
+      }
+      bottom={<TabBar current="today" />}
+    >
       <h1 className="pp-h pp-h--1">Joe's Learning App</h1>
       <SyncStatus />
       {current.status === "ready" && current.dropped !== null && (
