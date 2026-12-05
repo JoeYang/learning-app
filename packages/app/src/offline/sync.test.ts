@@ -1,7 +1,7 @@
 import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import type { SavedContentSource } from "../content/saved-source";
-import type { EntryManifest } from "../content/source";
+import { ContentError, type EntryManifest } from "../content/source";
 import type { SessionState } from "../session/types";
 import {
   deckManifest,
@@ -19,7 +19,7 @@ import {
 } from "../testing/offline";
 import type { OutboxSender, SendResult } from "./outbox-sender";
 import type { PersistResult } from "./persist";
-import { createSync } from "./sync";
+import { MIN_ROUND_GAP_MS, createSync, startSync } from "./sync";
 
 const T0 = new Date("2026-12-05T08:12:00.000Z");
 
@@ -284,5 +284,190 @@ describe("a round with signal", () => {
     const { sync, persist } = setup();
     persist.mockRejectedValueOnce(new Error("no"));
     await expect(sync.start()).resolves.toBeUndefined();
+  });
+});
+
+describe("the Save-button setting", () => {
+  it("saves nothing at open, and says each card is not saved", async () => {
+    const { sync, saved, persist } = setup({ autoSave: false });
+    await sync.start();
+    expect(ids(saved)).toEqual([]);
+    expect(sync.snapshot().autoSave).toBe(false);
+    expect(sync.snapshot().items.a).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+    expect(persist).toHaveBeenCalled();
+  });
+
+  it("keeps the items that were saved by hand, and drops the others", async () => {
+    const { sync, saved } = setup({ autoSave: false, picks: ["b"] });
+    await saved.putEntry("a", 1, blobOf("a"));
+    await saved.putEntry("b", 1, blobOf("b"));
+    await sync.start();
+    expect(ids(saved)).toEqual(["b/1"]);
+  });
+
+  it("downloads an item when Save is tapped, and keeps it", async () => {
+    const { sync, saved, picks, clock } = setup({ autoSave: false });
+    await sync.start();
+    clock.now = new Date(T0.getTime() + 1000);
+    await sync.saveItem(manifestOf("b"));
+    expect(picks.value).toEqual(["b"]);
+    expect(ids(saved)).toEqual(["b/1"]);
+    expect(sync.snapshot().items.b).toEqual({ state: "saved" });
+    expect(sync.snapshot().items.a).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("saves and deletes by the new setting when it changes", async () => {
+    const { sync, saved, autoSave } = setup({ autoSave: false });
+    await sync.start();
+    expect(ids(saved)).toEqual([]);
+    autoSave.value = true;
+    await sync.settingsChanged();
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    expect(sync.snapshot().autoSave).toBe(true);
+  });
+});
+
+describe("a round with no network", () => {
+  it("changes nothing that is saved, and works the statuses out from what is on the phone", async () => {
+    const { sync, saved, flags, persist, network } = setup();
+    await sync.start();
+    const before = ids(saved);
+    flags.copy = true;
+    await sync.settingsChanged();
+    expect(ids(saved)).toEqual(before);
+    expect(network.entry).toHaveBeenCalledTimes(3);
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(sync.snapshot().items.a).toEqual({ state: "saved" });
+    expect(sync.snapshot().items.d).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("deletes nothing when it opens offline with an empty feed copy", async () => {
+    const { sync, saved, flags } = setup({ online: false });
+    await saved.putEntry("a", 1, blobOf("a"));
+    await saved.putEntry("zzz", 1, blobOf("z"));
+    expect(flags.copy).toBe(true);
+    await sync.start();
+    expect(ids(saved)).toEqual(["a/1", "zzz/1"]);
+    expect(sync.snapshot().items.a).toEqual({ state: "saved" });
+  });
+
+  it("keeps the reason of an earlier failure for an item that is still not saved", async () => {
+    const { sync, flags } = setup({ full: (id) => id === "b" });
+    await sync.start();
+    flags.copy = true;
+    await sync.settingsChanged();
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "storage-full",
+    });
+  });
+
+  it("does nothing, and does not throw, when there is no copy and no network", async () => {
+    const { sync, saved, persist } = setup({
+      feedError: new ContentError("offline", "no connection"),
+    });
+    await expect(sync.start()).resolves.toBeUndefined();
+    expect(ids(saved)).toEqual([]);
+    expect(persist).not.toHaveBeenCalled();
+    expect(sync.snapshot().running).toBe(false);
+  });
+});
+
+describe("when a round runs", () => {
+  it("skips a round that begins less than 2 minutes after the last one", async () => {
+    const { sync, sender, clock } = setup();
+    await sync.start();
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS - 1);
+    await sync.returned();
+    expect(sender.sent).toBe(1);
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(sender.sent).toBe(2);
+  });
+
+  it("runs one round at a time", async () => {
+    const { sync, sender } = setup();
+    await Promise.all([sync.start(), sync.returned(), sync.start()]);
+    expect(sender.sent).toBe(1);
+  });
+
+  it("runs again at once after a round that found no network", async () => {
+    const { sync, sender, flags } = setup({ online: false });
+    await sync.start();
+    flags.copy = false;
+    await sync.returned();
+    expect(sender.sent).toBe(2);
+  });
+
+  it("counts what waits when events are queued, and asks the sender to send", async () => {
+    const { sync, sender, outbox } = setup();
+    await sync.start();
+    outbox.waiting.push(eventN(1));
+    sync.queued();
+    expect(sender.kicked).toBe(1);
+    await vi.waitFor(() => {
+      expect(sync.snapshot().waiting).toBe(1);
+    });
+  });
+
+  it("counts again when a send ends", async () => {
+    const { sync, sender, outbox } = setup();
+    await sync.start();
+    outbox.waiting.push(eventN(1), eventN(2));
+    sender.ended();
+    await vi.waitFor(() => {
+      expect(sync.snapshot().waiting).toBe(2);
+    });
+  });
+
+  it("tells its subscribers about each change", async () => {
+    const { sync } = setup();
+    const heard = vi.fn();
+    const stop = sync.subscribe(heard);
+    await sync.start();
+    expect(heard).toHaveBeenCalled();
+    const count = heard.mock.calls.length;
+    stop();
+    await sync.settingsChanged();
+    expect(heard.mock.calls.length).toBe(count);
+  });
+});
+
+describe("startSync", () => {
+  it("runs a round at the start, and one when the page comes back to the front", async () => {
+    const { sync, sender, clock } = setup();
+    const state: { visibilityState: DocumentVisibilityState } = {
+      visibilityState: "visible",
+    };
+    const doc = Object.assign(new EventTarget(), state);
+    const stop = startSync(sync, { document: doc });
+    await vi.waitFor(() => {
+      expect(sender.sent).toBe(1);
+      expect(sync.snapshot().running).toBe(false);
+    });
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await Promise.resolve();
+    expect(sender.sent).toBe(1);
+    doc.visibilityState = "visible";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => {
+      expect(sender.sent).toBe(2);
+    });
+    stop();
+    clock.now = new Date(T0.getTime() + 2 * MIN_ROUND_GAP_MS);
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await Promise.resolve();
+    expect(sender.sent).toBe(2);
   });
 });
