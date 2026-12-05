@@ -5,6 +5,7 @@ import { Library } from "./screens/Library";
 import { LookAgain } from "./screens/LookAgain";
 import { Progress } from "./screens/Progress";
 import { Session } from "./screens/Session";
+import { Settings } from "./screens/Settings";
 import { Start } from "./screens/Start";
 import { useRoute } from "./useRoute";
 
@@ -46,6 +47,8 @@ export function App() {
       return <Library />;
     case "progress":
       return <Progress />;
+    case "settings":
+      return <Settings />;
     case "home":
       return <Home />;
   }
