@@ -4,7 +4,13 @@ import type {
   Manifest,
   StudyEventInput,
 } from "@joes-learning-app/schema";
-import type { OutboxStore } from "../offline/types";
+import {
+  NEVER_SYNCED,
+  StorageFullError,
+  type OutboxStore,
+  type SavedStore,
+  type SyncState,
+} from "../offline/types";
 import { eventN } from "./idb";
 
 /** What the offline tests share: a feed, an index and events, built from plain lists. */
@@ -73,6 +79,91 @@ export function memoryOutbox(initial: readonly StudyEventInput[] = []) {
     refusedCount: () => Promise.resolve(refused.size),
   } satisfies OutboxStore & { settleCalls: number };
   return { store: store as OutboxStore & typeof store, waiting, refused };
+}
+
+/**
+ * A saved store in memory. `full` makes `putEntry` reject with a StorageFullError, and `broken` names
+ * the methods that reject (with an Error), so that a test can break one part.
+ */
+export function memorySaved(
+  options: { full?: (id: string) => boolean } = {},
+): SavedStore & {
+  readonly entries: Map<string, Blob>;
+  readonly state: {
+    feed: Feed | null;
+    index: ItemsIndex | null;
+    sync: SyncState;
+  };
+  readonly broken: Set<string>;
+} {
+  const entries = new Map<string, Blob>();
+  const state: {
+    feed: Feed | null;
+    index: ItemsIndex | null;
+    sync: SyncState;
+  } = { feed: null, index: null, sync: { ...NEVER_SYNCED } };
+  const broken = new Set<string>();
+  const failed = (method: string) =>
+    Promise.reject(new Error(`${method} is broken`));
+  const key = (id: string, version: number) => `${id}/${String(version)}`;
+  return {
+    entries,
+    state,
+    broken,
+    getFeed: () => {
+      if (broken.has("getFeed")) return failed("getFeed");
+      return Promise.resolve(state.feed);
+    },
+    putFeed: (feed) => {
+      if (broken.has("putFeed")) return failed("putFeed");
+      state.feed = feed;
+      return Promise.resolve();
+    },
+    getIndex: () => {
+      if (broken.has("getIndex")) return failed("getIndex");
+      return Promise.resolve(state.index);
+    },
+    putIndex: (index) => {
+      if (broken.has("putIndex")) return failed("putIndex");
+      state.index = index;
+      return Promise.resolve();
+    },
+    getEntry: (id, version) => {
+      if (broken.has("getEntry")) return failed("getEntry");
+      return Promise.resolve(entries.get(key(id, version)) ?? null);
+    },
+    putEntry: (id, version, blob) => {
+      if (broken.has("putEntry")) return failed("putEntry");
+      if (options.full?.(id) === true) {
+        return Promise.reject(new StorageFullError());
+      }
+      entries.set(key(id, version), blob);
+      return Promise.resolve();
+    },
+    listEntries: () => {
+      if (broken.has("listEntries")) return failed("listEntries");
+      return Promise.resolve(
+        [...entries.keys()].map((k) => {
+          const at = k.lastIndexOf("/");
+          return { id: k.slice(0, at), version: Number(k.slice(at + 1)) };
+        }),
+      );
+    },
+    deleteEntry: (id, version) => {
+      if (broken.has("deleteEntry")) return failed("deleteEntry");
+      entries.delete(key(id, version));
+      return Promise.resolve();
+    },
+    getSync: () => {
+      if (broken.has("getSync")) return failed("getSync");
+      return Promise.resolve(state.sync);
+    },
+    setSync: (change) => {
+      if (broken.has("setSync")) return failed("setSync");
+      state.sync = { ...state.sync, ...change };
+      return Promise.resolve();
+    },
+  };
 }
 
 /** Timers that a test fires by hand. */
