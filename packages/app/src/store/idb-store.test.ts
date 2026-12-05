@@ -1,9 +1,19 @@
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 import { sessionState } from "../testing/fixtures";
-import { eventN, indexNames, rawAll } from "../testing/idb";
+import { eventN, indexNames, rawAll, rawPut } from "../testing/idb";
 import { toSaved } from "../session/saved";
+import type { SessionState } from "../session/types";
 import { openIdbStore } from "./idb-store";
+
+const FINISH = "2026-12-05T09:13:00.000Z";
+const finished = (over: Partial<SessionState> = {}) =>
+  sessionState({
+    step: "done",
+    finishedAt: FINISH,
+    mainFinished: true,
+    ...over,
+  });
 
 /** A store on a new fake IndexedDB, and the factory, so that a test can look inside. */
 async function fresh() {
@@ -155,5 +165,156 @@ describe("the writes are in order", () => {
     const { store } = await fresh();
     void store.save(sessionState({ rev: 5 }), []);
     expect((await store.loadCurrent()).state?.rev).toBe(5);
+  });
+});
+
+describe("the finished sessions", () => {
+  it("are kept when the current session is cleared, and listed", async () => {
+    const { store } = await fresh();
+    const state = finished({ rev: 20 });
+    await store.save(state, []);
+    await store.clearCurrent();
+    expect(await store.loadCurrent()).toEqual({ state: null, dropped: null });
+    expect(await store.listFinished()).toEqual([state]);
+  });
+
+  it("are listed newest first, and an unfinished session is not listed", async () => {
+    const { store } = await fresh();
+    const a = finished({
+      id: "aaaaaaaa-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+      finishedAt: "2026-12-05T09:10:00.000Z",
+    });
+    const b = finished({
+      id: "bbbbbbbb-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+      finishedAt: "2026-12-05T10:10:00.000Z",
+    });
+    const c = sessionState({ id: "cccccccc-4d5e-4f60-8a7b-9c0d1e2f3a4b" });
+    await store.save(a, []);
+    await store.save(c, []);
+    await store.save(b, []);
+    expect((await store.listFinished()).map((s) => s.id)).toEqual([b.id, a.id]);
+  });
+
+  it("are still the current session until it is cleared: a reload shows the done screen", async () => {
+    const { store } = await fresh();
+    await store.save(finished(), []);
+    expect((await store.loadCurrent()).state?.step).toBe("done");
+  });
+
+  it("are listed as an empty list when there are none", async () => {
+    expect(await (await fresh()).store.listFinished()).toEqual([]);
+  });
+
+  it("are not made of an unfinished session that was cleared: it is discarded", async () => {
+    const { factory, store } = await fresh();
+    await store.save(sessionState(), []);
+    await store.clearCurrent();
+    expect((await rawAll(factory, "sessions")).values).toEqual([]);
+    expect((await rawAll(factory, "meta")).values).toEqual([]);
+    expect(await store.listFinished()).toEqual([]);
+  });
+
+  it("do not stop a clear when there is no current session", async () => {
+    const { store } = await fresh();
+    await expect(store.clearCurrent()).resolves.toBeUndefined();
+  });
+});
+
+describe("a record that cannot be read", () => {
+  it("is dropped with its reason when the format version is unknown, and is gone after", async () => {
+    const { factory, store } = await fresh();
+    const state = sessionState();
+    await store.save(state, []);
+    await rawPut(
+      factory,
+      "sessions",
+      { ...toSaved(state), version: 99 },
+      state.id,
+    );
+    const first = await store.loadCurrent();
+    expect(first.state).toBeNull();
+    expect(first.dropped).toBe(
+      "unknown format version 99 (this app reads version 1)",
+    );
+    expect((await rawAll(factory, "sessions")).values).toEqual([]);
+    expect((await rawAll(factory, "meta")).values).toEqual([]);
+    expect(await store.loadCurrent()).toEqual({ state: null, dropped: null });
+  });
+
+  it.each([
+    ["not an object", "garbage"],
+    ["a state with no manifest", { version: 1, state: { id: "x" } }],
+    ["a null", null],
+  ])(
+    "is dropped with its reason when it is damaged: %s",
+    async (_name, junk) => {
+      const { factory, store } = await fresh();
+      const state = sessionState();
+      await store.save(state, []);
+      await rawPut(factory, "sessions", junk, state.id);
+      const loaded = await store.loadCurrent();
+      expect(loaded.state).toBeNull();
+      expect(loaded.dropped).toMatch(/^damaged: /);
+      expect((await rawAll(factory, "sessions")).values).toEqual([]);
+    },
+  );
+
+  it("is dropped when it is filed under another id than its own", async () => {
+    const { factory, store } = await fresh();
+    const state = sessionState();
+    await store.save(state, []);
+    await rawPut(
+      factory,
+      "meta",
+      "7f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+      "current",
+    );
+    await rawPut(
+      factory,
+      "sessions",
+      toSaved(state),
+      "7f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+    );
+    const loaded = await store.loadCurrent();
+    expect(loaded.state).toBeNull();
+    expect(loaded.dropped).toMatch(/^damaged: /);
+  });
+
+  it("leaves the outbox alone when a session is dropped", async () => {
+    const { factory, store } = await fresh();
+    const state = sessionState();
+    await store.save(state, [eventN(1)]);
+    await rawPut(factory, "sessions", "garbage", state.id);
+    await store.loadCurrent();
+    expect((await rawAll(factory, "outbox")).values).toHaveLength(1);
+  });
+
+  it("is no session, and no note, when the current id points at nothing", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(
+      factory,
+      "meta",
+      "7f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+      "current",
+    );
+    expect(await store.loadCurrent()).toEqual({ state: null, dropped: null });
+    expect((await rawAll(factory, "meta")).values).toEqual([]);
+  });
+
+  it("is dropped when the current id is not an id", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(factory, "meta", { no: "id" }, "current");
+    const loaded = await store.loadCurrent();
+    expect(loaded.state).toBeNull();
+    expect(loaded.dropped).toMatch(/^damaged: /);
+  });
+
+  it("is left out of the finished list, and the others are still listed", async () => {
+    const { factory, store } = await fresh();
+    const good = finished({ id: "aaaaaaaa-4d5e-4f60-8a7b-9c0d1e2f3a4b" });
+    await store.save(good, []);
+    await rawPut(factory, "sessions", { version: 99 }, "bad");
+    await rawPut(factory, "sessions", "junk", "worse");
+    expect(await store.listFinished()).toEqual([good]);
   });
 });
