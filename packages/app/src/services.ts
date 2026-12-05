@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { createHttpSource } from "./content/http-source";
 import type { ContentSource } from "./content/source";
+import { createOffline, type Offline } from "./offline/create-offline";
 import type { SessionState } from "./session/types";
 import { openStore } from "./store/open-store";
 import type { SessionStore } from "./store/types";
@@ -17,6 +18,11 @@ export interface Services {
    * here, so that the session still runs, and says that it is not saved.
    */
   readonly handoff: Handoff;
+  /**
+   * The offline layer: the saved copies, the outbox sender and the sync. The unit tests of the
+   * logic leave it out; the page always has it.
+   */
+  readonly offline?: Offline;
 }
 
 /** A place for one session to wait in, between the screen that starts it and the one that runs it. */
@@ -50,11 +56,17 @@ export function useServices(): Services {
 
 /** The services of the real page. */
 export function createServices(): Services {
+  const network = createHttpSource(window.fetch.bind(window));
+  const store = openStore();
+  // The saved copies sit in front of the network (design 5.3), and the sync and the outbox
+  // sender start with the page.
+  const offline = createOffline(network, store);
   return {
-    source: createHttpSource(window.fetch.bind(window)),
-    store: openStore(),
+    source: offline.source,
+    store,
     now: () => new Date(),
     newId: () => crypto.randomUUID(),
     handoff: createHandoff(),
+    offline,
   };
 }
