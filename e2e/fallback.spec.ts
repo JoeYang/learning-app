@@ -11,7 +11,7 @@ async function cardTitles(page: Page): Promise<string[]> {
 /** Plays a quiz session that has been started, with the answers in `wrong` (by question) wrong. */
 async function playQuiz(page: Page, wrong: string[] = []) {
   for (;;) {
-    if (/Done/.test(await title(page).innerText())) return;
+    if ((await title(page).innerText()).includes("Done")) return;
     const question = page.locator("[data-question]").first();
     await expect(question).toBeVisible();
     const q = (await question.getAttribute("data-question")) ?? "";
