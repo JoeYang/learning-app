@@ -332,3 +332,93 @@ body {
   text-align: center;
   color: var(--ink-muted);
 }
+
+/* The done screen: the score of each step, the misses, and the rating. */
+.score {
+  display: grid;
+  margin: 0 0 var(--space-4);
+  font-size: 15px;
+}
+
+.score > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--line-hair) solid var(--rule-soft);
+}
+
+.score > div > span:last-child {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+.misses {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.miss {
+  padding: var(--space-3) 0;
+  border-bottom: var(--line-hair) solid var(--rule-soft);
+}
+
+.miss p {
+  margin: 0 0 var(--space-1);
+}
+
+.miss__mark {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.miss__answers {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.miss__why {
+  color: var(--ink-muted);
+  font-size: 15px;
+  font-style: italic;
+  line-height: 22px;
+}
+
+.miss__look a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.rate {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.rate__btn {
+  flex: 1;
+  min-height: 44px;
+  border: var(--line-hair) solid var(--rule-soft);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rate__btn[aria-pressed="true"] {
+  border: var(--line-heavy) solid var(--ink);
+  font-weight: 700;
+}
+
+.note-sync {
+  margin: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+}
