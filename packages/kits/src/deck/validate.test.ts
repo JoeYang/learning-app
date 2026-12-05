@@ -1,5 +1,6 @@
 import { SPEECH_MAX_CHARS, SPEECH_VOICES } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
+import { EDGE_TTS_VOICES } from "../types";
 import type { DeckSource, QuestionSlideSource, SlideSource } from "../types";
 import { figure, questionSlide, slide, table, titleSlide } from "./markup";
 import { MAX_WORDS, validateDeck } from "./validate";
@@ -390,6 +391,38 @@ describe("validateDeck: the voice", () => {
       ]);
     },
   );
+});
+
+describe("validateDeck: the engine", () => {
+  it.each(EDGE_TTS_VOICES)("accepts the edge-tts voice %s", (voice) => {
+    expect(validateDeck(deck(sound(), { engine: "edge-tts", voice }))).toEqual(
+      [],
+    );
+  });
+
+  it("accepts the edge-tts engine with no voice, and polly named out loud", () => {
+    expect(validateDeck(deck(sound(), { engine: "edge-tts" }))).toEqual([]);
+    expect(
+      validateDeck(deck(sound(), { engine: "polly", voice: "Olivia" })),
+    ).toEqual([]);
+  });
+
+  it("refuses a Polly voice with the edge-tts engine, and an edge-tts voice with Polly, before any speech", () => {
+    expect(
+      messages(deck(sound(), { engine: "edge-tts", voice: "Olivia" })),
+    ).toEqual([
+      `deck: the voice "Olivia" is not one of ${EDGE_TTS_VOICES.join(", ")}, the voices of the edge-tts engine.`,
+    ]);
+    expect(messages(deck(sound(), { voice: "en-GB-RyanNeural" }))).toEqual([
+      `deck: the voice "en-GB-RyanNeural" is not one of ${SPEECH_VOICES.join(", ")}.`,
+    ]);
+  });
+
+  it("refuses an engine that is not known", () => {
+    expect(
+      messages(deck(sound(), { engine: "azure" as unknown as "polly" })),
+    ).toEqual(['deck: the engine "azure" is not one of polly, edge-tts.']);
+  });
 });
 
 describe("validateDeck: the manifest that the deck would make", () => {
