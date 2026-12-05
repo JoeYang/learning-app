@@ -86,14 +86,145 @@ export function reduce(
       return skipQuestion(state, now, change, event);
     case "next": {
       const current = currentQuestion(state);
-      if (current === null || recordOf(state, current) === undefined) {
-        return unchanged(state);
-      }
-      return { state: advance(change({}), now), events: [] };
+      const ready =
+        current === null
+          ? isItemStep(state) && state.mainFinished
+          : recordOf(state, current) !== undefined;
+      return ready
+        ? { state: advance(change({}), now), events: [] }
+        : unchanged(state);
     }
-    default:
-      return unchanged(state);
+    case "progress":
+      return itemProgress(state, action, change, event);
+    case "itemAnswer":
+      return itemAnswer(state, action, change, event);
+    case "itemDone":
+      return itemFinished(state, isFrame(state), change, event);
+    case "listenEnded":
+      return itemFinished(state, isListen(state), change, event);
+    case "finishMain":
+      return isItemStep(state) && !state.mainFinished
+        ? { state: advance(change({ mainFinished: true }), now), events: [] }
+        : unchanged(state);
+    case "listenPosition":
+      return isListen(state) &&
+        Number.isFinite(action.seconds) &&
+        action.seconds >= 0 &&
+        action.seconds !== state.listenPosition
+        ? { state: change({ listenPosition: action.seconds }), events: [] }
+        : unchanged(state);
+    case "rate":
+      return state.step === "done" && action.rating !== state.rating
+        ? {
+            state: change({ rating: action.rating }),
+            events: [
+              event({
+                type: "rating",
+                item: state.manifest.id,
+                data: { rating: action.rating },
+              }),
+            ],
+          }
+        : unchanged(state);
   }
+}
+
+/** The main step of an item that is not a quiz: a page in a frame, or a listen. */
+const isItemStep = (state: SessionState) =>
+  state.step === "main" && state.manifest.kind !== "quiz";
+/** The main step of an item that runs in a frame and posts messages: a deck or an html item. */
+const isFrame = (state: SessionState) =>
+  state.step === "main" &&
+  (state.manifest.kind === "deck" || state.manifest.kind === "html");
+const isListen = (state: SessionState) =>
+  state.step === "main" && state.manifest.kind === "listen";
+
+/** The item reports where the learner is. The same place twice is not news. */
+function itemProgress(
+  state: SessionState,
+  action: Extract<SessionAction, { type: "progress" }>,
+  change: Change,
+  event: MakeEvent,
+): Reduced {
+  const { at, of } = action;
+  if (
+    !isFrame(state) ||
+    !Number.isInteger(at) ||
+    !Number.isInteger(of) ||
+    at < 1 ||
+    at > of ||
+    (state.progress?.at === at && state.progress.of === of)
+  ) {
+    return unchanged(state);
+  }
+  return {
+    state: change({ progress: { at, of } }),
+    events: [
+      event({ type: "progress", item: state.manifest.id, data: { at, of } }),
+    ],
+  };
+}
+
+/**
+ * The item reports an answer. Only a question of the manifest is taken. It is marked by the
+ * key of the manifest, not by what the item says, so that a wrong flag cannot spoil a score.
+ */
+function itemAnswer(
+  state: SessionState,
+  action: Extract<SessionAction, { type: "itemAnswer" }>,
+  change: Change,
+  event: MakeEvent,
+): Reduced {
+  const question = state.manifest.questions?.find((q) => q.id === action.q);
+  if (
+    !isFrame(state) ||
+    question === undefined ||
+    !Number.isInteger(action.choice) ||
+    action.choice < 0 ||
+    action.choice >= question.options.length
+  ) {
+    return unchanged(state);
+  }
+  const correct = action.choice === question.answer;
+  const record: SessionAnswer = {
+    step: "main",
+    item: state.manifest.id,
+    q: question.id,
+    choice: action.choice,
+    correct,
+    firstTry: action.firstTry,
+    slide: state.progress?.at ?? question.slide ?? null,
+  };
+  return {
+    state: change({ answers: [...state.answers, record] }),
+    events: [
+      event({
+        type: "answer",
+        item: state.manifest.id,
+        data: {
+          q: question.id,
+          choice: action.choice,
+          correct,
+          firstTry: action.firstTry,
+          step: "main",
+        },
+      }),
+    ],
+  };
+}
+
+/** The item says it is done, or the audio ended: one done event, once. The person moves on. */
+function itemFinished(
+  state: SessionState,
+  fits: boolean,
+  change: Change,
+  event: MakeEvent,
+): Reduced {
+  if (!fits || state.mainFinished) return unchanged(state);
+  return {
+    state: change({ mainFinished: true }),
+    events: [event({ type: "done", item: state.manifest.id })],
+  };
 }
 
 type Change = (fields: Partial<SessionState>) => SessionState;
