@@ -249,3 +249,25 @@ An answer that is not a whole number, a wrong option count and the like are not 
 The question rules are in `src/questions.ts`, so that a listen uses them too: `questionProblems(entries, { markup })` takes the questions with the place of each, and `markup` says whether their text is markup (a deck) or plain text (a listen). The narration rules are in `src/narration/rules.ts`: `narrationProblems` and `voiceProblems`. The schema check at the end keeps out what the question rules say already, so a fault is reported once.
 
 Unlike amanda-study, numerals in narration are allowed (the neural voices of Polly read them well), and there are no warm-ups and no rule about a child's name. A source is loaded from a file at run time, so the validators read it through `src/lenient.ts`: a missing or wrong field is a problem that names the slide, never a crash.
+
+### The deck renderer (`src/deck/render.ts`, `deck.css`, `deck.js`)
+
+`renderDeck(source, clips)` answers `{ manifest, html }`: the manifest of the item, and its one HTML file. `clips` is one `Clip` (`{ bytes, seconds }`) for each slide. It throws `BuildError` (`src/errors.ts`, with a list of `problems`) for a deck that `validateDeck` refuses, for a number of clips that is not the number of slides, and for a manifest that the schema refuses; each issue names its slide.
+
+**The page** holds, in this order: Preprint read whole from `.lavish/preprint.css` (its five `woff2` faces as `data:` URIs, the tokens of both themes, and the components), then `deck.css`; the slides; the words panel; the hint to turn a phone; the control bar; one `<audio id="narration">`; a JSON block (`id="deck-data"`) with each slide's `say`, its clip as a `data:audio/mpeg;base64` URI and its `secs`, in which every `<` is written `<`; the bridge client script; and `deck.js`. It has no outside address, so it runs offline from a `blob:` URL, and `checkItem` passes it.
+
+**A slide** is a fixed 800 by 500 Preprint page: a running header (the title and the track), a numbered heading (the title slide has a title block instead), the body, and a footer `Page i of n`. A question carries its id (`data-q`) and its key (`data-answer`), each choice has `data-study-choice` and its index (`data-index`), and its Solution is hidden until the question is answered. A figure sits above the question, or beside it (`cols--narrow`, or `cols` for `"wide"`). The last slide of a deck that has questions holds the first-try count.
+
+**The controls** are Back, Listen, a meter and a clock, Read the words, 1.2× speed, Night and Next, as in amanda-study. Next carries `data-study-next`; on the last slide it reads Finish. Listen plays the clip of the slide and Next plays the clip of the next one. 1.2× speed sets `playbackRate` (and `defaultPlaybackRate`, so it holds from slide to slide) and keeps the pitch. The speed and the theme are remembered, in a `try`, because a sandboxed frame may block storage. `#3` opens slide 3. At 600 px wide or less the buttons have short labels (`Read`, `1.2×`), and the page says to turn the phone sideways.
+
+**What `deck.js` tells the app** (see [content-format.md](content-format.md) for the rules that an author needs):
+
+| Call             | When                                                                            |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `study.progress` | each time a slide is shown: `{ at, of }`, from 1                                |
+| `study.answer`   | each tap on a choice that is not marked yet: `{ q, choice, correct, firstTry }` |
+| `study.done`     | when the learner taps Finish on the last slide, once                            |
+
+`firstTry` is true only for the first tap on a question, right or wrong. A wrong tap puts a cross on that choice and the learner tries again; a right tap puts a tick, shows the Solution and ends the question; a tap on a marked choice, or after the question is done, posts nothing. The count on the last slide is the questions whose first tap was right.
+
+The manifest has `kind: "deck"`, `entry: "index.html"`, the `id`, `version`, `title` and `track` of the source, `minutes` from the clips (the seconds added, rounded up to a whole minute, at least 1), and `questions` as plain text with their ids, keys and reasons, in the order of the slides.
