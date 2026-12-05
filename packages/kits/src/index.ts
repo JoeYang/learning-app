@@ -8,3 +8,19 @@ export type {
   CheckProblem,
   CheckResult,
 } from "./check/types";
+export type {
+  BuildOptions,
+  BuildProblem,
+  BuildResult,
+  ChapterSource,
+  ChoiceLayout,
+  ContentSlideSource,
+  DeckSource,
+  ItemSource,
+  ListenSource,
+  QuestionSlideSource,
+  QuestionSource,
+  SlideSource,
+  Speaker,
+  TitleSlideSource,
+} from "./types";
