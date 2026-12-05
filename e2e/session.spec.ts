@@ -636,7 +636,7 @@ test.describe("the done screen", () => {
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 
-  test("Home clears the current session", async ({ page, context }) => {
+  test("Today clears the current session", async ({ page, context }) => {
     await mockApi(context);
     await page.goto("/#/start/strategy-quiz");
     await option(page, "The observers").click();
@@ -644,7 +644,7 @@ test.describe("the done screen", () => {
     await option(page, "It asks the subject for the new state").click();
     await button(page, /^Finish/).click();
     expect(await readSession(page)).not.toBeNull();
-    await button(page, "Home").click();
+    await button(page, "Today").click();
     await expect(page).toHaveURL(/#\/$/);
     await expectFeed(page);
     expect(await readSession(page)).toBeNull();
