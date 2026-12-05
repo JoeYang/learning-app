@@ -34,7 +34,8 @@ const strategy = quizManifest(); // id strategy-quiz, questions s-1 s-2 s-3
 const deck = deckManifest(); // id observer-1, questions q-1 q-2 q-3
 
 function start(item: string, feed: Feed, index: ItemsIndex) {
-  const result = newSession(item, feed, index, NOW, newId);
+  const refs = feed.entries.find((e) => e.item === item)?.warmup ?? [];
+  const result = newSession(item, index, refs, feed.version, NOW, newId);
   if (!result.ok) throw new Error(`not started: ${result.message}`);
   return result.state;
 }
@@ -68,8 +69,9 @@ describe("newSession: the main item", () => {
     let n = 0;
     const result = newSession(
       "observer-1",
-      feedOf("observer-1"),
       published(deck),
+      [],
+      1,
       NOW,
       () => `00000000-0000-4000-8000-00000000000${String((n += 1))}`,
     );
@@ -79,28 +81,15 @@ describe("newSession: the main item", () => {
   });
 
   it("is not-found for an item that the index does not have", () => {
-    const result = newSession(
-      "nope",
-      feedOf("nope"),
-      published(deck),
-      NOW,
-      newId,
-    );
+    const result = newSession("nope", published(deck), [], 1, NOW, newId);
     expect(result).toMatchObject({ ok: false, kind: "not-found" });
     expect(!result.ok && result.message).toContain("nope");
   });
 
   it("is not-found for an empty index", () => {
     expect(
-      newSession("observer-1", feedOf("observer-1"), published(), NOW, newId),
+      newSession("observer-1", published(), [], 1, NOW, newId),
     ).toMatchObject({ ok: false, kind: "not-found" });
-  });
-
-  it("starts an item that the feed does not name, with no warm-up", () => {
-    const empty: Feed = { version: 0, entries: [], lastFetchedAt: null };
-    const state = start("observer-1", empty, published(deck));
-    expect(state.warmup).toEqual([]);
-    expect(state.step).toBe("main");
   });
 
   it.each([
@@ -220,24 +209,6 @@ describe("newSession: the warm-up", () => {
       index,
     );
     expect(state.step).toBe("warmup");
-  });
-
-  it("reads the warm-up of the entry for this item and no other", () => {
-    const feed: Feed = {
-      version: 2,
-      lastFetchedAt: null,
-      entries: [
-        {
-          item: "strategy-quiz",
-          rank: 1,
-          why: "x",
-          warmup: [{ item: "median-voter", q: "m-1" }],
-        },
-        { item: "observer-1", rank: 2, why: "y", warmup: [] },
-      ],
-    };
-    expect(start("observer-1", feed, index).warmup).toEqual([]);
-    expect(start("strategy-quiz", feed, index).warmup).toHaveLength(1);
   });
 });
 
