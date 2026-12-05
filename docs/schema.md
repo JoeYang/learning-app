@@ -37,6 +37,7 @@ Rules that hold for every record:
 | `feedWhy`        | 280   | the reason on a feed entry             |
 | `warmupMax`      | 5     | the most warm-up questions on an entry |
 | `feedEntriesMax` | 50    | the most entries in the feed           |
+| `chaptersMax`    | 100   | the most chapters in a listen          |
 
 ## File size limits (`src/common.ts`)
 
@@ -63,6 +64,8 @@ Fields in every kind: `id` (`slugId`), `version` (a whole number, 1 or more), `t
 | `quiz`   | not allowed (refused as an unknown key)               | required, 1 to 30 |
 
 A bare file name has lowercase letters, digits, `-` and `_` in its stem, one extension, at most 100 characters, and no folder, no URL and no leading dot. An optional `questions` list that is present must have 1 to 30 questions, so an empty list is refused. A question list is refused when two questions share an id.
+
+A `listen` may also have `chapters`: the places in its audio where a player can jump to. It is a list of 1 to 100 chapters (`LIMITS.chaptersMax`). A chapter is `{ title, at }`: `title` is at most 120 characters (`LIMITS.title`) and not blank, and `at` is the second at which the chapter starts, a number that is 0 or more (a part of a second is allowed). The first chapter must start at 0, and each later one must start after the one before it, so a start that is equal or earlier is refused on its own `chapters.N.at` path. An empty list, an unknown key in a chapter, and `chapters` on any other kind are refused (the objects are strict). `chapterSchema` and the type `Chapter` are exported.
 
 A question has `id` (`slugId`), `prompt` (at most 500), `options` (2 to 6 texts of at most 200), `answer`, `why` (at most 500) and an optional `slide`. `answer` is the key: the index of the right option, a whole number from 0 to `options.length - 1`. `why` is its reason, shown after the answer. `slide` is a whole number, 1 or more: the slide of a deck that teaches the question. The done screen of the app links a missed question to that slide ("Look again: slide 4"). A question with no `slide` has no link. Zero, a fraction, a string and `null` are refused on `questions.N.slide`.
 

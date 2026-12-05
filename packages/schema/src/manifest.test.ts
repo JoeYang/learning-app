@@ -275,6 +275,120 @@ describe("manifestSchema: limits (at the limit passes, one over is refused)", ()
   );
 });
 
+describe("manifestSchema: listen chapters", () => {
+  const chapters = [
+    { title: "The subject", at: 0 },
+    { title: "The observers", at: 61.5 },
+    { title: "A worked example", at: 140.25 },
+  ];
+
+  it("accepts a listen with chapters, and returns them", () => {
+    const parsed = manifestSchema.parse({ ...listen, chapters });
+    expect(parsed.kind === "listen" ? parsed.chapters : undefined).toEqual(
+      chapters,
+    );
+  });
+
+  it("accepts a listen with no chapters", () => {
+    expect(refusedAt(listen)).toEqual([]);
+  });
+
+  it("accepts one chapter, and a chapter with the longest title", () => {
+    expect(
+      refusedAt({ ...listen, chapters: [{ title: text(120), at: 0 }] }),
+    ).toEqual([]);
+  });
+
+  it("accepts 100 chapters and refuses 101", () => {
+    const many = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        title: `Part ${String(i)}`,
+        at: i,
+      }));
+    expect(
+      refusedAt({ ...listen, chapters: many(LIMITS.chaptersMax) }),
+    ).toEqual([]);
+    expect(
+      refusedAt({ ...listen, chapters: many(LIMITS.chaptersMax + 1) }),
+    ).toContain("chapters");
+  });
+
+  it("refuses an empty list", () => {
+    expect(refusedAt({ ...listen, chapters: [] })).toContain("chapters");
+  });
+
+  it.each([
+    [
+      "out of order",
+      [
+        { title: "a", at: 0 },
+        { title: "b", at: 30 },
+        { title: "c", at: 20 },
+      ],
+    ],
+    [
+      "two at the same time",
+      [
+        { title: "a", at: 0 },
+        { title: "b", at: 30 },
+        { title: "c", at: 30 },
+      ],
+    ],
+  ])("refuses chapters that are %s", (_name, list) => {
+    expect(refusedAt({ ...listen, chapters: list })).toContain("chapters.2.at");
+  });
+
+  it("refuses a first chapter that does not start at 0", () => {
+    expect(
+      refusedAt({ ...listen, chapters: [{ title: "a", at: 1 }] }),
+    ).toContain("chapters.0.at");
+  });
+
+  it.each([
+    ["negative", -1],
+    ["infinite", Infinity],
+    ["not a number", Number.NaN],
+    ["a string", "5"],
+  ])("refuses a start that is %s", (_name, at) => {
+    expect(
+      refusedAt({
+        ...listen,
+        chapters: [
+          { title: "a", at: 0 },
+          { title: "b", at },
+        ],
+      }),
+    ).toContain("chapters.1.at");
+  });
+
+  it("refuses a title that is too long, blank or missing", () => {
+    const one = (chapter: object) => ({
+      ...listen,
+      chapters: [{ title: "a", at: 0, ...chapter }],
+    });
+    expect(refusedAt(one({ title: text(121) }))).toContain("chapters.0.title");
+    expect(refusedAt(one({ title: "  " }))).toContain("chapters.0.title");
+    expect(refusedAt(one({ title: undefined }))).toContain("chapters.0.title");
+  });
+
+  it("refuses an unknown key in a chapter", () => {
+    expect(
+      refusedAt({ ...listen, chapters: [{ title: "a", at: 0, extra: 1 }] })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["deck", deck],
+    ["quiz", quiz],
+    ["html", html],
+  ])("refuses chapters on a %s", (_name, item) => {
+    expect(
+      refusedAt({ ...item, chapters: [{ title: "a", at: 0 }] }).length,
+    ).toBeGreaterThan(0);
+  });
+});
+
 describe("manifestSchema: malformed input", () => {
   it("refuses an unknown key on the item and on a question", () => {
     expect(manifestSchema.safeParse({ ...deck, extra: 1 }).success).toBe(false);

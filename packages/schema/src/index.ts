@@ -6,8 +6,13 @@ export {
   utcTimestamp,
   uuid,
 } from "./common";
-export { ITEM_KINDS, manifestSchema, questionSchema } from "./manifest";
-export type { ItemKind, Manifest, Question } from "./manifest";
+export {
+  ITEM_KINDS,
+  chapterSchema,
+  manifestSchema,
+  questionSchema,
+} from "./manifest";
+export type { Chapter, ItemKind, Manifest, Question } from "./manifest";
 export {
   BRIDGE_VERSION,
   KNOWN_BRIDGE_VERSIONS,
