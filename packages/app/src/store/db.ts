@@ -2,18 +2,28 @@ import { StoreError, type StoreErrorKind } from "./types";
 
 /**
  * The `study` database, which the session store (`idb-store.ts`) and the offline stores
- * (`offline/idb-offline.ts`) share. Its layout:
+ * (`offline/idb-offline.ts`) share. Its layout, at version 2:
  *
  * - `sessions`: a saved session (`toSaved`), under the id of the session. Finished sessions stay.
  * - `meta`: the id of the current session, under the key `current`.
  * - `outbox`: every event that waits to be sent, under its own id, with an index on `at`, so
  *   that the oldest can be read first.
+ * - `saved` (new in version 2): a saved entry file, keyed by `[id, version]`, with an index on `id`.
+ * - `sync` (new in version 2): the copy of the feed (key `feed`), the copy of the items index
+ *   (key `index`) and the sync state (key `state`).
+ * - `refused` (new in version 2): an event the server will never store, under its own id,
+ *   with the reason.
+ *
+ * An upgrade keeps every store that is there and adds the missing ones.
  */
 export const DB_NAME = "study";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 export const SESSIONS = "sessions";
 export const META = "meta";
 export const OUTBOX = "outbox";
+export const SAVED = "saved";
+export const SYNC = "sync";
+export const REFUSED = "refused";
 
 /** An IDBRequest as a promise. */
 export function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -81,6 +91,17 @@ export function openStudyDb(factory: IDBFactory): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
       if (!db.objectStoreNames.contains(OUTBOX)) {
         db.createObjectStore(OUTBOX, { keyPath: "id" }).createIndex("at", "at");
+      }
+      // Version 2.
+      if (!db.objectStoreNames.contains(SAVED)) {
+        db.createObjectStore(SAVED, { keyPath: ["id", "version"] }).createIndex(
+          "id",
+          "id",
+        );
+      }
+      if (!db.objectStoreNames.contains(SYNC)) db.createObjectStore(SYNC);
+      if (!db.objectStoreNames.contains(REFUSED)) {
+        db.createObjectStore(REFUSED, { keyPath: "id" });
       }
     };
     req.onsuccess = () => {
