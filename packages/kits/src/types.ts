@@ -104,8 +104,8 @@ export interface BuildProblem {
 /**
  * What `buildItem` takes. `outDir` is the item folder to make: it is replaced as a whole, and
  * only after the new one has passed the checker. `cacheDir` is where spoken clips are kept
- * (default: `.cache/narration` at the root). `maxBytes` and `check` are the checker's own
- * options: a test sets a small cap, or makes the check refuse.
+ * (default: `.cache/narration` at the root). `maxBytes`, `check` and `writeFile` are for a
+ * test: it sets a small cap, makes the check refuse, or makes a write fail.
  */
 export interface BuildOptions {
   outDir: string;
@@ -113,6 +113,7 @@ export interface BuildOptions {
   cacheDir?: string;
   maxBytes?: number;
   check?: (folder: string, options?: CheckOptions) => Promise<CheckResult>;
+  writeFile?: (path: string, data: string | Uint8Array) => Promise<void>;
 }
 
 /** What `buildItem` answers when the item is built, and has passed the checker. */
