@@ -1,0 +1,71 @@
+{
+  "id": "java-ll-3-ring-buffer",
+  "version": 1,
+  "title": "Ring buffer, single writer, and false sharing",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ring-1-mask",
+      "prompt": "Why does the ring have a power of two number of slots?",
+      "options": [
+        "So the slot index is one bitwise AND, not a remainder",
+        "So that each slot starts exactly on a cache line boundary",
+        "So that the JVM can place the whole array on the stack",
+        "So that the sequence number can never overflow its type"
+      ],
+      "answer": 0,
+      "why": "With a size of 2 to the power n, the sequence AND (size minus 1) equals the sequence modulo size, and it costs one instruction. Cache line placement, stack allocation and overflow have nothing to do with the size."
+    },
+    {
+      "id": "ring-2-wrap",
+      "prompt": "A ring has 1,024 slots. The producer has claimed up to sequence 1,900, and the consumer has consumed up to 900. The producer asks for 25 more slots. What happens?",
+      "options": [
+        "It succeeds, because 1,000 slots are used and 25 is under 1,024",
+        "It succeeds, and the consumer skips 25 events",
+        "It is refused: 1,925 would reuse the slot of 901, unread",
+        "It blocks the consumer until the producer has published"
+      ],
+      "answer": 2,
+      "why": "1,000 slots are in flight, and 25 more make 1,025, which is more than the ring holds. The wrap point is 1,925 minus 1,024, which is 901, and the consumer has only reached 900. Nothing blocks the consumer."
+    },
+    {
+      "id": "ring-3-order",
+      "prompt": "The producer fills a slot, then publishes its sequence with a release store. The consumer reads that sequence with an acquire load and sees the new value. What is guaranteed?",
+      "options": [
+        "It may see the new sequence before the slot fields are visible",
+        "Every plain store made to the slot before it is visible",
+        "It must also read each slot field with an acquire load itself",
+        "Nothing, until the producer executes a full memory fence first"
+      ],
+      "answer": 1,
+      "why": "A release store orders all earlier stores before it, and an acquire load that sees the stored value orders all later loads after it. The consumer can then read the slot with plain loads. No full fence is needed."
+    },
+    {
+      "id": "ring-4-wait",
+      "prompt": "A consumer thread must react to an event as fast as possible, and a core can be spared for it. Which wait strategy fits?",
+      "options": [
+        "Park the thread and let the producer wake it",
+        "Busy spin on a core that nothing else uses",
+        "Block on a lock and a condition variable",
+        "Sleep for a millisecond between checks"
+      ],
+      "answer": 1,
+      "why": "Spinning keeps the thread running, so it sees the cursor change almost at once. Parking, blocking and sleeping all add a wake-up delay, in tens of microseconds or more, in return for using less of the processor."
+    },
+    {
+      "id": "ring-5-sharing",
+      "prompt": "Two threads each update their own counter. The two counters sit side by side in one object. Throughput is poor, yet no data is shared. Why?",
+      "options": [
+        "The garbage collector keeps moving the object, so the cores must reload it",
+        "Both counters must be declared volatile, otherwise neither thread sees them",
+        "They share a cache line, so each write steals it from the other core",
+        "The JIT cannot compile two hot loops at once, so one runs interpreted"
+      ],
+      "answer": 2,
+      "why": "Cores own memory a cache line at a time. Two counters in one line mean that every write invalidates the other core's copy. Padding the counters apart, so each has its own line, removes the contention."
+    }
+  ]
+}
