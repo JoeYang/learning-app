@@ -8,6 +8,7 @@ import {
   sessionState,
 } from "../testing/fixtures";
 import {
+  LATER,
   NOW,
   answer,
   ids,
@@ -331,5 +332,117 @@ describe("leaving the main step", () => {
 
   it("lets the person finish a listen with Finish too", () => {
     expect(run(listen(), { type: "finishMain" }).state.step).toBe("check");
+  });
+});
+
+describe("a listen", () => {
+  it("keeps its position, with no event", () => {
+    const { state, events } = run(listen(), {
+      type: "listenPosition",
+      seconds: 93.5,
+    });
+    expect(state.listenPosition).toBe(93.5);
+    expect(state.rev).toBe(1);
+    expect(events).toEqual([]);
+  });
+
+  it("ignores a position that is the same, that is below 0, or that is not a number", () => {
+    ignored(listen({ listenPosition: 10 }), {
+      type: "listenPosition",
+      seconds: 10,
+    });
+    ignored(listen(), { type: "listenPosition", seconds: -1 });
+    ignored(listen(), { type: "listenPosition", seconds: Number.NaN });
+    ignored(listen(), {
+      type: "listenPosition",
+      seconds: Number.POSITIVE_INFINITY,
+    });
+  });
+
+  it("ignores a position in another step and for another kind of item", () => {
+    ignored(sessionState(), { type: "listenPosition", seconds: 5 });
+    ignored(deck(), { type: "listenPosition", seconds: 5 });
+  });
+
+  it("finishes at the end of the audio, with one done event", () => {
+    const { state, events } = run(listen(), { type: "listenEnded" });
+    expect(state).toMatchObject({ step: "main", mainFinished: true });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "done", item: "median-voter" });
+  });
+
+  it("ignores a second end, and an end for another kind of item or step", () => {
+    ignored(run(listen(), { type: "listenEnded" }).state, {
+      type: "listenEnded",
+    });
+    ignored(deck(), { type: "listenEnded" });
+    ignored(sessionState({ manifest: listenManifest() }), {
+      type: "listenEnded",
+    });
+  });
+
+  it("moves on to the check, or to the done screen, after Continue", () => {
+    expect(run(listen(), { type: "listenEnded" }, next).state).toMatchObject({
+      step: "check",
+      check: ["m-1"],
+    });
+    const bare = listen({ manifest: listenManifest({ questions: undefined }) });
+    expect(run(bare, { type: "listenEnded" }, next).state.step).toBe("done");
+  });
+});
+
+describe("the rating", () => {
+  const done = () =>
+    sessionState({ step: "done", finishedAt: NOW.toISOString() });
+
+  it("is kept, and makes one rating event for the main item", () => {
+    const { state, events } = run(done(), { type: "rate", rating: "too-hard" });
+    expect(state.rating).toBe("too-hard");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: "rating",
+      item: "observer-1",
+      data: { rating: "too-hard" },
+    });
+  });
+
+  it("can change, and each change makes one event: the last one counts", () => {
+    const { state, events } = run(
+      done(),
+      { type: "rate", rating: "too-hard" },
+      { type: "rate", rating: "about-right" },
+      { type: "rate", rating: "too-easy" },
+    );
+    expect(state.rating).toBe("too-easy");
+    expect(events.map((e) => e.data)).toEqual([
+      { rating: "too-hard" },
+      { rating: "about-right" },
+      { rating: "too-easy" },
+    ]);
+  });
+
+  it("makes no event when the same rating is tapped again", () => {
+    const rated = run(done(), { type: "rate", rating: "about-right" });
+    ignored(rated.state, { type: "rate", rating: "about-right" });
+  });
+
+  it("is ignored before the done screen", () => {
+    ignored(sessionState(), { type: "rate", rating: "too-easy" });
+    ignored(deck(), { type: "rate", rating: "too-easy" });
+  });
+
+  it("does not move the finish time", () => {
+    const finished = run(
+      deck({ manifest: deckManifest({ questions: undefined }) }),
+      itemDone,
+      next,
+    ).state;
+    const rated = reduce(
+      finished,
+      { type: "rate", rating: "too-easy" },
+      LATER,
+      ids(),
+    );
+    expect(rated.state.finishedAt).toBe(NOW.toISOString());
   });
 });
