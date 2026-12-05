@@ -180,7 +180,7 @@ const deck: DeckSource = {
           ["Lock and condition", "highest", "idle until woken"],
         ],
       ),
-      "What does a thread do when there is nothing to read? That is the wait strategy, and it trades processor time for latency. A busy spin loop gives the lowest latency, because the thread is already running when the event arrives, but it holds a whole core at full load, so it wants a dedicated, isolated core. Yielding gives some of the core back. Sleeping or parking uses little processor, but a wake up takes microseconds. A lock and a condition variable use the least processor, with the highest and least predictable latency. For trading, the hot threads spin, and everything else parks.",
+      "What does a thread do when there is nothing to read? That is the wait strategy, and it trades processor time for latency. A busy spin loop gives the lowest latency, because the thread is already running when the event arrives, but it holds a whole core at full load, so it wants a dedicated, isolated core. Yielding gives some of the core back. Sleeping or parking uses little processor, but a wake up takes tens of microseconds on Linux. A lock and a condition variable use the least processor, with the highest and least predictable latency. For trading, the hot threads spin, and everything else parks.",
     ),
     questionSlide({
       id: "ring-4-wait",
@@ -193,7 +193,7 @@ const deck: DeckSource = {
         "Sleep for a millisecond between checks",
       ],
       answer: 1,
-      why: "Spinning keeps the thread running, so it sees the cursor change almost at once. Parking, blocking and sleeping all add a wake-up delay, in microseconds or more, in return for using less of the processor.",
+      why: "Spinning keeps the thread running, so it sees the cursor change almost at once. Parking, blocking and sleeping all add a wake-up delay, in tens of microseconds or more, in return for using less of the processor.",
       say: "A consumer thread must react to an event as fast as possible, and a core can be spared for it. Which wait strategy fits? Tap the answer you think is right.",
     }),
     slide(
@@ -204,7 +204,7 @@ const deck: DeckSource = {
         "Two independent variables in one line: each write moves the whole line.",
       ) +
         `<p>The hardware moves lines, not variables. A line is 64 bytes on x86-64, and 128 on some CPUs.</p>`,
-      "Now the trap. Memory moves between cores in cache lines, not in single variables. A line is sixty four bytes on x86 sixty four bit machines, and one hundred and twenty eight on some other processors, such as Apple's chips. Suppose two variables share a line, and two threads each write their own variable. They share no data, but each write takes the whole line away from the other core. The line ping pongs between the cores, and both threads slow down. That is false sharing. In our ring, the producer's cursor and the consumer's cursor are written by different threads, so they must never share a line. Intel cores also fetch lines in adjacent pairs, so a hundred and twenty eight bytes is safer.",
+      "Now the trap. Memory moves between cores in cache lines, not in single variables. A line is sixty four bytes on x86 sixty four bit machines, and one hundred and twenty eight on some other processors, such as Apple's chips. Suppose two variables share a line, and two threads each use their own variable, at least one of them writing. They share no data, but each write takes the whole line away from the other core. The line ping pongs between the cores, and both threads slow down. That is false sharing. In our ring, the producer's cursor and the consumer's cursor are written by different threads, so they must never share a line. Intel cores also fetch lines in adjacent pairs, so a hundred and twenty eight bytes is safer.",
     ),
     slide(
       "Padding by inheritance",
@@ -212,9 +212,9 @@ const deck: DeckSource = {
         `<p>Padding classes sit in front of the value and behind it, so it has 120 bytes on each side.</p>` +
         env(
           "note",
-          "The JVM may reorder fields within one class, but a superclass's fields come before a subclass's. The Contended annotation is JDK-internal: it needs a JVM flag to work, and an export to compile.",
+          "HotSpot lays out a superclass's fields first, but since JDK 15 a small subclass field may fill a gap in it, so pad with longs and check the layout with JOL. The Contended annotation is JDK-internal: it needs a JVM flag to work, and an export to compile.",
         ),
-      "The fix is padding. Here is the padding in front: fifteen longs, one hundred and twenty bytes. The class that holds the value extends it, and a class behind that extends the value class with fifteen more longs. We use inheritance because the JVM is free to reorder fields inside one class, but fields of a superclass always come before those of a subclass. So the value sits in the middle, at least one hundred and twenty eight bytes from anything else that is written. There is also an annotation, Contended, but it is internal to the JDK. In application code it only works with the flag that turns off its restriction, and it needs an export to compile.",
+      "The fix is padding. Here is the padding in front: fifteen longs, one hundred and twenty bytes. The class that holds the value extends it, and a class behind that extends the value class with fifteen more longs. We use inheritance because the JVM is free to reorder fields inside one class, but it lays out the fields of a superclass first. Since JDK fifteen a small field of a subclass can be placed in a gap in the superclass, so the padding is made of longs, which leave no gap, and you check the layout with the J O L tool. So the value sits in the middle, at least one hundred and twenty eight bytes from anything else that is written. There is also an annotation, Contended, but it is internal to the JDK. In application code it only works with the flag that turns off its restriction, and it needs an export to compile.",
     ),
     questionSlide({
       id: "ring-5-sharing",
@@ -238,7 +238,7 @@ const deck: DeckSource = {
         "Plain stores, then a release store to publish.",
         "Batch claims and batch reads.",
         "Spin only where a core is spare.",
-        "Pad what different threads write.",
+        "Keep what one thread writes off any line another thread uses.",
       ]),
       "The rules of the ring, then. One writer for each variable. A power of two size, and slots that are made once. Plain stores into the slot, and then a release store to publish it. Batch your claims and your reads. Spin only where you can spare the core. And pad every variable that different threads write, by at least the cache line, and ideally one hundred and twenty eight bytes. In the next session we look at what the JIT does with the dispatch code on the hot path: strategies, states, and the difference between a call that is inlined and a call that is not.",
     ),

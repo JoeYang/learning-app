@@ -59,7 +59,7 @@ const deck: DeckSource = {
           ],
         ],
       ),
-      "There are two ways to read a message. You can parse it: read the bytes, build an object, fill its fields, hand it on. Every message costs an allocation, and every field is copied, whether anyone reads it or not. Or you can view it. The bytes stay exactly where the network card or the file put them, and you read a field only when you need it, with one load at a known offset. Zero copy means exactly that: no intermediate object, and no copy of the bytes. It only works if every field is at an offset you can compute, and that is why these formats are fixed width. Protocol Buffers, with its variable length integers, cannot be read this way.",
+      "There are two ways to read a message. You can parse it: read the bytes, build an object, fill its fields, hand it on. Every message costs an allocation, and every field is copied, whether anyone reads it or not. Or you can view it. The bytes stay where they landed in your receive buffer, or in the mapped file, with no copy after that one, and you read a field only when you need it, with one load at a known offset. Zero copy means exactly that: no intermediate object, and no copy of the bytes. It only works if every field is at an offset you can compute, and that is why these formats are fixed width. Protocol Buffers, with its variable length integers, cannot be read this way.",
     ),
     slide(
       "The flyweight",
@@ -172,7 +172,7 @@ const deck: DeckSource = {
           ],
         ],
       ),
-      "Two details that bite. The first is byte order. Simple Binary Encoding defaults to little endian, which is also what x86 and the usual ARM servers use natively. But a new Java byte buffer is big endian until you say otherwise, and nothing warns you. The values come out wrong, but plausible. So the codec checks the order when you wrap, and refuses a buffer that has the wrong one. The second is price. Carry it as a scaled integer. Most decimal prices, such as one hundred point one zero, have no exact binary double, so two prices that should be equal can compare unequal, and sums drift. Integers are exact, and they compare with a single instruction.",
+      "Two details that bite. The first is byte order. Simple Binary Encoding defaults to little endian, which is also what x86 and the usual ARM servers use natively. But a new Java byte buffer is big endian until you say otherwise, and nothing warns you. The values come out wrong, but plausible. So the codec checks the order when you wrap, and refuses a buffer that has the wrong one. The second is price. Carry it as a scaled integer. Most decimal prices, such as one hundred point one zero, have no exact binary double, so two prices that should be equal can compare unequal, and sums drift. Integers are exact, so equal prices always compare equal.",
     ),
     questionSlide({
       id: "codec-4-price",
@@ -199,14 +199,14 @@ const deck: DeckSource = {
           "warning",
           "A flyweight is a view, not a copy. Anything that holds one after the bytes change, or after it is wrapped elsewhere, reads the wrong message.",
         ),
-      "Now the trap. A flyweight is a view, not a copy. Suppose a decoder is wrapped on message one and reads order id one. Then the receive buffer is reused, and message two is written in the same place. The same decoder, still wrapped at the same offset, now reads order id two. No exception, no warning, just the wrong order. The same thing happens if you wrap the decoder on the next message while something still holds it. The fix is a rule: copy out what you need, as primitives or into your own state, before the next wrap or before the buffer is reused. Never store a flyweight in a field, a queue or a callback.",
+      "Now the trap. A flyweight is a view, not a copy. Suppose a decoder is wrapped on message one and reads order id one. Then the receive buffer is reused, and message two is written in the same place. The same decoder, still wrapped at the same offset, now reads order id two. No exception, no warning, just the wrong order. The same thing happens if you wrap the decoder on the next message while something still holds it. The fix is a rule: copy out what you need, as primitives or into your own state, before the next wrap or before the buffer is reused. Never let a wrapped flyweight outlive its callback: do not hand it to a queue, another thread, or anything that runs later.",
     ),
     questionSlide({
       id: "codec-5-stale",
       heading: "After the buffer was reused",
       stem: "A handler keeps the decoder and reads the order id later, after the buffer has been refilled with the next message. What happens?",
       options: [
-        "It reads the id of the new message, with no error",
+        "It reads whatever is now at that offset, with no error",
         "It throws, because the buffer has moved on",
         "It reads the old id, because the decoder cached it",
         "It reads zero, because the old bytes were cleared",
