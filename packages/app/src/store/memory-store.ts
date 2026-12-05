@@ -1,4 +1,4 @@
-import type { StudyEventInput } from "@joes-learning-app/schema";
+import type { Manifest, StudyEventInput } from "@joes-learning-app/schema";
 import type { SessionState } from "../session/types";
 import type { LoadedSession, SessionStore } from "./types";
 
@@ -18,6 +18,12 @@ export class MemoryStore implements SessionStore {
     const state =
       this.#current === null ? undefined : this.#sessions.get(this.#current);
     return Promise.resolve({ state: state ?? null, dropped: null });
+  }
+
+  peekCurrent(): Promise<Manifest | null> {
+    const state =
+      this.#current === null ? undefined : this.#sessions.get(this.#current);
+    return Promise.resolve(state?.manifest ?? null);
   }
 
   save(state: SessionState, events: readonly StudyEventInput[]): Promise<void> {

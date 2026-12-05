@@ -1,4 +1,4 @@
-import type { StudyEventInput } from "@joes-learning-app/schema";
+import type { Manifest, StudyEventInput } from "@joes-learning-app/schema";
 import type { SessionState } from "../session/types";
 
 export type StoreErrorKind =
@@ -39,6 +39,11 @@ export interface SessionStore {
   readonly persistent: boolean;
   /** The current session, if there is one that can be read. */
   loadCurrent(): Promise<LoadedSession>;
+  /**
+   * The manifest of the current session, or null. It reads and changes nothing: a record that
+   * cannot be read is null here and is dropped later by `loadCurrent`, with its note.
+   */
+  peekCurrent(): Promise<Manifest | null>;
   /**
    * Keeps the state and appends its new events to the outbox, in one step: either both are
    * written or neither. A session with `finishedAt` set is a finished one: `listFinished`

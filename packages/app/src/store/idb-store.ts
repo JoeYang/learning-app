@@ -1,4 +1,4 @@
-import type { StudyEventInput } from "@joes-learning-app/schema";
+import type { Manifest, StudyEventInput } from "@joes-learning-app/schema";
 import { parseSaved, toSaved } from "../session/saved";
 import type { SessionState } from "../session/types";
 import {
@@ -64,6 +64,27 @@ export async function openIdbStore(factory: IDBFactory): Promise<SessionStore> {
           }
           await done;
           return { state: parsed.state, dropped: null };
+        } catch (error) {
+          throw storeError(
+            "read",
+            "The saved session could not be read",
+            error,
+          );
+        }
+      }),
+
+    peekCurrent: () =>
+      enqueue(async (): Promise<Manifest | null> => {
+        try {
+          const tx = db.transaction([SESSIONS, META], "readonly");
+          const id = await request<unknown>(tx.objectStore(META).get(CURRENT));
+          if (typeof id !== "string") return null;
+          const parsed = parseSaved(
+            await request<unknown>(tx.objectStore(SESSIONS).get(id)),
+          );
+          return parsed.ok && parsed.state.id === id
+            ? parsed.state.manifest
+            : null;
         } catch (error) {
           throw storeError(
             "read",
