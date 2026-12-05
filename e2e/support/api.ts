@@ -1,0 +1,112 @@
+import type { BrowserContext } from "@playwright/test";
+import { buildCatalog, type Catalog } from "./catalog";
+
+/** A request that the page made to the (mocked) site. */
+export interface Seen {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * What a test can steer. The numbers count down: `failEntry` is how many of the next entry
+ * requests are answered 500, and `entryStatus` is the status of every entry request that
+ * is not failed by count.
+ */
+export interface ApiControl {
+  seen: Seen[];
+  failEntry: number;
+  entryStatus: number;
+  feedStatus: number;
+  itemsStatus: number;
+  /** Make the page wait this long for an entry. */
+  entryDelayMs: number;
+  /** Replace the body of an entry, by item id. */
+  entryBody: Map<string, { body: Buffer | string; contentType: string }>;
+}
+
+const json = (status: number, body: unknown) => ({
+  status,
+  contentType: "application/json",
+  body: JSON.stringify(body),
+});
+
+/**
+ * Stands in for the site: `GET /api/feed`, `GET /api/items` and `GET /items/<id>/<version>/<entry>`.
+ * Everything else is left to the dev server. Dropped at the end of the test with the context.
+ */
+export async function mockApi(
+  context: BrowserContext,
+  catalog: Catalog = buildCatalog(),
+): Promise<ApiControl> {
+  const control: ApiControl = {
+    seen: [],
+    failEntry: 0,
+    entryStatus: 200,
+    feedStatus: 200,
+    itemsStatus: 200,
+    entryDelayMs: 0,
+    entryBody: new Map(),
+  };
+  await context.route(
+    /\/(api\/(feed|items)|items\/[^/]+\/\d+\/[^/]+)$/,
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      control.seen.push({
+        method: request.method(),
+        path,
+        headers: request.headers(),
+      });
+      if (path === "/api/feed") {
+        await route.fulfill(
+          control.feedStatus === 200
+            ? json(200, catalog.feed)
+            : { status: control.feedStatus, body: "no" },
+        );
+        return;
+      }
+      if (path === "/api/items") {
+        await route.fulfill(
+          control.itemsStatus === 200
+            ? json(200, catalog.index)
+            : { status: control.itemsStatus, body: "no" },
+        );
+        return;
+      }
+      const [, , id, , entry] = path.split("/");
+      if (control.entryDelayMs > 0) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, control.entryDelayMs),
+        );
+      }
+      if (control.failEntry > 0) {
+        control.failEntry -= 1;
+        await route.fulfill({ status: 500, body: "broken" });
+        return;
+      }
+      if (control.entryStatus !== 200) {
+        await route.fulfill({ status: control.entryStatus, body: "no" });
+        return;
+      }
+      const replaced = id === undefined ? undefined : control.entryBody.get(id);
+      const item = catalog.items.find(
+        (i) =>
+          i.manifest.id === id &&
+          "entry" in i.manifest &&
+          i.manifest.entry === entry,
+      );
+      const file = replaced ?? item?.entry;
+      if (file === undefined || file === null) {
+        await route.fulfill({ status: 404, body: "not found" });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: file.contentType,
+        body: file.body,
+      });
+    },
+  );
+  return control;
+}
