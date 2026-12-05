@@ -280,3 +280,19 @@ A listen is one MP3 with chapters, made from a `ListenSource`: `{ id, version, t
 - `splitText(text, max = 3000)` (`split.ts`) cuts a text at the ends of sentences (`.`, `!` or `?`, with any closing quote or bracket) and packs as many sentences into a piece as fit. A sentence over the cap is cut at word breaks; a single word over the cap stays whole (it is a validation problem). The cut depends only on the text, so a rebuild finds every piece in the cache.
 - `buildListen(source, { speaker, cacheDir? })` (`build-listen.ts`) validates, and stops before any speech call on a problem (`BuildError`). Then it speaks the pieces with `narrate` (a fault names `chapter N`), joins the clips with `joinMp3`, and answers `{ manifest, audio, spoken, cached }`.
 - **Chapters** `[{ title, at }]` come from the lengths of the clips: the first is at 0, and each later one starts where the clips before it end (rounded to a millisecond), so the audio lasts as long as the clips together. The manifest has `kind: "listen"`, `entry: "listen.mp3"` (`LISTEN_ENTRY`), `minutes` as the length rounded up (at least 1; a listen of more than 60 minutes is refused, with its length in the message), and the `questions` of the source as they are, in plain text.
+
+### Building an item (`src/builder/build-item.ts`)
+
+`buildItem(source, options)` makes an item folder from a deck or a listen. `sourceKind(source)` tells which by its shape: a deck has `slides`, and a listen has `chapters`; a source that has neither is refused. `options` is `BuildOptions`: `outDir`, `speaker`, and optionally `cacheDir`, `maxBytes`, and, for a test, `check` and `writeFile`. The folder is `src/builder`, not `src/build`, because the ignore rules of the repository skip any folder that is named `build`.
+
+It works in this order, and stops at the first fault:
+
+1. **Validate, narrate and render**, as a deck (`validateDeck`, `narrate` with `slide N` as the place of a fault, `renderDeck`) or as a listen (`buildListen`). A content problem stops it before any speech call.
+2. **The size.** An entry over `ITEM_MAX_BYTES` (or `maxBytes`) is refused before anything is written.
+3. **Write** `manifest.json` and the entry (`index.html` or `listen.mp3`) into a new folder beside `outDir`, named `<name>.tmp-<id>`.
+4. **Check** that folder with `checkItem`. A refusal is a `BuildError` whose problems are `check urls`, `check bridge` and so on.
+5. **Put it in place.** The old `outDir` is renamed aside (`<name>.old-<id>`), the new folder is renamed in, and the old one is removed. If the second rename fails, the old one is put back.
+
+A content problem, a speech fault, a check refusal and a write fault each leave the old folder as it was and no temp folder. A content problem or a check refusal throws `BuildError` (with `problems`), a speech fault throws `NarrationError`, and a fault of the disk throws `WriteError`. An `outDir` that already exists is replaced only when it is empty or has a `manifest.json`, so that a wrong `--out` can never wipe a folder that holds other things.
+
+It answers `{ path, bytes, count, minutes, spoken, cached }`: the folder, the size of the entry, the number of slides or chapters, the `minutes` of the manifest, and the number of clips that were spoken and that were read from the cache.

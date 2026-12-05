@@ -326,3 +326,79 @@ describe("buildItem: a fault leaves the old folder as it was, and no new folder"
     expect(await names(root)).toEqual(["blocker", "cache"]);
   });
 });
+
+describe("buildItem: the size limit", () => {
+  it("refuses an entry over the limit before anything is written", async () => {
+    let wrote = false;
+    const error = await build(smallDeck(), {
+      maxBytes: 1000,
+      writeFile: () => {
+        wrote = true;
+        return Promise.resolve();
+      },
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).problems[0]?.message).toMatch(
+      /index\.html file would be \d+ bytes, and the most that an item may have is 1000/,
+    );
+    expect(wrote).toBe(false);
+    await expect(stat(dirname(out))).rejects.toThrow();
+  });
+
+  it("accepts an entry of exactly the limit", async () => {
+    const first = await build(smallDeck());
+    const second = await build(smallDeck(), { maxBytes: first.bytes });
+    expect(second.bytes).toBe(first.bytes);
+  });
+
+  it("refuses an entry one byte over the limit", async () => {
+    const first = await build(smallDeck());
+    await expect(
+      build(smallDeck(), { maxBytes: first.bytes - 1 }),
+    ).rejects.toThrow(BuildError);
+  });
+});
+
+describe("buildItem: a folder that is not an item is never replaced", () => {
+  it("refuses a folder that holds other files, and leaves it as it is", async () => {
+    await mkdir(out, { recursive: true });
+    await writeFile(join(out, "notes.txt"), "mine");
+    const error = await build(smallDeck()).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).problems[0]?.message).toMatch(
+      /is not an item folder.*no manifest\.json.*--out/,
+    );
+    expect(await readAll(out)).toEqual({ "notes.txt": "mine" });
+    expect(await names(dirname(out))).toEqual(["small-deck"]);
+  });
+
+  it("refuses a file at the output", async () => {
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, "a file");
+    await expect(build(smallDeck())).rejects.toThrow(
+      /is not an item folder \(it is a file\)/,
+    );
+    expect(await readFile(out, "utf8")).toBe("a file");
+  });
+
+  it("replaces an empty folder", async () => {
+    await mkdir(out, { recursive: true });
+    await build(smallDeck());
+    expect(await names(out)).toEqual(["index.html", "manifest.json"]);
+  });
+});
+
+describe("buildItem: a source that is not a deck or a listen", () => {
+  it("is refused, with no speech call", async () => {
+    const error = await build({ id: "x" } as unknown as ItemSource).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).problems[0]).toEqual({
+      where: "source",
+      message:
+        "the source is not a deck and not a listen. A deck has slides, and a listen has chapters.",
+    });
+    expect(speaker.calls).toEqual([]);
+  });
+});
