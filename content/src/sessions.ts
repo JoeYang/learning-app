@@ -2,6 +2,7 @@ import type { DeckSource } from "@joes-learning-app/kits";
 import objectPool from "./java-ll-1-object-pool";
 import flyweightCodec from "./java-ll-2-flyweight-codec";
 import ringBuffer from "./java-ll-3-ring-buffer";
+import jitDispatch from "./java-ll-4-jit-dispatch";
 
 /** A session: the source of its deck, and the Java class that checks what its slides claim. */
 export interface Session {
@@ -16,4 +17,5 @@ export const SESSIONS: readonly Session[] = [
   { source: objectPool, check: "lowlatency.pool.Check" },
   { source: flyweightCodec, check: "lowlatency.codec.Check" },
   { source: ringBuffer, check: "lowlatency.ring.Check" },
+  { source: jitDispatch, check: "lowlatency.dispatch.Check" },
 ];
