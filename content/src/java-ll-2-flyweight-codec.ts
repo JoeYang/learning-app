@@ -12,7 +12,6 @@ import {
 } from "@joes-learning-app/kits";
 import { ENGINE, TRACK, VOICE, javaSnippet } from "./java-ll/common";
 
-const HEADER = "lowlatency/codec/MessageHeaderCodec.java";
 const ORDER = "lowlatency/codec/NewOrderCodec.java";
 
 /** One message on the wire: an 8-byte header, a block of fixed fields, then groups, then variable data. */
