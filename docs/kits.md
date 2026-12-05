@@ -166,3 +166,15 @@ The manifest has the id, `version: 1`, a title made from the id (`try-deck` beco
 5. not change the checker, the schema or the templates to make an item pass.
 
 `src/skill.test.ts` keeps it true: the name matches the folder, the description is set (at most 1024 characters, and it starts with `Use when`), the body names the guide and both commands, and the guide and both root scripts exist.
+
+## The builders (`src/types.ts` and the folders below)
+
+The builders make a narrated item from a source written in TypeScript: a **deck** (one HTML file, with one narration clip for each slide) or a **listen** (one MP3 with chapters). A built item is one folder with `manifest.json` and its entry, and it must pass `checkItem` before it is put in place. The command is `npm run build-item`. The guide for authors is [content-format.md](content-format.md).
+
+`src/types.ts` holds the types that the builders share. They are exported from `@joes-learning-app/kits`.
+
+- `Speaker` has one call, `speak(text, voice)`, that answers the bytes of an MP3. The real one is made from the owner API client; a test passes a fake; `--silent` passes one that makes silence.
+- `DeckSource` is `{ id, version, title, track, voice?, slides }`. A slide is a `TitleSlideSource` (`kind: "title"`, an `abstract`), a `ContentSlideSource` (`kind: "content"`, a `heading` and `html`) or a `QuestionSlideSource` (`kind: "question"`, a `heading`, a `figure` and a `question`). Every slide has `say`, the text that is spoken. A `QuestionSource` is `{ id, stem, options, answer, why, layout, beside }`: `answer` is the index of the right option, `layout` is `stacked`, `inline` or `grid`, and `beside` is `false`, `true` or `"wide"`. The markup is the author's own.
+- `ListenSource` is `{ id, version, title, track, voice?, chapters, questions? }`. A chapter is `{ title, text }`. `questions` are the manifest's own questions, in plain text.
+- `BuildProblem` is `{ where, message }`: one fault in a source, with the slide, chapter or question that it is in.
+- `BuildOptions` is `{ outDir, speaker, cacheDir?, maxBytes?, check? }`, and `BuildResult` is `{ path, bytes, count, minutes, spoken, cached }`.
