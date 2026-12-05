@@ -24,3 +24,24 @@ export type {
   Speaker,
   TitleSlideSource,
 } from "./types";
+export { buildItem, sourceKind } from "./builder/build-item";
+export {
+  cols,
+  code,
+  env,
+  figure,
+  hl,
+  questionSlide,
+  slide,
+  steps,
+  table,
+  titleSlide,
+  visibleText,
+} from "./deck/markup";
+export { validateDeck } from "./deck/validate";
+export { BuildError, WriteError } from "./errors";
+export { validateListen } from "./listen/validate";
+export { NarrationError } from "./narration/narrate";
+export { fromEnv } from "./owner/env";
+export { ownerClient, ownerSpeaker } from "./owner/client";
+export { OwnerError } from "./owner/errors";
