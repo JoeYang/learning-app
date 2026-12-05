@@ -4,6 +4,7 @@ import { reduce } from "./machine";
 import type { SessionAction, SessionState } from "./types";
 
 const NOW = new Date("2026-12-05T09:05:00.000Z");
+const LATER = new Date("2026-12-05T09:17:00.000Z");
 
 /** An id maker that counts, so that every event of a test has its own UUID. */
 function ids() {
@@ -37,6 +38,14 @@ const skip: SessionAction = { type: "skip" };
 
 const quiz = () =>
   sessionState({ manifest: quizManifest(), warmup: [], step: "main" });
+const check = (over: Partial<SessionState> = {}) =>
+  sessionState({
+    step: "check",
+    check: ["q-2", "q-3"],
+    mainFinished: true,
+    ...over,
+  });
+
 describe("the warm-up", () => {
   it("marks a right answer on the first tap, and makes one answer event for its own item", () => {
     const { state, events } = run(sessionState(), answer("w-1", 0));
@@ -265,5 +274,88 @@ describe("a quiz as the main item", () => {
   it("does not take an answer for a question of another place in the quiz", () => {
     const before = quiz();
     expect(reduce(before, answer("s-2", 0), NOW, ids()).state).toBe(before);
+  });
+});
+
+describe("the check step", () => {
+  it("asks the picked questions, and names the item of the main manifest", () => {
+    const { state, events } = run(check(), answer("q-2", 1));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: "answer",
+      item: "observer-1",
+      data: { q: "q-2", choice: 1, correct: false, step: "check" },
+    });
+    expect(state.answers[0]).toMatchObject({
+      step: "check",
+      item: "observer-1",
+    });
+  });
+
+  it("records the slide that the manifest names for the question, or none", () => {
+    const { state } = run(check(), answer("q-2", 0), next, answer("q-3", 0));
+    expect(state.answers.map((a) => a.slide)).toEqual([5, null]);
+  });
+
+  it("asks only the question at the place that is on screen", () => {
+    const before = check();
+    expect(reduce(before, answer("q-3", 0), NOW, ids()).state).toBe(before);
+  });
+
+  it("goes to the done screen after the last question, and sets the finish time", () => {
+    const { state } = run(
+      check(),
+      answer("q-2", 0),
+      next,
+      answer("q-3", 0),
+      next,
+    );
+    expect(state).toMatchObject({
+      step: "done",
+      finishedAt: NOW.toISOString(),
+    });
+  });
+
+  it("goes to the done screen when the last question is skipped", () => {
+    const { state, events } = run(check(), skip, skip);
+    expect(state.step).toBe("done");
+    expect(events).toEqual([]);
+    expect(state.answers.map((a) => a.choice)).toEqual([null, null]);
+  });
+});
+
+describe("a message in the wrong step", () => {
+  it.each([
+    [
+      "an answer in the main step of a deck",
+      sessionState({ step: "main" }),
+      answer("q-1", 0),
+    ],
+    ["a skip in the main step of a deck", sessionState({ step: "main" }), skip],
+    [
+      "an answer on the done screen",
+      sessionState({ step: "done", finishedAt: NOW.toISOString() }),
+      answer("q-1", 0),
+    ],
+    [
+      "a skip on the done screen",
+      sessionState({ step: "done", finishedAt: NOW.toISOString() }),
+      skip,
+    ],
+    [
+      "a next on the done screen",
+      sessionState({ step: "done", finishedAt: NOW.toISOString() }),
+      next,
+    ],
+  ])("ignores %s", (_name, before, action) => {
+    const result = reduce(before, action, NOW, ids());
+    expect(result.state).toBe(before);
+    expect(result.events).toEqual([]);
+  });
+
+  it("uses the finish time of the moment it reaches the done screen, not a later one", () => {
+    const done = run(check(), skip, skip).state;
+    const later = reduce(done, next, LATER, ids()).state;
+    expect(later.finishedAt).toBe(NOW.toISOString());
   });
 });
