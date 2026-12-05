@@ -122,15 +122,17 @@ describe("build-item: a good build exits 0", () => {
 describe("build-item: content problems exit 1", () => {
   it("prints one FAIL line for each problem, and makes no request", async () => {
     const deck = smallDeck();
-    const slides = [...deck.slides];
-    slides[1] = { ...slides[1]!, say: "   " };
-    slides[3] = { ...slides[3]!, say: "" };
+    // Slide 2 has narration of spaces only, and slide 4 has none.
+    const blank = ["   ", "", ""];
+    const slides = deck.slides.map((s, i) =>
+      i === 1 || i === 3 ? { ...s, say: blank[i - 1] ?? "" } : s,
+    );
     const r = await cli([give("deck.ts", { ...deck, slides }), "--cache", "c"]);
     expect(r.code).toBe(1);
     const fails = r.out.filter((line) => line.startsWith("FAIL "));
     expect(fails.length).toBeGreaterThanOrEqual(2);
-    expect(fails.some((line) => /^FAIL slide 2: /.test(line))).toBe(true);
-    expect(fails.some((line) => /^FAIL slide 4: /.test(line))).toBe(true);
+    expect(fails.some((line) => line.startsWith("FAIL slide 2: "))).toBe(true);
+    expect(fails.some((line) => line.startsWith("FAIL slide 4: "))).toBe(true);
     expect(site.requests).toHaveLength(0);
     await expect(readdir(join(root, "content"))).rejects.toThrow();
   });
