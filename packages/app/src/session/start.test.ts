@@ -159,7 +159,6 @@ describe("startSession", () => {
 
   it("still starts when listFinished rejects, with no error", async () => {
     const failing: SessionStore = {
-      ...new MemoryStore(),
       persistent: true,
       loadCurrent: () => Promise.resolve({ state: null, dropped: null }),
       save: () => Promise.resolve(),
