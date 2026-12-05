@@ -14,12 +14,14 @@ const SHOWN = 8;
 /**
  * The problems of one text that a voice is to read: it is not blank, it is not longer than the
  * speech route takes (`SPEECH_MAX_CHARS`), and it holds no symbol that a voice reads badly.
- * `where` is the place: `slide 3`.
+ * `where` is the place: `slide 3`. A text that is split into pieces before it is spoken (a
+ * chapter of a listen) is not capped as a whole: pass `{ capped: false }`.
  */
 export function narrationProblems(
   say: unknown,
   where: string,
   noun = "narration",
+  options: { capped?: boolean } = {},
 ): BuildProblem[] {
   if (typeof say !== "string" || say.trim() === "") {
     return [
@@ -30,7 +32,7 @@ export function narrationProblems(
     ];
   }
   const out: BuildProblem[] = [];
-  if (say.length > SPEECH_MAX_CHARS) {
+  if (options.capped !== false && say.length > SPEECH_MAX_CHARS) {
     out.push({
       where,
       message: `the ${noun} is ${String(say.length)} characters, and the voice takes at most ${String(SPEECH_MAX_CHARS)}. Shorten it.`,
