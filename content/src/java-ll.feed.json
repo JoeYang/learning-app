@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "item": "java-ll-1-object-pool",
+      "rank": 1,
+      "why": "Start here: keep allocation off the hot path with an object pool, and learn the three ways a pool goes wrong.",
+      "warmup": []
+    },
+    {
+      "item": "java-ll-2-flyweight-codec",
+      "rank": 2,
+      "why": "Read a message in place with a reusable flyweight over a buffer, and learn how a schema grows and why a view can go stale.",
+      "warmup": [
+        { "item": "java-ll-1-object-pool", "q": "pool-4-stale" },
+        { "item": "java-ll-1-object-pool", "q": "pool-2-reset" }
+      ]
+    },
+    {
+      "item": "java-ll-3-ring-buffer",
+      "rank": 3,
+      "why": "Pass events between two threads with no lock: the single-writer ring, release and acquire ordering, and false sharing.",
+      "warmup": [
+        { "item": "java-ll-2-flyweight-codec", "q": "codec-5-stale" },
+        { "item": "java-ll-1-object-pool", "q": "pool-5-when" },
+        { "item": "java-ll-2-flyweight-codec", "q": "codec-2-order" }
+      ]
+    },
+    {
+      "item": "java-ll-4-jit-dispatch",
+      "rank": 4,
+      "why": "See Strategy and State the way C2 does: receiver profiles, class hierarchy analysis, and an enum switch for state.",
+      "warmup": [
+        { "item": "java-ll-1-object-pool", "q": "pool-1-escape" },
+        { "item": "java-ll-3-ring-buffer", "q": "ring-5-sharing" }
+      ]
+    },
+    {
+      "item": "java-ll-5-event-sourcing",
+      "rank": 5,
+      "why": "Put it together: a journal of commands and a single-threaded matching engine that replays exactly, from a snapshot and a tail.",
+      "warmup": [
+        { "item": "java-ll-2-flyweight-codec", "q": "codec-4-price" },
+        { "item": "java-ll-3-ring-buffer", "q": "ring-3-order" },
+        { "item": "java-ll-4-jit-dispatch", "q": "jit-2-deopt" }
+      ]
+    }
+  ],
+  "lastFetchedAt": null
+}
