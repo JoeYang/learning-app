@@ -1,5 +1,9 @@
 import { SPEECH_MAX_CHARS, SPEECH_VOICES } from "@joes-learning-app/schema";
-import type { BuildProblem } from "../types";
+import {
+  EDGE_TTS_VOICES,
+  type BuildProblem,
+  type SpeechEngine,
+} from "../types";
 
 /**
  * Anything but letters, digits, white space and these marks: `. , ; : ? ! ' ’ " “ ” ( ) - – —`.
@@ -49,19 +53,44 @@ export function narrationProblems(
   return out;
 }
 
-/** The problem of a voice that is not one of `SPEECH_VOICES`. A voice that is not named is fine: the route has a default. */
-export function voiceProblems(voice: unknown, where = "deck"): BuildProblem[] {
-  if (voice === undefined) return [];
+/** The engines that a source may name. A source with none uses `polly`. */
+export const SPEECH_ENGINES: readonly SpeechEngine[] = ["polly", "edge-tts"];
+
+/** The voices of an engine: `SPEECH_VOICES` for `polly`, `EDGE_TTS_VOICES` for `edge-tts`. */
+export function voicesOf(engine: SpeechEngine): readonly string[] {
+  return engine === "edge-tts" ? EDGE_TTS_VOICES : SPEECH_VOICES;
+}
+
+/**
+ * The problems of the engine and the voice of a source. The engine is `polly` or `edge-tts`, or
+ * it is not named (then it is `polly`). The voice must be in the list of that engine, so a Polly
+ * voice with the `edge-tts` engine, and the other way round, is refused before any speech. A
+ * voice that is not named is fine: the engine has a default.
+ */
+export function voiceProblems(
+  voice: unknown,
+  where = "deck",
+  engine?: unknown,
+): BuildProblem[] {
   if (
-    typeof voice === "string" &&
-    (SPEECH_VOICES as readonly string[]).includes(voice)
+    engine !== undefined &&
+    !(SPEECH_ENGINES as readonly unknown[]).includes(engine)
   ) {
-    return [];
+    return [
+      {
+        where,
+        message: `the engine ${JSON.stringify(engine)} is not one of ${SPEECH_ENGINES.join(", ")}.`,
+      },
+    ];
   }
+  if (voice === undefined) return [];
+  const chosen: SpeechEngine = engine === "edge-tts" ? "edge-tts" : "polly";
+  const voices = voicesOf(chosen);
+  if (typeof voice === "string" && voices.includes(voice)) return [];
   return [
     {
       where,
-      message: `the voice ${JSON.stringify(voice)} is not one of ${SPEECH_VOICES.join(", ")}.`,
+      message: `the voice ${JSON.stringify(voice)} is not one of ${voices.join(", ")}${chosen === "polly" ? "" : `, the voices of the ${chosen} engine`}.`,
     },
   ];
 }

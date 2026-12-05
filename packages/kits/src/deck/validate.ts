@@ -22,12 +22,15 @@ export const MAX_WORDS = 90;
  *   unique slug id, and from 3 questions the key does not show in its place or its length
  *   (see `questions.ts`);
  * - figures are numbered 1, 2, 3 in order;
- * - the voice is one of `SPEECH_VOICES`;
+ * - the engine is `polly` or `edge-tts`, and the voice is one of the voices of that engine
+ *   (`SPEECH_VOICES` or `EDGE_TTS_VOICES`);
  * - the manifest that the deck makes would pass the schema (the id, the title, the length of a
  *   question's text, and so on), so a fault there does not cost a speech call either.
  */
 export function validateDeck(source: DeckSource): BuildProblem[] {
-  const out: BuildProblem[] = [...voiceProblems(source.voice)];
+  const out: BuildProblem[] = [
+    ...voiceProblems(source.voice, "deck", source.engine),
+  ];
   const slides: unknown[] = Array.isArray(source.slides) ? source.slides : [];
   if (slides.length === 0) {
     out.push({

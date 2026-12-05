@@ -91,6 +91,20 @@ describe("validateListen", () => {
     ]);
   });
 
+  it("takes the voices of the engine: edge-tts voices pass, Polly voices do not", () => {
+    expect(
+      validateListen(
+        listen({ engine: "edge-tts", voice: "en-GB-ThomasNeural" }),
+      ),
+    ).toEqual([]);
+    expect(messages(listen({ engine: "edge-tts", voice: "Olivia" }))).toEqual([
+      'listen: the voice "Olivia" is not one of en-GB-RyanNeural, en-GB-ThomasNeural, the voices of the edge-tts engine.',
+    ]);
+    expect(messages(listen({ voice: "en-GB-RyanNeural" }))).toEqual([
+      `listen: the voice "en-GB-RyanNeural" is not one of ${SPEECH_VOICES.join(", ")}.`,
+    ]);
+  });
+
   it.each([
     ["an id that is not a slug", { id: "Try Listen" }, "id"],
     ["a title that is blank", { title: "" }, "title"],

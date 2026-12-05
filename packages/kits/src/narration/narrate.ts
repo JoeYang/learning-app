@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SPEECH_VOICES } from "@joes-learning-app/schema";
-import type { Speaker } from "../types";
+import { EDGE_TTS_VOICES, type SpeechEngine, type Speaker } from "../types";
 import { isMp3, mp3Info } from "./mp3";
 
 /** The voice that the speech route uses when a request names none: the first of the list. */
@@ -36,7 +36,12 @@ export interface Clip {
 export interface NarrateOptions {
   /** Makes the sound for a text that is not in the cache. */
   speaker: Speaker;
-  /** A name from `SPEECH_VOICES`. Default: the route's own default voice. */
+  /** Who speaks. Default: `polly`. */
+  engine?: SpeechEngine;
+  /**
+   * A name from `SPEECH_VOICES` (`polly`) or `EDGE_TTS_VOICES` (`edge-tts`). Default: the first
+   * voice of the engine.
+   */
   voice?: string;
   /** Default: `DEFAULT_CACHE_DIR`. */
   cacheDir?: string;
@@ -45,6 +50,8 @@ export interface NarrateOptions {
 }
 
 export interface Narration {
+  /** The voice that spoke: the one named, or the default of the engine. */
+  voice: string;
   /** One clip for each text, in order. */
   clips: Clip[];
   /** Clips that the speaker made in this run. */
@@ -56,7 +63,8 @@ export interface Narration {
 /**
  * Turns each text into a clip of MP3 sound, one after the other.
  *
- * - The key of a clip is the SHA-256 of the voice, the format and the text. A text that was spoken
+ * - The key of a clip is the SHA-256 of the voice, the format and the text (and, for an engine
+ *   other than `polly`, the engine in front). A text that was spoken
  *   before is read from the cache, and no call is made for it. A changed text or voice is spoken
  *   again.
  * - A cached file is used only when it is whole MP3 sound (`isMp3` and `mp3Info` both pass).
@@ -72,7 +80,10 @@ export async function narrate(
   options: NarrateOptions,
 ): Promise<Narration> {
   const { speaker } = options;
-  const voice = options.voice ?? DEFAULT_VOICE;
+  const engine = options.engine ?? "polly";
+  const voice =
+    options.voice ??
+    (engine === "edge-tts" ? EDGE_TTS_VOICES[0] : DEFAULT_VOICE);
   const dir = options.cacheDir ?? DEFAULT_CACHE_DIR;
   const label = options.label ?? ((i: number) => `clip ${String(i + 1)}`);
 
@@ -90,7 +101,7 @@ export async function narrate(
   let cached = 0;
   for (const [index, text] of texts.entries()) {
     const where = label(index);
-    const path = join(dir, `${keyOf(voice, text)}.${FORMAT}`);
+    const path = join(dir, `${keyOf(engine, voice, text)}.${FORMAT}`);
 
     const kept = await readCached(path);
     if (kept !== undefined) {
@@ -115,13 +126,18 @@ export async function narrate(
     clips.push(clip);
     spoken += 1;
   }
-  return { clips, spoken, cached };
+  return { clips, voice, spoken, cached };
 }
 
-/** The key of a clip. The voice and the format hold no NUL, so the three parts cannot blur. */
-function keyOf(voice: string, text: string): string {
+/**
+ * The key of a clip. The voice and the format hold no NUL, so the parts cannot blur. A Polly key
+ * is what it always was, so the clips in the cache stay valid; any other engine adds its name in
+ * front, so that two engines never share a clip.
+ */
+function keyOf(engine: SpeechEngine, voice: string, text: string): string {
+  const head = engine === "polly" ? "" : `${engine}\0`;
   return createHash("sha256")
-    .update(`${voice}\0${FORMAT}\0${text}`)
+    .update(`${head}${voice}\0${FORMAT}\0${text}`)
     .digest("hex");
 }
 

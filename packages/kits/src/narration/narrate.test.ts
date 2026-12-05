@@ -134,7 +134,12 @@ describe("narrate: speaking and the cache", () => {
 
   it("answers nothing for no texts, and makes no call", async () => {
     const result = await narrate([], { speaker, cacheDir });
-    expect(result).toEqual({ clips: [], spoken: 0, cached: 0 });
+    expect(result).toEqual({
+      clips: [],
+      voice: DEFAULT_VOICE,
+      spoken: 0,
+      cached: 0,
+    });
     expect(speaker.calls).toEqual([]);
   });
 
@@ -144,6 +149,45 @@ describe("narrate: speaking and the cache", () => {
     expect(others).toEqual([]);
     expect(name).toMatch(/^[0-9a-f]{64}\.mp3$/);
     expect(name).toBe(`${sha("Joanna\0mp3\0Hello there.")}.mp3`);
+  });
+
+  it("keeps the key of a Polly clip as it was, and adds the engine to any other key", async () => {
+    await narrate(["Hello there."], {
+      speaker,
+      cacheDir,
+      voice: "Joanna",
+      engine: "polly",
+    });
+    await narrate(["Hello there."], {
+      speaker,
+      cacheDir,
+      voice: "en-GB-RyanNeural",
+      engine: "edge-tts",
+    });
+    expect(await files()).toEqual(
+      [
+        `${sha("Joanna\0mp3\0Hello there.")}.mp3`,
+        `${sha("edge-tts\0en-GB-RyanNeural\0mp3\0Hello there.")}.mp3`,
+      ].sort(),
+    );
+  });
+
+  it("speaks in the first edge-tts voice by default, and never shares a clip between engines", async () => {
+    await narrate(["Same words."], { speaker, cacheDir, engine: "edge-tts" });
+    expect(speaker.calls[0]?.voice).toBe("en-GB-RyanNeural");
+    const again = await narrate(["Same words."], {
+      speaker,
+      cacheDir,
+      engine: "polly",
+      voice: "en-GB-RyanNeural",
+    });
+    expect(again.spoken).toBe(1);
+    const same = await narrate(["Same words."], {
+      speaker,
+      cacheDir,
+      engine: "edge-tts",
+    });
+    expect(same.cached).toBe(1);
   });
 
   it("makes the cache folder, and the folders above it", async () => {

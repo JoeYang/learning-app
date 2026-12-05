@@ -13,7 +13,9 @@ import { listenManifest } from "./manifest";
  * the title, the size of a chapter's title or a question's text).
  */
 export function validateListen(source: ListenSource): BuildProblem[] {
-  const out: BuildProblem[] = [...voiceProblems(source.voice, "listen")];
+  const out: BuildProblem[] = [
+    ...voiceProblems(source.voice, "listen", source.engine),
+  ];
   const chapters = list(source.chapters).map(asRecord);
   if (chapters.length === 0) {
     out.push({

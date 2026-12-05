@@ -72,7 +72,12 @@ export const execRun: Run = (file, args, { timeoutMs }) =>
         }
         const code: unknown = (error as { code?: unknown }).code;
         if (code === "ENOENT") {
-          reject(error);
+          reject(
+            Object.assign(
+              new Error(`${file} was not found`, { cause: error }),
+              { code },
+            ),
+          );
           return;
         }
         const killed = (error as { killed?: unknown }).killed === true;
