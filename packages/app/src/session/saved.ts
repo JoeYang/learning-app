@@ -125,7 +125,7 @@ export function toSaved(state: SessionState): SavedSession {
  */
 export function parseSaved(raw: unknown): ParsedSaved {
   if (typeof raw === "object" && raw !== null && "version" in raw) {
-    const version = (raw as { version: unknown }).version;
+    const version = raw.version;
     if (typeof version === "number" && version !== SAVED_VERSION) {
       return {
         ok: false,
