@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { readSession } from "./idb";
 
 /** What the specs that drive a session share: the locators of a session screen, and playDeck. */
 
@@ -14,16 +15,20 @@ export const title = (page: Page) => page.locator(".topbar__title");
 export const strip = (page: Page) =>
   page.getByRole("list", { name: "Steps of this session" });
 
+export interface DeckAnswers {
+  warm: [number, number];
+  deck: number;
+  check: [number, number, number];
+}
+
 /** Plays the deck session to its done screen with the answers that the test asks for. */
-export async function playDeck(
-  page: Page,
-  answers: {
-    warm: [number, number];
-    deck: number;
-    check: [number, number, number];
-  },
-) {
+export async function playDeck(page: Page, answers: DeckAnswers) {
   await page.goto("/#/start/observer-deck");
+  await finishDeck(page, answers);
+}
+
+/** Plays a deck session that has been started, from its first warm-up question to done. */
+export async function finishDeck(page: Page, answers: DeckAnswers) {
   await option(page, /./).nth(answers.warm[0]).click();
   await button(page, /^Next/).click();
   await option(page, /./).nth(answers.warm[1]).click();
@@ -39,4 +44,24 @@ export async function playDeck(
     await button(page, i === 2 ? /^Finish/ : /^Next/).click();
   }
   await expect(title(page)).toContainText("Done");
+  // The save is asynchronous: a test that reloads at once must find the finished session.
+  await expect
+    .poll(async () => (await readSession(page))?.state.step)
+    .toBe("done");
+}
+
+/** The Resume card of the feed (the region "A session in progress"). */
+export const resumeCard = (page: Page) =>
+  page.getByRole("region", { name: "A session in progress" });
+
+/** The cards of the feed, in order. The cards under "Later" count when that is open. */
+export const feedCards = (page: Page) => page.locator(".card");
+
+/** The feed is on the screen, and no session is in progress: the first card is Claude's first. */
+export async function expectFeed(
+  page: Page,
+  firstTitle = "The Observer pattern",
+) {
+  await expect(feedCards(page).first()).toContainText(firstTitle);
+  await expect(resumeCard(page)).toHaveCount(0);
 }
