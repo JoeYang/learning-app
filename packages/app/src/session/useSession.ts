@@ -18,6 +18,16 @@ export type SessionView =
       readonly leave: () => Promise<void>;
     };
 
+/** What the first load of the session screen found. */
+interface Loaded {
+  readonly opened: SessionStore | null;
+  readonly state: SessionState | null;
+  readonly dropped: string | null;
+  /** The state came from the handoff: it could not be saved when it was started. */
+  readonly handed: boolean;
+  readonly failure: string | null;
+}
+
 /**
  * Runs the current session. It loads the one that was saved (or the one that was handed on when
  * it could not be saved), and turns each action into a new state and events with `reduce`. Every
@@ -38,34 +48,42 @@ export function useSession(): SessionView {
   const latest = useRef<SessionState | null>(null);
   const store = useRef<SessionStore | null>(null);
 
+  // The load is kept in a ref: a strict-mode dev build runs the effect twice, and the second
+  // run must not take the handed-on session a second time, or read a record that was dropped.
+  const loading = useRef<Promise<Loaded> | null>(null);
   useEffect(() => {
     const gone = new AbortController();
-    void (async () => {
-      let opened: SessionStore;
-      let loaded: { state: SessionState | null; dropped: string | null };
+    loading.current ??= (async (): Promise<Loaded> => {
       try {
-        opened = await services.store;
+        const opened = await services.store;
         const handed = services.handoff.take();
-        loaded =
+        const loaded =
           handed === null
             ? await opened.loadCurrent()
             : { state: handed, dropped: null };
-        if (handed !== null && !gone.signal.aborted) setWriteFailed(true);
+        return { opened, ...loaded, handed: handed !== null, failure: null };
       } catch (error) {
-        if (!gone.signal.aborted) {
-          setLoad({
-            status: "none",
-            note:
-              error instanceof Error
-                ? error.message
-                : "The saved session could not be read.",
-          });
-        }
+        return {
+          opened: null,
+          state: null,
+          dropped: null,
+          handed: false,
+          failure:
+            error instanceof Error
+              ? error.message
+              : "The saved session could not be read.",
+        };
+      }
+    })();
+    void loading.current.then((loaded) => {
+      if (gone.signal.aborted) return;
+      if (loaded.opened === null) {
+        setLoad({ status: "none", note: loaded.failure });
         return;
       }
-      if (gone.signal.aborted) return;
-      store.current = opened;
-      setPersistent(opened.persistent);
+      store.current = loaded.opened;
+      setPersistent(loaded.opened.persistent);
+      if (loaded.handed) setWriteFailed(true);
       latest.current = loaded.state;
       setState(loaded.state);
       setLoad(
@@ -73,7 +91,7 @@ export function useSession(): SessionView {
           ? { status: "none", note: loaded.dropped }
           : { status: "ready" },
       );
-    })();
+    });
     return () => {
       gone.abort();
     };

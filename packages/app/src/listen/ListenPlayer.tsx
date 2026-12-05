@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { clock } from "./clock";
 import {
   SEEK_SECONDS,
   attachMediaSession,
@@ -7,11 +8,6 @@ import {
 
 /** How often the position is saved while the audio plays. */
 export const SAVE_EVERY_MS = 5000;
-
-const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
-};
 
 /**
  * Plays a listen. The app plays it, not the item: the audio is the entry Blob, played from a
@@ -66,10 +62,24 @@ export function ListenPlayer({
       setPlaybackState(nav, "paused");
       if (!element.ended) save();
     };
-    const onLoadedMetadata = () => {
-      setDuration(Number.isFinite(element.duration) ? element.duration : null);
+    // Open at the saved position as soon as the length is known. A phone may say 0 at first, and
+    // set the length later, so this is tried at each of the events that can bring it.
+    let opened = false;
+    const openAtSaved = () => {
       const from = latest.current.startAt;
-      if (from > 0 && from < element.duration) element.currentTime = from;
+      if (opened || from <= 0) return;
+      if (Number.isFinite(element.duration) && element.duration > from) {
+        element.currentTime = from;
+        opened = true;
+      }
+    };
+    const onLength = () => {
+      setDuration(
+        Number.isFinite(element.duration) && element.duration > 0
+          ? element.duration
+          : null,
+      );
+      openAtSaved();
     };
     const onTimeUpdate = () => {
       setPosition(element.currentTime);
@@ -90,7 +100,9 @@ export function ListenPlayer({
     };
     element.addEventListener("play", onPlay);
     element.addEventListener("pause", onPause);
-    element.addEventListener("loadedmetadata", onLoadedMetadata);
+    element.addEventListener("loadedmetadata", onLength);
+    element.addEventListener("durationchange", onLength);
+    element.addEventListener("canplay", openAtSaved);
     element.addEventListener("timeupdate", onTimeUpdate);
     element.addEventListener("seeked", onSeeked);
     element.addEventListener("ended", onEnd);
