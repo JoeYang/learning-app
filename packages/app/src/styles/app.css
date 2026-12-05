@@ -522,3 +522,19 @@ body {
   font-size: 15px;
   cursor: pointer;
 }
+
+.btn--stack {
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The title of the next item, under "Start next". */
+.btn__sub {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,7 +1,9 @@
 import { RATINGS } from "@joes-learning-app/schema";
 import { useMemo } from "react";
 import { BottomBar } from "../components/BottomBar";
-import { homeHash, lookHash } from "../route";
+import { todayCards } from "../feed/today";
+import { useTodayData } from "../feed/useTodayData";
+import { homeHash, lookHash, startHash } from "../route";
 import { summarize, type Miss } from "../session/summary";
 import type {
   AnswerStep,
@@ -68,7 +70,10 @@ function MissItem({ miss }: { miss: Miss }) {
 /**
  * The done screen: the score of each step, each miss with its why (a miss of a deck or an html
  * item links to its slide), and the rating. A rating takes one tap and can change; each change
- * is one event. Home forgets the session, and keeps its events for the outbox.
+ * is one event. The bottom bar has Today and, when the feed has a card after this session,
+ * Start next with its title. The feed, the index and the history load here; while they load,
+ * or when they fail, only Today shows, with no alert. Both buttons forget the session first
+ * (its events stay in the outbox), then go to the feed or to the next item.
  */
 export function DoneScreen({
   state,
@@ -82,6 +87,20 @@ export function DoneScreen({
   leave: () => Promise<void>;
 }) {
   const summary = useMemo(() => summarize(state), [state]);
+  const { data } = useTodayData();
+  // This session may not be in the history yet, so it is counted here.
+  const next =
+    data.status === "ready"
+      ? todayCards(data.feed, data.index, [
+          state,
+          ...data.finished.filter((s) => s.id !== state.id),
+        ])[0]
+      : undefined;
+  const goTo = (hash: string) => {
+    void leave().then(() => {
+      window.location.hash = hash;
+    });
+  };
   const minutes =
     summary.minutes === null ? "" : ` · ${String(summary.minutes)} min`;
   return (
@@ -93,15 +112,25 @@ export function DoneScreen({
         <BottomBar>
           <button
             type="button"
-            className="btn"
+            className={next === undefined ? "btn" : "btn btn--ghost"}
             onClick={() => {
-              void leave().then(() => {
-                window.location.hash = homeHash();
-              });
+              goTo(homeHash());
             }}
           >
-            Home
+            Today
           </button>
+          {next !== undefined && (
+            <button
+              type="button"
+              className="btn btn--stack"
+              onClick={() => {
+                goTo(startHash(next.manifest.id));
+              }}
+            >
+              Start next
+              <span className="btn__sub">{next.manifest.title}</span>
+            </button>
+          )}
         </BottomBar>
       }
     >
