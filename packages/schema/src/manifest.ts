@@ -45,6 +45,40 @@ const audioFile = z
     "must be a bare file name ending in .mp3 or .m4a",
   );
 
+/**
+ * One chapter of a listen: a title and the second at which it starts in the audio. The first
+ * chapter starts at 0 and each later one starts after the one before it, so a player can jump to
+ * any of them.
+ */
+export const chapterSchema = z.strictObject({
+  title: boundedText(LIMITS.title),
+  at: z.number().min(0),
+});
+
+const chapterList = z
+  .array(chapterSchema)
+  .min(1)
+  .max(LIMITS.chaptersMax)
+  .check((ctx) => {
+    const chapters = ctx.value;
+    const refuse = (index: number, message: string) => {
+      ctx.issues.push({
+        code: "custom",
+        message,
+        input: chapters[index],
+        path: [index, "at"],
+      });
+    };
+    if (chapters[0]?.at !== 0) refuse(0, "the first chapter must start at 0");
+    for (let i = 1; i < chapters.length; i++) {
+      const before = chapters[i - 1];
+      const at = chapters[i]?.at;
+      if (before !== undefined && at !== undefined && at <= before.at) {
+        refuse(i, "must be later than the chapter before it");
+      }
+    }
+  });
+
 const common = {
   id: slugId,
   version: z.int().min(1),
@@ -75,6 +109,7 @@ export const manifestSchema = z.discriminatedUnion("kind", [
     kind: z.literal("listen"),
     entry: audioFile,
     questions: questionList.optional(),
+    chapters: chapterList.optional(),
   }),
   z.strictObject({
     ...common,
@@ -83,6 +118,7 @@ export const manifestSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+export type Chapter = z.infer<typeof chapterSchema>;
 export type Question = z.infer<typeof questionSchema>;
 export type Manifest = z.infer<typeof manifestSchema>;
 export type ItemKind = (typeof ITEM_KINDS)[number];
