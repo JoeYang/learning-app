@@ -231,3 +231,24 @@ These make the slides of a deck, ported from `lesson_common.py` in amanda-study.
 | `visibleText(markup)`                                                       | the words a reader sees: no tags, no `<svg>`, entities decoded, white space made single; the tag of a block, an item or a cell ends a word |
 
 An answer that is not a whole number, a wrong option count and the like are not checked here: `validateDeck` reports them, and names the slide. A helper throws `MarkupError` only for what it cannot make markup of: an unknown environment, a ragged table row, a `beside` that is not `true`, `false` or `"wide"`, and a layout that is not one of the three.
+
+### The validation (`src/deck/validate.ts`, `src/questions.ts`, `src/narration/rules.ts`)
+
+`validateDeck(source)` answers every problem of a deck as a list of `{ where, message }`, in the order of the slides: an empty list means the deck is sound. `where` is `slide 3`, `questions`, `figures` or `deck`. **The build stops on any problem before it makes a speech call**, so a fault costs nothing. The rules are the ones that `validate()` makes in amanda-study:
+
+| Rule                                                                                                                                              | Where                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| the deck has slides                                                                                                                               | `deck`                               |
+| each slide has narration that is not blank                                                                                                        | the slide                            |
+| narration is at most `SPEECH_MAX_CHARS` (3000) characters                                                                                         | the slide                            |
+| narration holds only letters, numbers, white space and `. , ; : ? ! ' ’ " “ ” ( ) - – —` (a voice reads other symbols badly)                      | the slide                            |
+| a slide has at most 90 visible words (`MAX_WORDS`): its heading, abstract or figure, and a question's stem and options                            | the slide                            |
+| a question has some text, a unique id that is a slug, 3 to 5 different options, an answer that is one of them, and a why                          | the slide                            |
+| from 3 questions: the right answer is not always in one place, and is not the longest option in most questions                                    | `questions`                          |
+| figures are numbered 1, 2, 3 in order (`<b>Figure N</b>`)                                                                                         | `figures`                            |
+| the voice is one of `SPEECH_VOICES`                                                                                                               | `deck`                               |
+| the manifest that the deck would make passes the schema: the id, version, title and track, and the size of a question's text, an option and a why | `deck`, or the slide of the question |
+
+The question rules are in `src/questions.ts`, so that a listen uses them too: `questionProblems(entries, { markup })` takes the questions with the place of each, and `markup` says whether their text is markup (a deck) or plain text (a listen). The narration rules are in `src/narration/rules.ts`: `narrationProblems` and `voiceProblems`. The schema check at the end keeps out what the question rules say already, so a fault is reported once.
+
+Unlike amanda-study, numerals in narration are allowed (the neural voices of Polly read them well), and there are no warm-ups and no rule about a child's name. A source is loaded from a file at run time, so the validators read it through `src/lenient.ts`: a missing or wrong field is a problem that names the slide, never a crash.
