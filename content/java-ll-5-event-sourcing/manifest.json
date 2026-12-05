@@ -1,0 +1,71 @@
+{
+  "id": "java-ll-5-event-sourcing",
+  "version": 1,
+  "title": "Event sourcing and a deterministic matching engine",
+  "track": "Java for low-latency trading",
+  "minutes": 10,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "es-1-order",
+      "prompt": "Why must a command reach the journal before the engine applies it?",
+      "options": [
+        "Otherwise the engine could not read its own sequence number",
+        "A replay would miss a command whose effect was seen",
+        "The journal makes the engine thread run much faster",
+        "Journal writes are cheaper than the book updates are"
+      ],
+      "answer": 1,
+      "why": "If the engine acted first and the process then died, an event could already have gone out that no replay can reproduce. Writing first makes the journal at least as new as the visible effects. Speed is not the reason."
+    },
+    {
+      "id": "es-2-match",
+      "prompt": "Resting sells: order 1 is 10 at 100, order 2 is 5 at 101, order 3 is 4 at 100. A buy of 16 at 101 arrives. Which trades does it make, in order?",
+      "options": [
+        "Order 1 at 100, 3 at 100, then 2 for 2 at 101",
+        "Order 2 for 5 at 101, then order 1, then order 3",
+        "Order 1 at 100, then 2 at 101, then 3 at 100",
+        "Orders 1, 2 and 3, all at 101, the price of the buy"
+      ],
+      "answer": 0,
+      "why": "The best price is 100, where order 1 is older than order 3. That is 10 then 4, and 14 shares. Then the next price, 101, gives 2 from order 2. Trades are at the resting price, and 3 of order 2 is left in the book."
+    },
+    {
+      "id": "es-3-clock",
+      "prompt": "An engine stamps each trade with System.nanoTime read inside the matching code. Replaying the same journal gives different events. What is the fix?",
+      "options": [
+        "Replay on the same machine, with the same JVM flags",
+        "Read the clock only once for each batch",
+        "Warm the JIT up before the replay, for determinism",
+        "Take the time from the command, as stamped once"
+      ],
+      "answer": 3,
+      "why": "The time must be an input that the journal holds. Then every replay sees the same value. The same machine or batch size would still read a different clock, and the JIT has no effect on what the program computes."
+    },
+    {
+      "id": "es-4-snapshot",
+      "prompt": "An engine is restored from a snapshot taken at sequence 3,217. Which commands must it apply to reach the present?",
+      "options": [
+        "All commands from sequence 1, for safety",
+        "Only the commands after 3,217, in order",
+        "Only the commands since the clock time of the snapshot",
+        "The commands after 3,217, in any order"
+      ],
+      "answer": 1,
+      "why": "The snapshot already holds the effect of 1 to 3,217, so the tail starts at 3,218. Order matters, and the engine rejects a gap. Applying from 1 would repeat commands, and the clock is not part of the journal."
+    },
+    {
+      "id": "es-5-threads",
+      "prompt": "Why is the matching engine run on a single thread?",
+      "options": [
+        "The language cannot match orders on two threads at all",
+        "A single thread is always faster than two or more",
+        "The journal can only be read by one single thread",
+        "The result must not depend on how threads interleave"
+      ],
+      "answer": 3,
+      "why": "If two threads matched in parallel, the order of trades would depend on timing, and a replay could differ. One thread gives one order, and no locks. It is not always faster, though in this design it avoids the cost of sharing."
+    }
+  ]
+}

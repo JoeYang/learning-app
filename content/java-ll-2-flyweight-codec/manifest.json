@@ -1,0 +1,70 @@
+{
+  "id": "java-ll-2-flyweight-codec",
+  "version": 1,
+  "title": "Flyweight over a buffer: zero-copy codecs",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "codec-1-header",
+      "prompt": "A reader wants to step over the fixed fields of a message. Which header field tells it how long they are?",
+      "options": [
+        "Template id: says which message type follows",
+        "Block length: says how long the fixed part is",
+        "Schema id: says which schema defines the layout",
+        "Version: says which release of the schema wrote it"
+      ],
+      "answer": 1,
+      "why": "The block length is the size of the fixed block. The template id picks the message, the schema id picks the schema, and the version says which release wrote it. Only the block length tells a reader where the fixed fields end."
+    },
+    {
+      "id": "codec-2-order",
+      "prompt": "Why must the variable data of a message be read in order?",
+      "options": [
+        "A byte buffer forbids random access past the block",
+        "The JIT cannot inline reads that are out of order",
+        "Little-endian numbers can only be read one after another",
+        "Each variable field starts where the one before ends"
+      ],
+      "answer": 3,
+      "why": "Fixed fields have offsets known from the schema. A variable field starts after the previous one ends, and its length is in the data, so a reader has to walk the lengths in order. A buffer allows absolute reads anywhere."
+    },
+    {
+      "id": "codec-3-version",
+      "prompt": "A version 2 sender adds a field at the end of the block. A reader built for version 1 receives the message. How does it find the variable data?",
+      "options": [
+        "It adds its own compiled block length, 25, to the block start",
+        "It adds the block length from the header to the block start",
+        "It reads the version field and refuses the message"
+      ],
+      "answer": 1,
+      "why": "The header carries the sender's block length, 26 here. The old reader steps over the block by that length and ignores the byte it does not know. Using its own constant of 25 would land one byte early, in the middle of the new field."
+    },
+    {
+      "id": "codec-4-price",
+      "prompt": "Why carry a price as a scaled integer rather than a double?",
+      "options": [
+        "A byte buffer cannot hold a double at an unaligned offset",
+        "Integers are immune to the byte order of the wire format",
+        "Most decimals have no exact double, so equals may differ",
+        "Doubles take twice the room on the wire as a long does"
+      ],
+      "answer": 2,
+      "why": "Binary floating point cannot hold most decimals exactly, for example 100.10, so arithmetic and equality are unreliable. A scaled integer is exact. Both a long and a double are eight bytes, and both have a byte order."
+    },
+    {
+      "id": "codec-5-stale",
+      "prompt": "A handler keeps the decoder and reads the order id later, after the buffer has been refilled with the next message. What happens?",
+      "options": [
+        "It reads whatever is now at that offset, with no error",
+        "It throws, because the buffer has moved on",
+        "It reads the old id, because the decoder cached it",
+        "It reads zero, because the old bytes were cleared"
+      ],
+      "answer": 0,
+      "why": "The decoder holds a buffer and an offset, and reads the bytes on each call. If the same bytes now hold another message, it reads that message, silently. A value copied into a local variable earlier is safe."
+    }
+  ]
+}

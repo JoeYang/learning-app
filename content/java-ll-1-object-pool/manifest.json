@@ -1,0 +1,69 @@
+{
+  "id": "java-ll-1-object-pool",
+  "version": 1,
+  "title": "Object pool: a zero-allocation hot path",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "pool-1-escape",
+      "prompt": "A method makes a small order object, reads two of its fields, and drops it. C2 has inlined everything around it. What do you do about the allocation?",
+      "options": [
+        "Pool it, so that the collector never sees it",
+        "Leave it: C2 may already have removed it",
+        "Mark the class final, which stops it being allocated"
+      ],
+      "answer": 1,
+      "why": "If the object does not escape the compiled code, scalar replacement keeps its fields in registers and nothing is allocated. A pool would store it in a heap array and make it escape. Measure allocation with a profiler before you pool."
+    },
+    {
+      "id": "pool-2-reset",
+      "prompt": "A pooled order is released without clearing its attachment, a reference to a large message. What goes wrong?",
+      "options": [
+        "The pool reports a double release on the next acquire",
+        "The collector clears the fields of idle pooled objects",
+        "The JIT throws away the compiled release method at once",
+        "The next user sees stale data, the message stays alive"
+      ],
+      "answer": 3,
+      "why": "Nothing clears a pooled object for you. The next user reads the previous user's data, and the idle object keeps the large message reachable, so it cannot be collected."
+    },
+    {
+      "id": "pool-3-leak",
+      "prompt": "At 10:41 a pool of 4,096 orders throws \"pool exhausted\". It has been fine all morning. What is the likeliest cause?",
+      "options": [
+        "The pool is too small for the busy day, so double its size",
+        "The collector is behind, so objects are slow to come back",
+        "Some path acquires but never releases: check early returns"
+      ],
+      "answer": 2,
+      "why": "A pool that drains slowly leaks. Doubling it only delays the failure. The collector plays no part in a pool: objects return only when your code releases them."
+    },
+    {
+      "id": "pool-4-stale",
+      "prompt": "A caller releases an order. The pool hands the same object to a second caller. The first caller then writes to its old reference. What does the use-after-release flag do?",
+      "options": [
+        "Nothing: the flag is clear, the object being live again",
+        "Throws on the write, because the object was released by then",
+        "Throws when the second caller next reads the object",
+        "Resets the object, so the write is lost harmlessly"
+      ],
+      "answer": 0,
+      "why": "The flag records only whether the object is in the pool. After the second acquire it is out, so every access passes. The two holders now share one object, and the flag cannot see it."
+    },
+    {
+      "id": "pool-5-when",
+      "prompt": "Which of these is the best candidate for a pool?",
+      "options": [
+        "A message object that is made and dropped inside one inlined method",
+        "A buffer that three threads fill and drain between them",
+        "Messages of every size, produced by a text parser",
+        "Fixed-size order objects handed between calls, on one thread"
+      ],
+      "answer": 3,
+      "why": "One thread, one fixed size, and objects that cross a call that is not inlined, so they escape. The first would be removed by escape analysis, the second needs synchronisation, and the third has no single size to pool."
+    }
+  ]
+}
