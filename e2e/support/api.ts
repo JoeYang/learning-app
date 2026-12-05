@@ -18,7 +18,13 @@ export interface ApiControl {
   failEntry: number;
   entryStatus: number;
   feedStatus: number;
+  /** Make a request for the feed fail as a network error (no answer at all). */
+  feedAbort: boolean;
+  /** Answer the feed with this body (status 200) in place of the feed, e.g. text that is not JSON. */
+  feedBody: string | null;
   itemsStatus: number;
+  /** The feed, the index and the items that the site answers with. A test may replace them. */
+  catalog: Catalog;
   /** Make the page wait this long for an entry. */
   entryDelayMs: number;
   /** Replace the body of an entry, by item id. */
@@ -44,7 +50,10 @@ export async function mockApi(
     failEntry: 0,
     entryStatus: 200,
     feedStatus: 200,
+    feedAbort: false,
+    feedBody: null,
     itemsStatus: 200,
+    catalog,
     entryDelayMs: 0,
     entryBody: new Map(),
   };
@@ -59,9 +68,21 @@ export async function mockApi(
         headers: request.headers(),
       });
       if (path === "/api/feed") {
+        if (control.feedAbort) {
+          await route.abort();
+          return;
+        }
+        if (control.feedBody !== null) {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: control.feedBody,
+          });
+          return;
+        }
         await route.fulfill(
           control.feedStatus === 200
-            ? json(200, catalog.feed)
+            ? json(200, control.catalog.feed)
             : { status: control.feedStatus, body: "no" },
         );
         return;
@@ -69,7 +90,7 @@ export async function mockApi(
       if (path === "/api/items") {
         await route.fulfill(
           control.itemsStatus === 200
-            ? json(200, catalog.index)
+            ? json(200, control.catalog.index)
             : { status: control.itemsStatus, body: "no" },
         );
         return;
@@ -90,7 +111,7 @@ export async function mockApi(
         return;
       }
       const replaced = id === undefined ? undefined : control.entryBody.get(id);
-      const item = catalog.items.find(
+      const item = control.catalog.items.find(
         (i) =>
           i.manifest.id === id &&
           "entry" in i.manifest &&
