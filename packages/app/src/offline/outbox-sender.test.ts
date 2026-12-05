@@ -1,0 +1,283 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import { eventN } from "../testing/idb";
+import { events, fakeTimers, memoryOutbox } from "../testing/offline";
+import { createOutboxSender, type Locks } from "./outbox-sender";
+import type { OutboxStore, SyncState } from "./types";
+
+const NOW = new Date("2026-12-05T08:12:30.000Z");
+
+const bodyText = (init: RequestInit | undefined): string =>
+  typeof init?.body === "string" ? init.body : "";
+
+const answer = (stored: string[], refused: unknown[] = []) =>
+  new Response(JSON.stringify({ stored, refused }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+/** A fetch that answers with the next of `answers`, and keeps what it was asked. */
+function fakeFetch(...answers: (() => Response | Promise<Response>)[]) {
+  const calls: { url: string; init: RequestInit; ids: string[] }[] = [];
+  const fn = vi.fn((url: string | URL | Request, init?: RequestInit) => {
+    const body =
+      typeof init?.body === "string"
+        ? (JSON.parse(init.body) as { events: { id: string }[] })
+        : { events: [] };
+    calls.push({
+      url: typeof url === "string" ? url : "",
+      init: init ?? {},
+      ids: body.events.map((e) => e.id),
+    });
+    const make = answers[Math.min(calls.length, answers.length) - 1];
+    if (make === undefined) throw new Error("no answer was given");
+    return Promise.resolve().then(make);
+  });
+  return { fn: fn as unknown as typeof fetch, calls };
+}
+
+function setup(
+  options: {
+    initial?: number;
+    fetchFn?: typeof fetch;
+    visible?: boolean;
+    locks?: Locks | null;
+    store?: OutboxStore;
+    timeoutMs?: number;
+  } = {},
+) {
+  const outbox = memoryOutbox(events(options.initial ?? 3));
+  const timers = fakeTimers();
+  const sync: Partial<SyncState>[] = [];
+  const visible = { value: options.visible ?? true };
+  const sender = createOutboxSender({
+    store: options.store ?? outbox.store,
+    setSync: (change) => {
+      sync.push(change);
+      return Promise.resolve();
+    },
+    fetch: options.fetchFn ?? fakeFetch(() => answer([])).fn,
+    now: () => NOW,
+    timers,
+    isVisible: () => visible.value,
+    locks: options.locks ?? null,
+    ...(options.timeoutMs === undefined
+      ? {}
+      : { timeoutMs: options.timeoutMs }),
+  });
+  return { sender, outbox, timers, sync, visible };
+}
+
+const ids = (n: number) => events(n).map((e) => e.id);
+
+/** A fetch that answers every request by storing all the ids it was sent. */
+function storing() {
+  const calls: { init: RequestInit; ids: string[] }[] = [];
+  const fn = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(bodyText(init)) as { events: { id: string }[] };
+    const sent = body.events.map((e) => e.id);
+    calls.push({ init: init ?? {}, ids: sent });
+    return Promise.resolve(answer(sent));
+  });
+  return { fn: fn as unknown as typeof fetch, calls };
+}
+
+describe("the answers of the API", () => {
+  it("sends nothing when the outbox is empty", async () => {
+    const f = fakeFetch(() => answer([]));
+    const { sender } = setup({ initial: 0, fetchFn: f.fn });
+    expect(await sender.send()).toBe("empty");
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("posts to /api/events as JSON, with the login cookies and the hash of the body", async () => {
+    const f = storing();
+    const { sender, outbox, sync } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("sent");
+    expect(f.calls).toHaveLength(1);
+    const init = f.calls[0]?.init;
+    expect(init?.method).toBe("POST");
+    expect(init?.credentials).toBe("same-origin");
+    const headers = init?.headers as Record<string, string>;
+    expect(headers["content-type"]).toBe("application/json");
+    const body = bodyText(init);
+    expect(headers["x-amz-content-sha256"]).toBe(
+      createHash("sha256").update(body).digest("hex"),
+    );
+    expect(JSON.parse(body)).toEqual({ events: events(3) });
+    expect(outbox.waiting).toHaveLength(0);
+    expect(sync).toEqual([
+      { lastSyncedAt: NOW.toISOString(), signedOut: false },
+    ]);
+  });
+
+  it("deletes only the ids that the API says are stored", async () => {
+    const f = fakeFetch(
+      () => answer([ids(3)[0] ?? ""]),
+      () => answer([]),
+    );
+    const { sender, outbox, timers } = setup({ fetchFn: f.fn });
+    // The first answer stores one of three; the second stores none of the two left.
+    expect(await sender.send()).toBe("retry");
+    expect(outbox.waiting.map((e) => e.id)).toEqual(ids(3).slice(1));
+    expect(timers.waits).toEqual([5_000]);
+  });
+
+  it("moves a refused event to the refused store, by id or by its index", async () => {
+    const [a, b, c] = ids(3);
+    const f = fakeFetch(() =>
+      answer(
+        [c ?? ""],
+        [
+          { index: 0, id: a ?? "", reason: "the item is unknown" },
+          { index: 1, id: null, reason: "an id that is too long" },
+        ],
+      ),
+    );
+    const { sender, outbox } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("sent");
+    expect(outbox.waiting).toEqual([]);
+    expect([...outbox.refused]).toEqual([
+      [a, "the item is unknown"],
+      [b, "an id that is too long"],
+    ]);
+  });
+
+  it("keeps an id that is in neither list, and retries", async () => {
+    const f = fakeFetch(() => answer([]));
+    const { sender, outbox, timers } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("retry");
+    expect(outbox.waiting).toHaveLength(3);
+    expect(f.calls).toHaveLength(1);
+    expect(timers.waits).toEqual([5_000]);
+  });
+
+  it("ignores an id in the answer that was not in the batch", async () => {
+    const f = fakeFetch(() => answer([eventN(99).id]));
+    const { sender, outbox } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("retry");
+    expect(outbox.waiting).toHaveLength(3);
+  });
+
+  it("sends a 400 batch again one event at a time, and refuses the event that is refused alone", async () => {
+    const [a, b, c] = ids(3);
+    const f = fakeFetch(
+      () => new Response("no", { status: 400 }),
+      () => answer([a ?? ""]),
+      () => new Response("no", { status: 400 }),
+      () => answer([c ?? ""]),
+    );
+    const { sender, outbox } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("sent");
+    expect(f.calls.map((call) => call.ids)).toEqual([ids(3), [a], [b], [c]]);
+    expect(outbox.waiting).toEqual([]);
+    expect([...outbox.refused.keys()]).toEqual([b]);
+  });
+
+  it("stops the one-by-one send at a failure, and keeps the rest", async () => {
+    const [a] = ids(3);
+    const f = fakeFetch(
+      () => new Response("no", { status: 400 }),
+      () => answer([a ?? ""]),
+      () => new Response("down", { status: 503 }),
+    );
+    const { sender, outbox, timers } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("retry");
+    expect(outbox.waiting.map((e) => e.id)).toEqual(ids(3).slice(1));
+    expect(timers.waits).toEqual([5_000]);
+  });
+
+  it("keeps the events and marks the phone signed out on a 403, with no retry", async () => {
+    const f = fakeFetch(() => new Response("no", { status: 403 }));
+    const { sender, outbox, timers, sync } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("signed-out");
+    expect(outbox.waiting).toHaveLength(3);
+    expect(timers.waits).toEqual([]);
+    expect(sync).toEqual([{ signedOut: true }]);
+  });
+
+  it("takes a page of HTML in place of the answer for the login page", async () => {
+    const f = fakeFetch(
+      () =>
+        new Response("<html>login</html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+    );
+    const { sender, outbox, sync } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("signed-out");
+    expect(outbox.waiting).toHaveLength(3);
+    expect(sync).toEqual([{ signedOut: true }]);
+  });
+
+  it.each([
+    ["a 503", () => new Response("down", { status: 503 })],
+    ["a 500", () => new Response("broken", { status: 500 })],
+    ["a 429", () => new Response("slow down", { status: 429 })],
+    ["a body that is not JSON", () => new Response("not json")],
+    ["a body that is not an answer", () => new Response("{}")],
+  ])("keeps the events and retries after %s", async (_name, make) => {
+    const f = fakeFetch(make);
+    const { sender, outbox, timers, sync } = setup({ fetchFn: f.fn });
+    expect(await sender.send()).toBe("retry");
+    expect(outbox.waiting).toHaveLength(3);
+    expect(timers.waits).toEqual([5_000]);
+    expect(sync).toEqual([]);
+  });
+
+  it("keeps the events and retries when there is no network", async () => {
+    const fn = vi.fn(() => Promise.reject(new TypeError("offline")));
+    const { sender, outbox, timers } = setup({
+      fetchFn: fn as unknown as typeof fetch,
+    });
+    expect(await sender.send()).toBe("retry");
+    expect(outbox.waiting).toHaveLength(3);
+    expect(timers.waits).toEqual([5_000]);
+  });
+
+  it("gives up on a send that takes too long, and retries", async () => {
+    let signal: AbortSignal | undefined;
+    const fn = vi.fn((_url: unknown, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      return new Promise<Response>(() => undefined);
+    });
+    const { sender, outbox, timers } = setup({
+      fetchFn: fn as unknown as typeof fetch,
+    });
+    const sending = sender.send();
+    await vi.waitFor(() => {
+      expect(timers.waits).toEqual([15_000]);
+    });
+    timers.fire();
+    expect(await sending).toBe("retry");
+    expect(signal?.aborted).toBe(true);
+    expect(outbox.waiting).toHaveLength(3);
+    expect(timers.waits).toEqual([5_000]);
+  });
+
+  it("keeps the events when the store fails to settle, and does not throw", async () => {
+    const base = memoryOutbox(events(2));
+    const store: OutboxStore = {
+      ...base.store,
+      settle: () => Promise.reject(new Error("the disk failed")),
+    };
+    const f = storing();
+    const { sender, timers, sync } = setup({ fetchFn: f.fn, store });
+    expect(await sender.send()).toBe("retry");
+    expect(base.waiting).toHaveLength(2);
+    expect(timers.waits).toEqual([5_000]);
+    expect(sync).toEqual([]);
+  });
+
+  it("keeps the events when the store fails to read", async () => {
+    const base = memoryOutbox(events(2));
+    const store: OutboxStore = {
+      ...base.store,
+      oldest: () => Promise.reject(new Error("the disk failed")),
+    };
+    const f = storing();
+    const { sender } = setup({ fetchFn: f.fn, store });
+    expect(await sender.send()).toBe("retry");
+    expect(f.calls).toHaveLength(0);
+  });
+});
