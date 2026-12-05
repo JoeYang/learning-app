@@ -5,6 +5,7 @@ import type { StorageInfo } from "../offline/create-offline";
 import { readSettings } from "../offline/settings";
 import { useSyncSnapshot } from "../offline/useSync";
 import { useServices } from "../services";
+import { appVersion } from "../version";
 
 const MB = 1024 * 1024;
 
@@ -63,12 +64,18 @@ export function Settings() {
               void offline?.setAutoSave(next);
             }}
           />
-          <span>Save the top 3 sessions on each open</span>
+          <span>Save the top 3 sessions each time the app opens</span>
         </label>
         <p className="setting__help">
           {on
             ? "When the app opens with signal, it saves the next 3 sessions and their warm-up questions, so they play with no signal."
             : "Nothing is saved by itself. Each card has a Save button."}
+        </p>
+      </section>
+      <section className="setting">
+        <h2 className="track__name">App version</h2>
+        <p className="setting__help" data-testid="app-version">
+          {appVersion}
         </p>
       </section>
       <section className="setting">

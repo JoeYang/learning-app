@@ -242,6 +242,7 @@ test.describe("the setting that swaps auto-save for a Save button", () => {
       name: /Save the top 3 sessions/,
     });
     await expect(toggle).not.toBeChecked();
+    await expect(page.getByTestId("app-version")).toHaveText("e2e-a");
     await toggle.check();
     await expect(toggle).toBeChecked();
     expect(
