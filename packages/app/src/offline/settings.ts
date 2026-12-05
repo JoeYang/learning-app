@@ -1,0 +1,85 @@
+import type { Settings } from "./types";
+
+/**
+ * The settings of the offline layer, kept in `localStorage`. A missing or throwing
+ * `localStorage` (private browsing, a blocked page) is not an error: the defaults are used and
+ * a change lasts until the page closes.
+ */
+
+const AUTO_SAVE_KEY = "study.autoSave";
+const PICKS_KEY = "study.savedPicks";
+
+/** The part of `Storage` that is used. */
+export type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
+
+export const DEFAULT_SETTINGS: Settings = { autoSave: true };
+
+/** The `localStorage` of this page, or null when there is none or it will not be named. */
+export function pageStorage(): SettingsStorage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function read(storage: SettingsStorage | null, key: string): string | null {
+  try {
+    return storage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function write(
+  storage: SettingsStorage | null,
+  key: string,
+  value: string,
+): boolean {
+  try {
+    if (storage === null) return false;
+    storage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The settings. Auto-save is on unless it was turned off. */
+export function readSettings(
+  storage: SettingsStorage | null = pageStorage(),
+): Settings {
+  return { autoSave: read(storage, AUTO_SAVE_KEY) !== "off" };
+}
+
+/** Keeps the auto-save setting. False when it could not be kept. */
+export function writeAutoSave(
+  autoSave: boolean,
+  storage: SettingsStorage | null = pageStorage(),
+): boolean {
+  return write(storage, AUTO_SAVE_KEY, autoSave ? "on" : "off");
+}
+
+/** The ids of the items that the Save button was tapped for. A damaged record is no picks. */
+export function readPicks(
+  storage: SettingsStorage | null = pageStorage(),
+): string[] {
+  const raw = read(storage, PICKS_KEY);
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Keeps the picks. False when they could not be kept. */
+export function writePicks(
+  picks: readonly string[],
+  storage: SettingsStorage | null = pageStorage(),
+): boolean {
+  return write(storage, PICKS_KEY, JSON.stringify(picks));
+}
