@@ -4,6 +4,9 @@ import {
 } from "@joes-learning-app/schema";
 import { SESSION_ID } from "./fixtures";
 
+export type StoreName =
+  "sessions" | "meta" | "outbox" | "saved" | "sync" | "refused";
+
 /** Raw access to a (fake) IndexedDB, so that a test can look at what a store really wrote. */
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -18,13 +21,13 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 function open(factory: IDBFactory): Promise<IDBDatabase> {
-  return request(factory.open("study", 1));
+  return request(factory.open("study"));
 }
 
 /** Every key and value of an object store. */
 export async function rawAll(
   factory: IDBFactory,
-  name: "sessions" | "meta" | "outbox",
+  name: StoreName,
 ): Promise<{ keys: IDBValidKey[]; values: unknown[] }> {
   const db = await open(factory);
   try {
@@ -42,7 +45,7 @@ export async function rawAll(
 /** Writes a value that the store did not write, such as a damaged record. */
 export async function rawPut(
   factory: IDBFactory,
-  name: "sessions" | "meta" | "outbox",
+  name: StoreName,
   value: unknown,
   key?: IDBValidKey,
 ): Promise<void> {
@@ -67,7 +70,7 @@ export async function rawPut(
 /** The names of the indexes of an object store. */
 export async function indexNames(
   factory: IDBFactory,
-  name: "sessions" | "meta" | "outbox",
+  name: StoreName,
 ): Promise<string[]> {
   const db = await open(factory);
   try {
