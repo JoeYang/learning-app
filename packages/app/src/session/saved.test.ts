@@ -121,3 +121,154 @@ describe("a record in another format version", () => {
     },
   );
 });
+
+describe("a damaged record", () => {
+  const damaged = (state: object) =>
+    parseSaved({ version: SAVED_VERSION, state });
+  const base = sessionState();
+
+  it.each([null, undefined, "text", 5, true, [], [toSaved(base)]])(
+    "is refused when it is %j",
+    (raw) => {
+      const result = parseSaved(raw);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.reason).toMatch(/^damaged/);
+    },
+  );
+
+  it("is refused with no state", () => {
+    expect(parseSaved({ version: SAVED_VERSION }).ok).toBe(false);
+  });
+
+  it("is refused with an unknown key beside the state", () => {
+    expect(parseSaved({ ...toSaved(base), extra: 1 }).ok).toBe(false);
+  });
+
+  it("is refused with an unknown key in the state", () => {
+    expect(damaged({ ...base, extra: 1 }).ok).toBe(false);
+  });
+
+  it.each([
+    "id",
+    "manifest",
+    "warmup",
+    "step",
+    "index",
+    "check",
+    "answers",
+    "progress",
+    "listenPosition",
+    "mainFinished",
+    "rating",
+    "startedAt",
+    "finishedAt",
+    "rev",
+  ])("is refused when the state has no %s", (key) => {
+    expect(damaged({ ...base, [key]: undefined }).ok).toBe(false);
+  });
+
+  it.each([
+    ["an id that is not a UUID", { id: "abc" }],
+    ["an unknown step", { step: "cooldown" }],
+    ["a negative index", { index: -1 }],
+    ["a fractional index", { index: 0.5 }],
+    ["a rev that is negative", { rev: -1 }],
+    ["a rev that is not a number", { rev: "3" }],
+    ["a time that is not a time", { startedAt: "yesterday" }],
+    ["a time with an offset", { startedAt: "2026-12-05T09:00:00+10:00" }],
+    ["a listen position below 0", { listenPosition: -3 }],
+    [
+      "a listen position that is not finite",
+      { listenPosition: Number.POSITIVE_INFINITY },
+    ],
+    ["a progress with at past of", { progress: { at: 5, of: 3 } }],
+    ["a progress of 0", { progress: { at: 0, of: 3 } }],
+    [
+      "a rating that does not exist",
+      { step: "done", finishedAt: "2026-12-05T09:13:00.000Z", rating: "great" },
+    ],
+    ["a manifest that the schema refuses", { manifest: { id: "x" } }],
+    [
+      "a manifest of an unknown kind",
+      { manifest: { ...deckManifest(), kind: "slides" } },
+    ],
+    ["answers that are not a list", { answers: {} }],
+    [
+      "an answer with a choice past the last option",
+      { answers: [answer({ choice: 6 })] },
+    ],
+    [
+      "an answer with an unknown step",
+      { answers: [{ ...answer(), step: "later" }] },
+    ],
+    ["an answer with a slide of 0", { answers: [answer({ slide: 0 })] }],
+    [
+      "an answer with an item that is not a slug",
+      { answers: [answer({ item: "Bad Id" })] },
+    ],
+    [
+      "a warm-up question with no title",
+      { warmup: [{ item: "a", question: base.warmup[0]?.question }] },
+    ],
+  ])("is refused with %s", (_name, over) => {
+    const result = damaged({ ...base, ...over });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toMatch(/^damaged: /);
+  });
+
+  it.each([
+    [
+      "the warm-up index is past the last warm-up question",
+      { step: "warmup", index: 2 },
+    ],
+    [
+      "the step is the warm-up and there is no warm-up question",
+      { step: "warmup", warmup: [] },
+    ],
+    [
+      "a check question is not in the manifest",
+      { step: "check", index: 0, check: ["nope"] },
+    ],
+    [
+      "the check index is past the last check question",
+      { step: "check", index: 1, check: ["q-1"] },
+    ],
+    ["the check step has no questions", { step: "check", index: 0, check: [] }],
+    ["a deck has an index in its main step", { step: "main", index: 1 }],
+    [
+      "a quiz index is past its last question",
+      { manifest: quizManifest(), warmup: [], step: "main", index: 3 },
+    ],
+    [
+      "a quiz has check questions",
+      { manifest: quizManifest(), warmup: [], step: "main", check: ["s-1"] },
+    ],
+    ["a session is done and has no finish time", { step: "done" }],
+    [
+      "a session is not done and has a finish time",
+      { finishedAt: "2026-12-05T09:13:00.000Z" },
+    ],
+    [
+      "a rating comes before the done screen",
+      { step: "main", rating: "too-hard" },
+    ],
+  ])("is refused when %s", (_name, over) => {
+    const result = damaged({ ...base, ...over });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toMatch(/^damaged: /);
+  });
+
+  it("says where it is damaged", () => {
+    const result = damaged({ ...base, rev: -1 });
+    expect(result).toEqual({
+      ok: false,
+      reason: expect.stringMatching(/^damaged: state\.rev: /) as unknown,
+    });
+  });
+
+  it("does not throw on any input", () => {
+    for (const raw of [[], Object.create(null), new Date(), () => 1]) {
+      expect(() => parseSaved(raw)).not.toThrow();
+    }
+  });
+});
