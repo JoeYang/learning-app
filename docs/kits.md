@@ -211,6 +211,19 @@ These work on the bytes of MP3 sound, with no decoder. A narration clip is MPEG 
 - **A fault** throws `NarrationError`, and its message begins with the place from `label(index)` (`slide 3`, `chapter 2`; the default is `clip 1`): no speech was made, speech that is not MP3, or a clip that could not be saved. A temp file is never left. A cache folder that cannot be made fails first (`could not use the narration cache folder ...: ENOTDIR`), with no speech call. Clips that were spoken before a fault stay in the cache, so a retry does not pay for them again.
 - **The default folder** is `.cache/narration` at the root of the repository (`DEFAULT_CACHE_DIR`). The folder `.cache/` is ignored by version control.
 
+### The edge-tts speaker (`src/narration/edge-tts.ts`)
+
+`edgeTtsSpeaker({ run?, sleep?, timeoutMs? })` is a `Speaker` that runs the `edge-tts` tool through `uvx`. The release is pinned in `EDGE_TTS_VERSION` (see [dependencies.md](dependencies.md)). The text of the narration is sent to Microsoft.
+
+- The voice must be in `EDGE_TTS_VOICES`. It is checked before anything runs.
+- The text is written to a file with mode 0600 in a new `mkdtemp` folder, and the command is `uvx --from edge-tts==<pin> edge-tts --voice <voice> --file <text> --write-media <mp3>`, run with `execFile` and no shell. The text is never on the command line.
+- Each run has 60 seconds (`timeoutMs`), and the process is killed when they pass. A run that exits with a code other than 0, or is killed, is tried 3 times, with a wait of 1 s and then 2 s. After the third, the error says what happened the last time.
+- A missing `uvx` (`ENOENT`) stops at once with `EdgeTtsError` (`missingUvx: true`), whose message says to install uv.
+- The file must pass `isMp3` and `mp3Info`, or it is refused and nothing is cached.
+- The temp folder is removed in a `finally`, whatever happened.
+
+The tests give a fake `run` and make no network call.
+
 ### The owner API client (`src/owner/client.ts`)
 
 `ownerClient({ siteUrl, passcode, token, fetch?, sleep?, timeoutMs? })` is the part of the owner API that the builders use: the speech route. It answers `{ speech(text, voice?) }`, and `ownerSpeaker(client)` makes a `Speaker` from it. A test gives its own `fetch` and `sleep`.
