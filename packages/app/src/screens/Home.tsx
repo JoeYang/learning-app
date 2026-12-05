@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FeedCard } from "../components/FeedCard";
 import { LoadError } from "../components/LoadError";
+import { SyncStatus } from "../components/SyncStatus";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
 import { todayCards } from "../feed/today";
@@ -103,6 +104,7 @@ export function Home() {
   return (
     <Screen title="Today" bottom={<TabBar current="today" />}>
       <h1 className="pp-h pp-h--1">Joe's Learning App</h1>
+      <SyncStatus />
       {current.status === "ready" && current.dropped !== null && (
         <p className="notice notice--warn" role="status">
           The saved session was dropped: {current.dropped}.

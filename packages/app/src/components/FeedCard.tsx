@@ -1,10 +1,12 @@
 import type { Card } from "../feed/card";
 import { startHash } from "../route";
+import { OfflineBadge } from "./OfflineBadge";
 import { Strip } from "./StepStrip";
 
 /**
  * One card of the feed: the title, the minutes, the track and kind, the strip of the steps it
- * will have, and why it is there (Claude's reason, or "picked by the app"). Start opens the
+ * will have, and why it is there (Claude's reason, or "picked by the app"), and whether it can be
+ * played with no network (`OfflineBadge`). Start opens the
  * session. When `disabled` (a session is in progress), Start is a disabled button, not a link.
  * Every text is shown as text.
  */
@@ -30,6 +32,7 @@ export function FeedCard({
         label={`Steps of ${manifest.title}`}
       />
       <p className="card__why">{card.why ?? "picked by the app"}</p>
+      <OfflineBadge manifest={manifest} />
       {disabled ? (
         <button
           type="button"
