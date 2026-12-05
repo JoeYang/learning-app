@@ -16,7 +16,28 @@ export interface Services {
    * A session that could not be saved when it was started. The session screen takes it from
    * here, so that the session still runs, and says that it is not saved.
    */
-  handoff: { state: SessionState | null };
+  readonly handoff: Handoff;
+}
+
+/** A place for one session to wait in, between the screen that starts it and the one that runs it. */
+export interface Handoff {
+  put(state: SessionState): void;
+  /** Takes the session, and leaves the place empty. */
+  take(): SessionState | null;
+}
+
+export function createHandoff(): Handoff {
+  let waiting: SessionState | null = null;
+  return {
+    put: (state) => {
+      waiting = state;
+    },
+    take: () => {
+      const state = waiting;
+      waiting = null;
+      return state;
+    },
+  };
 }
 
 export const ServicesContext = createContext<Services | null>(null);
@@ -34,6 +55,6 @@ export function createServices(): Services {
     store: openStore(),
     now: () => new Date(),
     newId: () => crypto.randomUUID(),
-    handoff: { state: null },
+    handoff: createHandoff(),
   };
 }
