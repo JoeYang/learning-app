@@ -1,7 +1,7 @@
 import type { Feed, ItemsIndex } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { ContentError, type ContentSource } from "../content/source";
-import type { Services } from "../services";
+import { createHandoff, type Services } from "../services";
 import { MemoryStore } from "../store/memory-store";
 import { StoreError, type SessionStore } from "../store/types";
 import { deckManifest, quizManifest } from "../testing/fixtures";
@@ -40,7 +40,7 @@ function services(
     store: Promise.resolve(store),
     now: () => new Date("2026-12-05T09:00:00.000Z"),
     newId: () => "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
-    handoff: { state: null },
+    handoff: createHandoff(),
   };
 }
 
@@ -53,7 +53,7 @@ describe("startSession", () => {
     expect(result.state.step).toBe("warmup");
     expect(result.state.warmup.map((w) => w.question.id)).toEqual(["s-1"]);
     expect((await (await s.store).loadCurrent()).state).toEqual(result.state);
-    expect(s.handoff.state).toBeNull();
+    expect(s.handoff.take()).toBeNull();
   });
 
   it("fails with not-found for an item that is not published, and saves nothing", async () => {
@@ -105,6 +105,7 @@ describe("startSession", () => {
     const s = services({}, failing);
     const result = await startSession(s, "observer-1");
     expect(result.ok).toBe(true);
-    expect(s.handoff.state).toEqual(result.ok ? result.state : null);
+    expect(s.handoff.take()).toEqual(result.ok ? result.state : null);
+    expect(s.handoff.take()).toBeNull();
   });
 });

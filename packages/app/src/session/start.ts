@@ -44,7 +44,7 @@ export async function startSession(
   try {
     await (await services.store).save(planned.state, []);
   } catch {
-    services.handoff.state = planned.state;
+    services.handoff.put(planned.state);
   }
   return { ok: true, state: planned.state };
 }
