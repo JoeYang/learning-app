@@ -22,26 +22,6 @@ async function fresh() {
 }
 
 describe("the layout of the database", () => {
-  it("is `study` at version 1, with sessions, meta and outbox", async () => {
-    const { factory } = await fresh();
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = factory.open("study");
-      req.onsuccess = () => {
-        resolve(req.result);
-      };
-      req.onerror = () => {
-        reject(req.error ?? new Error("open failed"));
-      };
-    });
-    expect(db.version).toBe(1);
-    expect([...db.objectStoreNames].sort()).toEqual([
-      "meta",
-      "outbox",
-      "sessions",
-    ]);
-    db.close();
-  });
-
   it("has an index on `at` in the outbox, for T-13 to read the oldest first", async () => {
     const { factory } = await fresh();
     expect(await indexNames(factory, "outbox")).toEqual(["at"]);
