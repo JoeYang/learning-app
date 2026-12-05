@@ -149,11 +149,11 @@ describe("build-item: content problems exit 1", () => {
       check: () =>
         Promise.resolve({
           ok: false,
-          problems: [{ check: "url", message: "an outside address" }],
+          problems: [{ check: "urls", message: "an outside address" }],
         }),
     });
     expect(r.code).toBe(1);
-    expect(r.out).toEqual(["FAIL check url: an outside address"]);
+    expect(r.out).toEqual(["FAIL check urls: an outside address"]);
     // Neither the item nor the temp folder that it was built in is left behind.
     expect(await readdir(join(root, "content"))).toEqual([]);
   });
