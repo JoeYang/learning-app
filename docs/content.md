@@ -31,3 +31,38 @@ content/
 - `runMain(classes, className, { timeoutMs })` runs a class. An exit code other than 0 is reported with the output, and a class that does not end within the timeout is killed and reported.
 
 `content/test/javac.test.ts` tests the harness on fixtures in a temp folder.
+
+## The Java track: five sessions
+
+The track "Java for low-latency trading" has five narrated decks, each about ten minutes with five self-marking questions. Sessions 2 to 5 open with warm-up questions from the sessions before them.
+
+| #   | Id                          | Subject                                            | Java and check class                               |
+| --- | --------------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| 1   | `java-ll-1-object-pool`     | Object pool                                        | `lowlatency/pool`, `lowlatency.pool.Check`         |
+| 2   | `java-ll-2-flyweight-codec` | Flyweight codecs in the style of SBE               | `lowlatency/codec`, `lowlatency.codec.Check`       |
+| 3   | `java-ll-3-ring-buffer`     | Ring buffer, single writer, false sharing          | `lowlatency/ring`, `lowlatency.ring.Check`         |
+| 4   | `java-ll-4-jit-dispatch`    | Strategy and State against the JIT                 | `lowlatency/dispatch`, `lowlatency.dispatch.Check` |
+| 5   | `java-ll-5-event-sourcing`  | Event sourcing and a deterministic matching engine | `lowlatency/journal`, `lowlatency.journal.Check`   |
+
+Where things live:
+
+- `content/src/java-ll-<n>-<name>.ts` is the source of a deck. `content/src/java-ll/common.ts` holds the track name, the engine (`edge-tts`), the voice (`en-GB-RyanNeural`) and `javaSnippet`.
+- `content/src/sessions.ts` lists the sessions in order, each with its check class.
+- `content/src/java-ll.feed.json` is the feed (`set_feed` takes its `entries`): session 1 has no warm-up, and each later session has 2 or 3, from earlier sessions.
+
+The snippet rule: code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)), at most 16 lines and 60 columns, and in practice at most 12 lines, which is what fits a phone slide with nothing else on it. So a slide cannot show code that does not compile.
+
+The tests, all in `content/test` and run by `npm test`:
+
+- `sessions.test.ts` validates each deck, checks its engine and voice, the question rules and the snippet rule, builds it silently and runs `checkItem`. It then compiles the Java tree and runs every check class.
+- `feed.test.ts` checks the feed against the schema and the sessions.
+- `built.test.ts` checks the five ids, and for each built folder that exists: the manifest matches the source (so a stale build fails), 4 or more questions with key and why, 8 to 12 minutes, the page under `ITEM_MAX_BYTES`, and the narration by `edge-tts` with `en-GB-RyanNeural`. A folder that is not built is skipped by name.
+
+To build a deck, with `uv` installed and the network available (the text of the slides goes to Microsoft's speech service):
+
+```text
+npm run build-item -- content/src/java-ll-1-object-pool.ts
+npm run check-item content/java-ll-1-object-pool
+```
+
+`--voice` is not needed: the source names the voice. To hear the other voice, set `voice: "en-GB-ThomasNeural"` in `content/src/java-ll/common.ts` and build to another `--out` folder.
