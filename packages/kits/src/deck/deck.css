@@ -1,0 +1,346 @@
+/* Narrated deck: Preprint pages laid out as slides. Every colour, size and space is a Preprint token.
+   A slide is a fixed 800 x 500 page (body text 17px, as the system sets it); deck.js scales the
+   stage to the screen, so the page keeps Preprint's proportions on a phone, a tablet or a laptop. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--paper-shade);
+  color: var(--ink);
+}
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+[hidden] {
+  display: none !important;
+}
+
+.deck {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 800px;
+  height: 500px;
+  margin: -250px 0 0 -400px;
+  transform-origin: center center;
+}
+.slide {
+  box-sizing: border-box;
+  width: 800px;
+  height: 500px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5) var(--space-7) var(--space-4);
+  border: var(--line-hair) solid var(--rule-soft);
+}
+.slide .pp-page__header {
+  margin-bottom: var(--space-4);
+}
+.slide .pp-page__footer {
+  margin-top: var(--space-3);
+}
+.slide__body {
+  flex: 1;
+  min-height: 0;
+}
+.slide--title .slide__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.slide--title .pp-title {
+  margin: 0;
+}
+
+/* Components sit closer on a slide than on a page: one step down the spacing scale. */
+.slide .pp-h {
+  margin: 0 0 var(--space-3);
+}
+.slide .pp-env {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+}
+.slide .pp-env--theorem {
+  padding: 0;
+}
+.slide .pp-fig,
+.slide .pp-table {
+  margin: var(--space-3) auto;
+}
+.slide .pp-table td,
+.slide .pp-table th {
+  padding: var(--space-1) var(--space-3);
+}
+.slide .pp pre,
+.slide pre {
+  margin: var(--space-2) 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.slide .pp ol,
+.slide ol {
+  margin-bottom: var(--space-3);
+}
+.slide .pp li {
+  margin-bottom: var(--space-1);
+}
+.slide .pp-q {
+  grid-template-columns: 2.2em 1fr;
+  margin: 0;
+}
+.slide .pp-q__stem {
+  margin-bottom: var(--space-3);
+}
+.slide .pp-choice {
+  padding-top: 3px;
+  padding-bottom: 3px;
+  cursor: pointer;
+}
+.slide .pp-choice:focus-visible {
+  outline: var(--line-heavy) solid var(--rule);
+  outline-offset: 1px;
+}
+.slide .pp-q[data-done] .pp-choice,
+.slide .pp-choice--wrong {
+  cursor: default;
+}
+.slide .pp-env--solution {
+  margin-bottom: 0;
+}
+.slide .tally {
+  margin: var(--space-3) 0 0;
+  font-weight: 700;
+}
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+  align-items: start;
+}
+.cols--narrow {
+  grid-template-columns: 200px 1fr;
+}
+.cols > div {
+  min-width: 0;
+}
+.cols > div > :first-child {
+  margin-top: 0;
+}
+.center {
+  text-align: center;
+}
+.small {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-muted);
+}
+
+/* Drawings take their ink from the tokens, so they follow the theme and print in black and white. */
+.slide svg {
+  font-family: var(--font-serif);
+  overflow: visible;
+}
+.slide svg text {
+  fill: var(--ink);
+  font-size: 15px;
+}
+.slide svg .part {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.slide svg .part.on {
+  fill: var(--rule-soft);
+}
+.slide svg .line {
+  stroke: var(--ink);
+  stroke-width: 1;
+  fill: none;
+}
+.slide svg .heavy {
+  stroke: var(--ink);
+  stroke-width: 2;
+  fill: none;
+}
+.slide svg .soft {
+  stroke: var(--rule-soft);
+  stroke-width: 1;
+  fill: none;
+}
+.slide svg .dot {
+  fill: var(--ink);
+}
+.slide svg .water {
+  fill: var(--rule-soft);
+}
+.slide svg .shade {
+  fill: var(--paper-shade);
+  stroke: var(--rule-soft);
+  stroke-width: 1;
+}
+.slide svg .sans {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  fill: var(--ink-faint);
+}
+
+/* The narration, to read. */
+.words {
+  flex: none;
+  max-height: 28vh;
+  overflow: auto;
+  padding: var(--space-3) var(--space-5);
+  border-top: var(--line-hair) solid var(--rule-soft);
+}
+.words p {
+  max-width: var(--measure);
+  margin: 0 auto;
+  font-style: italic;
+}
+
+/* On a phone held upright the slide is small, so the page says to turn it. */
+.hint {
+  display: none;
+  flex: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+  background: var(--paper);
+  border-top: var(--line-hair) solid var(--rule-soft);
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .hint {
+    display: block;
+  }
+}
+
+/* The controls are apparatus, so they are set in the sans face, in words, with no icons. */
+.bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--paper);
+  border-top: var(--line-hair) solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+.bar button {
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-4);
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+.bar button.primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.bar button:disabled {
+  color: var(--ink-faint);
+  border-color: var(--rule-soft);
+  cursor: default;
+}
+.bar button:focus-visible {
+  outline: var(--line-heavy) solid var(--rule);
+  outline-offset: 2px;
+}
+.bar #wordsBtn,
+.bar #speedBtn,
+.bar #themeBtn {
+  font-weight: 400;
+}
+.bar .short {
+  display: none;
+}
+.meter {
+  flex: 1;
+  min-width: 60px;
+  height: var(--line-heavy);
+  background: var(--rule-soft);
+}
+.meter__fill {
+  height: 100%;
+  width: 0;
+  background: var(--ink);
+}
+.clock {
+  font-variant-numeric: tabular-nums;
+  min-width: 5.5em;
+}
+@media (max-width: 600px) {
+  .bar {
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+  .bar button {
+    padding: 0 var(--space-3);
+  }
+  .bar .long {
+    display: none;
+  }
+  .bar .short {
+    display: inline;
+  }
+  .clock {
+    min-width: 0;
+  }
+}
+
+@media print {
+  @page {
+    size: 800px 500px;
+    margin: 0;
+  }
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    display: block;
+    background: #fff;
+  }
+  .bar,
+  .words,
+  .hint {
+    display: none !important;
+  }
+  .deck {
+    display: block;
+  }
+  .stage {
+    position: static;
+    margin: 0;
+    transform: none !important;
+    height: auto;
+  }
+  .slide,
+  .slide[hidden] {
+    display: flex !important;
+    border: 0;
+    break-after: page;
+  }
+}
