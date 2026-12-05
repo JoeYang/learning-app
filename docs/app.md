@@ -1,8 +1,8 @@
 # The app
 
-`packages/app` is the phone app: React and Vite, the Preprint look, phone first. This file describes what the session player does and the rules it follows (design 5.1, Figure 1 B to D). It is the source for T-12 (the feed and library screens) and T-13 (offline saving and sending), which build on it.
+`packages/app` is the phone app: React and Vite, the Preprint look, phone first. This file describes what the session player does and the rules it follows (design 5.1, Figure 1 B to D). It also describes the feed, the Library and Progress screens and the two-pane layout (T-12). It is the source for T-13 (offline saving and sending), which builds on it.
 
-Out of scope here: the feed screen, saving items for offline use, and sending the outbox. The player queues events in a local outbox. It never sends them.
+Out of scope here: saving items for offline use, and sending the outbox. The player queues events in a local outbox. It never sends them.
 
 ## The spike results this build relies on
 
@@ -30,14 +30,16 @@ Taken from `tools/spike/site/spike.js` (`showFrame`), which is the code that pas
 
 CloudFront has no single-page fallback: an unknown path is a 403 that shows the login page. So the app lives at one address and keeps its screen in the hash. `src/route.ts` reads it (no router package).
 
-| Hash                    | Screen                                                                                                                                                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `#/` (or none)          | Home: a card to resume the session that was left in the middle, or "No session in progress". T-12 puts the feed here.                                                                                                                                        |
-| `#/start/<item>`        | Builds a session on the item from the feed entry (its warm-up questions) and the items index, saves it, and replaces the hash with `#/session`, so that a reload does not start it again. T-12's Start button goes here. `<item>` must be a slug (`slugId`). |
-| `#/session`             | The current session, at the step where it is.                                                                                                                                                                                                                |
-| `#/look/<item>/<slide>` | Look again: the item opens at that slide, and what it posts is ignored. `<slide>` is a whole number, 1 or more, with no sign and no leading zero.                                                                                                            |
+| Hash                    | Screen                                                                                                                                                                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `#/` (or none)          | The feed, today's cards (`screens/Home.tsx`; T-13's plan calls it `Feed.tsx`), with the Resume card on top when a session was left in the middle. See "The feed".                                                                                                                   |
+| `#/library`             | The Library: every live item by track. See "Library and Progress".                                                                                                                                                                                                                  |
+| `#/progress`            | Progress: what this phone has finished. See "Library and Progress".                                                                                                                                                                                                                 |
+| `#/start/<item>`        | Builds a session on the item from the index and the warm-ups that `warmupsFor` picks (the feed entry's, else the fallback's), saves it with the feed version, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
+| `#/session`             | The current session, at the step where it is.                                                                                                                                                                                                                                       |
+| `#/look/<item>/<slide>` | Look again: the item opens at that slide, and what it posts is ignored. `<slide>` is a whole number, 1 or more, with no sign and no leading zero.                                                                                                                                   |
 
-Any other hash, a bad item id and a bad slide go Home. Start shows "Starting…", then the session. A failure shows its words with Retry (or a link to `/login.html` when the gate said no). An unknown item says so, with a way home.
+Any other hash (`#/library/x` too), a bad item id and a bad slide go Home. Start shows "Starting…", then the session. A failure shows its words with Retry (or a link to `/login.html` when the gate said no). An unknown item says so, with a way home.
 
 ## The session
 
@@ -45,8 +47,8 @@ A session is three steps (Figure 1): **warm-up**, **one item**, **check**, then 
 
 **Plan** (`newSession`):
 
-- The warm-up is the questions of the feed entry's `warmup` refs, in order, each with the item it comes from. A ref to an item that is not published, to a question the item does not have, or that repeats an earlier ref is left out. With none left there is no warm-up step.
-- The main item is the manifest of the items index. It is copied into the state, with the warm-up questions, so that a resume needs no feed and keeps the version it began with.
+- The warm-up comes from `warmupsFor` (`feed/today.ts`): the feed entry's `warmup` refs, else the fallback's picks. `newSession(itemId, index, refs, feedVersion, now, newId)` turns the refs into questions, each with the item it comes from. A ref to an item that is not published, to a question the item does not have, or that repeats an earlier ref is left out. With none left there is no warm-up step.
+- The main item is the manifest of the items index. It is copied into the state, with the warm-up questions and the feed version (`feedVersion`, see below), so that a resume needs no feed and keeps the version it began with.
 - The check is chosen when the main step ends (`pickCheck`): at most 3 of the item's questions. First those missed in the main step (the first answer to them was not right), then those not asked, then the rest, each group in the order of the manifest. A quiz has no check step, and neither has an item with no questions.
 
 **Rules** (`reduce(state, action, now)` answers `{ state, events }`). An action that does not fit changes nothing: the same state object comes back, with no events. Every change adds one to `rev`. The state that was given is never changed.
@@ -56,10 +58,41 @@ A session is three steps (Figure 1): **warm-up**, **one item**, **check**, then 
 - A listen is played by the app. `done` is made when the audio ends. Its position is kept.
 - A quiz shows all its questions, one at a time, in the main step. The last answer (or skip) makes the `done` event.
 - After `done` the person taps **Continue**. **Finish** leaves an item that never calls `done`, with no `done` event. Messages in the wrong step, and answers for questions that the manifest does not have, are ignored.
-- The done screen shows the score of each step (the first answer to a question counts: a retry that the item allows does not turn a miss into a hit), then each miss with the answer chosen, the right answer and the why. A warm-up miss names its source item. A miss of a deck or an html item links "Look again: slide N" when its answer has a slide. A quiz or listen miss shows the why only. Then the rating: "Too easy", "About right" or "Too hard", one tap, which can change. Each change is one `rating` event; the same rating again is none. **Home** forgets the session (a finished one stays as history).
-- Closing a screen with ✕ goes Home and keeps the session. Home offers **Resume** (the card says where it stopped) or **Discard**.
+- The done screen shows the score of each step (the first answer to a question counts: a retry that the item allows does not turn a miss into a hit), then each miss with the answer chosen, the right answer and the why. A warm-up miss names its source item. A miss of a deck or an html item links "Look again: slide N" when its answer has a slide. A quiz or listen miss shows the why only. Then the rating: "Too easy", "About right" or "Too hard", one tap, which can change. Each change is one `rating` event; the same rating again is none. **Today** and **Start next** forget the session (a finished session stays as history); see "The done screen".
+- Closing a screen with ✕ goes to the feed and keeps the session. The feed offers **Resume** (the card says where it stopped) or **Discard**.
 
 **Events.** Every answer, progress, done and rating is one event (`studyEventInput`, parsed by `makeEvent`) with a new UUID, the time, the session id and the right `item`. A warm-up answer names its own item (the earlier one), with the step `warmup`. An answer of the main item has the step `main`, and of the check `check`.
+
+## The feed
+
+`#/` is today's feed (design 5.5, Figure 1A), in `screens/Home.tsx`. It loads the current session, the feed, the items index and the finished sessions (`feed/useTodayData.ts`). The **Resume card** stays on top, with its dropped note and Discard, and while a session is in progress every Start is a disabled button. Below come the first three cards of `todayCards`, and the rest under a "Later (n)" disclosure. A card (`components/FeedCard.tsx`) shows the title, the minutes, the track and kind, the strip of the steps it will have (a step with no question is dashed), and Claude's why or "picked by the app", with Start. With no card at all, a note says everything is done and links to the Library.
+
+A failure of the feed or the index shows `LoadError`: Sign in on a 403, Retry on a network error, a 5xx or a feed that is not JSON. The Resume card shows anyway. A failure of the history (`listFinished`), or no IndexedDB, gives an empty history and no error. The bottom bar is the tab bar (Today, Library, Progress), each tab at least 44 px high.
+
+**How cards drop off.** A session records the feed version it began under (`feedVersion` in the saved record: a number, or null for a record saved before T-12, which still loads; `SAVED_VERSION` stays 1). `todayCards` takes Claude's entries by rank, and leaves out an entry whose item is not in the index and one whose item has a finished session with the same `feedVersion` as the feed now. The positions close up. A new version of the feed brings the item back. The caveat: an item that Claude retires is gone from the index, so its entry is not shown, and a session of it still counts in the history.
+
+**Today's cards for T-13.** `todayCards(feed, index, finished)` in `feed/today.ts` returns `Card[]` (`feed/card.ts`: `manifest`, `position`, `why`, `source` `"claude"` or `"app"`, `warmups`, `warmupCount`, `checkCount`, `minutes`). `minutes` is the manifest's minutes, plus 2 with a warm-up and 2 with a check (a quiz has none; the check has at most `CHECK_MAX` questions). T-13 reads it to know which items to save for offline use.
+
+## The fallback rules
+
+When Claude has not set the feed, the app still offers something. The rules live in `feed/fallback.ts`, with the shapes it reads in `feed/types.ts`. It is a small pure module that a person may rewrite: it imports types only, and reads no clock, store, network or randomness. Its header comment states the rules, and this page does not repeat them, so that it stays true after a rewrite. The interface the app depends on:
+
+- `fallbackOrder(live: LiveItem[], done: DoneItem[]): string[]`: the item ids to offer, in order. Used when Claude's list is empty or used up; those cards say "picked by the app".
+- `fallbackWarmups({ questions, done, answers, mainItem, max? }: WarmupInput): QuestionRef[]`: the warm-up questions to ask when none were chosen. It never takes one from `mainItem`.
+
+The app calls them only from `feed/today.ts` (`todayCards` and `warmupsFor`). `feed/history.ts` turns the finished sessions into `DoneItem` and `PastAnswer` lists (oldest first), and the index into `LiveItem` and `QuestionRef` lists. `warmupsFor(itemId, feed, index, finished)` takes the entry's warm-up refs that resolve; when there is no entry, or it lists none or none resolve, it asks `fallbackWarmups`. A start from the Library has no entry, so it gets the fallback's warm-ups too.
+
+## The done screen
+
+On the done screen (`screens/DoneScreen.tsx`) the bottom bar has **Today** and, when the feed has a card after this session, **Start next** with that card's title. Both forget the current session first (its events stay in the outbox). Today goes to the feed, and Start next to `#/start/<next item>`. The next card is the first of `todayCards` with this session counted as finished. While the feed loads, or when it fails, only Today shows, with no alert.
+
+## Library and Progress
+
+`#/library` (`screens/Library.tsx`) lists every live item, grouped by track, oldest published first. Each says "done" (finished on this phone) or "new", and has a Start link to `#/start/<item>`. `#/progress` (`screens/Progress.tsx`, with `feed/progress.ts`) shows this phone's sessions and minutes, the items done of the live items for each track, and the scores and rating of the last 10 sessions, newest first. A session of a retired item counts in the totals. With no history it says "Nothing yet". It says that the history is "on this phone". Both show `LoadError` when the feed or the index fails.
+
+## The two-pane layout
+
+From 720 px wide (Figure 2), today's list sits beside the session and look screens (`components/TodayAside.tsx`, wired in `App.tsx`). It is an `<aside aria-label="Today">` that lists `todayCards` with their minutes and marks the item that is playing with `aria-current`. It is for looking only: it holds no button, link, step strip, question or alert, and it renders nothing when anything fails to load. Below 720 px it is hidden and the screens stand alone.
 
 ## The start message
 
@@ -108,18 +141,19 @@ When the frame has loaded, the app posts it `{ bridge: 1, type: "start", at, the
 
 ## The code
 
-| Path                                                             | What it is                                                                                                           |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `src/main.tsx`, `src/App.tsx`, `src/route.ts`, `src/useRoute.ts` | The entry, the screen for a route, and the hash parser                                                               |
-| `src/services.ts`                                                | What the screens use from outside: the content source, the store, the clock, the id maker                            |
-| `src/session/`                                                   | `types`, `plan`, `machine`, `summary`, `events`, `saved`, `start`, `useSession`                                      |
-| `src/store/`                                                     | `types`, `idb-store`, `memory-store`, `open-store`                                                                   |
-| `src/content/`                                                   | `source` (the interface and its errors), `http-source`                                                               |
-| `src/item/`                                                      | `bridge-host` (the message rules), `ItemFrame` (the sandboxed frame), `useEntry` (fetch and retry)                   |
-| `src/listen/`                                                    | `ListenPlayer`, `media-session`, `clock`                                                                             |
-| `src/screens/`, `src/components/`                                | Home, Start, Session, QuestionStep, MainStep, DoneScreen, LookAgain; TopBar, Screen, StepStrip, BottomBar, LoadError |
-| `src/theme.ts`, `src/themeEnv.ts`                                | Day and Night                                                                                                        |
-| `src/testing/`                                                   | Fixtures and helpers for the unit tests (not shipped)                                                                |
+| Path                                                             | What it is                                                                                                                                                                       |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main.tsx`, `src/App.tsx`, `src/route.ts`, `src/useRoute.ts` | The entry, the screen for a route, and the hash parser                                                                                                                           |
+| `src/services.ts`                                                | What the screens use from outside: the content source, the store, the clock, the id maker                                                                                        |
+| `src/session/`                                                   | `types`, `plan`, `machine`, `summary`, `events`, `saved`, `start`, `useSession`                                                                                                  |
+| `src/feed/`                                                      | `fallback` and `types` (the rules a person may rewrite), `today`, `history`, `card`, `progress`, `useTodayData`                                                                  |
+| `src/store/`                                                     | `types`, `idb-store`, `memory-store`, `open-store`                                                                                                                               |
+| `src/content/`                                                   | `source` (the interface and its errors), `http-source`                                                                                                                           |
+| `src/item/`                                                      | `bridge-host` (the message rules), `ItemFrame` (the sandboxed frame), `useEntry` (fetch and retry)                                                                               |
+| `src/listen/`                                                    | `ListenPlayer`, `media-session`, `clock`                                                                                                                                         |
+| `src/screens/`, `src/components/`                                | Home (the feed), Library, Progress, Start, Session, QuestionStep, MainStep, DoneScreen, LookAgain; TopBar, Screen, StepStrip, BottomBar, TabBar, FeedCard, TodayAside, LoadError |
+| `src/theme.ts`, `src/themeEnv.ts`                                | Day and Night                                                                                                                                                                    |
+| `src/testing/`                                                   | Fixtures and helpers for the unit tests (not shipped)                                                                                                                            |
 
 The logic is in plain `.ts` modules, tested by Vitest in Node with no DOM library. The IndexedDB store is tested with `fake-indexeddb`. The screens are tested by Playwright.
 
@@ -131,4 +165,4 @@ npm run e2e                                    # every browser test: Chromium an
 npx playwright test e2e/session.spec.ts --project=chromium-iphone   # one file, one project
 ```
 
-The e2e tests start the Vite dev server on port 5180. They serve the site with `context.route` (`e2e/support/api.ts`: the feed, the items index and the entry files) and build their items from T-5's templates (`e2e/support/catalog.ts`): a quiz, a deck with three manifest questions, a listen with one, and the hostile item. `e2e/support/idb.ts` reads the saved session and the outbox from inside the page, and parses each event with `studyEventInput`. The specs: `app-shell` (home, Night), `session` (a deck, a quiz and a listen from start to done; the failures; 44 px targets; the done screen and Look again), `item-sandbox` (the hostile item) and `resume` (close the page and open it again). The dev build runs React in strict mode, so an effect runs twice: a test that makes a request fail does it for every request, not for one.
+The e2e tests start the Vite dev server on port 5180. They serve the site with `context.route` (`e2e/support/api.ts`: the feed, the items index and the entry files) and build their items from T-5's templates (`e2e/support/catalog.ts`): a quiz, a deck with three manifest questions, a listen with one, and the hostile item. `e2e/support/idb.ts` reads the saved session and the outbox from inside the page, and parses each event with `studyEventInput`. `e2e/support/drive.ts` holds the locators and the deck player that the session specs share. The specs: `app-shell` (home, Night), `feed` (the cards, Later, Resume, the phone targets, the failures, the done screen and the two-pane layout), `library-progress`, `fallback` (three quizzes in two tracks: the app's cards and warm-ups), `session` (a deck, a quiz and a listen from start to done; the failures; 44 px targets; the done screen and Look again), `item-sandbox` (the hostile item) and `resume` (close the page and open it again). The dev build runs React in strict mode, so an effect runs twice: a test that makes a request fail does it for every request, not for one.
