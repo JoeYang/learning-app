@@ -10,7 +10,7 @@
     "tools"
   ],
   "scripts": {
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p .",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p content && tsc -p .",
     "test": "vitest run",
     "lint": "npm run typecheck && eslint . && prettier --check .",
     "format": "prettier --write .",

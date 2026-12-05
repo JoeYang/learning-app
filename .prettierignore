@@ -2,3 +2,6 @@
 .claude/worktrees/
 package-lock.json
 packages/app/src/styles/preprint.css
+# Built items: a page with its sound inside, and the manifest that goes with it
+content/*/index.html
+content/*/manifest.json

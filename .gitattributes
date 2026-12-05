@@ -1,0 +1,2 @@
+# A built deck is one big page with its sound inside: git must not diff or merge it as text
+content/*/index.html binary
