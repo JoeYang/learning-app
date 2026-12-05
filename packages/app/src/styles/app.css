@@ -286,3 +286,49 @@ body {
   margin: 0;
 }
 
+/* An item runs in a frame that fills the body. */
+.item-holder {
+  display: flex;
+  flex: 1;
+  min-height: 60vh;
+}
+
+.item-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 60vh;
+  border: 0;
+  background: var(--paper);
+}
+
+/* The listen player. */
+.listen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.listen__clock {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.listen__buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.listen__buttons .btn {
+  flex: 1;
+}
+
+.listen__note {
+  margin: 0;
+  text-align: center;
+  color: var(--ink-muted);
+}
