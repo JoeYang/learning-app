@@ -1,7 +1,7 @@
-import { SPEECH_MAX_CHARS } from "@joes-learning-app/schema";
+import { SPEECH_MAX_CHARS, SPEECH_VOICES } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import type { DeckSource, QuestionSlideSource, SlideSource } from "../types";
-import { questionSlide, slide, table, titleSlide } from "./markup";
+import { figure, questionSlide, slide, table, titleSlide } from "./markup";
 import { MAX_WORDS, validateDeck } from "./validate";
 
 /** A question slide with options of one length, so that only what a test changes can be a fault. */
@@ -205,5 +205,248 @@ describe("validateDeck: the words on a slide", () => {
     const slides = sound();
     slides[2] = ask(1, { why: words(95) });
     expect(validateDeck(deck(slides))).toEqual([]);
+  });
+});
+
+describe("validateDeck: the questions", () => {
+  const withQuestion = (over: Parameters<typeof ask>[1]) => {
+    const slides = sound();
+    slides[2] = ask(1, over);
+    return deck(slides);
+  };
+
+  it.each([
+    ["two options", ["a", "b"]],
+    ["six options", ["a", "b", "c", "d", "e", "f"]],
+    ["options that repeat", ["a", "b", "a"]],
+    ["an empty option", ["a", "b", ""]],
+  ])("refuses a question with %s, and names the slide", (_name, options) => {
+    const found = validateDeck(withQuestion({ options, answer: 0 }));
+    expect(found).toHaveLength(1);
+    expect(found[0]?.where).toBe("slide 3");
+    expect(found[0]?.message).toMatch(/3 to 5 different options/);
+  });
+
+  it.each([3, 4, 5])("accepts %s options", (count) => {
+    const options = Array.from(
+      { length: count },
+      (_, i) => `option ${String(i)}`,
+    );
+    expect(validateDeck(withQuestion({ options, answer: 0 }))).toEqual([]);
+  });
+
+  it.each([3, -1, 1.5])(
+    "refuses the answer %s, which is not an option",
+    (answer) => {
+      const [problem] = validateDeck(withQuestion({ answer }));
+      expect(problem?.where).toBe("slide 3");
+      expect(problem?.message).toMatch(/is not the index of an option/);
+    },
+  );
+
+  it("refuses a question with no why", () => {
+    const [problem] = validateDeck(withQuestion({ why: "  " }));
+    expect(problem?.where).toBe("slide 3");
+    expect(problem?.message).toMatch(/no "why"/);
+  });
+
+  it("refuses an id that is not a slug", () => {
+    const [problem] = validateDeck(withQuestion({ id: "Obs 1" }));
+    expect(problem?.message).toMatch(/is not a slug/);
+  });
+
+  it("refuses an id that is used twice, and names the later slide", () => {
+    const slides = sound();
+    slides[3] = ask(2, { id: "obs-1" });
+    const [problem] = validateDeck(deck(slides));
+    expect(problem?.where).toBe("slide 4");
+    expect(problem?.message).toMatch(/already used by slide 3/);
+  });
+
+  it("refuses a question with no text", () => {
+    const [problem] = validateDeck(withQuestion({ stem: "<p></p>" }));
+    expect(problem?.message).toMatch(/no text/);
+  });
+
+  it("refuses a question that is not made of the right parts", () => {
+    const slides = sound();
+    slides[2] = {
+      kind: "question",
+      say: "Hi.",
+      heading: "x",
+      figure: "",
+    } as unknown as SlideSource;
+    expect(() => validateDeck(deck(slides))).not.toThrow();
+    expect(validateDeck(deck(slides)).length).toBeGreaterThan(0);
+  });
+
+  describe("with 3 or more questions", () => {
+    const three = (specs: Parameters<typeof ask>[1][]) => {
+      const slides = specs.map((spec, i) => ask(i + 1, spec));
+      return deck([titleSlide("x", "Hello."), ...slides]);
+    };
+    const equal = ["aaaaaa", "bbbbbb", "cccccc"];
+
+    it("refuses the right answer in the same place every time", () => {
+      expect(
+        messages(
+          three([
+            { answer: 1, options: equal },
+            { answer: 1, options: equal },
+            { answer: 1, options: equal },
+          ]),
+        ),
+      ).toEqual([
+        "questions: the right answer is always the option at index 1. Mix them, so that the key cannot be guessed.",
+      ]);
+    });
+
+    it("refuses a right answer that is the longest option in most questions", () => {
+      const long = (answer: number) => ({
+        answer,
+        options: ["aaa", "bbb", "ccc"].map((o, i) =>
+          i === answer ? `${o} and more words` : o,
+        ),
+      });
+      expect(
+        messages(three([long(0), long(1), { answer: 2, options: equal }])),
+      ).toEqual([
+        "questions: the right answer is the longest option in 2 of 3 questions. Make the wrong options as long as the right one.",
+      ]);
+    });
+
+    it("accepts a mix", () => {
+      expect(
+        validateDeck(
+          three([
+            { answer: 0, options: equal },
+            { answer: 1, options: equal },
+            { answer: 2, options: equal },
+          ]),
+        ),
+      ).toEqual([]);
+    });
+
+    it("does not look for a pattern in two questions", () => {
+      expect(
+        validateDeck(
+          three([
+            { answer: 1, options: equal },
+            { answer: 1, options: equal },
+          ]),
+        ),
+      ).toEqual([]);
+    });
+  });
+});
+
+describe("validateDeck: figures", () => {
+  const withFigures = (...numbers: number[]) => {
+    const slides = sound();
+    numbers.forEach((n, i) => {
+      slides[1 + (i % 2)] =
+        i % 2 === 0
+          ? slide(
+              "An idea",
+              figure("<svg></svg>", n, "A caption."),
+              "Here is an idea.",
+            )
+          : ask(1, { figure: figure("<svg></svg>", n, "A caption.") });
+    });
+    return deck(slides);
+  };
+
+  it("accepts figures numbered 1, 2, 3 in order", () => {
+    expect(validateDeck(withFigures(1))).toEqual([]);
+    expect(validateDeck(withFigures(1, 2))).toEqual([]);
+  });
+
+  it("refuses figures that are numbered 1 and 3", () => {
+    expect(messages(withFigures(1, 3))).toEqual([
+      "figures: figures are numbered 1, 3, and they must be numbered 1 to 2 in order.",
+    ]);
+  });
+
+  it("refuses figures that start at 2, repeat or go back", () => {
+    expect(wheres(withFigures(2))).toEqual(["figures"]);
+    expect(wheres(withFigures(1, 1))).toEqual(["figures"]);
+  });
+});
+
+describe("validateDeck: the voice", () => {
+  it.each(SPEECH_VOICES)("accepts the voice %s", (voice) => {
+    expect(validateDeck(deck(sound(), { voice }))).toEqual([]);
+  });
+
+  it("accepts no voice, and the route's default is used", () => {
+    expect(validateDeck(deck(sound()))).toEqual([]);
+  });
+
+  it.each(["Bob", "olivia", ""])(
+    "refuses the voice %j, and lists the voices",
+    (voice) => {
+      expect(messages(deck(sound(), { voice }))).toEqual([
+        `deck: the voice ${JSON.stringify(voice)} is not one of ${SPEECH_VOICES.join(", ")}.`,
+      ]);
+    },
+  );
+});
+
+describe("validateDeck: the manifest that the deck would make", () => {
+  const first = (source: DeckSource) => validateDeck(source)[0];
+
+  it.each([
+    ["an id that is not a slug", { id: "Try Deck" }, "id"],
+    ["a title that is blank", { title: "  " }, "title"],
+    ["a title that is too long", { title: "t".repeat(121) }, "title"],
+    ["a track that is too long", { track: "t".repeat(61) }, "track"],
+    ["a version of 0", { version: 0 }, "version"],
+    ["a version that is not whole", { version: 1.5 }, "version"],
+  ])("refuses %s, before anything is spoken", (_name, over, field) => {
+    const found = validateDeck(deck(sound(), over));
+    expect(found).toHaveLength(1);
+    expect(found[0]?.where).toBe("deck");
+    expect(found[0]?.message.startsWith(`${field}:`)).toBe(true);
+  });
+
+  it("refuses a question whose text is too long for the manifest, and names the slide", () => {
+    const slides = sound();
+    slides[3] = ask(2, { stem: `<p>${"w".repeat(501)}</p>` });
+    const found = validateDeck(deck(slides));
+    expect(found).toHaveLength(1);
+    expect(found[0]?.where).toBe("slide 4");
+    expect(found[0]?.message).toMatch(/question's text is too long/);
+  });
+
+  it("refuses an option that is too long for the manifest", () => {
+    const slides = sound();
+    slides[2] = ask(1, { options: ["a".repeat(201), "b", "c"] });
+    expect(first(deck(slides))?.message).toMatch(
+      /question's option is too long/,
+    );
+    expect(first(deck(slides))?.where).toBe("slide 3");
+  });
+
+  it("refuses a why that is too long for the manifest", () => {
+    const slides = sound();
+    slides[2] = ask(1, { why: "w".repeat(501) });
+    expect(first(deck(slides))?.message).toMatch(/question's why is too long/);
+  });
+
+  it("refuses more than 30 questions", () => {
+    const slides: SlideSource[] = [titleSlide("x", "Hello.")];
+    for (let i = 1; i <= 31; i++) slides.push(ask(i));
+    const found = validateDeck(deck(slides));
+    expect(found.some((p) => p.message.includes("too many questions"))).toBe(
+      true,
+    );
+  });
+
+  it("does not report a fault twice that the question rules already report", () => {
+    const slides = sound();
+    slides[2] = ask(1, { answer: 9, why: "", id: "Bad Id" });
+    const found = validateDeck(deck(slides));
+    expect(found).toHaveLength(3);
+    expect(new Set(found.map((p) => p.message)).size).toBe(3);
   });
 });
