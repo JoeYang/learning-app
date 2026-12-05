@@ -1,6 +1,6 @@
 ---
 name: make-study-item
-description: Use when making or changing a study item under content/ for the learning app (a deck, quiz, listen or html item). It tells you to read the content guide, start from a template with npm run new-item, and run npm run check-item until it passes, and show its output, before you say the item is done.
+description: Use when making or changing a study item under content/ for the learning app (a deck, quiz, listen or html item). It tells you to read the content guide, start from a template with npm run new-item (or, for a narrated deck or listen, from a sample with npm run build-item), and run npm run check-item until it passes, and show its output, before you say the item is done.
 ---
 
 # Make a study item
@@ -11,6 +11,7 @@ An item is a folder under `content/` that the app can use. The app accepts it on
 
 1. **Read the guide first**: `docs/content-format.md`. It has the manifest, the bridge, the one-file rule, the limits, the click rule and one worked example for each kind.
 2. **Start from a template. Do not start from a blank page.** Run `npm run new-item -- --kind <deck|quiz|listen|html> --id <id>`. It writes `content/<id>`, and that folder already passes. To change an item that exists, edit its folder in place.
+   - **A narrated deck (with a voice) or a listen is built, not written by hand.** Copy a sample, `packages/kits/src/samples/observer-deck.ts` or `observer-listen.ts`, to `content/src/<id>.ts`, and change it. Then run `npm run build-item content/src/<id>.ts`. It validates the source, speaks the narration (a clip that did not change is read from the cache), writes `content/<id>`, and runs the checker itself. It needs `STUDY_SITE_URL`, `STUDY_PASSCODE` and `STUDY_OWNER_TOKEN`. To look at a deck with no site, add `-- --silent --out <folder>`: that item has no voice, so it is not for publishing. It must exit 0. Never write the files of such an item by hand.
 3. **Edit the files, and keep these rules:**
    - Keep the **bridge script**: the one inline `<script>` that defines `window.study`. Call `study.progress`, `study.answer` and `study.done`. Do not write the messages by hand.
    - Keep the **one-file rule**: the folder holds only `manifest.json` and the entry. No outside URLs. No link to another file. Put an image or a sound in as a `data:` URL.
