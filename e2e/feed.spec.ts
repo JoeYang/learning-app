@@ -6,6 +6,7 @@ import {
   button,
   feedCards,
   finishDeck,
+  frame,
   option,
   resumeCard,
   title,
@@ -292,7 +293,8 @@ test.describe("the done screen", () => {
     await expect(page).toHaveURL(/#\/session$/);
     // The entry has no warm-up, so the fallback picks one from what was just done.
     await expect(title(page)).toHaveText("Warm-up");
-    expect((await readSession(page))?.state.manifest.id).toBe("median-voter");
+    const saved = await readSession(page);
+    expect((saved?.state.manifest as { id: string }).id).toBe("median-voter");
   });
 
   test("Today shows the feed without the finished card, and clears the current session", async ({
@@ -349,6 +351,81 @@ test.describe("the done screen", () => {
     await expect(title(page)).toContainText("Done");
     await expect(button(page, "Today")).toBeVisible();
     await expect(button(page, /^Start next/)).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+test.describe("the two-pane layout", () => {
+  const aside = (page: Page) =>
+    page.getByRole("complementary", { name: "Today" });
+
+  test("shows today's list beside the item frame at desktop size, with the current item marked playing", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockApi(context);
+    await page.goto("/#/start/observer-deck");
+    await button(page, "Skip").click();
+    await button(page, "Skip").click();
+    await expect(frame(page).locator("h1")).toBeVisible();
+    await expect(aside(page)).toBeVisible();
+    const side = await aside(page).boundingBox();
+    const item = await page.locator("iframe.item-frame").boundingBox();
+    expect((side?.x ?? 1e9) + (side?.width ?? 0)).toBeLessThanOrEqual(
+      item?.x ?? 0,
+    );
+    await expect(aside(page).getByRole("listitem")).toHaveCount(4);
+    const playing = aside(page).locator("[aria-current]");
+    await expect(playing).toHaveCount(1);
+    await expect(playing).toContainText("The Observer pattern");
+    await expect(playing).toContainText("playing");
+  });
+
+  test("is hidden at 719 px wide and shown at 720 px", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.setViewportSize({ width: 719, height: 800 });
+    await page.goto("/#/start/strategy-quiz");
+    await expect(title(page)).toHaveText("Strategy quiz");
+    await expect(aside(page)).toBeHidden();
+    await page.setViewportSize({ width: 720, height: 800 });
+    await expect(aside(page)).toBeVisible();
+  });
+
+  test("holds no link, button, step strip, question or alert", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    await expect(aside(page)).toBeVisible();
+    for (const inside of [
+      aside(page).getByRole("link"),
+      aside(page).getByRole("button"),
+      aside(page).getByRole("list", { name: /^Steps of/ }),
+      aside(page).getByRole("alert"),
+      aside(page).locator(".question, .topbar__title, .strip"),
+    ]) {
+      await expect(inside).toHaveCount(0);
+    }
+  });
+
+  test("shows nothing when the feed fails, and the session still runs", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const api = await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    await expect(title(page)).toHaveText("Strategy quiz");
+    api.feedStatus = 500;
+    await page.reload();
+    await expect(title(page)).toHaveText("Strategy quiz");
+    await expect(aside(page)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 });
