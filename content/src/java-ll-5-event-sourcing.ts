@@ -46,7 +46,7 @@ const deck: DeckSource = {
         1,
         "Every command is written to the journal first. The engine is a function of the journal.",
       ) + `<p>The journal is the truth. The state is a cache of it.</p>`,
-      "Here is the idea. Instead of keeping the current state, and changing it in place, we keep the list of commands that were sent to the system, in order. Each command gets a sequence number, and is appended to a journal. The engine reads the commands one by one, and produces events: accepted, traded, cancelled, rejected. The state of the book is just what you get by applying the commands. So the journal is the truth, and the state is a cache of it. If the process dies, you start a new one and replay the journal. That is event sourcing, with the commands as the source, as in the LMAX architecture.",
+      "Here is the idea. Instead of keeping the current state, and changing it in place, we keep the list of commands that were sent to the system, in order. Each command gets a sequence number, and is appended to a journal. The engine reads the commands one by one, and produces events: accepted, traded, cancelled, rejected. The state of the book is just what you get by applying the commands. So the journal is the truth, and the state is a cache of it. If the process dies, you start a new one and replay the journal. That is event sourcing in the style of the LMAX architecture, though strictly it journals the commands, the inputs, and not the resulting events. That is why the logic must be deterministic.",
     ),
     slide(
       "Why determinism matters",
@@ -62,12 +62,12 @@ const deck: DeckSource = {
       "A fixed-size record",
       code(javaSnippet(JOURNAL, "layout")) +
         `<p>48 bytes: 38 used, the rest padding. Every record is at an offset you can compute.</p>`,
-      "The journal uses the same ideas as the codec in session two. Each record has a fixed size of forty eight bytes. The sequence is at offset zero, the time at eight, the order id at sixteen, the price in ticks at twenty four, the quantity at thirty two, then the command type and the side in one byte each. Thirty eight bytes are used, and the rest is padding, so every record starts at a multiple of eight. Record number n is at offset n minus one, times forty eight. So you can read any record in constant time, and a replay can start from any sequence number. The time is part of the command, not read from a clock, and we will see why in a moment.",
+      "The journal uses the same ideas as the codec in session two. Each record has a fixed size of forty eight bytes. The sequence is at offset zero, the time at eight, the order id at sixteen, the price in ticks at twenty four, the quantity at thirty two, then the command type and the side in one byte each. Thirty eight bytes are used, and the rest is padding, so every record starts at a multiple of eight, though forty eight does not divide a cache line. Record number n is at offset n minus one, times forty eight. So you can read any record in constant time, and a replay can start from any sequence number. The time is part of the command, not read from a clock, and we will see why in a moment.",
     ),
     slide(
       "Append, then apply",
       code(javaSnippet(JOURNAL, "append")),
-      "Appending is a handful of puts at fixed offsets. The method first refuses when the journal is full. Then it assigns the next sequence number, and these are the puts. Note that nothing is allocated, and nothing is read back. In a real system, the sequencer is one thread. It stamps the sequence and the time, writes the record to a memory mapped file, or sends it to a replicated log, and only then passes the command to the engine. The write must come first. If the engine applied a command that the journal did not hold, a replay would lose it.",
+      "Appending is a handful of puts at fixed offsets. The method first refuses when the journal is full. Then it assigns the next sequence number, and these are the puts. Note that nothing is allocated, and nothing is read back. In a real system, the sequencer is one thread. It stamps the sequence and the time, writes the record to a memory mapped file, or sends it to a replicated log, and only then passes the command to the engine. A mapped file survives a process crash, but surviving a machine failure needs a forced write or a replica, and in the LMAX design journalling and replication run in parallel before the engine sees the command. The write must come first. If the engine applied a command that the journal did not hold, a replay would lose it.",
     ),
     questionSlide({
       id: "es-1-order",
@@ -101,7 +101,7 @@ const deck: DeckSource = {
     slide(
       "The matching loop",
       code(javaSnippet(ENGINE_FILE, "match")),
-      "Here is the body of the loop. While the incoming order has quantity left, take the best resting order on the other side. If there is none, or the prices do not cross, stop. Otherwise trade the smaller of the two quantities, reduce both, and emit a trade event at the resting price. A resting order that is used up leaves the book. When the loop ends, the caller rests whatever is left of the incoming order in the book. There is no clock, no random number, and no other thread in it. Only the book, the order, and the time that came with the command. One caveat for this teaching version: it allocates an order object for each new order. A production engine would take it from a pool, as in session one.",
+      "Here is the body of the loop. While the incoming order has quantity left, take the best resting order on the other side. If there is none, or the prices do not cross, stop. Otherwise trade the smaller of the two quantities, reduce both, and emit a trade event at the resting price. A resting order that is used up leaves the book. When the loop ends, the caller rests whatever is left of the incoming order in the book. There is no clock, no random number, and no other thread in it. Only the book, the order, and the time that came with the command. One caveat for this teaching version: it allocates an order object for each new order, and map entries and boxed prices as it matches. A production engine would take it from a pool, as in session one.",
     ),
     questionSlide({
       id: "es-2-match",
@@ -133,7 +133,7 @@ const deck: DeckSource = {
           ["Another thread's data", "Nothing: one thread owns it"],
         ],
       ),
-      "What breaks determinism? Anything the engine reads that is not in the journal. The wall clock is the first: two runs read two times. So the sequencer stamps the time on the command, and the engine uses that. Random numbers are the second. Use a seed, or an id that came from the journal. Third, the iteration order of a hash based collection can change between runs and between versions, so never let it decide who trades. Use a sorted structure or one that keeps insertion order. And fourth, data owned by another thread. In the engine, one thread owns everything. That is also why there is no lock: nothing is shared.",
+      "What breaks determinism? Anything the engine reads that is not in the journal. The wall clock is the first: two runs read two times. So the sequencer stamps the time on the command, and the engine uses that. Random numbers are the second. Use a seed, or an id that came from the journal. Third, the iteration order of a hash based collection can change between runs for keys hashed by identity, for the immutable Map dot of and Set dot of, and between JDK versions, so never let it decide who trades. Use a sorted structure or one that keeps insertion order. And fourth, data owned by another thread. In the engine, one thread owns everything. That is also why there is no lock: nothing is shared.",
     ),
     questionSlide({
       id: "es-3-clock",
@@ -153,7 +153,7 @@ const deck: DeckSource = {
       "Replay",
       code(javaSnippet(JOURNAL, "replay")) +
         `<p>Replay reads each record into one reused command, and hands it on.</p>`,
-      "Replay is simple, and that is the point. Read each record, from a chosen sequence to the end, into one reused command object, and hand it to a handler. The handler is the engine's apply method, with events going to nowhere, or to a recorder that a test can compare. The same journal gives the same events, byte for byte, which is exactly what a test in this session's check class asserts. It runs a few thousand random commands twice, and compares every event. A full replay is the most trustworthy form of recovery, but it takes time in proportion to the length of the day. So we add a snapshot.",
+      "Replay is simple, and that is the point. Read each record, from a chosen sequence to the end, into one reused command object, and hand it to a handler. The handler is the engine's apply method, with events going to nowhere, or to a recorder that a test can compare. The same journal gives the same events, which is exactly what a test in this session's check class asserts. It runs a few thousand random commands twice, and compares every event. A full replay is the most trustworthy form of recovery, but it takes time in proportion to the length of the day. So we add a snapshot.",
     ),
     slide(
       "Snapshot, then the tail",
@@ -163,7 +163,7 @@ const deck: DeckSource = {
     slide(
       "Restoring",
       code(javaSnippet(ENGINE_FILE, "restore")),
-      "Restoring reads the header, which holds the sequence the snapshot was taken at, and then the orders. It checks that the byte count matches the number of orders, and refuses anything else. Then it rebuilds the book, in order. After a restore, the engine insists that the next command be the snapshot's sequence plus one, because of the gap check we saw. So you cannot apply the wrong tail by mistake. And a snapshot is only a cache. If it is damaged, or its version is wrong, the safe answer is to throw it away and replay the journal from the start.",
+      "Restoring reads the header, which holds the sequence the snapshot was taken at, and then the orders. It checks that the byte count matches the number of orders, and refuses anything else. Then it rebuilds the book, in order. After a restore, the engine insists that the next command be the snapshot's sequence plus one, because of the gap check we saw. So you cannot apply the wrong tail by mistake. And a snapshot is only a cache. If it is damaged, which here is checked only by its length, or its version is wrong, the safe answer is to throw it away and replay the journal from the start.",
     ),
     questionSlide({
       id: "es-4-snapshot",

@@ -54,6 +54,9 @@ public final class SpscRing {
 
     // snippet:claim
     public long tryClaim(int count) {
+        if (count < 1 || count > slots.length) {
+            throw new IllegalArgumentException("bad " + count);
+        }
         long next = producer.position + count;
         long wrapPoint = next - slots.length;
         if (wrapPoint > producer.seen) {

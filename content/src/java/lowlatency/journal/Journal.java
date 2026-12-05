@@ -83,7 +83,7 @@ public final class Journal {
         if (seq < 1 || seq > count) {
             throw new IllegalArgumentException("no record " + seq + ": the journal has " + count);
         }
-        int at = (int) (seq - 1) * RECORD_BYTES;
+        int at = Math.toIntExact((seq - 1) * RECORD_BYTES);
         out.seq = records.getLong(at + SEQ_AT);
         out.timeNanos = records.getLong(at + TIME_AT);
         out.orderId = records.getLong(at + ORDER_ID_AT);

@@ -71,7 +71,7 @@ const deck: DeckSource = {
           ],
         ],
       ),
-      "Here are the three cases. If a call site has seen one receiver class, it is monomorphic. C2 inlines that class behind a cheap type check. If the profile saw only that class, a different class later takes an uncommon trap, and the method is deoptimised and recompiled. If a site has seen two classes, it is bimorphic, and C2 inlines both, each behind its own check. If it has seen more than two, it is megamorphic. C2 then emits a real call through the virtual table, or for an interface, through the interface table, and nothing is inlined. Interface calls also need a lookup, so they tend to cost a little more than virtual calls.",
+      "Here are the three cases. If a call site has seen one receiver class, it is monomorphic. C2 inlines that class behind a cheap type check. If the profile saw only that class, a different class later takes an uncommon trap, and the method is deoptimised and recompiled. If a site has seen two classes, it is bimorphic, and C2 inlines both, each behind its own check. If it has seen more than two, it is megamorphic. C2 then emits a real call, through an inline cache that ends in the virtual table, or for an interface, the interface table, and nothing is inlined. Interface calls also need a lookup, so they tend to cost a little more than virtual calls.",
     ),
     questionSlide({
       id: "jit-1-bimorphic",
@@ -84,7 +84,7 @@ const deck: DeckSource = {
         "An interface call that searches the itable each time",
       ],
       answer: 0,
-      why: "Two receivers is bimorphic, and C2 inlines both, each behind its own type check. It needs three or more classes, with none dominant, to leave a real virtual or interface call.",
+      why: "Two receivers is bimorphic, and C2 inlines both, each behind its own type check. It needs three or more classes, with none dominant, to leave a real virtual or interface call, or a target too big to inline.",
       say: "A hot call site has seen two receiver classes, about half each, and no others. What does C2 emit? Tap the answer you think is right.",
     }),
     slide(
@@ -101,14 +101,14 @@ const deck: DeckSource = {
       "Class hierarchy analysis",
       env(
         "definition",
-        `${hl("Class hierarchy analysis")}: while only one class implements an interface, or overrides a method, the JIT can call it directly, with no type check at all.`,
+        `${hl("Class hierarchy analysis")}: while only one class implements an interface, or overrides a method, the JIT can call it directly: with no check for a class, and one cheap class check for an interface.`,
         { number: 2 },
       ) +
         env(
           "warning",
           "Load a second implementation later, and every compiled method that relied on there being one is thrown away and compiled again. That is a latency spike, in the middle of the day.",
         ),
-      "Class hierarchy analysis is another way to devirtualise. The JIT knows which classes are loaded. If only one class implements an interface, or only one overrides a method, C2 can call it directly, with no type check, and record a dependency. Now the trap. If a second implementation is loaded later, that dependency breaks. Every compiled method that relied on it is deoptimised, and compiled again. In a trading system, that can be a rarely used strategy that loads for the first time at ten in the morning, and slows the hot loop for a moment. The usual cure is to load and initialise every implementation at start-up, and to warm them up there.",
+      "Class hierarchy analysis is another way to devirtualise. The JIT knows which classes are loaded. If only one class implements an interface, or only one overrides a method, C2 can call it directly, with no check for a class, or one cheap class check for an interface, and record a dependency. Now the trap. If a second implementation is loaded later, that dependency breaks. Every compiled method that relied on it is deoptimised, and compiled again. In a trading system, that can be a rarely used strategy that loads for the first time at ten in the morning, and slows the hot loop for a moment. The usual cure is to load and initialise every implementation at start-up, so that nothing arrives later. Warm the hot path only with the classes it will really see.",
     ),
     questionSlide({
       id: "jit-2-deopt",
@@ -121,7 +121,7 @@ const deck: DeckSource = {
         "Class loading takes a global lock for the rest of the run, always",
       ],
       answer: 2,
-      why: "Compiled code that assumed a single implementation is invalidated when another one is loaded. It is thrown away and compiled again, and in the meantime the code runs slower. Loading and warming every implementation at start-up avoids it.",
+      why: "Compiled code that assumed a single implementation is invalidated when another one is loaded. It is thrown away and compiled again, and in the meantime the code runs slower. Loading and initialising every implementation at start-up avoids it.",
       say: "A service warms up and runs well. At ten oh one, a fee model that was never used is loaded for the first time, and a hot loop slows for a moment. What is the likeliest cause? Tap the answer you think is right.",
     }),
     slide(
@@ -159,7 +159,7 @@ const deck: DeckSource = {
       "State as an enum with a switch",
       code(javaSnippet(STATE, "transition")) +
         `<p>Four states, three events. No State objects, no virtual calls.</p>`,
-      "Now State. The textbook version makes one object for each state, with a method for each event. The hot path calls the current state through one interface, so with four states that call site is megamorphic, and nothing is inlined. The enum version is a switch. The order state is an enum, and the transition is a method with a switch inside a switch. It compiles to a jump on the ordinal, within one method, so there is no call to inline or not. A move that is not allowed throws. That is the failure path. A correct run never reaches it. And because the switch has no default, adding a state or an event to the enum is a compile error until you handle it.",
+      "Now State. The textbook version makes one object for each state, with a method for each event. The hot path calls the current state through one interface, so when three or more states take events at that call site, with none dominant, it is megamorphic, and nothing is inlined. The enum version is a switch. The order state is an enum, and the transition is a method with a switch inside a switch. It compiles to a few well predicted compares on the ordinal, within one method, so there is no call to inline or not. A move that is not allowed throws. That is the failure path. A correct run never reaches it. And because the switch has no default, adding a state or an event to the enum is a compile error until you handle it.",
     ),
     slide(
       "A hidden allocation",
@@ -168,7 +168,7 @@ const deck: DeckSource = {
           "warning",
           "values makes a new array on every call, because an array can be changed. On a hot path, take one copy at start-up.",
         ),
-      "One small trap with enums. Calling values on an enum returns a fresh copy of its array every time, because arrays are mutable. Inside a hot method, that is an allocation per message. Escape analysis might remove it, but do not count on it. Take one copy at class initialisation, in a private static final field, and index into that. The method here, from code, does exactly that.",
+      "One small trap with enums. Calling the values method on an enum returns a fresh copy of its array every time, because arrays are mutable. Inside a hot method, that is an allocation per message. Escape analysis might remove it, but do not count on it. Take one copy at class initialisation, in a private static final field, and index into that. The method here, from code, does exactly that.",
     ),
     questionSlide({
       id: "jit-4-state",
@@ -195,19 +195,19 @@ const deck: DeckSource = {
         "It makes every call site on the enum megamorphic",
       ],
       answer: 0,
-      why: "An array can be changed by the caller, so the language returns a copy each time. That is an allocation per call. Keep a private static final copy, and index into it.",
+      why: "An array can be changed by the caller, so javac returns a clone each time. That is an allocation per call. Keep a private static final copy, and index into it.",
       say: "A hot method calls the values method of an enum on every message, to look up a constant by its ordinal. What is the problem? Tap the answer you think is right.",
     }),
     slide(
       "Rules for dispatch",
       steps([
         "Count the classes at each hot call site: one or two, or one dominant.",
-        "Load and warm every implementation at start-up.",
+        "Load every implementation at start-up; warm only with real classes.",
         "Keep profiles clean: no shared helpers on the hot path.",
         "Few choices: enum and switch.",
         "Look at PrintInlining. Benchmark it.",
       ]),
-      "The rules for dispatch, then. Count the classes at each hot call site: you want one, two, or one dominant. Load and warm every implementation at start-up, so that nothing loads in the middle of the day. Keep profiles clean, and do not run the hot path through shared helpers that other code also uses. Where there are few choices, use an enum and a switch. And look at what the JIT really did, with the inlining output, and with a benchmark. In the last session we put it all together: a deterministic matching engine, driven by a journal, that can be replayed from any point.",
+      "The rules for dispatch, then. Count the classes at each hot call site: you want one, two, or one dominant. Load and initialise every implementation at start-up, so that nothing loads in the middle of the day, and warm the hot path only with the classes it will really see. Keep profiles clean, and do not run the hot path through shared helpers that other code also uses. Where there are few choices, use an enum and a switch. And look at what the JIT really did, with the inlining output, and with a benchmark. In the last session we put it all together: a deterministic matching engine, driven by a journal, that can be replayed from any point.",
     ),
   ],
 };

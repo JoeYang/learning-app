@@ -35,7 +35,7 @@ const deck: DeckSource = {
   slides: [
     titleSlide(
       "A pool hands out objects that were made at start-up, so the hot path never allocates. When it pays, how to build one, and how it goes wrong.",
-      "Welcome to session one of five on Java for low-latency trading. This one is about the object pool, a way to keep allocation off the hot path. We will look at why allocation still costs you, and when escape analysis makes a pool pointless. Then we build a single thread pool, see why it resets on release, and meet the three ways a pool goes wrong. Five short questions along the way will check you.",
+      "Welcome to session one of five on Java for low-latency trading. This one is about the object pool, a way to keep allocation off the hot path. We will look at why allocation still costs you, and when escape analysis makes a pool pointless. Then we build a pool that one thread owns, see why it resets on release, and meet the three ways a pool goes wrong. Five short questions along the way will check you.",
     ),
     slide(
       "What allocation still costs",
@@ -69,7 +69,7 @@ const deck: DeckSource = {
           "warning",
           "A pool stores every object in a long-lived array, so every object escapes. Pooling what C2 could have removed makes the code slower.",
         ) +
-        `<p>It gives up when the object reaches a call that is not inlined, is stored in the heap, or sits in code too big to inline. Arrays over 64 elements are never replaced.</p>`,
+        `<p>It gives up when the object reaches a call that is not inlined, is stored in the heap, or sits in code too big to inline. Arrays over 64 elements usually stay.</p>`,
       "Before you pool anything, ask whether the JIT has already removed the allocation. When C2 can prove that an object never escapes the compiled method, it uses scalar replacement. The fields live in registers, and the allocation vanishes. A small order object that is created, read and dropped inside one inlined method is exactly that case. Pooling it would make things worse, because storing it in a long-lived array makes it escape. Escape analysis is not magic, though. It gives up when the object reaches a call that is not inlined, when it is stored in the heap, or when the code around it is too big to inline. By default it also refuses arrays of more than 64 elements. So measure. Look at allocation with a profiler such as Java Flight Recorder before you add a pool.",
     ),
     questionSlide({
@@ -136,7 +136,7 @@ const deck: DeckSource = {
           "warning",
           "A leak is an acquire with no release: an early return, an exception, a forgotten handoff.",
         ),
-      "The first risk is the leak. Something acquires an object and never releases it. It might be an early return, an exception thrown between acquire and release, or a handoff to another component that forgets. A fixed size pool turns the leak into a visible failure, because sooner or later it is empty and acquire throws. Do not fix that by falling back to allocation. That hides the leak and brings the garbage collector back. Instead, count what is out, and check the count at a quiet point: the end of a batch, the end of the day, the end of every test. Where the lifetime is local, release in a finally block.",
+      "The first risk is the leak. Something acquires an object and never releases it. It might be an early return, an exception thrown between acquire and release, or a handoff to another component that forgets. A fixed size pool turns the leak into a visible failure, because sooner or later it is empty and acquire throws. Do not fix that by falling back to allocation. That hides the leak and brings the garbage collector back. Instead, count what is out, and check the count against what the owners legitimately hold, such as the resting orders in a book. Expect zero only for objects that live no longer than a batch, and at the end of every test. Where the lifetime is local, release in a finally block.",
     ),
     questionSlide({
       id: "pool-3-leak",
@@ -169,7 +169,7 @@ const deck: DeckSource = {
     questionSlide({
       id: "pool-4-stale",
       heading: "A stale reference",
-      stem: "Thread code releases an order. The pool hands the same object to a second caller. The first caller then writes to its old reference. What does the use-after-release flag do?",
+      stem: "A caller releases an order. The pool hands the same object to a second caller. The first caller then writes to its old reference. What does the use-after-release flag do?",
       options: [
         "Nothing: the flag is clear, the object being live again",
         "Throws on the write, because the object was released by then",
@@ -202,7 +202,7 @@ const deck: DeckSource = {
           ],
         ],
       ),
-      "When not to pool. Do not pool objects that stay inside one inlined method, because escape analysis already removes them. Do not pool objects that many threads share. The pool then needs a lock or compare and swap, and that can cost more than the allocation it saves. Do not pool objects of many sizes; you end up with one pool for each size, or with waste. And remember how a copying young collector works: its cost follows the number of survivors, not the amount of garbage. Dead short-lived objects are nearly free to collect. A pool makes objects live for ever, so they get promoted to the old generation, where a reference store into them costs a write barrier. Pool where you have measured a problem, and not before.",
+      "When not to pool. Do not pool objects that stay inside one inlined method, because escape analysis already removes them. Do not pool objects that many threads share. The pool then needs a lock or compare and swap, and that can cost more than the allocation it saves. Do not pool objects of many sizes; you end up with one pool for each size, or with waste. And remember how a copying young collector works: its cost follows the number of survivors, not the amount of garbage. Dead short-lived objects are nearly free to collect. A pool makes objects live for ever, so they get promoted to the old generation. Storing a young reference into an old object takes the slow path of the write barrier, and the card it dirties is scanned at every young collection, which lengthens the pauses. Pool where you have measured a problem, and not before.",
     ),
     questionSlide({
       id: "pool-5-when",
@@ -225,10 +225,10 @@ const deck: DeckSource = {
         "Make every object at start-up. Never grow.",
         "Reset on release, every field, every reference.",
         "One thread owns the pool.",
-        "Count what is out, at quiet points.",
+        "Count what is out, and compare it with what is held.",
         "Guards in tests: double release, use after release.",
       ]),
-      "To take away. Measure allocation first, because C2 may have removed it. Make every object at start-up, and never grow the pool. Reset on release, every field and every reference. Let one thread own the pool. Count what is out, at quiet points. And keep the guards for double release and use after release, at least in your tests. In the next session we use the same idea of fixed offsets and no copying, to read messages straight from a buffer.",
+      "To take away. Measure allocation first, because C2 may have removed it. Make every object at start-up, and never grow the pool. Reset on release, every field and every reference. Let one thread own the pool. Count what is out, and compare it with what is held. And keep the guards for double release and use after release, at least in your tests. In the next session we use the same idea of fixed offsets and no copying, to read messages straight from a buffer.",
     ),
   ],
 };
