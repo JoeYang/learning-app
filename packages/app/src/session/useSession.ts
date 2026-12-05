@@ -114,6 +114,8 @@ export function useSession(): SessionView {
       target.save(after, events).then(
         () => {
           setWriteFailed(false);
+          // The answers are in the outbox: send them soon, and count them.
+          if (events.length > 0) services.offline?.sync.queued();
         },
         () => {
           setWriteFailed(true);
