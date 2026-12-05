@@ -14,3 +14,11 @@ export class BuildError extends Error {
     this.problems = problems;
   }
 }
+
+/**
+ * An item could not be written: the folder cannot be made, a file cannot be written, or the new
+ * folder cannot be put in place. The old item is as it was.
+ */
+export class WriteError extends Error {
+  override name = "WriteError";
+}
