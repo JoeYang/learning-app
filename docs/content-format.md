@@ -8,7 +8,9 @@ This guide is for anyone, person or agent, who makes study content for the app. 
 2. Edit the files. Keep the bridge script and the one-file rule (below).
 3. Check it: `npm run check-item content/my-deck`. Fix every `FAIL` line and run it again. It must print `check-item: content/my-deck: passed` and exit with 0.
 
-A Claude Code session in this repository gets these steps from the project skill `make-study-item` (`.claude/skills/make-study-item/SKILL.md`). It tells the session to read this guide, start from a template, and run the checker, and show its output, before it says the item is done.
+For a deck with a voice or a listen, do not start from a template. Write a source and build it with `npm run build-item` (see [Narrated decks and listens](#narrated-decks-and-listens)).
+
+A Claude Code session in this repository gets these steps from the project skill `make-study-item` (`.claude/skills/make-study-item/SKILL.md`). It tells the session to read this guide, start from a template (or from a sample, for a narrated deck or listen), and run the checker or the builder, and show its output, before it says the item is done.
 
 ## An item is a folder with one or two files
 
@@ -167,6 +169,47 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 ### `browser`
 
 `Chromium would not start: ...`. Run `npx playwright install chromium`, then check again. This is an environment error, so the exit code is 2.
+
+## Narrated decks and listens
+
+A deck with a voice, or a listen, is **built**, not written by hand. You write a source in TypeScript, and the `build-item` command makes the item folder from it: the narration is spoken (or read from a cache), the page or the audio file is made, and the folder must pass the checker before it is put in place. The code is described in [kits.md](kits.md).
+
+1. Copy a sample to `content/src/<id>.ts`: `packages/kits/src/samples/observer-deck.ts` for a deck, or `packages/kits/src/samples/observer-listen.ts` for a listen. Change the `id`, the text and the questions.
+2. Build it: `npm run build-item content/src/<id>.ts`. The item is written to `content/<id>`. Use `-- --out <folder>` to put it somewhere else, and `-- --cache <folder>` to keep the spoken clips somewhere else (the default is `.cache/narration`, which version control ignores).
+3. The build checks the source first, and **stops before any speech call** on a problem, so a fault costs nothing. Each problem is one line, `FAIL <where>: <message>`, and `<where>` names the slide, chapter or question. Fix every line and run it again.
+
+Speech comes from the owner API of the site, so the command needs three environment variables: `STUDY_SITE_URL` (an https address), `STUDY_PASSCODE` and `STUDY_OWNER_TOKEN`. It names each one that is missing. It logs in only when a clip must be spoken, so a rebuild in which no text changed makes no request at all: a clip is kept in the cache by the SHA-256 of its voice, its format and its text, and only a changed text is spoken again. No message or log holds the passcode, the token or a cookie.
+
+`--silent --out <folder>` makes silence in place of speech. It needs no site, no passcode and no cost, and it is for looking at the layout and the controls. It needs `--out`, so that an item with no narration is never written to `content/`, and it warns that the item is not for publishing.
+
+The exit code is **0** when the item is built and passes the checker, **1** for a source with problems or a checker refusal, and **2** for a usage or environment error: no source, a module that has no deck or listen as its default export, a missing variable, a site that did not answer after three tries, or Chromium that would not start.
+
+### The rules of a deck
+
+A deck is a `DeckSource`: `{ id, version, title, track, voice?, slides }`. A slide is a title slide, a teaching slide or a question slide, made with the helpers `titleSlide`, `slide` and `questionSlide`. The helpers `env`, `figure`, `table`, `hl`, `steps`, `cols` and `code` make the markup of a slide. The markup is yours: only `code` escapes its text. Each slide has `say`, the text that the voice reads, which is not the text on the slide. The build refuses a deck in which:
+
+- there are no slides, or a slide has blank `say`;
+- `say` is over 3000 characters, or has a symbol that a voice reads badly: use letters, numbers, spaces and `. , ; : ? ! ' ’ " “ ” ( ) - – —` only;
+- a slide has more than 90 visible words;
+- a question has no text, or no unique id (a slug), or fewer than 3 or more than 5 different options, or an `answer` that is not one of them, or no `why`;
+- with 3 or more questions, the right answer is always in one place, or is the longest option in most questions;
+- the figures are not numbered 1, 2, 3 in order;
+- the `voice` is not one of the voices of the speech route.
+
+### The rules a deck keeps with the app
+
+The deck reports to the app through the bridge ([The bridge](#the-bridge)), in a frame with no storage:
+
+- `study.progress({ at, of })` for each slide that is shown, from 1;
+- `study.answer({ q, choice, correct, firstTry })` for each tap on a choice that is not marked yet. `firstTry` is true only for the first tap on a question, right or wrong. A wrong tap shows a cross and the learner tries again. A right tap shows a tick and the Solution, and ends the question: a tap after that posts nothing;
+- `study.done()` once, when the learner taps Finish on the last slide. Next carries `[data-study-next]`, and the choices carry `[data-study-choice]`, so the checker can finish the item;
+- the number in the address, `#3`, opens slide 3.
+
+The controls are Back, Listen, Read the words, 1.2× speed, Night and Next, as in the decks of amanda-study. The last slide of a deck with questions shows how many were right at the first try.
+
+### The rules of a listen
+
+A listen is a `ListenSource`: `{ id, version, title, track, voice?, chapters: [{ title, text }], questions? }`. It has at least one chapter, and each chapter has a title and text. A long chapter is cut at the ends of sentences into pieces that the voice takes, and the pieces are joined into **one MP3**, `listen.mp3`. The manifest has `chapters: [{ title, at }]`, in which `at` is the second where the chapter starts: the first is at 0, and each later one starts where the clips before it end. The schema refuses chapters that are out of order, and refuses `chapters` on any other kind. A listen of more than 60 minutes is refused. The `questions` are plain text and follow the rules of a deck's questions.
 
 ## Worked examples
 

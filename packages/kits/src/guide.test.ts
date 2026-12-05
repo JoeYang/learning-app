@@ -7,6 +7,7 @@ import {
   KNOWN_BRIDGE_VERSIONS,
   LIMITS,
   MANIFEST_MAX_BYTES,
+  SPEECH_MAX_CHARS,
   manifestSchema,
 } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
@@ -21,6 +22,9 @@ import { checkManifest } from "./check/manifest-check";
 import { checkMessage } from "./check/messages";
 import { checkStatic } from "./check/static";
 import type { CheckName, CheckProblem } from "./check/types";
+import { MAX_WORDS } from "./deck/validate";
+import { LISTEN_ENTRY } from "./listen/manifest";
+import { ENV_NAMES } from "./owner/env";
 import { templateFiles } from "./templates";
 
 const docs = resolve(import.meta.dirname, "../../../docs");
@@ -290,9 +294,10 @@ describe("the messages that the guide quotes are the real ones", () => {
 describe("the README", () => {
   const readme = readFileSync(resolve(docs, "../README.md"), "utf8");
 
-  it("lists both commands and the guide", () => {
+  it("lists the three commands and the guide", () => {
     expect(readme).toContain("npm run check-item <folder>");
     expect(readme).toContain("npm run new-item -- --kind");
+    expect(readme).toContain("npm run build-item <source.ts>");
     expect(readme).toContain("docs/content-format.md");
     expect(readme).toContain("docs/kits.md");
   });
@@ -307,5 +312,67 @@ describe("the links in the guide", () => {
     for (const link of links) {
       expect(existsSync(resolve(docs, link))).toBe(true);
     }
+  });
+});
+
+describe("the guide for narrated decks and listens states what the code does", () => {
+  const scripts = (
+    JSON.parse(readFileSync(resolve(docs, "../package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    }
+  ).scripts;
+  const section = (() => {
+    const start = guide.indexOf("\n## Narrated decks and listens\n");
+    const end = guide.indexOf("\n## Worked examples\n");
+    if (start === -1 || end === -1) throw new Error("no narrated section");
+    return guide.slice(start, end);
+  })();
+
+  it("names the command, its root script and the samples, which exist", () => {
+    expect(section).toContain("npm run build-item content/src/<id>.ts");
+    expect(scripts["build-item"]).toContain("cli/build-item.ts");
+    for (const sample of ["observer-deck.ts", "observer-listen.ts"]) {
+      expect(section).toContain(`packages/kits/src/samples/${sample}`);
+      expect(
+        existsSync(resolve(docs, "../packages/kits/src/samples", sample)),
+      ).toBe(true);
+    }
+  });
+
+  it("names the three variables of the site, as the code reads them", () => {
+    for (const name of ENV_NAMES) expect(section).toContain(`\`${name}\``);
+  });
+
+  it("states the flags and the exit codes", () => {
+    expect(section).toContain("`--silent --out <folder>`");
+    expect(section).toContain("`-- --cache <folder>`");
+    expect(section).toContain("The exit code is **0** when the item is built");
+    expect(section).toContain("**1** for a source with problems");
+    expect(section).toContain("**2** for a usage or environment error");
+  });
+
+  it("states the limits of the deck rules", () => {
+    expect(section).toContain(`more than ${String(MAX_WORDS)} visible words`);
+    expect(section).toContain(`over ${String(SPEECH_MAX_CHARS)} characters`);
+    expect(section).toContain("fewer than 3 or more than 5 different options");
+    expect(section).toContain(". , ; : ? ! ' ’ \" “ ” ( ) - – —");
+  });
+
+  it("states the bridge rules of a deck, and the start slide in the hash", () => {
+    expect(section).toContain("`study.progress({ at, of })`");
+    expect(section).toContain(
+      "`study.answer({ q, choice, correct, firstTry })`",
+    );
+    expect(section).toContain("`firstTry` is true only for the first tap");
+    expect(section).toContain("`study.done()` once");
+    expect(section).toContain("`#3`, opens slide 3");
+  });
+
+  it("states the entry, the first chapter and the length of a listen", () => {
+    expect(section).toContain(`\`${LISTEN_ENTRY}\``);
+    expect(section).toContain("the first is at 0");
+    expect(section).toContain(
+      `more than ${String(LIMITS.minutesMax)} minutes is refused`,
+    );
   });
 });
