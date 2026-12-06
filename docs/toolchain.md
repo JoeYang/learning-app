@@ -31,15 +31,20 @@ TypeScript is on 6.0.x because `typescript-eslint` does not yet accept 7.x (see 
 
 ## Vitest
 
-Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.config.ts` with `test.name` set to the package name. The root `vitest.config.ts` lists `packages/*` and `tools` as projects, so `npm test` runs `vitest run` once over all six. `tools/vitest.setup.ts` makes every function of `node:child_process`, and `fetch`, refuse and note the call, so that no test of the deploy can start `aws` or `terraform` or reach the network; a test that makes such a call fails, even when the code under test catches the error. Inside a package, `npm test -w packages/<name>` runs only that package's tests.
+Unit tests sit beside their code as `*.test.ts`. Each package has a `vitest.config.ts` with `test.name` set to the package name. The root `vitest.config.ts` lists `packages/*` and `tools` as projects, so `npm test` runs `vitest run` once over all of them, four test files at a time (`--maxWorkers=4` in the script: some files start Chromium or javac, and one worker per core took twice the memory for 5 seconds less; set in `vitest.config.ts`, the limit would count for each project apart). `tools/vitest.setup.ts` makes every function of `node:child_process`, and `fetch`, refuse and note the call, so that no test of the deploy can start `aws` or `terraform` or reach the network; a test that makes such a call fails, even when the code under test catches the error. Inside a package, `npm test -w packages/<name>` runs only that package's tests.
 
 ## Playwright
 
-`playwright.config.ts` has four projects: `chromium-iphone`, `webkit-iphone`, `chromium-desktop` and `webkit-desktop`.
+`playwright.config.ts` has two runs:
+
+- **`npm run e2e`**, the everyday run: two projects, `chromium-iphone` and `chromium-desktop`, without `e2e/spike.spec.ts` and the spike's server.
+- **`npm run e2e:all`** (`E2E_ALL=1`), before a deploy: those two and `webkit-iphone` and `webkit-desktop`, and the spike. The deploy runs only `npm test`, so this run is yours to make.
+
+WebKit was about 70% of the time and most of the memory of a run, and the spike page is throwaway, so the everyday run leaves them out. Both runs use four workers (one for every two cores took twice the memory for 13 seconds less); `--workers` overrides it. On this 20-core machine the everyday run takes about 50 s, against about 2 minutes, 16 CPU-minutes and over 20 GB for all four projects at the default worker count.
 
 - iPhone projects use the Playwright `iPhone 14` device with the viewport set to its screen size, 390 x 844. (The device's own viewport, 390 x 664, leaves out Safari's toolbars.)
 - Desktop projects use `Desktop Chrome` and `Desktop Safari` (1280 x 720).
-- `webServer` starts the app's dev server on the fixed port 5180 before the tests and never reuses a server that is already running.
+- `webServer` starts the app's dev server on the fixed port 5180 and the built app on 5182 (and in `e2e:all` the spike on 5181) before the tests, and never reuses a server that is already running.
 - Tests are in `e2e/`. `e2e/app-shell.spec.ts` checks the home screen, the Night theme and the viewport size of each project. The player is tested by `e2e/session.spec.ts`, `e2e/item-sandbox.spec.ts` and `e2e/resume.spec.ts` (see [app.md](app.md)). `e2e/login.spec.ts` drives the login page (`packages/app/public/login.html`) against a stand-in for `/api/login`, including the page that a sandbox gives no origin.
 
 `npx playwright install chromium webkit` downloads the browsers. See `docs/dependencies.md` for what WebKit needs on Linux.

@@ -2,7 +2,7 @@
 
 A throwaway page that tests four risks of the design on your iPhone before the full build. The risks are R1 to R4 in [Section 6 of the design page](../.lavish/learning-app-design.html#r1) (Table 3). The page is in `tools/spike`. It is not the app. The app tickets that wait on it are T-9 (the player and item host) and T-10 (the deck and listen kits).
 
-**Nothing here has run on AWS or on a phone.** The code is tested in Playwright's WebKit with the network off (`e2e/spike.spec.ts`). That is the nearest a laptop gets to Safari, so only the phone can settle R1 to R4. These steps are yours to run: the deploy needs an MFA code.
+**Nothing here has run on AWS or on a phone.** The code is tested in Playwright's WebKit with the network off (`e2e/spike.spec.ts`, in `npm run e2e:all` only). That is the nearest a laptop gets to Safari, so only the phone can settle R1 to R4. These steps are yours to run: the deploy needs an MFA code.
 
 ## What the page tests
 

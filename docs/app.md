@@ -177,8 +177,10 @@ The logic is in plain `.ts` modules, tested by Vitest in Node with no DOM librar
 
 ```
 npm test -w packages/app                       # the unit tests
-npm run e2e                                    # every browser test: Chromium and WebKit, iPhone size and desktop
+npm run e2e                                    # the everyday browser tests: Chromium, iPhone size and desktop
+npm run e2e:all                                # before a deploy: WebKit too, and the spike
 npx playwright test e2e/session.spec.ts --project=chromium-iphone   # one file, one project
+E2E_ALL=1 npx playwright test e2e/session.spec.ts --project=webkit-iphone   # one file in WebKit
 ```
 
 The e2e tests start the Vite dev server on port 5180. They serve the site with `context.route` (`e2e/support/api.ts`: the feed, the items index and the entry files) and build their items from T-5's templates (`e2e/support/catalog.ts`): a quiz, a deck with three manifest questions, a listen with one, and the hostile item. `e2e/support/idb.ts` reads the saved session and the outbox from inside the page, and parses each event with `studyEventInput`. `e2e/support/drive.ts` holds the locators and the deck player that the session specs share. The specs: `app-shell` (home, Night), `feed` (the cards, Later, Resume, the phone targets, the failures, the done screen and the two-pane layout), `library-progress`, `fallback` (three quizzes in two tracks: the app's cards and warm-ups), `session` (a deck, a quiz and a listen from start to done; the failures; 44 px targets; the done screen and Look again), `item-sandbox` (the hostile item) and `resume` (close the page and open it again). The dev build runs React in strict mode, so an effect runs twice: a test that makes a request fail does it for every request, not for one.

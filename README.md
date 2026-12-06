@@ -17,7 +17,7 @@ tools/      the deploy command (docs/deploy.md) and the iPhone spike page (tools
 infra/      Terraform for AWS: CloudFront, S3, the Lambda, DynamoDB
 content/    the study items, the Java their slides show, and the tests of both (docs/content.md)
 results/    the events synced from the phone (events.jsonl); not in the repo yet, the first sync creates it
-e2e/        Playwright tests: Chromium and WebKit, iPhone size and desktop size
+e2e/        Playwright tests at iPhone size and desktop size: Chromium every run, WebKit before a deploy
 docs/       one file per part
 ```
 
@@ -39,9 +39,10 @@ You also need a JDK 21 or newer, because the content tests compile and run the J
 
 | Command                                                         | What it does                                                                                                                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm test`                                                      | Vitest in every package and in `tools`                                                                                                                                               |
+| `npm test`                                                      | Vitest in every package, in `tools` and in `content`, four test files at a time                                                                                                      |
 | `npm test -w packages/<name>`                                   | Vitest in one package                                                                                                                                                                |
-| `npm run e2e`                                                   | Playwright in Chromium and WebKit, at iPhone (390 x 844) and desktop                                                                                                                 |
+| `npm run e2e`                                                   | Playwright in Chromium, at iPhone (390 x 844) and desktop size, four browsers at a time: the everyday run                                                                            |
+| `npm run e2e:all`                                               | The same in WebKit too, and the spike page's tests: run it before a deploy                                                                                                           |
 | `npm run lint`                                                  | Typecheck, ESLint and a Prettier check                                                                                                                                               |
 | `npm run typecheck`                                             | `tsc` in every package, in `e2e/` and on the root config files                                                                                                                       |
 | `npm run format`                                                | Prettier rewrites every file                                                                                                                                                         |
