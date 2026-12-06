@@ -30,27 +30,30 @@ export function FeedCard({
         checks={card.checkCount}
         step={null}
         label={`Steps of ${manifest.title}`}
+        minutes={manifest.minutes}
       />
       <p className="card__why">{card.why ?? "picked by the app"}</p>
-      <OfflineBadge manifest={manifest} />
-      {disabled ? (
-        <button
-          type="button"
-          className="btn card__start"
-          disabled
-          aria-label={`Start ${manifest.title}`}
-        >
-          Start
-        </button>
-      ) : (
-        <a
-          className="btn card__start"
-          href={startHash(manifest.id)}
-          aria-label={`Start ${manifest.title}`}
-        >
-          Start
-        </a>
-      )}
+      <div className="card__foot">
+        <OfflineBadge manifest={manifest} />
+        {disabled ? (
+          <button
+            type="button"
+            className="btn card__start"
+            disabled
+            aria-label={`Start ${manifest.title}`}
+          >
+            Start
+          </button>
+        ) : (
+          <a
+            className="btn card__start"
+            href={startHash(manifest.id)}
+            aria-label={`Start ${manifest.title}`}
+          >
+            Start
+          </a>
+        )}
+      </div>
     </li>
   );
 }

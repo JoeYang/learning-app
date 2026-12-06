@@ -359,11 +359,11 @@ test.describe("the two-pane layout", () => {
   const aside = (page: Page) =>
     page.getByRole("complementary", { name: "Today" });
 
-  test("shows today's list beside the item frame at desktop size, with the current item marked playing", async ({
+  test("shows today's list beside the item frame at tablet size, with the current item marked playing", async ({
     page,
     context,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 900, height: 800 });
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
     await button(page, "Skip").click();
@@ -395,11 +395,24 @@ test.describe("the two-pane layout", () => {
     await expect(aside(page)).toBeVisible();
   });
 
+  test("is shown at 1023 px wide and hidden from 1024 px, the desktop layout", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await page.goto("/#/start/strategy-quiz");
+    await expect(title(page)).toHaveText("Strategy quiz");
+    await expect(aside(page)).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(aside(page)).toBeHidden();
+  });
+
   test("holds no link, button, step strip, question or alert", async ({
     page,
     context,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 900, height: 800 });
     await mockApi(context);
     await page.goto("/#/start/strategy-quiz");
     await expect(aside(page)).toBeVisible();
@@ -418,7 +431,7 @@ test.describe("the two-pane layout", () => {
     page,
     context,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 900, height: 800 });
     const api = await mockApi(context);
     await page.goto("/#/start/strategy-quiz");
     await expect(title(page)).toHaveText("Strategy quiz");
@@ -427,5 +440,58 @@ test.describe("the two-pane layout", () => {
     await expect(title(page)).toHaveText("Strategy quiz");
     await expect(aside(page)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+test.describe("the desktop layout", () => {
+  const appWidth = async (page: Page) =>
+    (await page.locator(".app").first().boundingBox())?.width ?? 0;
+
+  test("fills the window with a deck, between the top bars and the bottom bar", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockApi(context);
+    await page.goto("/#/start/observer-deck");
+    await button(page, "Skip").click();
+    await button(page, "Skip").click();
+    await expect(frame(page).locator("h1")).toBeVisible();
+    await expect(
+      page.getByRole("complementary", { name: "Today" }),
+    ).toBeHidden();
+    const item = await page.locator("iframe.item-frame").boundingBox();
+    const bottom = await page.locator(".bottombar").boundingBox();
+    expect(item?.x).toBe(0);
+    expect(item?.width).toBe(1440);
+    expect((item?.y ?? 0) + (item?.height ?? 0)).toBeLessThanOrEqual(
+      bottom?.y ?? 0,
+    );
+    expect((bottom?.y ?? 0) + (bottom?.height ?? 0)).toBeLessThanOrEqual(900);
+    expect(item?.height ?? 0).toBeGreaterThan(600);
+    const main = await page
+      .locator(".bottombar")
+      .getByRole("button")
+      .first()
+      .boundingBox();
+    expect(main?.width ?? 1e9).toBeLessThanOrEqual(680);
+  });
+
+  test("gives the lists and the questions a 960 px column, and a phone the whole width", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".app").first()).toBeVisible();
+    expect(await appWidth(page)).toBe(960);
+    await page.goto("/#/start/strategy-quiz");
+    await expect(title(page)).toHaveText("Strategy quiz");
+    expect(await appWidth(page)).toBe(960);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.locator(".app").first()).toBeVisible();
+    expect(await appWidth(page)).toBe(390);
   });
 });
