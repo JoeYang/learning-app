@@ -16,7 +16,7 @@ const STATE = "lowlatency/dispatch/OrderState.java";
 
 const deck: DeckSource = {
   id: "java-ll-4-jit-dispatch",
-  version: 1,
+  version: 2,
   title: "Strategy and State against the JIT",
   track: TRACK,
   engine: ENGINE,

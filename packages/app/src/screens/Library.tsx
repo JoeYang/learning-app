@@ -44,7 +44,7 @@ export function Library() {
       {tracks.map(({ track, items }) => (
         <section key={track} className="track" aria-label={track}>
           <h2 className="track__name">{track}</h2>
-          <ul className="shelf">
+          <ul className="shelf shelf--tiles">
             {items.map((item) => (
               <li key={item.id} className="shelf__item" data-item={item.id}>
                 <div className="shelf__text">

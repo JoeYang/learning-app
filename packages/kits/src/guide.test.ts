@@ -358,14 +358,19 @@ describe("the guide for narrated decks and listens states what the code does", (
     expect(section).toContain(". , ; : ? ! ' ’ \" “ ” ( ) - – —");
   });
 
-  it("states the bridge rules of a deck, and the start slide in the hash", () => {
+  it("states the bridge rules of a deck, where it opens, and its two layouts", () => {
     expect(section).toContain("`study.progress({ at, of })`");
     expect(section).toContain(
       "`study.answer({ q, choice, correct, firstTry })`",
     );
     expect(section).toContain("`firstTry` is true only for the first tap");
     expect(section).toContain("`study.done()` once");
-    expect(section).toContain("`#3`, opens slide 3");
+    expect(section).toContain(
+      "the deck posts nothing until the app's start (`study.onStart`)",
+    );
+    expect(section).toContain("(`#3` opens slide 3)");
+    expect(section).toContain("A deck has two layouts");
+    expect(section).toContain("600 px wide or less, portrait");
   });
 
   it("states the entry, the first chapter and the length of a listen", () => {

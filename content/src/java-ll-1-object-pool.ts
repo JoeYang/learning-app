@@ -27,7 +27,7 @@ const STACK = `<svg viewBox="0 0 400 78" width="400" role="img" aria-label="A ro
 
 const deck: DeckSource = {
   id: "java-ll-1-object-pool",
-  version: 1,
+  version: 2,
   title: "Object pool: a zero-allocation hot path",
   track: TRACK,
   engine: ENGINE,

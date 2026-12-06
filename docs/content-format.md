@@ -209,9 +209,11 @@ The deck reports to the app through the bridge ([The bridge](#the-bridge)), in a
 - `study.progress({ at, of })` for each slide that is shown, from 1;
 - `study.answer({ q, choice, correct, firstTry })` for each tap on a choice that is not marked yet. `firstTry` is true only for the first tap on a question, right or wrong. A wrong tap shows a cross and the learner tries again. A right tap shows a tick and the Solution, and ends the question: a tap after that posts nothing;
 - `study.done()` once, when the learner taps Finish on the last slide. Next carries `[data-study-next]`, and the choices carry `[data-study-choice]`, so the checker can finish the item;
-- the number in the address, `#3`, opens slide 3.
+- in a frame, the deck posts nothing until the app's start (`study.onStart`). It then opens the slide that the start names (a resume, or Look again) and takes the app's theme. A deck opened on its own, outside a frame, opens the slide in its address (`#3` opens slide 3).
 
 The controls are Back, Listen, Read the words, 1.2× speed, Night and Next, as in the decks of amanda-study. The last slide of a deck with questions shows how many were right at the first try.
+
+A deck has two layouts, and an author writes one source for both. On a screen that is wide, or a phone turned sideways, each slide is a fixed 800 by 500 page, scaled to fit. On a phone held upright (600 px wide or less, portrait), the slide is laid out at the width of the screen instead, with its text at full size: two columns stack, a figure or a table shrinks to the width, code scrolls sideways in its box, and a slide taller than the screen scrolls. So keep a slide to what fits the 800 by 500 page, and let the phone layout take care of itself.
 
 ### The rules of a listen
 

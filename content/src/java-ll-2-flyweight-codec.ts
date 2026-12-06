@@ -29,7 +29,7 @@ const LAYOUT = `<svg viewBox="0 0 640 96" width="640" role="img" aria-label="One
 
 const deck: DeckSource = {
   id: "java-ll-2-flyweight-codec",
-  version: 1,
+  version: 2,
   title: "Flyweight over a buffer: zero-copy codecs",
   track: TRACK,
   engine: ENGINE,

@@ -13,12 +13,18 @@ describe("deck.js", () => {
     expect(() => new Script(js, { filename: "deck.js" })).not.toThrow();
   });
 
-  it("calls the three calls of the bridge, and no others", () => {
+  it("calls the three calls of the bridge and takes the app's start, and no others", () => {
     expect(js).toContain("study.progress(");
     expect(js).toContain("study.answer(");
     expect(js).toContain("study.done(");
-    expect(js.match(/study\.(\w+)\(/g)?.sort()).toEqual(
-      ["study.answer(", "study.done(", "study.progress("].sort(),
+    expect(js).toContain("study.onStart(");
+    expect([...new Set(js.match(/study\.(\w+)\(/g))].sort()).toEqual(
+      [
+        "study.answer(",
+        "study.done(",
+        "study.onStart(",
+        "study.progress(",
+      ].sort(),
     );
   });
 

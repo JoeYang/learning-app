@@ -209,23 +209,60 @@ body {
   font-style: italic;
 }
 
-/* On a phone held upright the slide is small, so the page says to turn it. */
-.hint {
-  display: none;
-  flex: none;
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  text-align: center;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-muted);
-  background: var(--paper);
-  border-top: var(--line-hair) solid var(--rule-soft);
-}
+/* The upright phone layout. A phone held upright is too narrow for the 800 x 500 page, which
+   would be scaled to a third of its size. So the slide is laid out at the width of the screen
+   instead: the text keeps its size, it fills the room above the controls, two columns stack,
+   drawings and tables fit the width, and a slide taller than the room scrolls. deck.js does
+   not scale the stage then (UPRIGHT, the same query). Turned sideways, the page layout is back. */
 @media (max-width: 600px) and (orientation: portrait) {
-  .hint {
+  .deck {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+  }
+  .stage {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    min-height: 100%;
+    margin: 0;
+    transform: none !important;
+  }
+  .slide {
+    flex: 1 0 auto;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    border: 0;
+  }
+  .slide .pp-page__header {
+    margin-bottom: var(--space-4);
+  }
+  .slide .pp-page__header > :last-child {
+    display: none;
+  }
+  .cols,
+  .cols--narrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .slide svg {
+    max-width: 100%;
+    height: auto;
+  }
+  .slide pre {
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 19px;
+  }
+  .slide .pp-table {
     display: block;
+    max-width: 100%;
+    overflow-x: auto;
   }
 }
 
@@ -256,8 +293,10 @@ body {
   border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius-sm);
 }
+/* The main button is blue, as the app's main buttons are. */
 .bar button.primary {
-  background: var(--ink);
+  background: var(--blue);
+  border-color: var(--blue);
   color: var(--paper);
 }
 .bar button:disabled {
@@ -324,8 +363,7 @@ body {
     background: #fff;
   }
   .bar,
-  .words,
-  .hint {
+  .words {
     display: none !important;
   }
   .deck {

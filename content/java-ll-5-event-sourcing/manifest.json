@@ -1,6 +1,6 @@
 {
   "id": "java-ll-5-event-sourcing",
-  "version": 1,
+  "version": 2,
   "title": "Event sourcing and a deterministic matching engine",
   "track": "Java for low-latency trading",
   "minutes": 10,

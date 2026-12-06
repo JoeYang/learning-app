@@ -144,7 +144,7 @@ amanda-study's AWS side was never fully deployed, and nothing here has run again
 
 ## Tests
 
-`npm test -w packages/api` (over 300 tests) and `npm run e2e -- e2e/login.spec.ts` (the page, in Chromium and WebKit at iPhone and desktop size).
+`npm test -w packages/api` (over 300 tests) and `npm run e2e:all -- e2e/login.spec.ts` (the page, in Chromium and WebKit at iPhone and desktop size; `npm run e2e` runs it in Chromium only).
 
 - Every refusal of the login and of a POST has a test, and a sweep sends about thirty refusals and faults and checks that none is a 403.
 - Failures: a tries store that is down or fails half-way, Parameter Store that is down or answers badly, malformed bodies, a wrong origin, a damaged stored hash, a key that cannot sign, and wrong tries arriving at once (30 from one address count exactly 5; 30 from 30 addresses count at most 20).

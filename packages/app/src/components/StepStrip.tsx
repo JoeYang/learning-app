@@ -4,10 +4,17 @@ import type { SessionState, Step } from "../session/types";
 
 const ORDER: readonly Step[] = ["warmup", "main", "check", "done"];
 
+/** "1 question", "3 questions". */
+function questions(n: number): string {
+  return `${String(n)} ${n === 1 ? "question" : "questions"}`;
+}
+
 /**
- * The strip of Figure 1, drawn from what a session has: the kind of the main step, how many
- * warm-up and check questions it holds, and the step it is at (null: none yet, all to do).
- * A step with no question is dashed.
+ * The strip of Figure 1, drawn as a stepper from what a session has: the kind of the main step,
+ * how many warm-up and check questions it holds, and the step it is at (null: none yet, all to
+ * do). Each step is a numbered dot on a line, with its name and what it holds under it (the
+ * minutes of the main step when `minutes` is given). A step with no question has a dashed dot
+ * and says "none"; a step that is done shows a tick.
  */
 export function Strip({
   kind,
@@ -15,12 +22,14 @@ export function Strip({
   checks,
   step,
   label,
+  minutes,
 }: {
   kind: Manifest["kind"];
   warmups: number;
   checks: number;
   step: Step | null;
   label: string;
+  minutes?: number | undefined;
 }) {
   const steps = [
     {
@@ -28,9 +37,22 @@ export function Strip({
       label: "warm-up",
       main: false,
       skipped: warmups === 0,
+      detail: warmups === 0 ? "none" : questions(warmups),
     },
-    { key: "main", label: kind, main: true, skipped: false },
-    { key: "check", label: "check", main: false, skipped: checks === 0 },
+    {
+      key: "main",
+      label: kind,
+      main: true,
+      skipped: false,
+      detail: minutes === undefined ? "" : `${String(minutes)} min`,
+    },
+    {
+      key: "check",
+      label: "check",
+      main: false,
+      skipped: checks === 0,
+      detail: checks === 0 ? "none" : questions(checks),
+    },
   ] as const;
   const here = step === null ? -1 : ORDER.indexOf(step);
   return (
@@ -55,9 +77,16 @@ export function Strip({
             data-step={entry.key}
             data-status={status}
           >
-            {entry.label}
-            {status === "done" ? " ✓" : ""}
-            {status === "skipped" ? " (none)" : ""}
+            <span className="strip__dot" aria-hidden="true">
+              {status === "done" ? "✓" : String(i + 1)}
+            </span>
+            <span className="strip__label">
+              {entry.label}
+              {status === "done" && <span className="sr-only"> ✓</span>}
+            </span>
+            {entry.detail !== "" && (
+              <span className="strip__detail">{entry.detail}</span>
+            )}
           </li>
         );
       })}

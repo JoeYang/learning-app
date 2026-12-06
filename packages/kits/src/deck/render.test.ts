@@ -307,9 +307,27 @@ describe("renderDeck: the controls", () => {
     expect(html).toContain('night ? "night" : "paper"');
   });
 
-  it("says to turn a phone sideways, and has the short labels for a phone", () => {
-    expect(html).toContain("Turn your phone sideways for a bigger slide.");
+  it("lays the slide out at the width of an upright phone, and has the short labels for a phone", () => {
+    expect(html).not.toContain("Turn your phone sideways");
+    expect(html).toContain(
+      "@media (max-width: 600px) and (orientation: portrait)",
+    );
+    expect(html).toContain(
+      'var UPRIGHT = "(max-width: 600px) and (orientation: portrait)"',
+    );
     expect(html).toContain("@media (max-width: 600px)");
+  });
+
+  it("opens at the slide and in the theme of the app's start, and posts nothing in a frame before it", () => {
+    expect(html).toContain("study.onStart(function (start) {");
+    expect(html).toContain("show(start.at - 1, false, true)");
+    expect(html).toContain("if (started) return;");
+    expect(html).toContain(
+      "if (moved) study.progress({ at: at + 1, of: slides.length });",
+    );
+    expect(html).toContain(
+      "if (started) study.progress({ at: at + 1, of: slides.length })",
+    );
   });
 
   it("reports to the app: progress, an answer for each tap and done", () => {

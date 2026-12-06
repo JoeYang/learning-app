@@ -93,7 +93,17 @@ On the done screen (`screens/DoneScreen.tsx`) the bottom bar has **Today** and, 
 
 ## The two-pane layout
 
-From 720 px wide (Figure 2), today's list sits beside the session and look screens (`components/TodayAside.tsx`, wired in `App.tsx`). It is an `<aside aria-label="Today">` that lists `todayCards` with their minutes and marks the item that is playing with `aria-current`. It is for looking only: it holds no button, link, step strip, question or alert, and it renders nothing when anything fails to load. Below 720 px it is hidden and the screens stand alone.
+From 720 to 1023 px wide (Figure 2), today's list sits beside the session and look screens (`components/TodayAside.tsx`, wired in `App.tsx`). It is an `<aside aria-label="Today">` that lists `todayCards` with their minutes and marks the item that is playing with `aria-current`. It is for looking only: it holds no button, link, step strip, question or alert, and it renders nothing when anything fails to load. Below 720 px it is hidden and the screens stand alone. From 1024 px the desktop layout takes over, and the aside is hidden.
+
+## The desktop layout
+
+From 1024 px wide (`app.css`, "The desktop layout"):
+
+- Today, Library, Progress, Settings and the question steps get a column of 960 px (`--measure-wide`) in place of 680 px.
+- A screen that holds an item frame (the main step of a deck or an html item, and Look again) fills the window like a presentation. `Screen` marks it `app--frame` when it is `flush`. The frame takes all the room between the top bar and step strip and the bottom bar, and the deck scales its 800 x 500 slide to that room: about 1000 px wide on a 1440 x 900 laptop, against 660 px in the column. The buttons of the bottom bar stay at most 680 px wide, centred.
+- Today's list is not shown beside a session.
+
+The phone layout is unchanged. `e2e/feed.spec.ts` tests the edges (719, 720, 1023 and 1024 px) and the desktop sizes.
 
 ## The start message
 
@@ -141,7 +151,9 @@ When the frame has loaded, the app posts it `{ bridge: 1, type: "start", at, the
 
 ## The look and Night
 
-`styles/preprint.css` is copied unchanged from `.lavish/preprint.css` (and listed in `.prettierignore`). `styles/app.css` builds the phone-first shell of Figure 1 with its tokens only: a top bar, the step strip, the body, a bottom bar in thumb reach that respects the safe area, and tap targets of at least 44 px. Night is one tap on the top bar. By default the app follows the system (`prefers-color-scheme`); the choice is kept in `localStorage` under `study.theme`, and a `localStorage` that is missing or throws falls back to the system with no error. The theme is on the page before the first render (`main.tsx`), and goes to the item in `start`.
+`styles/preprint.css` is copied unchanged from `.lavish/preprint.css` (and listed in `.prettierignore`). `styles/app.css` builds the phone-first shell of Figure 1 with its tokens only: a top bar, the step strip, the body, a bottom bar in thumb reach that respects the safe area, and tap targets of at least 44 px.
+
+preprint.css is made for a page of text: it colours and underlines every link (`.pp a`), indents every list (`.pp ul, .pp ol`) and hyphenates. app.css overrides those three for the app's own controls, with more specific rules at its top: a link that is a button, a tab or an icon (Start, the tabs, the gear) looks like one, the cards, shelves, options and the strip sit flush with the text, and the app does not hyphenate. On top of the tokens it adds three of its own, on `.pp.app`: `--radius-card` (12 px, for the cards and shelves), `--radius-control` (10 px, for the buttons, options, tabs and notes) and `--shadow-card`. The main buttons (Start, Next, Finish) are `--accent`, which is Preprint's `--blue` (lighter in Night). The step strip is a stepper: a numbered dot on a line for each step, its name under it, a tick and a green line once it is done, the step at hand filled with the accent, and a skipped step dashed. On a card each step also says what it holds (`2 questions`, `9 min`, `none`), and Start sits on the right of a footer row, beside the offline badge. From 1024 px wide, Today's cards and the Library (`.shelf--tiles`) are tiles. Night is one tap on the top bar. By default the app follows the system (`prefers-color-scheme`); the choice is kept in `localStorage` under `study.theme`, and a `localStorage` that is missing or throws falls back to the system with no error. The theme is on the page before the first render (`main.tsx`), and goes to the item in `start`.
 
 ## The code
 
@@ -165,8 +177,10 @@ The logic is in plain `.ts` modules, tested by Vitest in Node with no DOM librar
 
 ```
 npm test -w packages/app                       # the unit tests
-npm run e2e                                    # every browser test: Chromium and WebKit, iPhone size and desktop
+npm run e2e                                    # the everyday browser tests: Chromium, iPhone size and desktop
+npm run e2e:all                                # before a deploy: WebKit too, and the spike
 npx playwright test e2e/session.spec.ts --project=chromium-iphone   # one file, one project
+E2E_ALL=1 npx playwright test e2e/session.spec.ts --project=webkit-iphone   # one file in WebKit
 ```
 
 The e2e tests start the Vite dev server on port 5180. They serve the site with `context.route` (`e2e/support/api.ts`: the feed, the items index and the entry files) and build their items from T-5's templates (`e2e/support/catalog.ts`): a quiz, a deck with three manifest questions, a listen with one, and the hostile item. `e2e/support/idb.ts` reads the saved session and the outbox from inside the page, and parses each event with `studyEventInput`. `e2e/support/drive.ts` holds the locators and the deck player that the session specs share. The specs: `app-shell` (home, Night), `feed` (the cards, Later, Resume, the phone targets, the failures, the done screen and the two-pane layout), `library-progress`, `fallback` (three quizzes in two tracks: the app's cards and warm-ups), `session` (a deck, a quiz and a listen from start to done; the failures; 44 px targets; the done screen and Look again), `item-sandbox` (the hostile item) and `resume` (close the page and open it again). The dev build runs React in strict mode, so an effect runs twice: a test that makes a request fail does it for every request, not for one.
