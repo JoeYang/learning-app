@@ -1,6 +1,6 @@
 {
   "id": "java-ll-2-flyweight-codec",
-  "version": 1,
+  "version": 2,
   "title": "Flyweight over a buffer: zero-copy codecs",
   "track": "Java for low-latency trading",
   "minutes": 8,

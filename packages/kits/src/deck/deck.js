@@ -1,11 +1,16 @@
 /* Narrated deck: one slide at a time, its narration, and questions that mark themselves.
    It runs in a sandboxed frame with no network, and it tells the app what the learner does
    through window.study (see bridge-client.ts): progress for each slide shown, one answer for
-   each tap on a choice, and done on Finish. No storage call may throw: the frame may block it. */
+   each tap on a choice, and done on Finish. The app's start message (study.onStart) says the
+   slide to open and the theme; in a frame the deck posts nothing before it. No storage call
+   may throw: the frame may block it.
+   Two layouts: a fixed 800 x 500 page scaled to the screen, and on a phone held upright the
+   slide laid out at the width of the screen (deck.css, the same media query as UPRIGHT). */
 (function () {
   "use strict";
   var W = 800;
   var H = 500;
+  var UPRIGHT = "(max-width: 600px) and (orientation: portrait)";
   var data = JSON.parse(document.getElementById("deck-data").textContent);
   var slides = [].slice.call(document.querySelectorAll(".slide"));
   var el = function (id) {
@@ -28,6 +33,13 @@
   var heard = {};
   var fast = false;
   var finished = false;
+  // In a frame the app sends start; a page opened on its own has no app, and starts at once.
+  var framed = window.parent !== window;
+  var started = !framed;
+  // The learner went to another slide before the start came (it can come late: WebKit may fire
+  // the frame's load well after the deck can be used).
+  var moved = false;
+  var upright = window.matchMedia ? window.matchMedia(UPRIGHT) : null;
 
   // The app may not be there (the file is opened on its own): then the calls do nothing.
   function nothing() {
@@ -69,7 +81,12 @@
     });
   }
 
+  // The page layout is scaled to the room it has. The upright phone layout is not scaled.
   function fit() {
+    if (upright && upright.matches) {
+      stage.style.transform = "";
+      return;
+    }
     var s = Math.min(deck.clientWidth / W, deck.clientHeight / H) * 0.97;
     stage.style.transform = "scale(" + (s > 0 ? s : 1) + ")";
   }
@@ -112,15 +129,17 @@
   }
 
   function speak() {
-    var started = audio.play();
+    var playing = audio.play();
     // The browser wants a tap first: the button stays "Listen".
-    if (started && started.catch) started.catch(labels);
+    if (playing && playing.catch) playing.catch(labels);
   }
 
-  function show(i, aloud) {
+  function show(i, aloud, again) {
     var to = Math.max(0, Math.min(last, i));
-    if (to === at) return;
+    if (to === at && !again) return;
+    if (!started && at !== -1) moved = true;
     at = to;
+    deck.scrollTop = 0;
     slides.forEach(function (s, k) {
       s.hidden = k !== at;
     });
@@ -141,7 +160,7 @@
     if (aloud) speak();
     meter();
     labels();
-    study.progress({ at: at + 1, of: slides.length });
+    if (started) study.progress({ at: at + 1, of: slides.length });
   }
 
   // The last slide counts the questions that were right at the first try.
@@ -276,6 +295,8 @@
   });
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", fit);
+  if (upright && upright.addEventListener)
+    upright.addEventListener("change", fit);
 
   label(wordsBtn, "Read the words", "Read");
   if (recall("deck-theme") === "night") themeBtn.click();
@@ -283,4 +304,24 @@
   tally();
   show((parseInt(location.hash.slice(1), 10) || 1) - 1, false);
   fit();
+
+  // The app's start: the slide to open (a resume, or Look again) and the app's theme. The
+  // deck then reports that slide as its first progress. Only the first start counts, and it
+  // never takes the learner back: if they moved before it came, the deck stays where it is.
+  if (framed && typeof study.onStart === "function") {
+    study.onStart(function (start) {
+      if (started) return;
+      var night = start.theme === "night";
+      document.documentElement.setAttribute(
+        "data-theme",
+        night ? "night" : "paper",
+      );
+      themeBtn.textContent = night ? "Paper" : "Night";
+      started = true;
+      if (moved) study.progress({ at: at + 1, of: slides.length });
+      else show(start.at - 1, false, true);
+    });
+  } else {
+    started = true;
+  }
 })();

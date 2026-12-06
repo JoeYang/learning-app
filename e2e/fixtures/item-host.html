@@ -2,8 +2,10 @@
 <!--
   A stand-in for the app's item host, for e2e/deck.spec.ts. It does what the host must do:
   it makes a blob: URL of the item, sets sandbox="allow-scripts" on the frame BEFORE the src,
-  passes the hash of its own address on (the start slide), and writes down a message only when
-  its source is that frame. It holds no other code of the app.
+  sends the start message when the frame has loaded (the slide from the hash of its own
+  address, the theme from ?theme=night), and writes down a message only when its source is
+  that frame. It holds no other code of the app. For a test, ?delay=<ms> sends the start that
+  much later, and ?again=<at> sends a second start, at that slide, 100 ms after the first.
 -->
 <html lang="en">
   <head>
@@ -43,7 +45,36 @@
             new Blob([html], { type: "text/html" }),
           );
           frame.setAttribute("sandbox", "allow-scripts");
-          frame.src = url + location.hash;
+          frame.addEventListener("load", function () {
+            var at = parseInt(location.hash.slice(1), 10) || 1;
+            var night = /[?&]theme=night/.test(location.search);
+            var param = function (name) {
+              var m = new RegExp("[?&]" + name + "=(\\d+)").exec(
+                location.search,
+              );
+              return m ? Number(m[1]) : 0;
+            };
+            var start = function (slide) {
+              frame.contentWindow.postMessage(
+                {
+                  bridge: 1,
+                  type: "start",
+                  at: slide,
+                  theme: night ? "night" : "day",
+                },
+                "*",
+              );
+            };
+            setTimeout(function () {
+              start(at);
+              if (param("again") > 0) {
+                setTimeout(function () {
+                  start(param("again"));
+                }, 100);
+              }
+            }, param("delay"));
+          });
+          frame.src = url;
         });
     </script>
   </body>

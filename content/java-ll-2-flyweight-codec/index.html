@@ -398,23 +398,60 @@ body {
   font-style: italic;
 }
 
-/* On a phone held upright the slide is small, so the page says to turn it. */
-.hint {
-  display: none;
-  flex: none;
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  text-align: center;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-muted);
-  background: var(--paper);
-  border-top: var(--line-hair) solid var(--rule-soft);
-}
+/* The upright phone layout. A phone held upright is too narrow for the 800 x 500 page, which
+   would be scaled to a third of its size. So the slide is laid out at the width of the screen
+   instead: the text keeps its size, it fills the room above the controls, two columns stack,
+   drawings and tables fit the width, and a slide taller than the room scrolls. deck.js does
+   not scale the stage then (UPRIGHT, the same query). Turned sideways, the page layout is back. */
 @media (max-width: 600px) and (orientation: portrait) {
-  .hint {
+  .deck {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+  }
+  .stage {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    min-height: 100%;
+    margin: 0;
+    transform: none !important;
+  }
+  .slide {
+    flex: 1 0 auto;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    border: 0;
+  }
+  .slide .pp-page__header {
+    margin-bottom: var(--space-4);
+  }
+  .slide .pp-page__header > :last-child {
+    display: none;
+  }
+  .cols,
+  .cols--narrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .slide svg {
+    max-width: 100%;
+    height: auto;
+  }
+  .slide pre {
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 19px;
+  }
+  .slide .pp-table {
     display: block;
+    max-width: 100%;
+    overflow-x: auto;
   }
 }
 
@@ -445,8 +482,10 @@ body {
   border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius-sm);
 }
+/* The main button is blue, as the app's main buttons are. */
 .bar button.primary {
-  background: var(--ink);
+  background: var(--blue);
+  border-color: var(--blue);
   color: var(--paper);
 }
 .bar button:disabled {
@@ -513,8 +552,7 @@ body {
     background: #fff;
   }
   .bar,
-  .words,
-  .hint {
+  .words {
     display: none !important;
   }
   .deck {
@@ -587,7 +625,6 @@ public long priceE4() {
 <section class="slide pp slide--content" data-i="16" hidden><div class="pp-page__header"><span>Flyweight over a buffer: zero-copy codecs</span><span>Java for low-latency trading</span></div><div class="slide__body"><h2 class="pp pp-h pp-h--1"><span class="pp-h__num">15</span>Rules for a flyweight</h2><ol><li>Set the byte order, and check it in wrap.</li><li>Read fixed fields by offset, the rest in order.</li><li>Add fields only at the end of the block.</li><li>Copy out before the next wrap or reuse.</li><li>One decoder for each thread.</li></ol><p class="tally" data-tally>You have answered 0 of the 5 questions so far.</p></div><div class="pp-page__footer">Page 16 of 16</div></section>
 </div></main>
 <div class="words pp" id="words" hidden></div>
-<p class="hint" id="hint">Turn your phone sideways for a bigger slide.</p>
 <nav class="bar" aria-label="Deck controls">
 <button id="back" type="button">Back</button>
 <button id="play" type="button" class="primary">Listen</button>
@@ -669,11 +706,16 @@ public long priceE4() {
 /* Narrated deck: one slide at a time, its narration, and questions that mark themselves.
    It runs in a sandboxed frame with no network, and it tells the app what the learner does
    through window.study (see bridge-client.ts): progress for each slide shown, one answer for
-   each tap on a choice, and done on Finish. No storage call may throw: the frame may block it. */
+   each tap on a choice, and done on Finish. The app's start message (study.onStart) says the
+   slide to open and the theme; in a frame the deck posts nothing before it. No storage call
+   may throw: the frame may block it.
+   Two layouts: a fixed 800 x 500 page scaled to the screen, and on a phone held upright the
+   slide laid out at the width of the screen (deck.css, the same media query as UPRIGHT). */
 (function () {
   "use strict";
   var W = 800;
   var H = 500;
+  var UPRIGHT = "(max-width: 600px) and (orientation: portrait)";
   var data = JSON.parse(document.getElementById("deck-data").textContent);
   var slides = [].slice.call(document.querySelectorAll(".slide"));
   var el = function (id) {
@@ -696,6 +738,13 @@ public long priceE4() {
   var heard = {};
   var fast = false;
   var finished = false;
+  // In a frame the app sends start; a page opened on its own has no app, and starts at once.
+  var framed = window.parent !== window;
+  var started = !framed;
+  // The learner went to another slide before the start came (it can come late: WebKit may fire
+  // the frame's load well after the deck can be used).
+  var moved = false;
+  var upright = window.matchMedia ? window.matchMedia(UPRIGHT) : null;
 
   // The app may not be there (the file is opened on its own): then the calls do nothing.
   function nothing() {
@@ -737,7 +786,12 @@ public long priceE4() {
     });
   }
 
+  // The page layout is scaled to the room it has. The upright phone layout is not scaled.
   function fit() {
+    if (upright && upright.matches) {
+      stage.style.transform = "";
+      return;
+    }
     var s = Math.min(deck.clientWidth / W, deck.clientHeight / H) * 0.97;
     stage.style.transform = "scale(" + (s > 0 ? s : 1) + ")";
   }
@@ -780,15 +834,17 @@ public long priceE4() {
   }
 
   function speak() {
-    var started = audio.play();
+    var playing = audio.play();
     // The browser wants a tap first: the button stays "Listen".
-    if (started && started.catch) started.catch(labels);
+    if (playing && playing.catch) playing.catch(labels);
   }
 
-  function show(i, aloud) {
+  function show(i, aloud, again) {
     var to = Math.max(0, Math.min(last, i));
-    if (to === at) return;
+    if (to === at && !again) return;
+    if (!started && at !== -1) moved = true;
     at = to;
+    deck.scrollTop = 0;
     slides.forEach(function (s, k) {
       s.hidden = k !== at;
     });
@@ -809,7 +865,7 @@ public long priceE4() {
     if (aloud) speak();
     meter();
     labels();
-    study.progress({ at: at + 1, of: slides.length });
+    if (started) study.progress({ at: at + 1, of: slides.length });
   }
 
   // The last slide counts the questions that were right at the first try.
@@ -944,6 +1000,8 @@ public long priceE4() {
   });
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", fit);
+  if (upright && upright.addEventListener)
+    upright.addEventListener("change", fit);
 
   label(wordsBtn, "Read the words", "Read");
   if (recall("deck-theme") === "night") themeBtn.click();
@@ -951,6 +1009,26 @@ public long priceE4() {
   tally();
   show((parseInt(location.hash.slice(1), 10) || 1) - 1, false);
   fit();
+
+  // The app's start: the slide to open (a resume, or Look again) and the app's theme. The
+  // deck then reports that slide as its first progress. Only the first start counts, and it
+  // never takes the learner back: if they moved before it came, the deck stays where it is.
+  if (framed && typeof study.onStart === "function") {
+    study.onStart(function (start) {
+      if (started) return;
+      var night = start.theme === "night";
+      document.documentElement.setAttribute(
+        "data-theme",
+        night ? "night" : "paper",
+      );
+      themeBtn.textContent = night ? "Paper" : "Night";
+      started = true;
+      if (moved) study.progress({ at: at + 1, of: slides.length });
+      else show(start.at - 1, false, true);
+    });
+  } else {
+    started = true;
+  }
 })();
 </script>
 </body>

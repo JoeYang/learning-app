@@ -1,6 +1,6 @@
 {
   "id": "java-ll-3-ring-buffer",
-  "version": 1,
+  "version": 2,
   "title": "Ring buffer, single writer, and false sharing",
   "track": "Java for low-latency trading",
   "minutes": 9,

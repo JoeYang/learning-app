@@ -40,7 +40,7 @@ const LINE = `<svg viewBox="0 0 420 112" width="420" role="img" aria-label="One 
 
 const deck: DeckSource = {
   id: "java-ll-3-ring-buffer",
-  version: 1,
+  version: 2,
   title: "Ring buffer, single writer, and false sharing",
   track: TRACK,
   engine: ENGINE,

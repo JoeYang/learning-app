@@ -1,6 +1,6 @@
 {
   "id": "java-ll-1-object-pool",
-  "version": 1,
+  "version": 2,
   "title": "Object pool: a zero-allocation hot path",
   "track": "Java for low-latency trading",
   "minutes": 9,

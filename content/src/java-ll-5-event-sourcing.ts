@@ -29,7 +29,7 @@ const FLOW = `<svg viewBox="0 0 640 110" width="640" role="img" aria-label="Comm
 
 const deck: DeckSource = {
   id: "java-ll-5-event-sourcing",
-  version: 1,
+  version: 2,
   title: "Event sourcing and a deterministic matching engine",
   track: TRACK,
   engine: ENGINE,

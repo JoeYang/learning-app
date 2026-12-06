@@ -99,7 +99,12 @@ function watchErrors(page: Page): string[] {
  * Serves the host page and the deck from a fake https origin, opens the host (at slide `start`
  * when given), and waits until the deck has shown its first slide.
  */
-async function open(page: Page, start?: number): Promise<FrameLocator> {
+/** Load the host page with a query and a hash (see item-host.html), up to a deck that shows. */
+async function load(
+  page: Page,
+  search: string,
+  hash: string,
+): Promise<FrameLocator> {
   await page.route(`${ORIGIN}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/host.html") {
@@ -110,11 +115,23 @@ async function open(page: Page, start?: number): Promise<FrameLocator> {
     }
     return route.fulfill({ status: 404, body: "not here" });
   });
-  await page.goto(
-    `${ORIGIN}/host.html${start === undefined ? "" : `#${String(start)}`}`,
-  );
+  await page.goto(`${ORIGIN}/host.html${search}${hash}`);
   const frame = page.frameLocator("#item");
   await expect(frame.locator("#next")).toBeVisible();
+  return frame;
+}
+
+/** Open the deck, and wait until the start has come and the deck has reported. */
+async function open(
+  page: Page,
+  start?: number,
+  theme: "day" | "night" = "day",
+): Promise<FrameLocator> {
+  const frame = await load(
+    page,
+    theme === "night" ? "?theme=night" : "",
+    start === undefined ? "" : `#${String(start)}`,
+  );
   await expect.poll(() => posted(page)).not.toHaveLength(0);
   return frame;
 }
@@ -392,11 +409,50 @@ test.describe("the narrated deck in a sandboxed frame", () => {
     expect(answers.map((a) => a.firstTry)).toEqual([true, false, true]);
   });
 
-  test("#3 opens slide 3", async ({ page }) => {
+  test("a start at slide 3 opens slide 3, and nothing is posted before the start", async ({
+    page,
+  }) => {
     const frame = await open(page, 3);
     await expect(slide(frame)).toHaveAttribute("data-i", "3");
-    expect((await ofType(page, "progress"))[0]).toMatchObject({ at: 3 });
+    const progress = await ofType(page, "progress");
+    expect(progress).toHaveLength(1);
+    expect(progress[0]).toMatchObject({ at: 3 });
     await expect(frame.locator("#back")).toBeEnabled();
+  });
+
+  test("a start that comes after the learner moved leaves the deck where it is", async ({
+    page,
+  }) => {
+    const frame = await load(page, "?delay=1500", "");
+    await frame.locator("#next").click();
+    await expect(slide(frame)).toHaveAttribute("data-i", "2");
+    expect(await posted(page)).toHaveLength(0);
+    await expect
+      .poll(async () => (await ofType(page, "progress")).length)
+      .toBe(1);
+    expect((await ofType(page, "progress"))[0]).toMatchObject({ at: 2 });
+    await expect(slide(frame)).toHaveAttribute("data-i", "2");
+  });
+
+  test("only the first start counts: a second one does not move the deck", async ({
+    page,
+  }) => {
+    const frame = await load(page, "?again=3", "");
+    await expect
+      .poll(async () => (await ofType(page, "progress")).length)
+      .toBe(1);
+    await page.waitForTimeout(400);
+    await expect(slide(frame)).toHaveAttribute("data-i", "1");
+    expect((await ofType(page, "progress")).map((m) => m.at)).toEqual([1]);
+  });
+
+  test("a start in the night theme opens the deck in Night", async ({
+    page,
+  }) => {
+    const frame = await open(page, 2, "night");
+    await expect(slide(frame)).toHaveAttribute("data-i", "2");
+    await expect(frame.locator("html")).toHaveAttribute("data-theme", "night");
+    await expect(frame.locator("#themeBtn")).toHaveText("Paper");
   });
 
   test("with every Solution shown, no slide overflows its body", async ({
@@ -432,25 +488,28 @@ test.describe("the narrated deck in a sandboxed frame", () => {
     }
   });
 
-  test("at iPhone size the slide is fully visible, and each control is at least 44 px tall", async ({
+  test("on an upright iPhone the slide fills the width and the room above the controls, unscaled, and each control is at least 44 px tall", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const frame = await open(page);
     for (const n of [1, 2]) {
       const box = await slide(frame).boundingBox();
-      expect(box).not.toBeNull();
-      if (box === null) return;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(390 + 0.5);
       const bar = await frame.locator(".bar").boundingBox();
+      expect(box).not.toBeNull();
       expect(bar).not.toBeNull();
-      if (bar === null) return;
+      if (box === null || bar === null) return;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(
+        box.width,
+        `slide ${String(n)} has the whole width`,
+      ).toBeGreaterThanOrEqual(389);
+      expect(box.x + box.width).toBeLessThanOrEqual(390 + 0.5);
       expect(
         box.y + box.height,
-        `slide ${String(n)} meets the controls`,
-      ).toBeLessThanOrEqual(bar.y + 0.5);
+        `slide ${String(n)} leaves no blank band above the controls`,
+      ).toBeGreaterThanOrEqual(bar.y - 1);
+      await expect(frame.locator("#stage")).toHaveCSS("transform", "none");
       await frame.locator("#next").click();
     }
     for (const id of [
@@ -471,6 +530,17 @@ test.describe("the narrated deck in a sandboxed frame", () => {
         `#${id} is on the screen`,
       ).toBeLessThanOrEqual(390 + 0.5);
     }
+  });
+
+  test("a phone turned sideways gets the page layout, scaled to fit", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    const frame = await open(page);
+    await expect(frame.locator("#stage")).not.toHaveCSS("transform", "none");
+    const box = await slide(frame).boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(800 / 500, 1);
   });
 
   test("the frame raises no error, though storage is blocked", async ({

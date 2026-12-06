@@ -83,7 +83,6 @@ ${asset("../../../../.lavish/preprint.css")}${asset("./deck.css")}</style>
 ${slidesHtml(source)}
 </div></main>
 <div class="words pp" id="words" hidden></div>
-<p class="hint" id="hint">Turn your phone sideways for a bigger slide.</p>
 <nav class="bar" aria-label="Deck controls">
 <button id="back" type="button">Back</button>
 <button id="play" type="button" class="primary">Listen</button>
