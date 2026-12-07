@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   DynamoStore,
   StoreError,
+  contentTypeOf,
   createRoutes,
   hashPasscode,
+  maxBody,
   packageName,
   passcodeLength,
+  readRequest,
   respond,
   statuses,
 } from "./index";
@@ -26,5 +29,12 @@ describe("@joes-learning-app/api", () => {
     expect(typeof createRoutes).toBe("function");
     expect(typeof DynamoStore).toBe("function");
     expect(new StoreError("down")).toBeInstanceOf(Error);
+  });
+
+  it("exports what a local stand-in for the site needs: the request reader and the content types of entry files", () => {
+    expect(typeof readRequest).toBe("function");
+    expect(maxBody).toBe(64 * 1024);
+    expect(contentTypeOf("index.html")).toBe("text/html; charset=utf-8");
+    expect(contentTypeOf("notes.txt")).toBeUndefined();
   });
 });
