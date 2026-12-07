@@ -30,6 +30,28 @@ describe("a session saved before warm-ups were taken out", () => {
     },
   );
 
+  it("resumes at the main item when it stopped in a warm-up, with the answer that was given", () => {
+    const result = parseSaved(savedInWarmup());
+    expect(result.ok && result.state).toMatchObject({
+      step: "main",
+      index: 0,
+      progress: null,
+      mainFinished: false,
+      rev: 2,
+    });
+    expect(result.ok && result.state.manifest.id).toBe("observer-1");
+    expect(result.ok && result.state.answers.map((a) => a.q)).toEqual(["w-1"]);
+  });
+
+  it("resumes at the main item when it stopped in a warm-up, after a trip through JSON", () => {
+    const viaJson: unknown = JSON.parse(JSON.stringify(savedInWarmup()));
+    const result = parseSaved(viaJson);
+    expect(result.ok && [result.state.step, result.state.index]).toEqual([
+      "main",
+      0,
+    ]);
+  });
+
   it("keeps the deck at its slide, and the answers that were given, with their feed version", () => {
     const result = parseSaved(savedInMain());
     expect(result.ok && result.state).toMatchObject({

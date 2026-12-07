@@ -21,7 +21,7 @@ const answer = (over: Partial<SessionAnswer> = {}): SessionAnswer => ({
 
 /** A state at each place a session can be, so that a round trip covers every shape. */
 const states: [string, SessionState][] = [
-  ["a new session at the warm-up", sessionState()],
+  ["a new session at its main step", sessionState({ step: "main" })],
   [
     "a deck in its main step",
     sessionState({
@@ -64,9 +64,8 @@ const states: [string, SessionState][] = [
   [
     "a skipped question",
     sessionState({
-      answers: [
-        answer({ choice: null, firstTry: false, step: "warmup", slide: null }),
-      ],
+      step: "main",
+      answers: [answer({ choice: null, firstTry: false, slide: null })],
     }),
   ],
   [
@@ -95,6 +94,36 @@ describe("a saved record", () => {
   });
 });
 
+describe("a record in the warm-up step", () => {
+  it("is read as the main step, at its first place, with the answers and the warm-up questions kept", () => {
+    const state = sessionState({
+      step: "warmup",
+      index: 1,
+      answers: [
+        answer({ step: "warmup", item: "strategy-1", q: "w-1", slide: null }),
+      ],
+      rev: 4,
+    });
+    expect(parseSaved(toSaved(state))).toEqual({
+      ok: true,
+      state: { ...state, step: "main", index: 0 },
+    });
+  });
+
+  it("is read as the main step of a quiz at its first question", () => {
+    const state = sessionState({
+      manifest: quizManifest(),
+      step: "warmup",
+      index: 1,
+    });
+    const result = parseSaved(toSaved(state));
+    expect(result.ok && [result.state.step, result.state.index]).toEqual([
+      "main",
+      0,
+    ]);
+  });
+});
+
 describe("the feed version of a record", () => {
   const withKey = (value: unknown) => {
     const { state } = toSaved(sessionState());
@@ -113,7 +142,7 @@ describe("the feed version of a record", () => {
   });
 
   it("keeps a number through a round trip", () => {
-    const state = sessionState({ feedVersion: 7 });
+    const state = sessionState({ step: "main", feedVersion: 7 });
     expect(parseSaved(toSaved(state))).toEqual({ ok: true, state });
   });
 

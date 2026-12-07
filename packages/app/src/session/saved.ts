@@ -98,7 +98,11 @@ const stateSchema: z.ZodType<SessionState> = z
     if (s.step !== "done" && s.rating !== null) {
       fail("rating", "a rating comes on the done screen");
     }
-  });
+  })
+  // A session has no warm-up now: one that stopped in a warm-up resumes at its main item.
+  .transform((s): SessionState =>
+    s.step === "warmup" ? { ...s, step: "main", index: 0 } : s,
+  );
 
 const savedSchema = z.strictObject({
   version: z.literal(SAVED_VERSION),
@@ -122,7 +126,8 @@ export function toSaved(state: SessionState): SavedSession {
 /**
  * Reads a record from the store. It never throws. A record in another format version is refused
  * by its version, with both versions named, and anything else that does not fit is "damaged",
- * with the first field that is wrong.
+ * with the first field that is wrong. A record that stopped in a warm-up (saved before warm-ups
+ * were taken out) is read as the main step, at its first place.
  */
 export function parseSaved(raw: unknown): ParsedSaved {
   if (typeof raw === "object" && raw !== null && "version" in raw) {

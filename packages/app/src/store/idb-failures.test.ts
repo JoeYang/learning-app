@@ -87,7 +87,7 @@ describe("a store that will not open", () => {
 describe("a save that fails", () => {
   it("leaves the state and the outbox as they were when an event put fails", async () => {
     const { factory, store } = await fresh();
-    const before = sessionState({ rev: 1 });
+    const before = sessionState({ step: "main", rev: 1 });
     await store.save(before, [eventN(1)]);
     failOn(
       "put",
@@ -95,7 +95,7 @@ describe("a save that fails", () => {
       () => new DOMException("bad event", "DataError"),
     );
     const error = await store
-      .save(sessionState({ rev: 2 }), [eventN(2), eventN(3)])
+      .save(sessionState({ step: "main", rev: 2 }), [eventN(2), eventN(3)])
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(StoreError);
     expect(error).toMatchObject({ kind: "write" });
@@ -107,7 +107,7 @@ describe("a save that fails", () => {
 
   it("is a quota error when the phone is full, and changes nothing", async () => {
     const { factory, store } = await fresh();
-    const before = sessionState({ rev: 1 });
+    const before = sessionState({ step: "main", rev: 1 });
     await store.save(before, []);
     failOn(
       "put",
@@ -115,7 +115,7 @@ describe("a save that fails", () => {
       () => new DOMException("full", "QuotaExceededError"),
     );
     await expect(
-      store.save(sessionState({ rev: 2 }), [eventN(1)]),
+      store.save(sessionState({ step: "main", rev: 2 }), [eventN(1)]),
     ).rejects.toMatchObject({ kind: "quota" });
     vi.restoreAllMocks();
     expect((await store.loadCurrent()).state).toEqual(before);
@@ -146,14 +146,18 @@ describe("a save that fails", () => {
 
   it("does not stop the next save: a failure is not a jam", async () => {
     const { store } = await fresh();
-    await store.save(sessionState({ rev: 1 }), []);
+    await store.save(sessionState({ step: "main", rev: 1 }), []);
     failOn(
       "put",
       (name, call) => name === "outbox" && call === 1,
       () => new DOMException("bad", "DataError"),
     );
-    const failing = store.save(sessionState({ rev: 2 }), [eventN(2)]);
-    const after = store.save(sessionState({ rev: 3 }), [eventN(3)]);
+    const failing = store.save(sessionState({ step: "main", rev: 2 }), [
+      eventN(2),
+    ]);
+    const after = store.save(sessionState({ step: "main", rev: 3 }), [
+      eventN(3),
+    ]);
     await expect(failing).rejects.toMatchObject({ kind: "write" });
     await expect(after).resolves.toBeUndefined();
     vi.restoreAllMocks();
@@ -190,7 +194,7 @@ describe("a read that fails", () => {
 
   it("can load again after a read failed", async () => {
     const { store } = await fresh();
-    const state = sessionState({ rev: 6 });
+    const state = sessionState({ step: "main", rev: 6 });
     await store.save(state, []);
     failOn(
       "get",
@@ -203,7 +207,7 @@ describe("a read that fails", () => {
 
   it("rejects with a write error when clearing fails, and keeps the session", async () => {
     const { store } = await fresh();
-    const state = sessionState({ rev: 2 });
+    const state = sessionState({ step: "main", rev: 2 });
     await store.save(state, []);
     failOn(
       "get",
