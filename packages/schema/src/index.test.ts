@@ -26,6 +26,7 @@ describe("@joes-learning-app/schema", () => {
       "eventBatchAnswerSchema",
       "itemsIndexEntrySchema",
       "itemsIndexSchema",
+      "topicsIndexEntrySchema",
       "resultsCursorSchema",
       "resultsQuerySchema",
       "resultsPageSchema",
