@@ -1,7 +1,6 @@
 import type {
   ANSWER_STEPS,
   Manifest,
-  Question,
   RATINGS,
 } from "@joes-learning-app/schema";
 
@@ -11,17 +10,13 @@ import type {
  */
 export type AnswerStep = (typeof ANSWER_STEPS)[number];
 
+/** A step that a session runs: the main step or the check. */
+export type PlayStep = Exclude<AnswerStep, "warmup">;
+
 /** Where the session is: the main step, the check, or the done screen. */
-export type Step = Exclude<AnswerStep, "warmup"> | "done";
+export type Step = PlayStep | "done";
 
 export type Rating = (typeof RATINGS)[number];
-
-/** A warm-up question, with the item it comes from. The answer event names that item. */
-export interface WarmupQuestion {
-  readonly item: string;
-  readonly title: string;
-  readonly question: Question;
-}
 
 /**
  * One question answered, or skipped. A skip has `choice: null`, `correct: false` and
@@ -47,15 +42,13 @@ export interface SessionProgress {
 
 /**
  * Everything a session needs to go on after the page was closed. It holds the manifest of the
- * main item and the warm-up questions, so that a resume needs no feed and keeps the version
- * the session began with. `rev` goes up by one at each change, so a store can tell which of
- * two copies is newer.
+ * main item, so that a resume needs no feed and keeps the version the session began with.
+ * `rev` goes up by one at each change, so a store can tell which of two copies is newer.
  */
 export interface SessionState {
   /** A UUID: the `session` of every event. */
   readonly id: string;
   readonly manifest: Manifest;
-  readonly warmup: readonly WarmupQuestion[];
   readonly step: Step;
   /**
    * The question on screen: its place in the questions of a quiz (the main step), or in

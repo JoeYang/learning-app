@@ -4,8 +4,7 @@ import { LATER, NOW, answer, ids, next, run, skip } from "../testing/run";
 import { reduce } from "./machine";
 import type { SessionState } from "./types";
 
-const quiz = () =>
-  sessionState({ manifest: quizManifest(), warmup: [], step: "main" });
+const quiz = () => sessionState({ manifest: quizManifest(), step: "main" });
 const check = (over: Partial<SessionState> = {}) =>
   sessionState({
     step: "check",

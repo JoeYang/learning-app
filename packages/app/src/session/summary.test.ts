@@ -4,7 +4,6 @@ import {
   listenManifest,
   quizManifest,
   sessionState,
-  warmupQuestion,
 } from "../testing/fixtures";
 import { summarize } from "./summary";
 import type { SessionAnswer, SessionState } from "./types";
@@ -23,15 +22,12 @@ const wrongAnswer = (over: Partial<SessionAnswer>) =>
   record({ choice: 1, correct: false, ...over });
 const skipped = (over: Partial<SessionAnswer>) =>
   record({ choice: null, correct: false, firstTry: false, ...over });
+/** The answer of a session saved before warm-ups were taken out: the summary leaves it out. */
 const warm = (q: string, item = "strategy-1") =>
   record({ step: "warmup", item, q });
 
 const finished = (over: Partial<SessionState> = {}) =>
   sessionState({
-    warmup: [
-      warmupQuestion("strategy-1", "w-1"),
-      warmupQuestion("iter-1", "w-2"),
-    ],
     step: "done",
     finishedAt: "2026-12-05T09:13:00.000Z",
     mainFinished: true,
@@ -39,9 +35,8 @@ const finished = (over: Partial<SessionState> = {}) =>
   });
 
 describe("the score of each step", () => {
-  it("lists the three steps in order, with 0 asked for a step with no answer", () => {
+  it("lists the main step and the check in order, with 0 asked for a step with no answer", () => {
     expect(summarize(finished()).scores).toEqual([
-      { step: "warmup", asked: 0, right: 0 },
       { step: "main", asked: 0, right: 0 },
       { step: "check", asked: 0, right: 0 },
     ]);
@@ -50,8 +45,6 @@ describe("the score of each step", () => {
   it("counts the questions asked and those that were right at the first try", () => {
     const state = finished({
       answers: [
-        warm("w-1"),
-        wrongAnswer({ step: "warmup", item: "iter-1", q: "w-2" }),
         record({ q: "q-1" }),
         record({ q: "q-2" }),
         wrongAnswer({ q: "q-3" }),
@@ -60,7 +53,6 @@ describe("the score of each step", () => {
       ],
     });
     expect(summarize(state).scores).toEqual([
-      { step: "warmup", asked: 2, right: 1 },
       { step: "main", asked: 3, right: 2 },
       { step: "check", asked: 2, right: 1 },
     ]);
@@ -68,13 +60,10 @@ describe("the score of each step", () => {
 
   it("counts a skip as asked and not right", () => {
     const state = finished({
-      answers: [
-        skipped({ step: "warmup", item: "strategy-1", q: "w-1" }),
-        warm("w-2", "iter-1"),
-      ],
+      answers: [skipped({ q: "q-1" }), record({ q: "q-2" })],
     });
     expect(summarize(state).scores[0]).toEqual({
-      step: "warmup",
+      step: "main",
       asked: 2,
       right: 1,
     });
@@ -87,18 +76,27 @@ describe("the score of each step", () => {
         record({ q: "q-1", firstTry: false }),
       ],
     });
-    expect(summarize(state).scores[1]).toEqual({
+    expect(summarize(state).scores[0]).toEqual({
       step: "main",
       asked: 1,
       right: 0,
     });
   });
 
-  it("counts the same question id of two items as two questions", () => {
+  it("leaves out the answers of an old warm-up: they are no step, and no miss", () => {
     const state = finished({
-      answers: [warm("w-1", "strategy-1"), warm("w-1", "iter-1")],
+      answers: [
+        warm("w-1"),
+        wrongAnswer({ step: "warmup", item: "iter-1", q: "w-2" }),
+        record({ q: "q-1" }),
+      ],
     });
-    expect(summarize(state).scores[0]?.asked).toBe(2);
+    const summary = summarize(state);
+    expect(summary.scores).toEqual([
+      { step: "main", asked: 1, right: 1 },
+      { step: "check", asked: 0, right: 0 },
+    ]);
+    expect(summary.misses).toEqual([]);
   });
 });
 
@@ -117,7 +115,6 @@ describe("the misses", () => {
       {
         step: "main",
         item: "observer-1",
-        title: "The Observer pattern",
         q: "q-3",
         prompt: "Prompt of q-3?",
         options: ["Right", "Wrong", "Also wrong"],
@@ -126,27 +123,6 @@ describe("the misses", () => {
         why: "Why q-3.",
         look: { item: "observer-1", slide: 9 },
       },
-    ]);
-  });
-
-  it("names the source item of a warm-up miss, and gives it no link", () => {
-    const state = finished({
-      warmup: [
-        warmupQuestion("strategy-1", "w-1"),
-        warmupQuestion("iter-1", "w-2"),
-      ],
-      answers: [
-        wrongAnswer({ step: "warmup", item: "iter-1", q: "w-2", slide: null }),
-      ],
-    });
-    expect(summarize(state).misses).toEqual([
-      expect.objectContaining({
-        step: "warmup",
-        item: "iter-1",
-        title: "Title of iter-1",
-        q: "w-2",
-        look: null,
-      }),
     ]);
   });
 
@@ -170,17 +146,15 @@ describe("the misses", () => {
     expect(summarize(state).misses[0]?.choice).toBe(1);
   });
 
-  it("lists the misses of the warm-up, then the main step, then the check", () => {
+  it("lists the misses of the main step, then the check", () => {
     const state = finished({
       answers: [
         wrongAnswer({ step: "check", q: "q-2" }),
         wrongAnswer({ q: "q-3" }),
-        wrongAnswer({ step: "warmup", item: "strategy-1", q: "w-1" }),
         wrongAnswer({ q: "q-1" }),
       ],
     });
     expect(summarize(state).misses.map((m) => `${m.step}:${m.q}`)).toEqual([
-      "warmup:w-1",
       "main:q-3",
       "main:q-1",
       "check:q-2",
@@ -190,7 +164,7 @@ describe("the misses", () => {
   it("leaves out an answer for a question that cannot be found", () => {
     const state = finished({ answers: [wrongAnswer({ q: "gone" })] });
     expect(summarize(state).misses).toEqual([]);
-    expect(summarize(state).scores[1]?.asked).toBe(1);
+    expect(summarize(state).scores[0]?.asked).toBe(1);
   });
 });
 
@@ -249,15 +223,6 @@ describe("the link to look again", () => {
       ],
     });
     expect(summarize(listen).misses[0]?.look).toBeNull();
-  });
-
-  it("is none for a warm-up miss, whatever slide it holds", () => {
-    const state = finished({
-      answers: [
-        wrongAnswer({ step: "warmup", item: "strategy-1", q: "w-1", slide: 4 }),
-      ],
-    });
-    expect(summarize(state).misses[0]?.look).toBeNull();
   });
 });
 

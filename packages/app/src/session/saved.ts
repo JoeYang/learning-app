@@ -32,13 +32,18 @@ const answerSchema = z.strictObject({
   slide: z.int().min(1).nullable(),
 });
 
-/** The most answers a session can hold: 5 warm-up, 30 questions of the main item, 30 of the check. */
+/**
+ * The most answers a session can hold: 30 questions of the main item, 30 of the check, and the
+ * 5 warm-up answers that a session saved before warm-ups were taken out may hold.
+ */
 const ANSWERS_MAX = LIMITS.warmupMax + 2 * LIMITS.questionsMax;
 
 const stateSchema: z.ZodType<SessionState> = z
   .strictObject({
     id: uuid,
     manifest: manifestSchema,
+    // Tolerated, for a session saved before warm-ups were taken out: it is checked as it was,
+    // and dropped, because the state has no warm-up.
     warmup: z
       .array(
         z.strictObject({
@@ -47,7 +52,8 @@ const stateSchema: z.ZodType<SessionState> = z
           question: questionSchema,
         }),
       )
-      .max(LIMITS.warmupMax),
+      .max(LIMITS.warmupMax)
+      .optional(),
     step: z.enum([...ANSWER_STEPS, "done"]),
     index: z.int().min(0),
     check: z.array(slugId).max(LIMITS.questionsMax),
@@ -69,7 +75,7 @@ const stateSchema: z.ZodType<SessionState> = z
       ctx.addIssue({ code: "custom", path: [path], message });
     };
     const questions = s.manifest.questions ?? [];
-    if (s.step === "warmup" && s.index >= s.warmup.length) {
+    if (s.step === "warmup" && s.index >= (s.warmup?.length ?? 0)) {
       fail("index", "must be the place of a warm-up question");
     }
     if (s.step === "check") {
@@ -99,12 +105,14 @@ const stateSchema: z.ZodType<SessionState> = z
       fail("rating", "a rating comes on the done screen");
     }
   })
-  // A session has no warm-up now: one that stopped in a warm-up resumes at its main item.
+  // A session has no warm-up now: its questions are dropped, and one that stopped in a warm-up
+  // resumes at its main item.
   .transform((s): SessionState => {
     const { step } = s;
-    return step === "warmup"
-      ? { ...s, step: "main", index: 0 }
-      : { ...s, step };
+    const state: SessionState & { warmup?: unknown } =
+      step === "warmup" ? { ...s, step: "main", index: 0 } : { ...s, step };
+    delete state.warmup;
+    return state;
   });
 
 const savedSchema = z.strictObject({

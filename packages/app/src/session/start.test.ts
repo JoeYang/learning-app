@@ -58,7 +58,7 @@ describe("startSession", () => {
   it("has no warm-up step, although the feed entry lists a warm-up question", async () => {
     const result = await startSession(services(), "observer-1");
     expect(result.ok && result.state.step).toBe("main");
-    expect(result.ok && result.state.warmup).toEqual([]);
+    expect(result.ok && "warmup" in result.state).toBe(false);
   });
 
   it("has no warm-up step after a finished quiz, from which the old rule took its warm-ups", async () => {
@@ -66,7 +66,6 @@ describe("startSession", () => {
     await store.save(
       sessionState({
         manifest: quizManifest(),
-        warmup: [],
         step: "done",
         finishedAt: "2026-12-04T10:00:00.000Z",
         feedVersion: 1,
@@ -75,7 +74,7 @@ describe("startSession", () => {
     );
     const result = await startSession(services({}, store), "observer-1");
     expect(result.ok && result.state.step).toBe("main");
-    expect(result.ok && result.state.warmup).toEqual([]);
+    expect(result.ok && "warmup" in result.state).toBe(false);
   });
 
   it("fails with not-found for an item that is not published, and saves nothing", async () => {

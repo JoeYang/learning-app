@@ -43,7 +43,6 @@ const feedOf = (
 const finishedOn = (manifest: Manifest, feedVersion: number | null, hour = 9) =>
   sessionState({
     manifest,
-    warmup: [],
     step: "done",
     finishedAt: at(hour),
     feedVersion,

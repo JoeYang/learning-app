@@ -52,6 +52,14 @@ describe("a session saved before warm-ups were taken out", () => {
     ]);
   });
 
+  it.each(records)(
+    "drops the warm-up questions from the state when it is %s",
+    (_name, make) => {
+      const result = parseSaved(make());
+      expect(result.ok && "warmup" in result.state).toBe(false);
+    },
+  );
+
   it("keeps the deck at its slide, and the answers that were given, with their feed version", () => {
     const result = parseSaved(savedInMain());
     expect(result.ok && result.state).toMatchObject({

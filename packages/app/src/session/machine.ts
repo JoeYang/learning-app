@@ -1,7 +1,13 @@
 import type { Question, StudyEventInput } from "@joes-learning-app/schema";
 import { makeEvent, type EventDraft } from "./events";
 import { pickCheck } from "./plan";
-import type { SessionAction, SessionAnswer, SessionState, Step } from "./types";
+import type {
+  PlayStep,
+  SessionAction,
+  SessionAnswer,
+  SessionState,
+  Step,
+} from "./types";
 
 export interface Reduced {
   readonly state: SessionState;
@@ -10,10 +16,8 @@ export interface Reduced {
 
 /** The question on screen, with the item it belongs to. */
 export interface Current {
-  readonly step: "main" | "check";
+  readonly step: PlayStep;
   readonly item: string;
-  /** The title of that item. */
-  readonly title: string;
   readonly question: Question;
 }
 
@@ -27,14 +31,14 @@ export function currentQuestion(state: SessionState): Current | null {
     const question = manifest.questions[state.index];
     return question === undefined
       ? null
-      : { step: "main", item: manifest.id, title: manifest.title, question };
+      : { step: "main", item: manifest.id, question };
   }
   if (state.step === "check") {
     const id = state.check[state.index];
     const question = manifest.questions?.find((q) => q.id === id);
     return question === undefined
       ? null
-      : { step: "check", item: manifest.id, title: manifest.title, question };
+      : { step: "check", item: manifest.id, question };
   }
   return null;
 }

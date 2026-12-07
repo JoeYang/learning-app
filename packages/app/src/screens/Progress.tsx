@@ -10,7 +10,7 @@ const RATING_LABEL = {
   "too-hard": "too hard",
 } as const;
 
-const STEP_LABEL = { warmup: "warm-up", main: "main", check: "check" } as const;
+const STEP_LABEL = { main: "main", check: "check" } as const;
 
 /**
  * The progress screen: what this phone has finished. The sessions and minutes, the items done

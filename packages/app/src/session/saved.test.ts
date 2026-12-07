@@ -3,8 +3,8 @@ import {
   deckManifest,
   listenManifest,
   quizManifest,
+  question,
   sessionState,
-  warmupQuestion,
 } from "../testing/fixtures";
 import { SAVED_VERSION, parseSaved, toSaved } from "./saved";
 import type { SessionAnswer, SessionState } from "./types";
@@ -48,7 +48,6 @@ const states: [string, SessionState][] = [
     "a quiz at its third question",
     sessionState({
       manifest: quizManifest(),
-      warmup: [],
       step: "main",
       index: 2,
     }),
@@ -57,7 +56,6 @@ const states: [string, SessionState][] = [
     "a listen with a saved position",
     sessionState({
       manifest: listenManifest(),
-      warmup: [],
       step: "main",
       listenPosition: 93.5,
     }),
@@ -95,45 +93,36 @@ describe("a saved record", () => {
   });
 });
 
-describe("a record in the warm-up step", () => {
-  /** A record as a session saved before warm-ups were taken out was: at its second warm-up question. */
-  const inWarmup = (manifest = deckManifest()) => {
-    const { state } = toSaved(
-      sessionState({
-        manifest,
-        warmup: [
-          warmupQuestion("strategy-1", "w-1"),
-          warmupQuestion("iter-1", "w-2"),
-        ],
-        answers: [
-          answer({ step: "warmup", item: "strategy-1", q: "w-1", slide: null }),
-        ],
-        rev: 4,
-      }),
-    );
-    return {
-      state,
-      record: {
-        version: SAVED_VERSION,
-        state: { ...state, step: "warmup", index: 1 },
-      },
-    };
-  };
+describe("the warm-up fields of a record", () => {
+  /** A record as a session now saves it: the state has no warm-up. */
+  const withoutWarmup = () => toSaved(sessionState());
 
-  it("is read as the main step, at its first place, with the answers and the warm-up questions kept", () => {
-    const { state, record } = inWarmup();
-    expect(parseSaved(record)).toEqual({
-      ok: true,
-      state: { ...state, step: "main", index: 0 },
-    });
+  it("are not needed: a record with no warmup loads, and its state has none", () => {
+    const result = parseSaved(withoutWarmup());
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.state).toEqual(sessionState());
+    expect(result.ok && "warmup" in result.state).toBe(false);
   });
 
-  it("is read as the main step of a quiz at its first question", () => {
-    const result = parseSaved(inWarmup(quizManifest()).record);
-    expect(result.ok && [result.state.step, result.state.index]).toEqual([
-      "main",
-      0,
-    ]);
+  it("are tolerated, checked and dropped: an empty warmup loads, and the state has none", () => {
+    const record = withoutWarmup();
+    const result = parseSaved({
+      ...record,
+      state: { ...record.state, warmup: [] },
+    });
+    expect(result.ok && result.state).toEqual(sessionState());
+    expect(result.ok && "warmup" in result.state).toBe(false);
+  });
+
+  it("are damaged when they are not warm-up questions", () => {
+    const record = withoutWarmup();
+    for (const warmup of ["w-1", [{ item: "a" }], [1], {}]) {
+      const result = parseSaved({
+        ...record,
+        state: { ...record.state, warmup },
+      });
+      expect(result.ok).toBe(false);
+    }
   });
 });
 
@@ -220,7 +209,6 @@ describe("a damaged record", () => {
   it.each([
     "id",
     "manifest",
-    "warmup",
     "step",
     "index",
     "check",
@@ -278,7 +266,7 @@ describe("a damaged record", () => {
     [
       "a warm-up question with no title",
       {
-        warmup: [{ item: "a", question: warmupQuestion("a", "w-1").question }],
+        warmup: [{ item: "a", question: question("w-1") }],
       },
     ],
   ])("is refused with %s", (_name, over) => {
@@ -290,7 +278,11 @@ describe("a damaged record", () => {
   it.each([
     [
       "the warm-up index is past the last warm-up question",
-      { step: "warmup", warmup: [warmupQuestion("a", "w-1")], index: 2 },
+      {
+        step: "warmup",
+        warmup: [{ item: "a", title: "A", question: question("w-1") }],
+        index: 2,
+      },
     ],
     [
       "the step is the warm-up and there is no warm-up question",
@@ -308,11 +300,11 @@ describe("a damaged record", () => {
     ["a deck has an index in its main step", { step: "main", index: 1 }],
     [
       "a quiz index is past its last question",
-      { manifest: quizManifest(), warmup: [], step: "main", index: 3 },
+      { manifest: quizManifest(), step: "main", index: 3 },
     ],
     [
       "a quiz has check questions",
-      { manifest: quizManifest(), warmup: [], step: "main", check: ["s-1"] },
+      { manifest: quizManifest(), step: "main", check: ["s-1"] },
     ],
     ["a session is done and has no finish time", { step: "done" }],
     [

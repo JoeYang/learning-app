@@ -38,7 +38,6 @@ export function newSession(
     state: {
       id: newId(),
       manifest,
-      warmup: [],
       step: "main",
       index: 0,
       check: [],
