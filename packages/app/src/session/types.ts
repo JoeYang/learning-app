@@ -78,7 +78,7 @@ export interface SessionState {
 
 /** What can happen to a session. `reduce` in `machine.ts` turns each into a new state and events. */
 export type SessionAction =
-  /** The person tapped an option of the question on screen (a warm-up, quiz or check question). */
+  /** The person tapped an option of the question on screen (a quiz or check question). */
   | { readonly type: "answer"; readonly q: string; readonly choice: number }
   /** The person skipped the question on screen. It counts as a miss. */
   | { readonly type: "skip" }
