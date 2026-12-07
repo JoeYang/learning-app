@@ -18,6 +18,9 @@ export const LIMITS = {
   warmupMax: 5,
   feedEntriesMax: 50,
   chaptersMax: 100,
+  summary: 500,
+  phasesMax: 20,
+  phaseItemsMax: 50,
 } as const;
 
 /** The most bytes in one file of an item: its entry file. A narrated deck is 5 to 20 MB. */
