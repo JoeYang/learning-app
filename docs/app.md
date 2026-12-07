@@ -30,26 +30,26 @@ Taken from `tools/spike/site/spike.js` (`showFrame`), which is the code that pas
 
 CloudFront has no single-page fallback: an unknown path is a 403 that shows the login page. So the app lives at one address and keeps its screen in the hash. `src/route.ts` reads it (no router package).
 
-| Hash                    | Screen                                                                                                                                                                                                                                                                              |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `#/` (or none)          | The feed, today's cards (`screens/Home.tsx`; T-13's plan calls it `Feed.tsx`), with the Resume card on top when a session was left in the middle. See "The feed".                                                                                                                   |
-| `#/library`             | The Library: every live item by track. See "Library and Progress".                                                                                                                                                                                                                  |
-| `#/settings`            | Settings (`screens/Settings.tsx`): the auto-save switch, the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                                                                                                                          |
-| `#/progress`            | Progress: what this phone has finished. See "Library and Progress".                                                                                                                                                                                                                 |
-| `#/start/<item>`        | Builds a session on the item from the index and the warm-ups that `warmupsFor` picks (the feed entry's, else the fallback's), saves it with the feed version, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
-| `#/session`             | The current session, at the step where it is.                                                                                                                                                                                                                                       |
-| `#/look/<item>/<slide>` | Look again: the item opens at that slide, and what it posts is ignored. `<slide>` is a whole number, 1 or more, with no sign and no leading zero.                                                                                                                                   |
+| Hash                    | Screen                                                                                                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `#/` (or none)          | The feed, today's cards (`screens/Home.tsx`; T-13's plan calls it `Feed.tsx`), with the Resume card on top when a session was left in the middle. See "The feed".                                  |
+| `#/library`             | The Library: every live item by track. See "Library and Progress".                                                                                                                                 |
+| `#/settings`            | Settings (`screens/Settings.tsx`): the auto-save switch, the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                                         |
+| `#/progress`            | Progress: what this phone has finished. See "Library and Progress".                                                                                                                                |
+| `#/start/<item>`        | Builds a session on the item from the index, saves it with the feed version, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
+| `#/session`             | The current session, at the step where it is.                                                                                                                                                      |
+| `#/look/<item>/<slide>` | Look again: the item opens at that slide, and what it posts is ignored. `<slide>` is a whole number, 1 or more, with no sign and no leading zero.                                                  |
 
 Any other hash (`#/library/x` too), a bad item id and a bad slide go Home. Start shows "Starting…", then the session. A failure shows its words with Retry (or a link to `/login.html` when the gate said no). An unknown item says so, with a way home.
 
 ## The session
 
-A session is three steps (Figure 1): **warm-up**, **one item**, **check**, then the done screen. `session/plan.ts` builds it, `session/machine.ts` runs it, `session/summary.ts` reads it for the done screen.
+A session is **one item**, then its **check**, then the done screen (Figure 1). It has no warm-up: a session saved before warm-ups were taken out may still hold warm-up questions, and runs them first. `session/plan.ts` builds it, `session/machine.ts` runs it, `session/summary.ts` reads it for the done screen.
 
 **Plan** (`newSession`):
 
-- The warm-up comes from `warmupsFor` (`feed/today.ts`): the feed entry's `warmup` refs, else the fallback's picks. `newSession(itemId, index, refs, feedVersion, now, newId)` turns the refs into questions, each with the item it comes from. A ref to an item that is not published, to a question the item does not have, or that repeats an earlier ref is left out. With none left there is no warm-up step.
-- The main item is the manifest of the items index. It is copied into the state, with the warm-up questions and the feed version (`feedVersion`, see below), so that a resume needs no feed and keeps the version it began with.
+- `newSession(itemId, index, feedVersion, now, newId)` starts at the main step. It reads no history, and the feed entry's `warmup` refs and the fallback's picks are not used: the feed is read for its version only.
+- The main item is the manifest of the items index. It is copied into the state, with the feed version (`feedVersion`, see below), so that a resume needs no feed and keeps the version it began with.
 - The check is chosen when the main step ends (`pickCheck`): at most 3 of the item's questions. First those missed in the main step (the first answer to them was not right), then those not asked, then the rest, each group in the order of the manifest. A quiz has no check step, and neither has an item with no questions.
 
 **Rules** (`reduce(state, action, now)` answers `{ state, events }`). An action that does not fit changes nothing: the same state object comes back, with no events. Every change adds one to `rev`. The state that was given is never changed.
