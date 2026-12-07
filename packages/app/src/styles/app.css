@@ -394,10 +394,6 @@ body {
 }
 
 /* A question: the prompt, the options (each a button of at least 44 px), and the why. */
-.question__from {
-  margin: 0 0 var(--space-2);
-}
-
 .question__prompt {
   margin: 0 0 var(--space-4);
   font-size: 18px;
