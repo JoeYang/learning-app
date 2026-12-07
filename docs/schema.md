@@ -110,6 +110,8 @@ A topic is its own versioned record that puts items in order, so that a learner 
 
 A phase is `{ title, items }`. `title` is as above. `items` is the ids of its items in the order to study them: 1 to 50 `slugId`s (`LIMITS.phaseItemsMax`). A phase with no item is refused on its own `phases.N.items` path.
 
+An item id may appear once in a topic, in one phase. A repeat, in the same phase or in a later one, is refused on the path of the repeat (`phases.1.items.0`) with a message that names the id, so an author can find it. Every repeat is named, not only the first. The schema does not know which items are published or which topic holds an item: it checks one topic alone.
+
 The most a topic can hold is 20 phases of 50 ids, about 70 KB as JSON. The objects are strict: an unknown key is refused.
 
 ## Bridge messages (`src/bridge.ts`)

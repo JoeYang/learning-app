@@ -10,8 +10,27 @@ export const phaseSchema = z.strictObject({
   items: z.array(slugId).min(1).max(LIMITS.phaseItemsMax),
 });
 
-/** The phases in order: 1 or more, so a topic is never empty. */
-const phaseList = z.array(phaseSchema).min(1).max(LIMITS.phasesMax);
+/** The phases in order. An item is in the topic once: a repeat is refused where it is repeated. */
+const phaseList = z
+  .array(phaseSchema)
+  .min(1)
+  .max(LIMITS.phasesMax)
+  .check((ctx) => {
+    const seen = new Set<string>();
+    ctx.value.forEach((phase, p) => {
+      phase.items.forEach((item, i) => {
+        if (seen.has(item)) {
+          ctx.issues.push({
+            code: "custom",
+            message: `the item ${item} is in the topic twice`,
+            input: item,
+            path: [p, "items", i],
+          });
+        }
+        seen.add(item);
+      });
+    });
+  });
 
 /**
  * A topic: its own versioned record that puts items in order. Items do not change when a topic
