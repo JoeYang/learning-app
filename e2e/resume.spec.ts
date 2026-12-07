@@ -6,6 +6,7 @@ import {
   frame,
   option,
   resumeCard,
+  strip,
   title,
 } from "./support/drive";
 import { readOutbox, readSession } from "./support/idb";
@@ -319,5 +320,140 @@ test.describe("a saved session that cannot be read", () => {
     await page.getByRole("button", { name: "Discard" }).click();
     await expectFeed(page);
     expect(await readSession(page)).toBeNull();
+  });
+});
+
+/**
+ * What the app saved before warm-ups were taken out: the state of a session today, with the
+ * `warmup` field of two questions, and one answer given in the warm-up.
+ */
+const oldWarmup = [
+  {
+    item: "strategy-quiz",
+    title: "Strategy quiz",
+    question: {
+      id: "q-1",
+      prompt: "Prompt of q-1?",
+      options: ["Right", "Wrong"],
+      answer: 0,
+      why: "Why q-1.",
+    },
+  },
+  {
+    item: "strategy-quiz",
+    title: "Strategy quiz",
+    question: {
+      id: "q-2",
+      prompt: "Prompt of q-2?",
+      options: ["Right", "Wrong"],
+      answer: 0,
+      why: "Why q-2.",
+    },
+  },
+];
+const oldAnswer = {
+  step: "warmup",
+  item: "strategy-quiz",
+  q: "q-1",
+  choice: 0,
+  correct: true,
+  firstTry: true,
+  slide: null,
+};
+
+test.describe("a session saved before warm-ups were taken out", () => {
+  test("that stopped in a warm-up resumes at the deck, and the next save has no warm-up", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/observer-deck");
+    await expect(frame(page).locator("h1")).toBeVisible();
+    const saved = await readSession(page);
+    await damageSession(page, {
+      version: 1,
+      state: {
+        ...saved?.state,
+        warmup: oldWarmup,
+        step: "warmup",
+        index: 1,
+        answers: [oldAnswer],
+        progress: null,
+      },
+    });
+    await page.close();
+
+    const again = await context.newPage();
+    await again.goto("/");
+    await expect(
+      resumeCard(again).getByText("At the start of the deck"),
+    ).toBeVisible();
+    await resume(again).click();
+    await expect(title(again)).toHaveText("The Observer pattern");
+    await expect(frame(again).locator("h1")).toBeVisible();
+    await expect(strip(again).locator('[data-step="warmup"]')).toHaveCount(0);
+    await expect(strip(again).locator('[data-step="main"]')).toHaveAttribute(
+      "data-status",
+      "now",
+    );
+
+    // The deck opens at its first slide, and that is saved in today's format.
+    await frame(again).locator("[data-study-next]:visible").first().click();
+    await expect
+      .poll(async () => {
+        const now = await readSession(again);
+        return now === null ? null : "warmup" in now.state;
+      })
+      .toBe(false);
+
+    // It goes on to the end; the old warm-up answer is not scored.
+    await frame(again).locator("[data-study-choice]").nth(0).click();
+    await frame(again).locator("#after-answer").click();
+    await frame(again).locator("[data-study-next]:visible").first().click();
+    await button(again, /^Continue/).click();
+    for (const [i, choice] of [0, 0, 0].entries()) {
+      await option(again, /./).nth(choice).click();
+      await button(again, i === 2 ? /^Finish/ : /^Next/).click();
+    }
+    await expect(title(again)).toContainText("Done");
+    await expect(again.locator('[data-score="warmup"]')).toHaveCount(0);
+    await expect(again.locator('[data-score="main"]')).toHaveText(
+      "Deck questions1 of 1 first try",
+    );
+  });
+
+  test("that was finished still lists as history, with no warm-up score", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context);
+    await page.goto("/#/start/strategy-quiz");
+    await option(page, "The observers").click();
+    await button(page, /^Next/).click();
+    await option(page, "It asks the subject for the new state").click();
+    await button(page, /^Finish/).click();
+    await expect(title(page)).toContainText("Done");
+    await expect
+      .poll(async () => (await readSession(page))?.state.step)
+      .toBe("done");
+    const saved = await readSession(page);
+    await damageSession(page, {
+      version: 1,
+      state: {
+        ...saved?.state,
+        warmup: oldWarmup,
+        answers: [oldAnswer, ...(saved?.state.answers as unknown[])],
+      },
+    });
+
+    await page.goto("/#/progress");
+    await expect(page.getByText("1 session")).toBeVisible();
+    const recent = page
+      .getByRole("list", { name: "Recent sessions" })
+      .getByRole("listitem");
+    await expect(recent).toHaveCount(1);
+    await expect(recent.first()).toContainText("Strategy quiz");
+    await expect(recent.first()).toContainText("main 2 of 2");
+    await expect(recent.first()).not.toContainText("warm-up");
   });
 });
