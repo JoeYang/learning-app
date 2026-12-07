@@ -1,4 +1,13 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  truncate,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -6,7 +15,9 @@ import {
   type ItemsIndexEntry,
 } from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { makeFifo } from "../testing/fifo";
 import { itemFile, type FileAnswer } from "./item-file";
+import { seedItems } from "./seed";
 
 const PUBLISHED = "2026-12-07T09:00:00.000Z";
 const PAGE = "<!doctype html><title>The deck</title>";
@@ -171,5 +182,114 @@ describe("itemFile: what is not served", () => {
     });
     expect(answer.status).toBe(405);
     expect(answer.headers.allow).toBe("GET, HEAD");
+  });
+});
+
+describe("itemFile: links and pipes are never followed or waited for", () => {
+  it("does not serve an item folder that has become a link to a folder outside content/", async () => {
+    await mkdir(join(root, "outside"));
+    await writeFile(join(root, "outside", "index.html"), SECRET);
+    await rm(join(content, "a-1"), { recursive: true });
+    await symlink(join(root, "outside"), join(content, "a-1"));
+    const answer = await get("/items/a-1/2/index.html");
+    expect(answer.status).toBe(500);
+    expect(text(answer)).toContain("inside content/");
+    expect(text(answer)).not.toContain(SECRET);
+  });
+
+  it("does not serve an item folder that has become a link to another item", async () => {
+    await rm(join(content, "a-1"), { recursive: true });
+    await mkdir(join(content, "real"));
+    await writeFile(join(content, "real", "index.html"), SECRET);
+    await symlink(join(content, "real"), join(content, "a-1"));
+    const answer = await get("/items/a-1/2/index.html");
+    expect(answer.status).toBe(500);
+    expect(text(answer)).toContain("link");
+    expect(text(answer)).not.toContain(SECRET);
+  });
+
+  it("does not serve an entry that is a link, even to a file in the same folder", async () => {
+    await rm(join(content, "a-1", "index.html"));
+    await symlink(
+      join(root, "outside.html"),
+      join(content, "a-1", "index.html"),
+    );
+    const answer = await get("/items/a-1/2/index.html");
+    expect(answer.status).toBe(500);
+    expect(text(answer)).toContain("link");
+    expect(text(answer)).not.toContain(SECRET);
+  });
+
+  it("does not serve an item whose manifest.json is a link: the seed leaves it out, so it is 404", async () => {
+    await writeFile(
+      join(root, "manifest.json"),
+      JSON.stringify(items[0]?.manifest),
+    );
+    await symlink(
+      join(root, "manifest.json"),
+      join(content, "a-1", "manifest.json"),
+    );
+    const seeded = await seedItems({
+      contentDir: content,
+      publishedAt: PUBLISHED,
+      log: (line) => lines.push(line),
+    });
+    expect(seeded).toEqual([]);
+    items = seeded;
+    expect((await get("/items/a-1/2/index.html")).status).toBe(404);
+  });
+
+  it("answers at once for an entry that is a named pipe, and does not wait for a writer", async () => {
+    await rm(join(content, "a-1", "index.html"));
+    await makeFifo(join(content, "a-1", "index.html"));
+    const answer = await get("/items/a-1/2/index.html");
+    expect(answer.status).toBe(500);
+    expect(text(answer)).toContain("not a plain file");
+  });
+});
+
+describe("itemFile: faults", () => {
+  it("answers 404 for an entry that was deleted after the index was made", async () => {
+    await unlink(join(content, "a-1", "index.html"));
+    expect((await get("/items/a-1/2/index.html")).status).toBe(404);
+  });
+
+  it("answers 404 for an item folder that was deleted after the index was made", async () => {
+    await rm(join(content, "a-1"), { recursive: true });
+    expect((await get("/items/a-1/2/index.html")).status).toBe(404);
+  });
+
+  it("answers 404 when content/ is gone", async () => {
+    await rm(content, { recursive: true });
+    expect((await get("/items/a-1/2/index.html")).status).toBe(404);
+  });
+
+  it("answers 500 with a clear message for a folder in place of the entry, writes it down, and goes on serving", async () => {
+    await rm(join(content, "a-1", "index.html"));
+    await mkdir(join(content, "a-1", "index.html"));
+    const answer = await get("/items/a-1/2/index.html");
+    expect(answer.status).toBe(500);
+    expect(text(answer)).toContain("not a plain file");
+    expect(text(answer)).not.toContain(await realpath(root));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("a-1");
+    expect((await get("/items/l-1/1/talk.mp3")).status).toBe(200);
+  });
+
+  it("answers 500 for an entry over 25 MiB, without reading it", async () => {
+    await truncate(join(content, "a-1", "index.html"), 26 * 1024 * 1024);
+    const answer = await get("/items/a-1/2/index.html");
+    expect(answer.status).toBe(500);
+    expect(text(answer)).toContain("25 MiB");
+  });
+
+  it("lets a fault of the list of items go up, for the caller to answer", async () => {
+    await expect(
+      itemFile("GET", "/items/a-1/2/index.html", {
+        contentDir: content,
+        items: () => Promise.reject(new Error("the store is down")),
+        log: () => undefined,
+      }),
+    ).rejects.toThrow("the store is down");
   });
 });
