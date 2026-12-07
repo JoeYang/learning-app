@@ -195,14 +195,15 @@ Every object is strict: an unknown key is refused.
 
 The shapes that the phone and the API pass to each other. The routes are in [api.md](api.md). They are here so that the API, the outbox and the feed screen use one definition.
 
-| Name                     | Checks                                                        | Types              |
-| ------------------------ | ------------------------------------------------------------- | ------------------ |
-| `eventBatchSchema`       | What the phone POSTs to send its outbox: `{ events: [...] }`. | `EventBatch`       |
-| `eventBatchAnswerSchema` | The answer: `{ stored: [...], refused: [...] }`.              | `EventBatchAnswer` |
-| `refusedEventSchema`     | One refused event inside `refused`.                           | `RefusedEvent`     |
-| `itemsIndexEntrySchema`  | One published item: `{ manifest, publishedAt }`.              | `ItemsIndexEntry`  |
-| `itemsIndexSchema`       | The index of published items: `{ items: [...] }`.             | `ItemsIndex`       |
-| `topicsIndexEntrySchema` | One live topic: `{ topic, publishedAt }`.                     | `TopicsIndexEntry` |
+| Name                     | Checks                                                           | Types              |
+| ------------------------ | ---------------------------------------------------------------- | ------------------ |
+| `eventBatchSchema`       | What the phone POSTs to send its outbox: `{ events: [...] }`.    | `EventBatch`       |
+| `eventBatchAnswerSchema` | The answer: `{ stored: [...], refused: [...] }`.                 | `EventBatchAnswer` |
+| `refusedEventSchema`     | One refused event inside `refused`.                              | `RefusedEvent`     |
+| `itemsIndexEntrySchema`  | One published item: `{ manifest, publishedAt }`.                 | `ItemsIndexEntry`  |
+| `itemsIndexSchema`       | The index of published items: `{ items: [...] }`.                | `ItemsIndex`       |
+| `topicsIndexEntrySchema` | One live topic: `{ topic, publishedAt }`.                        | `TopicsIndexEntry` |
+| `progressEntrySchema`    | The progress of one item: `{ item, done, lastDoneAt, resetAt }`. | `ProgressEntry`    |
 
 Three constants sit beside them. They are not in `LIMITS`, because they limit one route and not a record.
 
@@ -224,6 +225,17 @@ Three constants sit beside them. They are not in `LIMITS`, because they limit on
 **The items index.** `items` is a list of `{ manifest, publishedAt }`: the manifest as in "Item manifest" above, and `publishedAt`, a `utcTimestamp`. The list may be empty.
 
 **The topics index entry.** `{ topic, publishedAt }`: the topic as in "Topic" above, whole, so that the app can count done and total from its phases, and `publishedAt`, a `utcTimestamp`: when the live version of the topic was published. The list of entries that a route returns is not here yet.
+
+**The progress entry.** The progress of one item, counted only from the latest reset. The server keeps one per item, and the app uses it to say that an item is done and to count done and total for a topic. The list that a route returns is not here yet.
+
+| Field        | Rule                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `item`       | A `slugId`: the item.                                                                                       |
+| `done`       | A whole number, 0 or more: the `done` events received after the latest reset. 0 means the item is not done. |
+| `lastDoneAt` | A `utcTimestamp`: the server's `received` time of the last of those events, or `null` when `done` is 0.     |
+| `resetAt`    | A `utcTimestamp`: the server's time of the latest reset of the item, or `null` when it was never reset.     |
+
+All four keys are always present. An item with no events is `{ item, done: 0, lastDoneAt: null, resetAt: null }`. A `done` of 0 with a `lastDoneAt`, and a `done` above 0 with no `lastDoneAt`, are refused on `lastDoneAt`. So is a `lastDoneAt` earlier than `resetAt`: a done that came before the reset is not counted, so it can never be the last one. The two times are compared as times, not as text, so `...:00Z` and `...:00.000Z` are the same second. A `lastDoneAt` equal to `resetAt` passes, because two server times in one millisecond cannot be told apart. The times are the server's, not the phone's `at`, because a phone clock drifts and an answer can arrive hours late.
 
 Every object is strict: an unknown key is refused.
 

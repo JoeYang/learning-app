@@ -27,6 +27,7 @@ describe("@joes-learning-app/schema", () => {
       "itemsIndexEntrySchema",
       "itemsIndexSchema",
       "topicsIndexEntrySchema",
+      "progressEntrySchema",
       "resultsCursorSchema",
       "resultsQuerySchema",
       "resultsPageSchema",
