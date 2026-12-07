@@ -13,7 +13,7 @@ packages/
   api/      the Lambda: the login gate (docs/gate.md), the study routes and the owner API (docs/api.md)
   mcp/      the study MCP server for Claude Code, and `study-login` (docs/mcp.md)
   kits/     item checker, bridge script, starter templates, builders for narrated decks and listens
-tools/      the deploy command (docs/deploy.md) and the iPhone spike page (tools/spike)
+tools/      the deploy command (docs/deploy.md), the dev site of `npm run dev` (docs/app.md) and the iPhone spike page (tools/spike)
 infra/      Terraform for AWS: CloudFront, S3, the Lambda, DynamoDB
 content/    the study items, the Java their slides show, and the tests of both (docs/content.md)
 results/    the events synced from the phone (events.jsonl); not in the repo yet, the first sync creates it
@@ -47,7 +47,8 @@ You also need a JDK 21 or newer, because the content tests compile and run the J
 | `npm run typecheck`                                             | `tsc` in every package, in `e2e/` and on the root config files                                                                                                                       |
 | `npm run format`                                                | Prettier rewrites every file                                                                                                                                                         |
 | `npm run audit`                                                 | `npm audit`; fails on any finding                                                                                                                                                    |
-| `npm run dev -w packages/app`                                   | The app at http://127.0.0.1:5173 (start a session at `#/start/<item>`)                                                                                                               |
+| `npm run dev`                                                   | The app at http://127.0.0.1:5173 with the items of `content/`, on a local copy of the site; nothing talks to AWS (docs/app.md, "Run it locally")                                     |
+| `npm run dev -w packages/app`                                   | The app alone, with no content and no API: the dev server of the e2e tests, which give it another port                                                                               |
 | `npm run new-item -- --kind deck\|quiz\|listen\|html --id <id>` | Writes `content/<id>`, a new item that already passes `check-item`                                                                                                                   |
 | `npm run check-item <folder>`                                   | Checks an item folder, in headless Chromium for a deck or html item. Exit 0 passed, 1 refused, 2 usage or environment error                                                          |
 | `npm run build-item <source.ts> [-- --out <dir>] [--silent]`    | Builds a narrated deck or listen from a TypeScript source into `content/<id>`. Speech comes from the owner API and is cached. Exit 0 built, 1 problems, 2 usage or environment error |

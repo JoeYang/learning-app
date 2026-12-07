@@ -173,6 +173,29 @@ preprint.css is made for a page of text: it colours and underlines every link (`
 
 The logic is in plain `.ts` modules, tested by Vitest in Node with no DOM library. The IndexedDB store is tested with `fake-indexeddb`. The screens are tested by Playwright.
 
+## Run it locally
+
+`npm run dev` shows the app at http://127.0.0.1:5173 with the items in `content/`, so that you can watch the app while it is built. Nothing in it talks to AWS. Start a session at `#/start/<item>`. The app reads only paths on its own site, and on AWS CloudFront sends them to the Lambda and to S3 behind signed cookies; here `tools/src/dev-site/` answers them:
+
+| Address                                    | Answered by                                                                                                |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `GET /api/items`, `GET /api/feed`          | the Lambda's own routes (`createRoutes`), over a store in memory                                           |
+| `POST /api/events`                         | the same routes: the outbox's POST gets the real answers (a 200 with `stored` and `refused`, a 400, a 415) |
+| `GET`/`HEAD /items/<id>/<version>/<entry>` | `content/<id>/<entry>`, for a seeded item whose version and entry are the manifest's                       |
+| any other address                          | Vite: the app's page and its modules                                                                       |
+
+**How it starts.** The root `dev` script runs `tools/src/dev-site/cli.ts` with tsx. It calls Vite's `createServer` on `packages/app` with one more plugin, `devSite()`. Vite still reads `packages/app/vite.config.ts` and puts the plugin after the ones in it. The plugin cannot go in that file: Vite bundles a config file itself, and it cannot read the TypeScript of the workspace packages (`e2e/support/serve-app.ts` is the same case). So the config and `npm run dev -w packages/app` do not change: the e2e dev server (port 5180) and `vite build` never load the plugin, and `e2e/dev-site.spec.ts` checks it. No environment variable is read and the command takes no option. It listens on 127.0.0.1 only, on port 5173; when the port is taken it stops and says so. Vite checks the `Host` of a request before the plugin sees it.
+
+**What is real.** The 404, 405, 400 and refused-event answers are the routes' own, so a change of a route reaches dev mode with no extra work. A POST must be JSON from the page's own origin, a JSON object, at most 64 KiB (the same `readRequest` as the Lambda's). Only GET and POST are taken under `/api/`. A fault of the store is the route's 503, and any other fault is the plain 500, with one line on the terminal.
+
+**What is in memory.** The events that the app sends (every answer, progress, done and rating) are kept until the server stops, and never reach AWS. The feed is never set (version 0, no entries), so Home shows the app's own order: with the five `java-ll-*` items, three cards and "Later (2)". The owner routes (`/api/owner/`) are not there: they are a 404.
+
+**The index.** Every `content/<id>/manifest.json` that parses with `manifestSchema` and whose `id` is the folder's name is an item, all published at the time the server started (so they keep the order of their ids). It is read again on each `GET /api/items`: reload the page after you add or change a manifest. A folder with no `manifest.json` (`content/src`, `content/test`) is skipped without a word. Any other folder that is left out costs one line on the terminal that names it as JSON and says why: a manifest that is not JSON or not valid, an id that is not the folder's name, a link, a named pipe. A `content/` that is missing or empty is an empty index, not a crash.
+
+**The files.** Only the file that a seeded manifest names is served: the id, the version and the entry in the address must all be the manifest's, in exactly three segments, so that `..`, an escaped slash and a bad `%` escape are a 404. The folder is resolved as publishing resolves it (`resolveItemFolder`), and the file is read with `readRegularFile`: a link is never followed and a named pipe is never waited for. A file that is gone is a 404; one that is there and cannot be read (a folder in its place, a link, a pipe, over 25 MiB) is a 500 that says why. The page is sent with `Content-Security-Policy: sandbox allow-scripts` and `Cache-Control: no-store`.
+
+**A saved copy is not shown again.** With auto-save on (the default, see [offline.md](offline.md)) the app keeps the entry file of an item in IndexedDB by id and version, and serves that copy before it asks the server. So a changed `index.html` with the same `version` does not show. Raise `version` in its `manifest.json` and reload, or delete the item's row from the `saved` store of the `study` database in the browser's developer tools (or clear the site data).
+
 ## How to run the tests
 
 ```

@@ -12,6 +12,7 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p content && tsc -p .",
     "test": "vitest run --maxWorkers=4",
+    "dev": "tsx tools/src/dev-site/cli.ts",
     "lint": "npm run typecheck && eslint . && prettier --check .",
     "format": "prettier --write .",
     "e2e": "playwright test",

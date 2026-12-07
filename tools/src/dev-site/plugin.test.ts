@@ -29,10 +29,10 @@ function fakeServer() {
 }
 
 describe("devSite (the Vite plugin)", () => {
-  it("has a name that no build can carry, and runs for the dev server only", () => {
+  it("runs for the dev server only, and its name is the string that e2e/dev-site.spec.ts looks for in the builds", () => {
     const plugin = devSite({ contentDir: root, log: () => undefined });
     expect(plugin.name).toBe(DEV_SITE_PLUGIN);
-    expect(plugin.name).toContain("dev-site");
+    expect(DEV_SITE_PLUGIN).toBe("learning-app-dev-site");
     expect(plugin.apply).toBe("serve");
   });
 
