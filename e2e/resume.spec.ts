@@ -42,12 +42,12 @@ async function damageSession(page: Page, junk: unknown) {
 }
 
 test.describe("closing the page and opening it again", () => {
-  test("in the warm-up: Home offers Resume, and it opens the same question with the answer kept", async ({
+  test("in a quiz: Home offers Resume, and it opens the same question with the answer kept", async ({
     page,
     context,
   }) => {
     await mockApi(context);
-    await page.goto("/#/start/observer-deck");
+    await page.goto("/#/start/strategy-quiz");
     await option(page, "The observers").click();
     await button(page, /^Next/).click();
     await expect(page.locator(".topbar__side")).toContainText("2 of 2");
@@ -60,21 +60,21 @@ test.describe("closing the page and opening it again", () => {
     const again = await context.newPage();
     await again.goto("/");
     await expect(resume(again)).toBeVisible();
+    await expect(resumeCard(again).getByText("Strategy quiz")).toBeVisible();
     await expect(
-      resumeCard(again).getByText("The Observer pattern"),
+      resumeCard(again).getByText("Quiz, question 2 of 2"),
     ).toBeVisible();
-    await expect(resumeCard(again).getByText("Warm-up")).toBeVisible();
     await resume(again).click();
 
     await expect(again).toHaveURL(/#\/session$/);
-    await expect(title(again)).toHaveText("Warm-up");
+    await expect(title(again)).toHaveText("Strategy quiz");
     await expect(again.locator(".topbar__side")).toContainText("2 of 2");
     await expect(again.locator('[data-question="q-2"]')).toBeVisible();
     // Question 1's answer is kept, and is still one event.
     const saved = await readSession(again);
     expect(saved?.state.answers).toEqual([
       expect.objectContaining({
-        step: "warmup",
+        step: "main",
         q: "q-1",
         choice: 0,
         correct: true,
@@ -83,8 +83,8 @@ test.describe("closing the page and opening it again", () => {
     expect((await readOutbox(again)).map((e) => e.type)).toEqual(["answer"]);
     // And it can go on from there.
     await option(again, "It asks the subject for the new state").click();
-    await button(again, /^Start/).click();
-    await expect(frame(again).locator("h1")).toBeVisible();
+    await button(again, /^Finish/).click();
+    await expect(title(again)).toContainText("Done");
   });
 
   test("at slide 2 of a deck: Home says so, the deck opens at slide 2, and the session finishes with each answer once", async ({
@@ -93,10 +93,6 @@ test.describe("closing the page and opening it again", () => {
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await option(page, "The observers").click();
-    await button(page, /^Next/).click();
-    await option(page, "It deletes the subject").click();
-    await button(page, /^Start/).click();
     const deck = frame(page);
     await deck.locator("[data-study-next]:visible").first().click();
     await expect(deck.locator("[data-slide]:not([hidden]) h2")).toHaveText(
@@ -143,9 +139,6 @@ test.describe("closing the page and opening it again", () => {
     await expect(title(again)).toContainText("Done");
 
     // The done screen counts the answers from before the close.
-    await expect(again.locator('[data-score="warmup"]')).toHaveText(
-      "Warm-up1 of 2",
-    );
     await expect(again.locator('[data-score="main"]')).toHaveText(
       "Deck questions0 of 1 first try",
     );
@@ -164,8 +157,6 @@ test.describe("closing the page and opening it again", () => {
       .sort();
     expect(answers).toEqual(
       [
-        "strategy-quiz warmup q-1",
-        "strategy-quiz warmup q-2",
         "observer-deck main q-1",
         "observer-deck check q-1",
         "observer-deck check q-2",
@@ -182,8 +173,6 @@ test.describe("closing the page and opening it again", () => {
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await button(page, "Skip").click();
-    await button(page, "Skip").click();
     await expect(frame(page).locator("h1")).toBeVisible();
     await button(page, "Finish").click();
     await option(page, /./).first().click();

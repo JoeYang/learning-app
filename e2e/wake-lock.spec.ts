@@ -41,13 +41,9 @@ function fakeWakeLock() {
 const lockStates = (page: Page) =>
   page.evaluate(() => (window.__locks ?? []).map((lock) => lock.released));
 
-/** Starts the deck session and answers its two warm-ups, to the main step. */
+/** Starts the deck session, to the main step. */
 async function toTheDeck(page: Page) {
   await page.goto("/#/start/observer-deck");
-  await option(page, /./).nth(0).click();
-  await button(page, /^Next/).click();
-  await option(page, /./).nth(0).click();
-  await button(page, /^Start/).click();
   await expect(
     frame(page).locator("[data-study-next]:visible").first(),
   ).toBeVisible();
@@ -60,13 +56,7 @@ test("a deck holds a wake lock, and lets it go with Continue", async ({
   await mockApi(context);
   await page.addInitScript(fakeWakeLock);
   await page.goto("/#/start/observer-deck");
-  // The warm-up has no lock.
-  await expect(option(page, /./).first()).toBeVisible();
-  expect(await lockStates(page)).toEqual([]);
-  await option(page, /./).nth(0).click();
-  await button(page, /^Next/).click();
-  await option(page, /./).nth(0).click();
-  await button(page, /^Start/).click();
+  // The session opens on the deck, which takes the lock.
   await expect.poll(() => lockStates(page)).toEqual([false]);
 
   const deck = frame(page);
@@ -76,6 +66,9 @@ test("a deck holds a wake lock, and lets it go with Continue", async ({
   await deck.locator("[data-study-next]:visible").first().click();
   await button(page, /^Continue/).click();
   await expect.poll(() => lockStates(page)).toEqual([true]);
+  // The check takes no lock of its own.
+  await expect(option(page, /./).first()).toBeVisible();
+  expect(await lockStates(page)).toEqual([true]);
 });
 
 test("the lock is taken again when the page comes back to the front after the browser let it go", async ({

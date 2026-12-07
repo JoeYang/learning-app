@@ -3,7 +3,7 @@ import { mockApi } from "./support/api";
 import { trialCatalog, trialFeed, trialSession } from "./support/trial-content";
 
 // The five sessions of the Java trial, built (content/<id>), run one by one from #/start/<id>
-// in the local app: the warm-ups, the deck in its frame, the check and the done screen. The
+// in the local app: the deck in its frame, the check and the done screen. The
 // spec has no project of its own, so it runs at iPhone size in Chromium and WebKit, and on the
 // desktop projects too.
 
@@ -38,7 +38,7 @@ async function answerAndGoOn(page: Page, item: string, q: string) {
     .click();
   await expect(page.locator(".question__why")).toContainText("Right.");
   await bar(page)
-    .getByRole("button", { name: /^(Next|Start|Finish)/ })
+    .getByRole("button", { name: /^(Next|Finish)/ })
     .click();
 }
 
@@ -48,7 +48,7 @@ for (const entry of feed.entries) {
   const own = session.manifest.questions ?? [];
 
   test.describe(id, () => {
-    test("runs from the warm-ups through the deck and the check to the done screen", async ({
+    test("runs from the deck through the check to the done screen", async ({
       page,
       context,
     }) => {
@@ -75,21 +75,8 @@ for (const entry of feed.entries) {
       await page.goto(`/#/start/${id}`);
       await expect(page).toHaveURL(/#\/session$/);
 
-      // The warm-ups: none for session 1; for the others, each comes from an earlier session.
-      if (entry.warmup.length === 0) {
-        await expect(title(page)).not.toHaveText("Warm-up");
-      } else {
-        await expect(title(page)).toHaveText("Warm-up");
-        for (const [n, w] of entry.warmup.entries()) {
-          await expect(page.locator(".topbar__side")).toContainText(
-            `${String(n + 1)} of ${String(entry.warmup.length)}`,
-          );
-          await expect(page.locator(".question__from")).toContainText(
-            trialSession(w.item).manifest.title,
-          );
-          await answerAndGoOn(page, w.item, w.q);
-        }
-      }
+      // The session opens on the deck, whatever warm-ups the feed entry lists.
+      await expect(title(page)).toHaveText(session.manifest.title);
 
       // The deck, in its frame: go to the last slide, tapping the right choice on each question.
       await expect(frameOf(page).locator("#next")).toBeVisible();

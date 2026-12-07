@@ -16,7 +16,6 @@ export const strip = (page: Page) =>
   page.getByRole("list", { name: "Steps of this session" });
 
 export interface DeckAnswers {
-  warm: [number, number];
   deck: number;
   check: [number, number, number];
 }
@@ -27,12 +26,8 @@ export async function playDeck(page: Page, answers: DeckAnswers) {
   await finishDeck(page, answers);
 }
 
-/** Plays a deck session that has been started, from its first warm-up question to done. */
+/** Plays a deck session that has been started, from the deck to done. */
 export async function finishDeck(page: Page, answers: DeckAnswers) {
-  await option(page, /./).nth(answers.warm[0]).click();
-  await button(page, /^Next/).click();
-  await option(page, /./).nth(answers.warm[1]).click();
-  await button(page, /^Start/).click();
   const deck = frame(page);
   await deck.locator("[data-study-next]:visible").first().click();
   await deck.locator("[data-study-choice]").nth(answers.deck).click();
