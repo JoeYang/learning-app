@@ -8,7 +8,7 @@ The app has a login gate, a feed of cards (Claude's order, each with its reason)
 
 ```
 packages/
-  schema/   one definition of the manifest, bridge messages, events and feed
+  schema/   one definition of the manifest, topics, bridge messages, events and feed
   app/      the phone app
   api/      the Lambda: the login gate (docs/gate.md), the study routes and the owner API (docs/api.md)
   mcp/      the study MCP server for Claude Code, and `study-login` (docs/mcp.md)

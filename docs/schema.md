@@ -38,6 +38,9 @@ Rules that hold for every record:
 | `warmupMax`      | 5     | the most warm-up questions on an entry |
 | `feedEntriesMax` | 50    | the most entries in the feed           |
 | `chaptersMax`    | 100   | the most chapters in a listen          |
+| `summary`        | 500   | the summary of a topic                 |
+| `phasesMax`      | 20    | the most phases in a topic             |
+| `phaseItemsMax`  | 50    | the most item ids in one phase         |
 
 ## File size limits (`src/common.ts`)
 
@@ -91,6 +94,23 @@ Example:
   ]
 }
 ```
+
+## Topic (`src/topic.ts`)
+
+A topic is its own versioned record that puts items in order, so that a learner can follow a path through them. It is published on its own and an item does not change when a topic does. `topicSchema` checks one topic. Types: `Topic`, `Phase`, `Screen`. `phaseSchema` checks one phase on its own, and `SCREENS` is `["phone", "desktop"]`.
+
+| Field     | Rule                                                                                                                              |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `id`      | A `slugId`.                                                                                                                       |
+| `version` | A whole number, 1 or more. Zero, a fraction and a string are refused.                                                             |
+| `title`   | Text, not blank, at most 120 (`LIMITS.title`).                                                                                    |
+| `summary` | Text, not blank, at most 500 (`LIMITS.summary`).                                                                                  |
+| `screen`  | `phone` or `desktop` (`SCREENS`): where the topic is shown first. A phone topic is short; a desktop topic is longer and academic. |
+| `phases`  | The phases in order: 1 to 20 (`LIMITS.phasesMax`). An empty list is refused.                                                      |
+
+A phase is `{ title, items }`. `title` is as above. `items` is the ids of its items in the order to study them: 1 to 50 `slugId`s (`LIMITS.phaseItemsMax`). A phase with no item is refused on its own `phases.N.items` path.
+
+The most a topic can hold is 20 phases of 50 ids, about 70 KB as JSON. The objects are strict: an unknown key is refused.
 
 ## Bridge messages (`src/bridge.ts`)
 

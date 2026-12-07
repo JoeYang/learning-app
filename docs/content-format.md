@@ -65,6 +65,37 @@ Give `slide` to a question that a deck teaches. When the learner misses it, the 
 
 The checker words a missing or wrong key and a missing or blank `why` for an author, and names the question by its place and id: `manifest.json: question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.`
 
+## Topics
+
+A topic puts items in order. It is its own record, not a file in an item folder, and it is published on its own: an item does not change when a topic does. No command checks or publishes a topic yet, and the app does not show one yet. For now the schema in `packages/schema` is the format.
+
+A topic is one JSON object. `topicSchema` checks it, and every limit is in [schema.md](schema.md).
+
+| Field     | Rule                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------- |
+| `id`      | a slug, as for an item                                                                       |
+| `version` | a whole number, 1 or more. Raise it when you change a published topic                        |
+| `title`   | text, not blank, at most 120 characters                                                      |
+| `summary` | text, not blank, at most 500 characters                                                      |
+| `screen`  | `phone` or `desktop`: where the topic is shown first                                         |
+| `phases`  | 1 to 20 phases, in order. Each is `{ title, items }`: a title and 1 to 50 item ids, in order |
+
+A phase with no item, a `screen` that is not `phone` or `desktop` and a `version` of 0 are refused. A field that is not in the table is refused.
+
+```json
+{
+  "id": "java-design-patterns",
+  "version": 1,
+  "title": "Java design patterns",
+  "summary": "The patterns that show up in most Java code, one at a time.",
+  "screen": "phone",
+  "phases": [
+    { "title": "Behaviour", "items": ["java-observer-1", "java-strategy-1"] },
+    { "title": "Structure", "items": ["java-decorator-1"] }
+  ]
+}
+```
+
 ## The bridge
 
 An item tells the app what the learner does by posting messages to its parent window. The script that does this is `bridgeClientScript()` in `packages/kits`. It is one inline `<script>`, and every template already has it. Keep it in your item, unchanged, and do not write the messages by hand. It defines `window.study` with four calls:

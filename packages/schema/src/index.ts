@@ -40,6 +40,8 @@ export {
   studyEventSchema,
 } from "./event";
 export type { StudyEvent, StudyEventInput } from "./event";
+export { SCREENS, phaseSchema, topicSchema } from "./topic";
+export type { Phase, Screen, Topic } from "./topic";
 export { feedEntrySchema, feedSchema } from "./feed";
 export type { Feed, FeedEntry } from "./feed";
 export {

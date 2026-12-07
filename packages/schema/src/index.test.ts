@@ -9,6 +9,8 @@ describe("@joes-learning-app/schema", () => {
       "utcTimestamp",
       "questionSchema",
       "manifestSchema",
+      "phaseSchema",
+      "topicSchema",
       "progressMessageSchema",
       "answerMessageSchema",
       "doneMessageSchema",
@@ -51,6 +53,7 @@ describe("@joes-learning-app/schema", () => {
     expect(schema.ITEM_MAX_BYTES).toBe(25 * 1024 * 1024);
     expect(schema.MANIFEST_MAX_BYTES).toBe(256 * 1024);
     expect(schema.ITEM_KINDS).toEqual(["deck", "quiz", "listen", "html"]);
+    expect(schema.SCREENS).toEqual(["phone", "desktop"]);
     expect(schema.BRIDGE_VERSION).toBe(1);
     expect(schema.KNOWN_BRIDGE_VERSIONS).toContain(schema.BRIDGE_VERSION);
     expect(schema.THEMES).toEqual(["day", "night"]);
