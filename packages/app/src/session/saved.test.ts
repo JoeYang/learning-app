@@ -4,6 +4,7 @@ import {
   listenManifest,
   quizManifest,
   sessionState,
+  warmupQuestion,
 } from "../testing/fixtures";
 import { SAVED_VERSION, parseSaved, toSaved } from "./saved";
 import type { SessionAnswer, SessionState } from "./types";
@@ -95,28 +96,40 @@ describe("a saved record", () => {
 });
 
 describe("a record in the warm-up step", () => {
+  /** A record as a session saved before warm-ups were taken out was: at its second warm-up question. */
+  const inWarmup = (manifest = deckManifest()) => {
+    const { state } = toSaved(
+      sessionState({
+        manifest,
+        warmup: [
+          warmupQuestion("strategy-1", "w-1"),
+          warmupQuestion("iter-1", "w-2"),
+        ],
+        answers: [
+          answer({ step: "warmup", item: "strategy-1", q: "w-1", slide: null }),
+        ],
+        rev: 4,
+      }),
+    );
+    return {
+      state,
+      record: {
+        version: SAVED_VERSION,
+        state: { ...state, step: "warmup", index: 1 },
+      },
+    };
+  };
+
   it("is read as the main step, at its first place, with the answers and the warm-up questions kept", () => {
-    const state = sessionState({
-      step: "warmup",
-      index: 1,
-      answers: [
-        answer({ step: "warmup", item: "strategy-1", q: "w-1", slide: null }),
-      ],
-      rev: 4,
-    });
-    expect(parseSaved(toSaved(state))).toEqual({
+    const { state, record } = inWarmup();
+    expect(parseSaved(record)).toEqual({
       ok: true,
       state: { ...state, step: "main", index: 0 },
     });
   });
 
   it("is read as the main step of a quiz at its first question", () => {
-    const state = sessionState({
-      manifest: quizManifest(),
-      step: "warmup",
-      index: 1,
-    });
-    const result = parseSaved(toSaved(state));
+    const result = parseSaved(inWarmup(quizManifest()).record);
     expect(result.ok && [result.state.step, result.state.index]).toEqual([
       "main",
       0,
@@ -264,7 +277,9 @@ describe("a damaged record", () => {
     ],
     [
       "a warm-up question with no title",
-      { warmup: [{ item: "a", question: base.warmup[0]?.question }] },
+      {
+        warmup: [{ item: "a", question: warmupQuestion("a", "w-1").question }],
+      },
     ],
   ])("is refused with %s", (_name, over) => {
     const result = damaged({ ...base, ...over });
@@ -275,7 +290,7 @@ describe("a damaged record", () => {
   it.each([
     [
       "the warm-up index is past the last warm-up question",
-      { step: "warmup", index: 2 },
+      { step: "warmup", warmup: [warmupQuestion("a", "w-1")], index: 2 },
     ],
     [
       "the step is the warm-up and there is no warm-up question",

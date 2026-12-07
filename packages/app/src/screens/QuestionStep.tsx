@@ -5,15 +5,9 @@ import { SessionFrame } from "./SessionFrame";
 
 const LETTERS = "abcdef";
 
-/** The title of the top bar for a question step: where in the warm-up, the quiz or the check. */
+/** The title of the top bar for a question step: where in the quiz or the check. */
 function titleOf(state: SessionState): { title: string; place: string } {
   const { step, index } = state;
-  if (step === "warmup") {
-    return {
-      title: "Warm-up",
-      place: `${String(index + 1)} of ${String(state.warmup.length)}`,
-    };
-  }
   if (step === "check") {
     return {
       title: "Check",
@@ -28,7 +22,7 @@ function titleOf(state: SessionState): { title: string; place: string } {
 }
 
 /**
- * One question of the warm-up, of a quiz or of the check. It is marked on the first tap: the
+ * One question of a quiz or of the check. It is marked on the first tap: the
  * right answer and the why show at once, and there is no second try. The text of the question
  * is React text, never HTML. Skip counts as a miss; Next comes after the answer.
  */
@@ -50,9 +44,7 @@ export function QuestionStep({
   const last =
     state.step === "main"
       ? state.index + 1 === (state.manifest.questions?.length ?? 0)
-      : state.step === "warmup"
-        ? state.index + 1 === state.warmup.length
-        : state.index + 1 === state.check.length;
+      : state.index + 1 === state.check.length;
 
   return (
     <SessionFrame
@@ -80,19 +72,12 @@ export function QuestionStep({
               dispatch({ type: "next" });
             }}
           >
-            {last
-              ? state.step === "warmup"
-                ? "Start ›"
-                : "Finish ›"
-              : "Next ›"}
+            {last ? "Finish ›" : "Next ›"}
           </button>
         </BottomBar>
       }
     >
       <section className="question" data-question={question.id}>
-        {state.step === "warmup" && (
-          <p className="pp-tag question__from">From: {current.title}</p>
-        )}
         <p className="question__prompt">{question.prompt}</p>
         <ol className="pp-choices pp-choices--stacked">
           {question.options.map((option, i) => {

@@ -10,7 +10,7 @@ export interface Reduced {
 
 /** The question on screen, with the item it belongs to. */
 export interface Current {
-  readonly step: "warmup" | "main" | "check";
+  readonly step: "main" | "check";
   readonly item: string;
   /** The title of that item. */
   readonly title: string;
@@ -18,18 +18,11 @@ export interface Current {
 }
 
 /**
- * The question that the person is looking at: the place `index` in the warm-up, in the
- * questions of a quiz, or in the check. Null in any other step, and in the main step of an
- * item that is not a quiz.
+ * The question that the person is looking at: the place `index` in the questions of a quiz, or
+ * in the check. Null in any other step, and in the main step of an item that is not a quiz.
  */
 export function currentQuestion(state: SessionState): Current | null {
   const { manifest } = state;
-  if (state.step === "warmup") {
-    const w = state.warmup[state.index];
-    return w === undefined
-      ? null
-      : { step: "warmup", item: w.item, title: w.title, question: w.question };
-  }
   if (state.step === "main" && manifest.kind === "quiz") {
     const question = manifest.questions[state.index];
     return question === undefined
@@ -325,10 +318,6 @@ function advance(state: SessionState, now: Date): SessionState {
       ? { ...state, step, index, finishedAt: now.toISOString() }
       : { ...state, step, index };
   switch (state.step) {
-    case "warmup":
-      return state.index + 1 < state.warmup.length
-        ? to("warmup", state.index + 1)
-        : to("main");
     case "check":
       return state.index + 1 < state.check.length
         ? to("check", state.index + 1)

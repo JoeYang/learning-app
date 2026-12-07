@@ -28,6 +28,10 @@ const warm = (q: string, item = "strategy-1") =>
 
 const finished = (over: Partial<SessionState> = {}) =>
   sessionState({
+    warmup: [
+      warmupQuestion("strategy-1", "w-1"),
+      warmupQuestion("iter-1", "w-2"),
+    ],
     step: "done",
     finishedAt: "2026-12-05T09:13:00.000Z",
     mainFinished: true,

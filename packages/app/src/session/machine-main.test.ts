@@ -10,21 +10,19 @@ import {
 import {
   LATER,
   NOW,
-  answer,
   ids,
   itemAnswer,
   itemDone,
   next,
   progress,
   run,
-  skip,
 } from "../testing/run";
 import { reduce } from "./machine";
-import type { SessionAction, SessionState } from "./types";
+import type { SessionAction, SessionAnswer, SessionState } from "./types";
 
-/** A deck in its main step, with the warm-up over. */
+/** A deck in its main step. */
 const deck = (over: Partial<SessionState> = {}) =>
-  sessionState({ step: "main", warmup: [], ...over });
+  sessionState({ step: "main", ...over });
 const listen = (over: Partial<SessionState> = {}) =>
   deck({ manifest: listenManifest(), ...over });
 
@@ -93,7 +91,6 @@ describe("progress from the item", () => {
   });
 
   it.each([
-    ["the warm-up", sessionState()],
     ["the check", sessionState({ step: "check", check: ["q-1"] })],
     [
       "the done screen",
@@ -190,7 +187,6 @@ describe("an answer from the item", () => {
   });
 
   it.each([
-    ["the warm-up", sessionState()],
     ["the check", sessionState({ step: "check", check: ["q-1"] })],
     [
       "the done screen",
@@ -228,7 +224,6 @@ describe("done from the item", () => {
   });
 
   it.each([
-    ["the warm-up", sessionState()],
     [
       "the done screen",
       sessionState({ step: "done", finishedAt: NOW.toISOString() }),
@@ -290,12 +285,18 @@ describe("leaving the main step", () => {
     ignored(once.state, next);
   });
 
-  it("takes the check questions from the main step, and not from the warm-up", () => {
+  it("takes the check questions from the main step, and not from the answers of an old warm-up", () => {
+    const oldMiss: SessionAnswer = {
+      step: "warmup",
+      item: "strategy-1",
+      q: "q-1",
+      choice: 2,
+      correct: false,
+      firstTry: true,
+      slide: null,
+    };
     const { state } = run(
-      sessionState(),
-      answer("w-1", 2),
-      next,
-      skip,
+      deck({ answers: [oldMiss] }),
       itemAnswer("q-3", 0),
       itemDone,
       next,
@@ -327,7 +328,9 @@ describe("leaving the main step", () => {
     const finished = run(deck(), itemDone).state;
     ignored(finished, { type: "finishMain" });
     ignored(deck({ manifest: quizManifest() }), { type: "finishMain" });
-    ignored(sessionState(), { type: "finishMain" });
+    ignored(sessionState({ step: "check", check: ["q-1"] }), {
+      type: "finishMain",
+    });
   });
 
   it("lets the person finish a listen with Finish too", () => {
@@ -360,7 +363,10 @@ describe("a listen", () => {
   });
 
   it("ignores a position in another step and for another kind of item", () => {
-    ignored(sessionState(), { type: "listenPosition", seconds: 5 });
+    ignored(sessionState({ step: "check", check: ["q-1"] }), {
+      type: "listenPosition",
+      seconds: 5,
+    });
     ignored(deck(), { type: "listenPosition", seconds: 5 });
   });
 
@@ -376,9 +382,14 @@ describe("a listen", () => {
       type: "listenEnded",
     });
     ignored(deck(), { type: "listenEnded" });
-    ignored(sessionState({ manifest: listenManifest() }), {
-      type: "listenEnded",
-    });
+    ignored(
+      sessionState({
+        manifest: listenManifest(),
+        step: "check",
+        check: ["m-1"],
+      }),
+      { type: "listenEnded" },
+    );
   });
 
   it("moves on to the check, or to the done screen, after Continue", () => {
@@ -427,7 +438,10 @@ describe("the rating", () => {
   });
 
   it("is ignored before the done screen", () => {
-    ignored(sessionState(), { type: "rate", rating: "too-easy" });
+    ignored(sessionState({ step: "check", check: ["q-1"] }), {
+      type: "rate",
+      rating: "too-easy",
+    });
     ignored(deck(), { type: "rate", rating: "too-easy" });
   });
 

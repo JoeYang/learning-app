@@ -12,36 +12,22 @@ function questions(n: number): string {
  * how many check questions it holds, and the step it is at (null: none yet, all to do). Each
  * step is a numbered dot on a line, with its name and what it holds under it (the minutes of
  * the main step when `minutes` is given). A check with no question has a dashed dot and says
- * "none"; a step that is done shows a tick. `warmups` is for a session saved before warm-ups
- * were taken out: with none, as in every new session, the strip has no warm-up step.
+ * "none"; a step that is done shows a tick.
  */
 export function Strip({
   kind,
-  warmups = 0,
   checks,
   step,
   label,
   minutes,
 }: {
   kind: Manifest["kind"];
-  warmups?: number;
   checks: number;
   step: Step | null;
   label: string;
   minutes?: number | undefined;
 }) {
   const steps = [
-    ...(warmups > 0
-      ? [
-          {
-            key: "warmup",
-            label: "warm-up",
-            main: false,
-            skipped: false,
-            detail: questions(warmups),
-          },
-        ]
-      : []),
     {
       key: "main",
       label: kind,
@@ -112,7 +98,6 @@ export function StepStrip({ state }: { state: SessionState }) {
   return (
     <Strip
       kind={manifest.kind}
-      warmups={state.warmup.length}
       checks={checks}
       step={state.step}
       label="Steps of this session"

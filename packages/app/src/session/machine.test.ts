@@ -14,38 +14,38 @@ const check = (over: Partial<SessionState> = {}) =>
     ...over,
   });
 
-describe("the warm-up", () => {
-  it("marks a right answer on the first tap, and makes one answer event for its own item", () => {
-    const { state, events } = run(sessionState(), answer("w-1", 0));
+describe("a question on the screen", () => {
+  it("marks a right answer on the first tap, and makes one answer event", () => {
+    const { state, events } = run(check(), answer("q-2", 0));
     expect(state.answers).toEqual([
       {
-        step: "warmup",
-        item: "strategy-1",
-        q: "w-1",
+        step: "check",
+        item: "observer-1",
+        q: "q-2",
         choice: 0,
         correct: true,
         firstTry: true,
-        slide: null,
+        slide: 5,
       },
     ]);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       type: "answer",
-      item: "strategy-1",
+      item: "observer-1",
       session: state.id,
       at: "2026-12-05T09:05:00.000Z",
       data: {
-        q: "w-1",
+        q: "q-2",
         choice: 0,
         correct: true,
         firstTry: true,
-        step: "warmup",
+        step: "check",
       },
     });
   });
 
   it("marks a wrong answer as a miss, with no second try", () => {
-    const { state, events } = run(sessionState(), answer("w-1", 2));
+    const { state, events } = run(check(), answer("q-2", 2));
     expect(state.answers[0]).toMatchObject({
       choice: 2,
       correct: false,
@@ -57,107 +57,94 @@ describe("the warm-up", () => {
   });
 
   it("stays on the question after an answer, so that its why can be shown", () => {
-    const { state } = run(sessionState(), answer("w-1", 0));
-    expect(state).toMatchObject({ step: "warmup", index: 0 });
+    const { state } = run(check(), answer("q-2", 0));
+    expect(state).toMatchObject({ step: "check", index: 0 });
   });
 
   it("ignores a second tap on the same question: one answer, one event", () => {
-    const once = run(sessionState(), answer("w-1", 0));
-    const twice = reduce(once.state, answer("w-1", 1), NOW, ids());
+    const once = run(check(), answer("q-2", 0));
+    const twice = reduce(once.state, answer("q-2", 1), NOW, ids());
     expect(twice.state).toBe(once.state);
     expect(twice.events).toEqual([]);
   });
 
   it.each([
-    ["a question that is not on screen", answer("w-2", 0)],
+    ["a question that is not on screen", answer("q-3", 0)],
     ["a question that does not exist", answer("nope", 0)],
-    ["a negative choice", answer("w-1", -1)],
-    ["a choice past the last option", answer("w-1", 3)],
-    ["a fractional choice", answer("w-1", 0.5)],
-    ["a choice that is not a number", answer("w-1", Number.NaN)],
+    ["a negative choice", answer("q-2", -1)],
+    ["a choice past the last option", answer("q-2", 3)],
+    ["a fractional choice", answer("q-2", 0.5)],
+    ["a choice that is not a number", answer("q-2", Number.NaN)],
   ])("ignores an answer with %s", (_name, action) => {
-    const before = sessionState();
+    const before = check();
     const result = reduce(before, action, NOW, ids());
     expect(result.state).toBe(before);
     expect(result.events).toEqual([]);
   });
 
   it("does not move on before the question is answered", () => {
-    const before = sessionState();
+    const before = check();
     const result = reduce(before, next, NOW, ids());
     expect(result.state).toBe(before);
     expect(result.events).toEqual([]);
   });
 
-  it("moves on to the next question after an answer, and to the main step after the last", () => {
-    const first = run(sessionState(), answer("w-1", 0), next);
-    expect(first.state).toMatchObject({ step: "warmup", index: 1 });
-    const second = run(first.state, answer("w-2", 1), next);
-    expect(second.state).toMatchObject({ step: "main", index: 0 });
-    expect(second.state.answers.map((a) => a.q)).toEqual(["w-1", "w-2"]);
+  it("moves on to the next question after an answer", () => {
+    const { state } = run(check(), answer("q-2", 0), next);
+    expect(state).toMatchObject({ step: "check", index: 1 });
+    expect(state.answers.map((a) => a.q)).toEqual(["q-2"]);
   });
 
   it("ignores a double tap on Next: it moves on once", () => {
-    const { state } = run(sessionState(), answer("w-1", 0), next, next);
-    expect(state).toMatchObject({ step: "warmup", index: 1 });
+    const { state } = run(check(), answer("q-2", 0), next, next);
+    expect(state).toMatchObject({ step: "check", index: 1 });
   });
 
   it("counts a skip as a miss, makes no event, and moves on", () => {
-    const { state, events } = run(sessionState(), skip);
+    const { state, events } = run(check(), skip);
     expect(events).toEqual([]);
     expect(state.answers).toEqual([
       {
-        step: "warmup",
-        item: "strategy-1",
-        q: "w-1",
+        step: "check",
+        item: "observer-1",
+        q: "q-2",
         choice: null,
         correct: false,
         firstTry: false,
         slide: null,
       },
     ]);
-    expect(state).toMatchObject({ step: "warmup", index: 1 });
-  });
-
-  it("moves to the main step when the last question is skipped", () => {
-    const { state } = run(sessionState(), skip, skip);
-    expect(state).toMatchObject({ step: "main", index: 0 });
-    expect(state.answers).toHaveLength(2);
+    expect(state).toMatchObject({ step: "check", index: 1 });
   });
 
   it("ignores a skip of a question that was answered", () => {
-    const answered = run(sessionState(), answer("w-1", 0)).state;
+    const answered = run(check(), answer("q-2", 0)).state;
     const result = reduce(answered, skip, NOW, ids());
     expect(result.state).toBe(answered);
   });
 
   it("makes the same events for the same actions, with new ids for each", () => {
-    const { events } = run(
-      sessionState(),
-      answer("w-1", 0),
-      next,
-      answer("w-2", 1),
-    );
+    const { events } = run(check(), answer("q-2", 0), next, answer("q-3", 1));
     expect(new Set(events.map((e) => e.id)).size).toBe(2);
   });
 });
 
 describe("every change", () => {
   it("adds one to rev, and an ignored action leaves the state as it was", () => {
-    const start = sessionState({ rev: 7 });
-    const a = reduce(start, answer("w-1", 0), NOW, ids());
+    const start = check({ rev: 7 });
+    const a = reduce(start, answer("q-2", 0), NOW, ids());
     expect(a.state.rev).toBe(8);
     const n = reduce(a.state, next, NOW, ids());
     expect(n.state.rev).toBe(9);
-    const same = reduce(n.state, next, NOW, ids());
+    const same = reduce(n.state, answer("q-2", 0), NOW, ids());
     expect(same.state).toBe(n.state);
     expect(same.state.rev).toBe(9);
   });
 
   it("does not change the state it was given", () => {
-    const start = sessionState();
+    const start = check();
     const frozen = JSON.stringify(start);
-    reduce(start, answer("w-1", 0), NOW, ids());
+    reduce(start, answer("q-2", 0), NOW, ids());
     reduce(start, skip, NOW, ids());
     expect(JSON.stringify(start)).toBe(frozen);
   });

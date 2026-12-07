@@ -62,7 +62,7 @@ A session is **one item**, then its **check**, then the done screen (Figure 1). 
 - The done screen shows the score of each step (the first answer to a question counts: a retry that the item allows does not turn a miss into a hit), then each miss with the answer chosen, the right answer and the why. A warm-up miss names its source item. A miss of a deck or an html item links "Look again: slide N" when its answer has a slide. A quiz or listen miss shows the why only. Then the rating: "Too easy", "About right" or "Too hard", one tap, which can change. Each change is one `rating` event; the same rating again is none. **Today** and **Start next** forget the session (a finished session stays as history); see "The done screen".
 - Closing a screen with ✕ goes to the feed and keeps the session. The feed offers **Resume** (the card says where it stopped) or **Discard**.
 
-**Events.** Every answer, progress, done and rating is one event (`studyEventInput`, parsed by `makeEvent`) with a new UUID, the time, the session id and the right `item`. A warm-up answer names its own item (the earlier one), with the step `warmup`. An answer of the main item has the step `main`, and of the check `check`.
+**Events.** Every answer, progress, done and rating is one event (`studyEventInput`, parsed by `makeEvent`) with a new UUID, the time, the session id and the right `item`. An answer of the main item has the step `main`, and of the check `check`. The step `warmup` stays in `ANSWER_STEPS` for the events and the saved answers of sessions from before warm-ups were taken out; the app makes none.
 
 ## The feed
 
