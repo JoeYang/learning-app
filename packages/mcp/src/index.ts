@@ -1,5 +1,8 @@
 export const packageName = "@joes-learning-app/mcp";
 
+export { resolveItemFolder } from "./item-folder";
+export { readRegularFile } from "./safe-read";
+export type { ReadOptions } from "./safe-read";
 export {
   ERROR_KINDS,
   HOOK_TIMEOUT_MS,
