@@ -238,6 +238,25 @@ describe("POST /api/events: events that are not valid", () => {
     expect(fake.rows.size).toBe(0);
   });
 
+  it("refuses a reset event, with or without received: only the server writes one", async () => {
+    const { fake, post } = setup();
+    const bare = answerInput({ type: "reset", data: {} });
+    const withReceived = answerInput({
+      type: "reset",
+      data: {},
+      received: stamp,
+    });
+    const answer = await post(batch(bare, withReceived));
+    expect(answer.body).toEqual({
+      stored: [],
+      refused: [
+        { index: 0, id: bare.id, reason: holding("type") },
+        { index: 1, id: withReceived.id, reason: holding("type") },
+      ],
+    });
+    expect(fake.rows.size).toBe(0);
+  });
+
   it("names each bad event by its place and its id, stores the good ones and keeps going", async () => {
     const { fake, post } = setup();
     const good1 = answerInput();

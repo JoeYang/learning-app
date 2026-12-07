@@ -140,7 +140,7 @@ The bridge has one message that goes the other way. The app posts `start` to the
 
 ## Events (`src/event.ts`)
 
-An event is one thing that happened on the phone: progress, an answer, the end of an item, or a rating. The phone keeps events in its outbox and sends them. The server stores them and adds its own time. There are two schemas, so the phone can never set the server's time.
+An event is one thing that happened on the phone: progress, an answer, the end of an item, or a rating. The phone keeps events in its outbox and sends them. The server stores them and adds its own time. There are two schemas, so the phone can never set the server's time. The server also stores a fifth kind, a `reset`, that no phone can send (below).
 
 | Schema                  | What it checks                                               | Types             |
 | ----------------------- | ------------------------------------------------------------ | ----------------- |
@@ -152,7 +152,7 @@ Fields, in both:
 | Field      | Rule                                                                                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`       | A UUID, made on the phone, so that an event sent twice can be told apart from two events.                                                                             |
-| `type`     | `progress`, `answer`, `done` or `rating`. The union is on this field.                                                                                                 |
+| `type`     | `progress`, `answer`, `done` or `rating`; a stored event may also be `reset`. The union is on this field.                                                             |
 | `item`     | A `slugId`: the item the event is about.                                                                                                                              |
 | `session`  | A UUID: the session the event belongs to.                                                                                                                             |
 | `at`       | A `utcTimestamp`: the phone's time when it happened.                                                                                                                  |
@@ -169,6 +169,8 @@ Fields, in both:
 | `rating`   | `{ rating }`: one of `too-easy`, `about-right`, `too-hard` (`RATINGS`)                                                     |
 
 `data` is strict. Data that does not match its `type`, an unknown key in `data`, and a `data` that is not an object are refused.
+
+**Reset (stored only).** A `reset` is in `studyEventSchema` and not in `studyEventInputSchema`, so a phone, and so an outbox, can never send one: as input its `type` is refused, with or without `received`. The server writes it to say that the progress of its `item` starts again, one for each item of a topic that the person discards. Its `data` is `{}`: no keys. Fields, strictness and the `received` rule are those of every stored event. The events before it stay as history: the schema only gives the kind, and what a reset does to the counts is for the API.
 
 ## Feed (`src/feed.ts`)
 

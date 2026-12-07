@@ -203,3 +203,78 @@ describe("both schemas: data must match the type", () => {
     },
   );
 });
+
+describe("reset events (stored only)", () => {
+  const reset = (over: object = {}) => ({
+    id: randomUUID(),
+    type: "reset",
+    item: "java-observer-1",
+    session: randomUUID(),
+    at: "2026-12-04T10:15:00.000Z",
+    data: {},
+    received: "2026-12-04T10:15:00.000Z",
+    ...over,
+  });
+  const resetInput = () => reset({ received: undefined });
+
+  it("is accepted as a stored event and kept unchanged", () => {
+    const e = reset();
+    expect(studyEventSchema.parse(e)).toEqual(e);
+  });
+
+  it("is refused as phone input, so that an outbox can never send one", () => {
+    expect(inputPaths(resetInput())).toEqual(["type"]);
+  });
+
+  it("is refused as phone input even in its stored shape", () => {
+    expect(inputPaths(reset())).toContain("type");
+  });
+
+  it("is in the type of a stored event and not in the type of the phone's input", () => {
+    expectTypeOf<StudyEventInput["type"]>().toEqualTypeOf<
+      "progress" | "answer" | "done" | "rating"
+    >();
+    expectTypeOf<StudyEvent["type"]>().toEqualTypeOf<
+      "progress" | "answer" | "done" | "rating" | "reset"
+    >();
+  });
+
+  it("is refused when stored with no received", () => {
+    expect(storedPaths(resetInput())).toEqual(["received"]);
+  });
+
+  it.each(["id", "type", "item", "session", "at", "received", "data"])(
+    "is refused with no %s",
+    (key) => {
+      expect(storedPaths(reset({ [key]: undefined }))).toContain(key);
+    },
+  );
+
+  it.each([
+    ["an id that is not a UUID", { id: "not-a-uuid" }, "id"],
+    ["a session that is not a UUID", { session: "s-1" }, "session"],
+    ["an item that is not a slug", { item: "Has Space" }, "item"],
+    ["an at with an offset", { at: "2026-12-04T10:15:00+10:00" }, "at"],
+    ["a received that is a number", { received: 5 }, "received"],
+    ["an unknown key", { extra: 1 }, ""],
+  ])("is refused with %s", (_name, over, path) => {
+    expect(storedPaths(reset(over))).toEqual([path]);
+  });
+
+  it.each([
+    ["a key", { topic: "java-design-patterns" }],
+    ["null", null],
+    ["a string", "x"],
+    ["an array", []],
+  ])("is refused with data that is %s", (_name, data) => {
+    const refused = storedPaths(reset({ data }));
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.every((p) => p === "data" || p.startsWith("data."))).toBe(
+      true,
+    );
+  });
+
+  it("is refused with a type in the wrong case", () => {
+    expect(storedPaths(reset({ type: "Reset" }))).toContain("type");
+  });
+});

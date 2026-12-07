@@ -20,6 +20,7 @@ const answerData = z.strictObject({
 });
 const doneData = z.strictObject({});
 const ratingData = z.strictObject({ rating: z.enum(RATINGS) });
+const resetData = z.strictObject({});
 
 /** The fields the phone sets. `at` is the phone's time when the thing happened. */
 const fields = { id: uuid, item: slugId, session: uuid, at: utcTimestamp };
@@ -37,8 +38,13 @@ const progress = eventOf("progress", progressData);
 const answer = eventOf("answer", answerData);
 const done = eventOf("done", doneData);
 const rating = eventOf("rating", ratingData);
+/** The server writes a reset when the person discards a topic: one per item, so the item's progress starts again. */
+const reset = eventOf("reset", resetData);
 
-/** An event as a phone sends it. It has no `received`: only the server sets that. */
+/**
+ * An event as a phone sends it. It has no `received`: only the server sets that. It has no
+ * `reset` either (only `reset.stored` is used), so an outbox can never send one.
+ */
 export const studyEventInputSchema = z.discriminatedUnion("type", [
   progress.sent,
   answer.sent,
@@ -52,6 +58,7 @@ export const studyEventSchema = z.discriminatedUnion("type", [
   answer.stored,
   done.stored,
   rating.stored,
+  reset.stored,
 ]);
 
 export type StudyEventInput = z.infer<typeof studyEventInputSchema>;
