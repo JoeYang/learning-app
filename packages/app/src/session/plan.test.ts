@@ -1,4 +1,4 @@
-import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
+import type { ItemsIndex, Manifest } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import {
   deckManifest,
@@ -21,28 +21,22 @@ const published = (...manifests: Manifest[]): ItemsIndex => ({
   })),
 });
 
-const feedOf = (
-  item: string,
-  warmup: { item: string; q: string }[] = [],
-): Feed => ({
-  version: 1,
-  lastFetchedAt: null,
-  entries: [{ item, rank: 1, why: "Because.", warmup }],
-});
-
 const strategy = quizManifest(); // id strategy-quiz, questions s-1 s-2 s-3
 const deck = deckManifest(); // id observer-1, questions q-1 q-2 q-3
 
-function start(item: string, feed: Feed, index: ItemsIndex) {
-  const refs = feed.entries.find((e) => e.item === item)?.warmup ?? [];
-  const result = newSession(item, index, refs, feed.version, NOW, newId);
+function start(
+  item: string,
+  index: ItemsIndex,
+  feedVersion: number | null = 1,
+) {
+  const result = newSession(item, index, feedVersion, NOW, newId);
   if (!result.ok) throw new Error(`not started: ${result.message}`);
   return result.state;
 }
 
 describe("newSession: the main item", () => {
   it("starts a session on the item of the index, with its manifest pinned", () => {
-    const state = start("observer-1", feedOf("observer-1"), published(deck));
+    const state = start("observer-1", published(deck));
     expect(state.manifest).toEqual(deck);
     expect(state.id).toBe(ID);
     expect(state.startedAt).toBe("2026-12-05T09:00:00.000Z");
@@ -61,8 +55,7 @@ describe("newSession: the main item", () => {
   });
 
   it("records the version of the feed it started under", () => {
-    const feed = { ...feedOf("observer-1"), version: 9 };
-    expect(start("observer-1", feed, published(deck)).feedVersion).toBe(9);
+    expect(start("observer-1", published(deck), 9).feedVersion).toBe(9);
   });
 
   it("gives each session a new id from the id maker", () => {
@@ -70,7 +63,6 @@ describe("newSession: the main item", () => {
     const result = newSession(
       "observer-1",
       published(deck),
-      [],
       1,
       NOW,
       () => `00000000-0000-4000-8000-00000000000${String((n += 1))}`,
@@ -81,15 +73,16 @@ describe("newSession: the main item", () => {
   });
 
   it("is not-found for an item that the index does not have", () => {
-    const result = newSession("nope", published(deck), [], 1, NOW, newId);
+    const result = newSession("nope", published(deck), 1, NOW, newId);
     expect(result).toMatchObject({ ok: false, kind: "not-found" });
     expect(!result.ok && result.message).toContain("nope");
   });
 
   it("is not-found for an empty index", () => {
-    expect(
-      newSession("observer-1", published(), [], 1, NOW, newId),
-    ).toMatchObject({ ok: false, kind: "not-found" });
+    expect(newSession("observer-1", published(), 1, NOW, newId)).toMatchObject({
+      ok: false,
+      kind: "not-found",
+    });
   });
 
   it.each([
@@ -98,118 +91,15 @@ describe("newSession: the main item", () => {
     ["a listen", listenManifest()],
     ["an html item", htmlManifest()],
   ])(
-    "starts %s at its main step when there is no warm-up",
+    "starts %s at its main step, with no warm-up questions",
     (_name, manifest) => {
-      const state = start(
-        manifest.id,
-        feedOf(manifest.id),
-        published(manifest),
-      );
+      const state = start(manifest.id, published(manifest));
       expect(state.step).toBe("main");
       expect(state.index).toBe(0);
+      expect(state.warmup).toEqual([]);
+      expect(state.answers).toEqual([]);
     },
   );
-});
-
-describe("newSession: the warm-up", () => {
-  const index = published(deck, strategy, listenManifest());
-
-  it("asks the questions of the entry in order, each with its item and title", () => {
-    const state = start(
-      "observer-1",
-      feedOf("observer-1", [
-        { item: "strategy-quiz", q: "s-2" },
-        { item: "median-voter", q: "m-1" },
-        { item: "strategy-quiz", q: "s-1" },
-      ]),
-      index,
-    );
-    expect(state.step).toBe("warmup");
-    expect(state.index).toBe(0);
-    expect(state.warmup.map((w) => [w.item, w.title, w.question.id])).toEqual([
-      ["strategy-quiz", "Strategy quiz", "s-2"],
-      ["median-voter", "The median voter", "m-1"],
-      ["strategy-quiz", "Strategy quiz", "s-1"],
-    ]);
-  });
-
-  it("keeps the whole question, so that a resume needs no feed", () => {
-    const state = start(
-      "observer-1",
-      feedOf("observer-1", [{ item: "strategy-quiz", q: "s-1" }]),
-      index,
-    );
-    expect(state.warmup[0]?.question).toEqual(question("s-1"));
-  });
-
-  it("skips a ref to an item that is not in the index", () => {
-    const state = start(
-      "observer-1",
-      feedOf("observer-1", [
-        { item: "gone", q: "g-1" },
-        { item: "strategy-quiz", q: "s-1" },
-      ]),
-      index,
-    );
-    expect(state.warmup.map((w) => w.question.id)).toEqual(["s-1"]);
-  });
-
-  it("skips a ref to a question that the item does not have", () => {
-    const state = start(
-      "observer-1",
-      feedOf("observer-1", [
-        { item: "strategy-quiz", q: "s-9" },
-        { item: "strategy-quiz", q: "s-3" },
-      ]),
-      index,
-    );
-    expect(state.warmup.map((w) => w.question.id)).toEqual(["s-3"]);
-  });
-
-  it("skips a ref to an item that has no questions", () => {
-    const bare = listenManifest({ questions: undefined });
-    const state = start(
-      "observer-1",
-      feedOf("observer-1", [{ item: "median-voter", q: "m-1" }]),
-      published(deck, bare),
-    );
-    expect(state.warmup).toEqual([]);
-    expect(state.step).toBe("main");
-  });
-
-  it("has no warm-up step when every ref is missing", () => {
-    const state = start(
-      "observer-1",
-      feedOf("observer-1", [
-        { item: "gone", q: "g-1" },
-        { item: "strategy-quiz", q: "s-9" },
-      ]),
-      index,
-    );
-    expect(state.warmup).toEqual([]);
-    expect(state.step).toBe("main");
-  });
-
-  it("asks a question once when the entry names it twice", () => {
-    const state = start(
-      "observer-1",
-      feedOf("observer-1", [
-        { item: "strategy-quiz", q: "s-1" },
-        { item: "strategy-quiz", q: "s-1" },
-      ]),
-      index,
-    );
-    expect(state.warmup).toHaveLength(1);
-  });
-
-  it("starts a quiz at its warm-up when the entry has refs", () => {
-    const state = start(
-      "strategy-quiz",
-      feedOf("strategy-quiz", [{ item: "median-voter", q: "m-1" }]),
-      index,
-    );
-    expect(state.step).toBe("warmup");
-  });
 });
 
 const answerOf = (

@@ -1,7 +1,6 @@
 import type { Feed, ItemsIndex } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { ContentError, type ContentSource } from "../content/source";
-import { warmupsFor } from "../feed/today";
 import { createHandoff, type Services } from "../services";
 import { MemoryStore } from "../store/memory-store";
 import { StoreError, type SessionStore } from "../store/types";
@@ -46,15 +45,37 @@ function services(
 }
 
 describe("startSession", () => {
-  it("builds the session from the feed entry and the index, and saves it as the current one", async () => {
+  it("builds the session from the index, and saves it as the current one", async () => {
     const s = services();
     const result = await startSession(s, "observer-1");
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.state.step).toBe("warmup");
-    expect(result.state.warmup.map((w) => w.question.id)).toEqual(["s-1"]);
+    expect(result.state.manifest).toEqual(deckManifest());
     expect((await (await s.store).loadCurrent()).state).toEqual(result.state);
     expect(s.handoff.take()).toBeNull();
+  });
+
+  it("has no warm-up step, although the feed entry lists a warm-up question", async () => {
+    const result = await startSession(services(), "observer-1");
+    expect(result.ok && result.state.step).toBe("main");
+    expect(result.ok && result.state.warmup).toEqual([]);
+  });
+
+  it("has no warm-up step after a finished quiz, from which the old rule took its warm-ups", async () => {
+    const store = new MemoryStore();
+    await store.save(
+      sessionState({
+        manifest: quizManifest(),
+        warmup: [],
+        step: "done",
+        finishedAt: "2026-12-04T10:00:00.000Z",
+        feedVersion: 1,
+      }),
+      [],
+    );
+    const result = await startSession(services({}, store), "observer-1");
+    expect(result.ok && result.state.step).toBe("main");
+    expect(result.ok && result.state.warmup).toEqual([]);
   });
 
   it("fails with not-found for an item that is not published, and saves nothing", async () => {
@@ -111,64 +132,23 @@ describe("startSession", () => {
     expect(s.handoff.take()).toBeNull();
   });
 
-  const finishedQuiz = sessionState({
-    manifest: quizManifest(),
-    warmup: [],
-    step: "done",
-    finishedAt: "2026-12-04T10:00:00.000Z",
-    feedVersion: 1,
-  });
-
-  async function withHistory(): Promise<Services> {
+  it("does not read the finished sessions, so a history that cannot be read does not matter", async () => {
+    let read = 0;
     const store = new MemoryStore();
-    await store.save(finishedQuiz, []);
-    return services({}, store);
-  }
-
-  it("gives an entry with no warm-ups the warm-ups that warmupsFor picks from the history", async () => {
-    const bare: Feed = {
-      ...feed,
-      entries: [{ item: "observer-1", rank: 1, why: "Because.", warmup: [] }],
-    };
-    const s = await withHistory();
-    const withBare = {
-      ...s,
-      source: { ...s.source, feed: () => Promise.resolve(bare) },
-    };
-    const result = await startSession(withBare, "observer-1");
-    const expected = warmupsFor("observer-1", bare, index, [finishedQuiz]);
-    expect(expected.length).toBeGreaterThan(0);
-    expect(result.ok && result.state.warmup.map((w) => w.question.id)).toEqual(
-      expected.map((r) => r.q),
-    );
-  });
-
-  it("gives an item that the feed does not name (a Library start) the warm-ups that warmupsFor picks", async () => {
-    const s = await withHistory();
-    const other: Feed = { ...feed, entries: [] };
-    const none = {
-      ...s,
-      source: { ...s.source, feed: () => Promise.resolve(other) },
-    };
-    const library = await startSession(none, "observer-1");
-    const expected = warmupsFor("observer-1", other, index, [finishedQuiz]);
-    expect(expected.length).toBeGreaterThan(0);
-    expect(
-      library.ok && library.state.warmup.map((w) => w.question.id),
-    ).toEqual(expected.map((r) => r.q));
-  });
-
-  it("still starts when listFinished rejects, with no error", async () => {
-    const failing: SessionStore = {
+    const unreadable: SessionStore = {
       persistent: true,
-      loadCurrent: () => Promise.resolve({ state: null, dropped: null }),
-      peekCurrent: () => Promise.resolve(null),
-      save: () => Promise.resolve(),
-      clearCurrent: () => Promise.resolve(),
-      listFinished: () => Promise.reject(new StoreError("read", "no")),
+      loadCurrent: () => store.loadCurrent(),
+      peekCurrent: () => store.peekCurrent(),
+      save: (state, events) => store.save(state, events),
+      clearCurrent: () => store.clearCurrent(),
+      listFinished: () => {
+        read += 1;
+        return Promise.reject(new StoreError("read", "no"));
+      },
     };
-    const result = await startSession(services({}, failing), "observer-1");
+    const result = await startSession(services({}, unreadable), "observer-1");
     expect(result.ok).toBe(true);
+    expect(read).toBe(0);
   });
 
   it("records the feed version in the state", async () => {
