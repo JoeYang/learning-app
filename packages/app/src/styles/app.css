@@ -123,7 +123,7 @@ body {
   color: var(--ink-muted);
 }
 
-/* The step strip: warm-up, the main step, check, as a stepper. Each step is a numbered dot on
+/* The step strip: the main step and the check, as a stepper. Each step is a numbered dot on
    a line, with its name under it, and on a card what it holds. It is the same on every screen. */
 .strip {
   display: flex;

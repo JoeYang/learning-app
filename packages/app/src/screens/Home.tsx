@@ -23,8 +23,6 @@ type Current =
 export function whereItStopped(state: SessionState): string {
   const { manifest, step, index } = state;
   switch (step) {
-    case "warmup":
-      return `Warm-up, question ${String(index + 1)} of ${String(state.warmup.length)}`;
     case "check":
       return `Check, question ${String(index + 1)} of ${String(state.check.length)}`;
     case "done":

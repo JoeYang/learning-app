@@ -87,18 +87,15 @@ export function warmupQuestion(item: string, q: string): WarmupQuestion {
 }
 
 /**
- * A new session on a deck with two warm-up questions, at the first one. `over` replaces any
- * field, so a test names only what it cares about.
+ * A new session on a deck, at its main step. `over` replaces any field, so a test names only
+ * what it cares about.
  */
 export function sessionState(over: Partial<SessionState> = {}): SessionState {
   return {
     id: SESSION_ID,
     manifest: deckManifest(),
-    warmup: [
-      warmupQuestion("strategy-1", "w-1"),
-      warmupQuestion("iter-1", "w-2"),
-    ],
-    step: "warmup",
+    warmup: [],
+    step: "main",
     index: 0,
     check: [],
     answers: [],

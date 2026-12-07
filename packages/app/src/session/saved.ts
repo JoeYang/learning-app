@@ -100,9 +100,12 @@ const stateSchema: z.ZodType<SessionState> = z
     }
   })
   // A session has no warm-up now: one that stopped in a warm-up resumes at its main item.
-  .transform((s): SessionState =>
-    s.step === "warmup" ? { ...s, step: "main", index: 0 } : s,
-  );
+  .transform((s): SessionState => {
+    const { step } = s;
+    return step === "warmup"
+      ? { ...s, step: "main", index: 0 }
+      : { ...s, step };
+  });
 
 const savedSchema = z.strictObject({
   version: z.literal(SAVED_VERSION),

@@ -139,12 +139,12 @@ Fields, in both:
 
 `at` and `received` are different on purpose. An answer given in a tunnel can reach the server hours later. No order between them is enforced, because phone clocks drift.
 
-| `type`     | `data`                                                                                                                     |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `progress` | `{ at, of }` as in the bridge: whole numbers, 1 or more, `at` not greater than `of` (refused on `data.at`)                 |
-| `answer`   | `{ q, choice, correct, firstTry, step }`: the bridge answer plus `step`, one of `warmup`, `main`, `check` (`ANSWER_STEPS`) |
-| `done`     | `{}`: no keys                                                                                                              |
-| `rating`   | `{ rating }`: one of `too-easy`, `about-right`, `too-hard` (`RATINGS`)                                                     |
+| `type`     | `data`                                                                                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `progress` | `{ at, of }` as in the bridge: whole numbers, 1 or more, `at` not greater than `of` (refused on `data.at`)                                                                                                            |
+| `answer`   | `{ q, choice, correct, firstTry, step }`: the bridge answer plus `step`, one of `warmup`, `main`, `check` (`ANSWER_STEPS`; the app no longer makes `warmup`, the step of answers from before warm-ups were taken out) |
+| `done`     | `{}`: no keys                                                                                                                                                                                                         |
+| `rating`   | `{ rating }`: one of `too-easy`, `about-right`, `too-hard` (`RATINGS`)                                                                                                                                                |
 
 `data` is strict. Data that does not match its `type`, an unknown key in `data`, and a `data` that is not an object are refused.
 

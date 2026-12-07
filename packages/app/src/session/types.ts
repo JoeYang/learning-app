@@ -5,11 +5,14 @@ import type {
   RATINGS,
 } from "@joes-learning-app/schema";
 
-/** A step in which an answer is given: it is the `step` of an answer event. */
+/**
+ * A step in which an answer is given: it is the `step` of an answer event. `warmup` is the step
+ * of the answers that a session saved before warm-ups were taken out holds: a session has none.
+ */
 export type AnswerStep = (typeof ANSWER_STEPS)[number];
 
-/** Where the session is: one of the three steps of Figure 1, or the done screen. */
-export type Step = AnswerStep | "done";
+/** Where the session is: the main step, the check, or the done screen. */
+export type Step = Exclude<AnswerStep, "warmup"> | "done";
 
 export type Rating = (typeof RATINGS)[number];
 
@@ -55,8 +58,8 @@ export interface SessionState {
   readonly warmup: readonly WarmupQuestion[];
   readonly step: Step;
   /**
-   * The question on screen: its place in the warm-up questions, in the questions of a quiz
-   * (the main step), or in `check`. 0 in the main step of any other item.
+   * The question on screen: its place in the questions of a quiz (the main step), or in
+   * `check`. 0 in the main step of any other item.
    */
   readonly index: number;
   /** The ids of the check questions, chosen when the main step ends. Empty before that. */

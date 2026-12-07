@@ -42,11 +42,7 @@ export function Session() {
       />
     );
   }
-  if (
-    state.step === "warmup" ||
-    state.step === "check" ||
-    manifest.kind === "quiz"
-  ) {
+  if (state.step === "check" || manifest.kind === "quiz") {
     return (
       <QuestionStep state={state} notSaved={notSaved} dispatch={dispatch} />
     );
