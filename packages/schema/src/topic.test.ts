@@ -278,6 +278,53 @@ describe("topicSchema: phases", () => {
   });
 });
 
+describe("topicSchema: an item id twice", () => {
+  it("refuses an id repeated in one phase, on the place of the repeat", () => {
+    const input = topic({ phases: [phase({ items: ["a-1", "b-1", "a-1"] })] });
+    expect(refusedAt(input)).toEqual(["phases.0.items.2"]);
+  });
+
+  it("refuses an id repeated in a later phase, on the place of the repeat", () => {
+    const input = topic({
+      phases: [
+        phase({ items: ["a-1", "b-1"] }),
+        phase({ title: "More", items: ["c-1", "b-1"] }),
+      ],
+    });
+    expect(refusedAt(input)).toEqual(["phases.1.items.1"]);
+  });
+
+  it("names every repeat, not only the first", () => {
+    const input = topic({
+      phases: [
+        phase({ items: ["a-1", "b-1"] }),
+        phase({ title: "More", items: ["a-1", "b-1"] }),
+      ],
+    });
+    expect(refusedAt(input)).toEqual(["phases.1.items.0", "phases.1.items.1"]);
+  });
+
+  it("gives a message that names the id", () => {
+    const r = topicSchema.safeParse(
+      topic({ phases: [phase({ items: ["a-1", "a-1"] })] }),
+    );
+    expect(r.error?.issues[0]?.message).toContain("a-1");
+  });
+
+  it("accepts different ids in different phases", () => {
+    expect(
+      refusedAt(
+        topic({
+          phases: [
+            phase({ items: ["a-1"] }),
+            phase({ title: "B", items: ["a-2"] }),
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("topicSchema: malformed input", () => {
   it("refuses an unknown key on the topic and on a phase", () => {
     expect(refusedAt(topic({ extra: 1 }))).toEqual([""]);
@@ -296,4 +343,11 @@ describe("topicSchema: malformed input", () => {
       expect(topicSchema.safeParse(input).success).toBe(false);
     },
   );
+
+  it("reports a bad field of a topic that also repeats an id", () => {
+    const paths = refusedAt(
+      topic({ version: 0, phases: [phase({ items: ["a-1", "a-1"] })] }),
+    );
+    expect(paths).toContain("version");
+  });
 });

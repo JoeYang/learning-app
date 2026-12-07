@@ -80,7 +80,7 @@ A topic is one JSON object. `topicSchema` checks it, and every limit is in [sche
 | `screen`  | `phone` or `desktop`: where the topic is shown first                                         |
 | `phases`  | 1 to 20 phases, in order. Each is `{ title, items }`: a title and 1 to 50 item ids, in order |
 
-A phase with no item, a `screen` that is not `phone` or `desktop` and a `version` of 0 are refused. A field that is not in the table is refused.
+An item id may appear once in the whole topic. A phase with no item, a repeated id, a `screen` that is not `phone` or `desktop` and a `version` of 0 are refused. A field that is not in the table is refused.
 
 ```json
 {
