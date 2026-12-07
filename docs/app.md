@@ -44,7 +44,7 @@ Any other hash (`#/library/x` too), a bad item id and a bad slide go Home. Start
 
 ## The session
 
-A session is **one item**, then its **check**, then the done screen (Figure 1). It has no warm-up: a session saved before warm-ups were taken out may still hold warm-up questions, and runs them first. `session/plan.ts` builds it, `session/machine.ts` runs it, `session/summary.ts` reads it for the done screen.
+A session is **one item**, then its **check**, then the done screen (Figure 1). It has no warm-up: a session saved before warm-ups were taken out may still hold warm-up questions, and one that stopped in a warm-up resumes at its main item (see "The saved session and the outbox"). `session/plan.ts` builds it, `session/machine.ts` runs it, `session/summary.ts` reads it for the done screen.
 
 **Plan** (`newSession`):
 
@@ -145,6 +145,7 @@ When the frame has loaded, the app posts it `{ bridge: 1, type: "start", at, the
 - A save writes the state, the id of the current session and its new events in **one transaction**, so the state and the queue never disagree. A put that throws aborts the whole save. Events are written with `put` by id, so an event is in the outbox once, however often it is saved.
 - Every call waits for the one before it (50 quick saves leave the last one stored). A failed call changes nothing and does not stop the next.
 - A record that fails `session/saved.ts` is **dropped**, with a note that says why: an unknown format version (the app says which it found and which it reads) or a damaged record (the first wrong field). It is deleted, so the note is shown once.
+- **Sessions saved before warm-ups were taken out** still load, and `SAVED_VERSION` stays 1. `session/saved.ts` reads a record in the warm-up step as the main step, at its first place, and keeps its answers (the step `warmup` stays in `ANSWER_STEPS`, and `LIMITS.warmupMax` in the limit on answers). A record that is damaged is still dropped, an old one too. `testing/old-saved.ts` holds records as the app saved them on 6 Dec 2026, and the tests read them.
 - A finished session (`finishedAt` set) stays in `sessions` as history, and `listFinished` returns it, newest first. `clearCurrent` forgets which session is current. A session that was not finished is discarded with it. The outbox is never touched by a clear.
 - When IndexedDB is missing or will not open, `store/open-store.ts` falls back to `store/memory-store.ts`: the session runs, `store.persistent` is false, and the screens say "This session is not saved on this phone." A save that fails at run time says the same, and the session goes on in memory. A session that could not be saved when it was started is handed to the session screen in memory (`services.handoff`).
 - Any failure is a `StoreError` with a kind: `open`, `read`, `write` or `quota`.
