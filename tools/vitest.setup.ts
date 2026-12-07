@@ -8,6 +8,9 @@ import { refuse, takeViolations } from "./src/testing/guard";
 //
 // Not covered: esbuild, which a test of the Lambda's packaging uses on purpose. It is a
 // node_modules package that Node loads by itself, and it starts only its own bundler.
+//
+// One exception, made by hand: `makeFifo` (src/testing/fifo.ts) takes the real `execFile` to
+// run `mkfifo`, for the tests of the dev site that a named pipe is never read.
 
 vi.mock("node:child_process", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:child_process")>();
