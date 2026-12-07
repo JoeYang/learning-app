@@ -20,7 +20,7 @@ const headers = {
   "x-content-type-options": "nosniff",
 } as const;
 
-function send(
+export function send(
   res: ServerResponse,
   status: number,
   body: unknown,
