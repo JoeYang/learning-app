@@ -27,15 +27,12 @@ test.describe("today's feed", () => {
     await expect(first).toContainText("Builds on Strategy.");
     await expect(first).toContainText("My track");
     await expect(first).toContainText("deck");
-    // 5 minutes, and 2 for the warm-up and 2 for the check.
-    await expect(first).toContainText("9 min");
+    // 5 minutes, and 2 for the check. The entry lists warm-ups, but a session has none.
+    await expect(first).toContainText("7 min");
     const strip = first.getByRole("list", {
       name: "Steps of The Observer pattern",
     });
-    await expect(strip.locator('[data-step="warmup"]')).toHaveAttribute(
-      "data-status",
-      "todo",
-    );
+    await expect(strip.locator('[data-step="warmup"]')).toHaveCount(0);
     await expect(strip.locator('[data-step="check"]')).toHaveAttribute(
       "data-status",
       "todo",
@@ -48,18 +45,14 @@ test.describe("today's feed", () => {
       "The median voter",
     );
     await expect(feedCards(page).nth(1)).toContainText("New.");
-    // A quiz has no check, and an entry with no warm-ups has no warm-up step.
+    // A quiz has no check, and no card has a warm-up step.
     const quiz = feedCards(page).nth(2);
     await expect(quiz).toContainText("5 min");
-    await expect(
-      quiz.locator('[data-step="warmup"], [data-step="check"]'),
-    ).toHaveCount(2);
-    for (const step of ["warmup", "check"]) {
-      await expect(quiz.locator(`[data-step="${step}"]`)).toHaveAttribute(
-        "data-status",
-        "skipped",
-      );
-    }
+    await expect(quiz.locator('[data-step="warmup"]')).toHaveCount(0);
+    await expect(quiz.locator('[data-step="check"]')).toHaveAttribute(
+      "data-status",
+      "skipped",
+    );
   });
 
   test("leaves out an entry for an item that is not in the index", async ({
@@ -109,7 +102,7 @@ test.describe("today's feed", () => {
       .getByRole("link", { name: /^Start/ })
       .click();
     await expect(page).toHaveURL(/#\/session$/);
-    await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await finishDeck(page, { deck: 0, check: [0, 0, 0] });
     await button(page, "Today").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(feedCards(page)).toHaveCount(3);
@@ -277,7 +270,7 @@ test.describe("the done screen", () => {
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await finishDeck(page, { deck: 0, check: [0, 0, 0] });
     await expect(button(page, "Today")).toBeVisible();
     await expect(button(page, /^Start next/)).toContainText("The median voter");
   });
@@ -288,11 +281,11 @@ test.describe("the done screen", () => {
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await finishDeck(page, { deck: 0, check: [0, 0, 0] });
     await button(page, /^Start next/).click();
     await expect(page).toHaveURL(/#\/session$/);
-    // The entry has no warm-up, so the fallback picks one from what was just done.
-    await expect(title(page)).toHaveText("Warm-up");
+    // The next session opens on its item, with no warm-up from what was just done.
+    await expect(title(page)).toHaveText("The median voter");
     const saved = await readSession(page);
     expect((saved?.state.manifest as { id: string }).id).toBe("median-voter");
   });
@@ -303,7 +296,7 @@ test.describe("the done screen", () => {
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await finishDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await finishDeck(page, { deck: 0, check: [0, 0, 0] });
     expect(await readSession(page)).not.toBeNull();
     await button(page, "Today").click();
     await expect(page).toHaveURL(/#\/$/);
@@ -366,8 +359,6 @@ test.describe("the two-pane layout", () => {
     await page.setViewportSize({ width: 900, height: 800 });
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await button(page, "Skip").click();
-    await button(page, "Skip").click();
     await expect(frame(page).locator("h1")).toBeVisible();
     await expect(aside(page)).toBeVisible();
     const side = await aside(page).boundingBox();
@@ -454,8 +445,6 @@ test.describe("the desktop layout", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await button(page, "Skip").click();
-    await button(page, "Skip").click();
     await expect(frame(page).locator("h1")).toBeVisible();
     await expect(
       page.getByRole("complementary", { name: "Today" }),

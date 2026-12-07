@@ -54,7 +54,7 @@ const extra = (id: string, slide?: number) => ({
   ...(slide === undefined ? {} : { slide }),
 });
 
-/** The quiz that the warm-ups come from: `strategy-quiz`, questions q-1 and q-2. */
+/** A quiz: `strategy-quiz`, questions q-1 and q-2. */
 export function strategyQuiz(): FixtureItem {
   const files = templateFiles("quiz", "strategy-quiz");
   return {
@@ -132,7 +132,10 @@ export interface CatalogOptions {
   feed?: Feed;
 }
 
-/** The feed: the deck is warmed up with the first two questions of the quiz. */
+/**
+ * The feed. The entry of the deck still lists warm-up questions, as the real feed does until it
+ * is removed: a session ignores them.
+ */
 export function buildCatalog(
   extraItems: FixtureItem[] = [],
   options: CatalogOptions = {},

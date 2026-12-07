@@ -15,11 +15,10 @@ async function playQuiz(page: Page, wrong: string[] = []) {
     const question = page.locator("[data-question]").first();
     await expect(question).toBeVisible();
     const q = (await question.getAttribute("data-question")) ?? "";
-    const isWarmup = (await title(page).innerText()) === "Warm-up";
     await option(page, /./)
-      .nth(wrong.includes(q) && !isWarmup ? 1 : 0)
+      .nth(wrong.includes(q) ? 1 : 0)
       .click();
-    await button(page, /^(Next|Start|Finish)/).click();
+    await button(page, /^(Next|Finish)/).click();
   }
 }
 
@@ -51,7 +50,7 @@ test.describe("the app's own cards", () => {
       .toEqual(["Track A part 2", "Track B part 1"]);
   });
 
-  test("take the warm-up from the finished item, the miss first, never from the item itself", async ({
+  test("start the next part on its own questions, with no warm-up from the item just finished", async ({
     page,
     context,
   }) => {
@@ -68,26 +67,14 @@ test.describe("the app's own cards", () => {
       .filter({ hasText: "Track A part 2" })
       .getByRole("link", { name: /^Start/ })
       .click();
-    await expect(title(page)).toHaveText("Warm-up");
+    // The quiz itself opens, at its first of two questions: nothing is asked before it.
+    await expect(title(page)).toHaveText("Track A part 2");
     await expect(page.locator(".topbar__side")).toContainText("1 of 2");
-    await expect(page.locator(".question__from")).toHaveText(
-      "From: Track A part 1",
-    );
     await expect(page.locator('[data-question="q-1"]')).toBeVisible();
-    await option(page, /./).nth(0).click();
-    await button(page, /^Next/).click();
-    await expect(page.locator(".question__from")).toHaveText(
-      "From: Track A part 1",
-    );
-    await expect(page.locator('[data-question="q-2"]')).toBeVisible();
-    await option(page, /./).nth(0).click();
-    // Two warm-ups, none from a-2 itself: then the quiz.
-    await button(page, /^Start/).click();
-    await expect(title(page)).not.toHaveText("Warm-up");
     await expect(page.locator(".question__from")).toHaveCount(0);
   });
 
-  test("give an item done before no warm-up, when its own questions are the only ones done", async ({
+  test("start an item that was done before on its own questions", async ({
     page,
     context,
   }) => {
@@ -97,7 +84,7 @@ test.describe("the app's own cards", () => {
     await page.goto("/#/library");
     await page.getByRole("link", { name: "Start Track A part 1" }).click();
     await expect(page).toHaveURL(/#\/session$/);
-    await expect(title(page)).not.toHaveText("Warm-up");
+    await expect(title(page)).toHaveText("Track A part 1");
     await expect(page.locator('[data-question="q-1"]')).toBeVisible();
     await expect(page.locator(".question__from")).toHaveCount(0);
   });

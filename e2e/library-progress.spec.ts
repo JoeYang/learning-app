@@ -56,7 +56,7 @@ test.describe("the library", () => {
       .getByRole("link", { name: /^Start/ })
       .click();
     await expect(page).toHaveURL(/#\/(start\/observer-deck|session)$/);
-    await expect(title(page)).toHaveText("Warm-up");
+    await expect(title(page)).toHaveText("The Observer pattern");
   });
 
   test("shows Retry when the items fail", async ({ page, context }) => {

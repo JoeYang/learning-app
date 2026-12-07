@@ -59,18 +59,17 @@ test.describe("a session on a bad network", () => {
     // The fourth card is outside the top 3: it is not saved.
     await expect(card(page, 3)).not.toContainText("Saved for offline");
 
-    // Start the top session and answer the first warm-up question, with signal.
+    // Start the top session and open its deck, with signal.
     await card(page, 0)
       .getByRole("link", { name: /^Start/ })
       .click();
-    await option(page, /./).nth(0).click();
-    await button(page, /^Next/).click();
+    const deck = frame(page);
+    await expect(
+      deck.locator("[data-study-next]:visible").first(),
+    ).toBeVisible();
 
     // The network goes. The session goes on, from what is on the phone.
     await context.setOffline(true);
-    await option(page, /./).nth(1).click();
-    await button(page, /^Start/).click();
-    const deck = frame(page);
     await deck.locator("[data-study-next]:visible").first().click();
     await deck.locator("[data-study-choice]").nth(0).click();
     await deck.locator("#after-answer").click();
@@ -100,7 +99,7 @@ test.describe("a session on a bad network", () => {
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
   });
 
-  test("a new page opened offline shows the saved feed, and the top session plays with its warm-ups", async ({
+  test("a new page opened offline shows the saved feed, and the top session plays from the saved copies", async ({
     page,
     context,
   }) => {
@@ -113,9 +112,9 @@ test.describe("a session on a bad network", () => {
     await card(again, 0)
       .getByRole("link", { name: /^Start/ })
       .click();
-    // The two warm-up questions come from the saved index.
-    await expect(again.locator(".question")).toBeVisible();
-    await finishDeck(again, { warm: [0, 1], deck: 0, check: [0, 1, 0] });
+    // The deck comes from the saved copy.
+    await expect(frame(again).locator("h1")).toBeVisible();
+    await finishDeck(again, { deck: 0, check: [0, 1, 0] });
   });
 
   test("a card that is not saved says that it needs signal when the phone is offline", async ({
@@ -168,7 +167,7 @@ test.describe("when it fails", () => {
     await card(page, 0)
       .getByRole("link", { name: /^Start/ })
       .click();
-    await finishDeck(page, { warm: [0, 1], deck: 0, check: [0, 1, 0] });
+    await finishDeck(page, { deck: 0, check: [0, 1, 0] });
   });
 
   test("a 503 keeps the answers and the line says that they wait, and each is stored once when the site answers", async ({
@@ -181,7 +180,7 @@ test.describe("when it fails", () => {
     await card(page, 0)
       .getByRole("link", { name: /^Start/ })
       .click();
-    await finishDeck(page, { warm: [0, 1], deck: 0, check: [0, 1, 0] });
+    await finishDeck(page, { deck: 0, check: [0, 1, 0] });
     const count = await waiting(page);
     expect(count).toBeGreaterThan(0);
     await expect.poll(() => posts(run)).toBeGreaterThan(0);

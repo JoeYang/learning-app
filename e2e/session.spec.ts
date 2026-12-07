@@ -38,7 +38,7 @@ async function eventsSaid(page: Page): Promise<string[]> {
 }
 
 test.describe("a deck session", () => {
-  test("runs from the warm-up through the deck and the check to the done screen", async ({
+  test("runs from the deck through the check to the done screen", async ({
     page,
     context,
   }) => {
@@ -48,40 +48,14 @@ test.describe("a deck session", () => {
     // The start replaces the address, so that a reload does not start a second session.
     await expect(page).toHaveURL(/#\/session$/);
 
-    // Warm-up, question 1 of 2: a right answer is marked on the first tap, with its why.
-    await expect(title(page)).toHaveText("Warm-up");
-    await expect(page.locator(".topbar__side")).toContainText("1 of 2");
-    await expect(strip(page).locator('[data-step="warmup"]')).toHaveAttribute(
-      "data-status",
-      "now",
-    );
-    await expect(page.locator(".question__from")).toHaveText(
-      "From: Strategy quiz",
-    );
-    await expect(button(page, /^Next/)).toBeDisabled();
-    await option(page, "The observers").click();
-    await expect(page.locator(".question__why")).toContainText("Right.");
-    await expect(page.locator(".question__why")).toContainText(
-      "The subject keeps a list of observers",
-    );
-    await expect(option(page, "The observers")).toBeDisabled();
-    await button(page, /^Next/).click();
-
-    // Question 2 of 2: a wrong answer is marked as a miss, and the right one is shown.
-    await expect(page.locator(".topbar__side")).toContainText("2 of 2");
-    await option(page, "It deletes the subject").click();
-    await expect(page.locator(".question__why")).toContainText("Not quite.");
-    await expect(
-      page.locator(".pp-choice--correct").getByRole("button"),
-    ).toContainText("It asks the subject for the new state");
-    await button(page, /^Start/).click();
-
-    // The deck runs in a sandboxed frame and is driven from inside it.
+    // The session opens on the deck: it has no warm-up, whatever the feed entry lists.
     await expect(title(page)).toHaveText("The Observer pattern");
+    await expect(strip(page).locator('[data-step="warmup"]')).toHaveCount(0);
     await expect(strip(page).locator('[data-step="main"]')).toHaveAttribute(
       "data-status",
       "now",
     );
+    // The deck runs in a sandboxed frame and is driven from inside it.
     const deck = frame(page);
     await expect(deck.locator("h1")).toBeVisible();
     await deck.locator("[data-study-next]:visible").first().click();
@@ -96,6 +70,8 @@ test.describe("a deck session", () => {
     await expect(page.locator(".topbar__side")).toContainText("1 of 3");
     await expect(page.locator('[data-question="q-1"]')).toBeVisible();
     await option(page, "The observers").click();
+    await expect(page.locator(".question__why")).toContainText("Right.");
+    await expect(option(page, "The observers")).toBeDisabled();
     await button(page, /^Next/).click();
     await expect(page.locator('[data-question="q-2"]')).toBeVisible();
     await option(page, "The right one").click();
@@ -113,8 +89,6 @@ test.describe("a deck session", () => {
     // Every answer, progress and done is one event in the outbox.
     expect(await eventsSaid(page)).toEqual(
       [
-        "answer strategy-quiz warmup q-1 choice 0 correct true first true",
-        "answer strategy-quiz warmup q-2 choice 1 correct false first true",
         "progress observer-deck 1/3",
         "progress observer-deck 2/3",
         "answer observer-deck main q-1 choice 1 correct false first true",
@@ -133,8 +107,6 @@ test.describe("a deck session", () => {
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await button(page, "Skip").click();
-    await button(page, "Skip").click();
     const deck = frame(page);
     await deck.locator("[data-study-next]:visible").first().click();
     await deck.locator("[data-study-choice]").nth(0).click();
@@ -164,13 +136,16 @@ test.describe("a deck session", () => {
     context,
   }) => {
     await mockApi(context);
-    await page.goto("/#/start/observer-deck");
+    await page.goto("/#/start/strategy-quiz");
     await button(page, "Skip").click();
     await expect(page.locator(".topbar__side")).toContainText("2 of 2");
     await option(page, "It asks the subject for the new state").click();
-    expect(await eventsSaid(page)).toEqual([
-      "answer strategy-quiz warmup q-2 choice 0 correct true first true",
-    ]);
+    expect(await eventsSaid(page)).toEqual(
+      [
+        "answer strategy-quiz main q-2 choice 0 correct true first true",
+        "done strategy-quiz",
+      ].sort(),
+    );
     const saved = await readSession(page);
     expect(saved?.state.answers).toEqual(
       expect.arrayContaining([
@@ -185,8 +160,6 @@ test.describe("a deck session", () => {
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
-    await button(page, "Skip").click();
-    await button(page, "Skip").click();
     await expect(frame(page).locator("h1")).toBeVisible();
     await button(page, "Finish").click();
     await expect(title(page)).toHaveText("Check");
@@ -205,10 +178,7 @@ test.describe("a quiz session", () => {
     await page.goto("/#/start/strategy-quiz");
     await expect(page).toHaveURL(/#\/session$/);
     await expect(title(page)).toHaveText("Strategy quiz");
-    await expect(strip(page).locator('[data-step="warmup"]')).toHaveAttribute(
-      "data-status",
-      "skipped",
-    );
+    await expect(strip(page).locator('[data-step="warmup"]')).toHaveCount(0);
     await expect(strip(page).locator('[data-step="check"]')).toHaveAttribute(
       "data-status",
       "skipped",
@@ -320,8 +290,6 @@ test.describe("when something fails", () => {
     // Every request fails until the test says otherwise: the dev build asks twice for a file.
     api.entryStatus = 500;
     await page.goto("/#/start/observer-deck");
-    await button(page, "Skip").click();
-    await button(page, "Skip").click();
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("the server answered 500");
     api.entryStatus = 200;
@@ -427,18 +395,14 @@ test.describe("phone first", () => {
       }
     };
     await page.goto("/#/start/observer-deck");
-    await expect(button(page, "Skip")).toBeVisible();
-    await measure(); // a warm-up question
-    await option(page, "The observers").click();
-    await measure();
-    await button(page, /^Next/).click();
-    await button(page, "Skip").click();
     await expect(frame(page).locator("h1")).toBeVisible();
     await measure(); // the deck
     await button(page, "Finish").click();
     await expect(title(page)).toHaveText("Check");
-    await measure(); // the check
-    await button(page, "Skip").click();
+    await measure(); // a check question
+    await option(page, "The observers").click();
+    await measure(); // the same question, answered
+    await button(page, /^Next/).click();
     await button(page, "Skip").click();
     await button(page, "Skip").click();
     await expect(title(page)).toContainText("Done");
@@ -502,12 +466,10 @@ const misses = (page: Page) => page.locator(".misses > li");
 test.describe("the done screen", () => {
   test("shows the score of each step", async ({ page, context }) => {
     await mockApi(context);
-    // Warm-up: 1 of 2. Deck: the one question wrong. Check: q-1 wrong, q-2 and q-3 right.
-    await playDeck(page, { warm: [0, 1], deck: 1, check: [1, 0, 0] });
+    // Deck: the one question wrong. Check: q-1 wrong, q-2 and q-3 right.
+    await playDeck(page, { deck: 1, check: [1, 0, 0] });
     const score = page.locator(".score");
-    await expect(score.locator('[data-score="warmup"]')).toHaveText(
-      "Warm-up1 of 2",
-    );
+    await expect(score.locator('[data-score="warmup"]')).toHaveCount(0);
     await expect(score.locator('[data-score="main"]')).toHaveText(
       "Deck questions0 of 1 first try",
     );
@@ -518,20 +480,20 @@ test.describe("the done screen", () => {
     await expect(page.getByText("Saved on this phone")).toBeVisible();
   });
 
-  test("shows a warm-up miss with its why and the item it came from, and no link", async ({
+  test("shows a check miss with its why and the answer chosen, and no link when its question names no slide", async ({
     page,
     context,
   }) => {
     await mockApi(context);
-    await playDeck(page, { warm: [0, 1], deck: 0, check: [0, 0, 0] });
-    const miss = misses(page).filter({ hasText: "From: Strategy quiz" });
-    await expect(miss).toHaveCount(1);
-    await expect(miss).toContainText(
-      "What does an observer do when it is told?",
-    );
-    await expect(miss).toContainText("It deletes the subject");
-    await expect(miss).toContainText("It asks the subject for the new state");
-    await expect(miss).toContainText("The observer reads the new state");
+    // The deck is right, so the check asks q-2, q-3 and q-1. Miss q-3, which names no slide.
+    await playDeck(page, { deck: 0, check: [0, 1, 0] });
+    await expect(misses(page)).toHaveCount(1);
+    const miss = misses(page).first();
+    await expect(miss).toContainText("Question q-3: which one is right?");
+    await expect(miss).toContainText("You chose: A wrong one.");
+    await expect(miss).toContainText("Right answer: The right one.");
+    await expect(miss).toContainText("Because q-3 says so.");
+    await expect(miss).not.toContainText("From:");
     await expect(miss.getByRole("link")).toHaveCount(0);
   });
 
@@ -540,7 +502,7 @@ test.describe("the done screen", () => {
     context,
   }) => {
     await mockApi(context);
-    await playDeck(page, { warm: [0, 0], deck: 1, check: [0, 0, 0] });
+    await playDeck(page, { deck: 1, check: [0, 0, 0] });
     const link = page.getByRole("link", { name: "Look again: slide 2" });
     await expect(link).toHaveAttribute("href", "#/look/observer-deck/2");
     const before = await readOutbox(page);
@@ -573,7 +535,7 @@ test.describe("the done screen", () => {
   }) => {
     await mockApi(context);
     // The check asks q-1 (slide 2), q-2 (slide 3) and q-3 (no slide): miss all three.
-    await playDeck(page, { warm: [0, 0], deck: 0, check: [1, 1, 1] });
+    await playDeck(page, { deck: 0, check: [1, 1, 1] });
     await expect(
       page.getByRole("link", { name: "Look again: slide 2" }),
     ).toBeVisible();
@@ -657,11 +619,11 @@ test.describe("the done screen", () => {
     context,
   }) => {
     await mockApi(context);
-    await playDeck(page, { warm: [0, 0], deck: 0, check: [0, 0, 0] });
+    await playDeck(page, { deck: 0, check: [0, 0, 0] });
     await page.reload();
     await expect(title(page)).toContainText("Done · ");
-    await expect(page.locator('[data-score="warmup"]')).toHaveText(
-      "Warm-up2 of 2",
+    await expect(page.locator('[data-score="main"]')).toHaveText(
+      "Deck questions1 of 1 first try",
     );
   });
 });
