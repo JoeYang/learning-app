@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { utcTimestamp, uuid } from "./common";
+import { slugId, utcTimestamp, uuid } from "./common";
 import { manifestSchema } from "./manifest";
 import { topicSchema } from "./topic";
 
@@ -58,9 +58,38 @@ export const topicsIndexEntrySchema = z.strictObject({
   publishedAt: utcTimestamp,
 });
 
+/**
+ * The progress of one item, as the server keeps it. It counts only what came after the latest
+ * reset: `done` is the number of `done` events received since, `lastDoneAt` is the server's time
+ * of the last of them (null when `done` is 0), and `resetAt` is the server's time of the latest
+ * reset (null when the item was never reset). An item with no events has 0 and two nulls.
+ */
+export const progressEntrySchema = z
+  .strictObject({
+    item: slugId,
+    done: z.int().min(0),
+    lastDoneAt: utcTimestamp.nullable(),
+    resetAt: utcTimestamp.nullable(),
+  })
+  .refine((p) => (p.done === 0) === (p.lastDoneAt === null), {
+    error: "a done time goes with a done count above 0, and with nothing else",
+    path: ["lastDoneAt"],
+  })
+  .refine(
+    (p) => {
+      if (p.lastDoneAt === null || p.resetAt === null) return true;
+      // A time that is not a UTC time is refused on its own path already: say nothing twice.
+      if (!utcTimestamp.safeParse(p.lastDoneAt).success) return true;
+      if (!utcTimestamp.safeParse(p.resetAt).success) return true;
+      return Date.parse(p.lastDoneAt) >= Date.parse(p.resetAt);
+    },
+    { error: "must not be before the reset", path: ["lastDoneAt"] },
+  );
+
 export type EventBatch = z.infer<typeof eventBatchSchema>;
 export type RefusedEvent = z.infer<typeof refusedEventSchema>;
 export type EventBatchAnswer = z.infer<typeof eventBatchAnswerSchema>;
 export type ItemsIndexEntry = z.infer<typeof itemsIndexEntrySchema>;
 export type ItemsIndex = z.infer<typeof itemsIndexSchema>;
 export type TopicsIndexEntry = z.infer<typeof topicsIndexEntrySchema>;
+export type ProgressEntry = z.infer<typeof progressEntrySchema>;

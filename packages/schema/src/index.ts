@@ -52,6 +52,7 @@ export {
   eventBatchSchema,
   itemsIndexEntrySchema,
   itemsIndexSchema,
+  progressEntrySchema,
   refusedEventSchema,
   topicsIndexEntrySchema,
 } from "./api";
@@ -60,6 +61,7 @@ export type {
   EventBatchAnswer,
   ItemsIndex,
   ItemsIndexEntry,
+  ProgressEntry,
   RefusedEvent,
   TopicsIndexEntry,
 } from "./api";

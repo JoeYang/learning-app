@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { LIMITS } from "./common";
 import {
   MAX_BATCH_EVENTS,
   REFUSED_ID_MAX,
@@ -8,11 +9,13 @@ import {
   eventBatchSchema,
   itemsIndexEntrySchema,
   itemsIndexSchema,
+  progressEntrySchema,
   topicsIndexEntrySchema,
   type EventBatch,
   type EventBatchAnswer,
   type ItemsIndex,
   type ItemsIndexEntry,
+  type ProgressEntry,
   type RefusedEvent,
   type TopicsIndexEntry,
 } from "./api";
@@ -44,6 +47,13 @@ const topic = (over: object = {}) => ({
 const topicEntry = (over: object = {}) => ({
   topic: topic(),
   publishedAt: "2026-12-04T08:00:00.000Z",
+  ...over,
+});
+const progress = (over: object = {}) => ({
+  item: "java-observer-1",
+  done: 2,
+  lastDoneAt: "2026-12-05T08:00:00.000Z",
+  resetAt: "2026-12-04T09:00:00.000Z",
   ...over,
 });
 const refused = (over: object = {}) => ({
@@ -382,6 +392,141 @@ describe("topicsIndexEntrySchema", () => {
     "refuses %j, which is not an object",
     (input) => {
       expect(topicsIndexEntrySchema.safeParse(input).success).toBe(false);
+    },
+  );
+});
+
+describe("progressEntrySchema", () => {
+  it.each([
+    [
+      "an item with no events",
+      progress({ done: 0, lastDoneAt: null, resetAt: null }),
+    ],
+    ["an item done and never reset", progress({ resetAt: null })],
+    ["an item done after a reset", progress()],
+    [
+      "an item reset and not done since",
+      progress({ done: 0, lastDoneAt: null }),
+    ],
+    [
+      "a done at the very time of the reset",
+      progress({ lastDoneAt: "2026-12-04T09:00:00.000Z" }),
+    ],
+    [
+      "times with no fraction of a second",
+      progress({
+        lastDoneAt: "2026-12-05T08:00:00Z",
+        resetAt: "2026-12-04T09:00:00Z",
+      }),
+    ],
+  ])("accepts %s and keeps it unchanged", (_name, input) => {
+    expect(progressEntrySchema.parse(input)).toEqual(input);
+  });
+
+  it("types the entry", () => {
+    const parsed: ProgressEntry = progressEntrySchema.parse(progress());
+    expect(parsed.done).toBe(2);
+    expect(parsed.resetAt).toBe("2026-12-04T09:00:00.000Z");
+  });
+
+  it.each(["item", "done", "lastDoneAt", "resetAt"])(
+    "refuses an entry with no %s, even a time that could be null",
+    (key) => {
+      expect(
+        refusedAt(progressEntrySchema, progress({ [key]: undefined })),
+      ).toContain(key);
+    },
+  );
+
+  it.each([0, 1, 7, 1000])("accepts the done count %j", (done) => {
+    const input =
+      done === 0 ? progress({ done, lastDoneAt: null }) : progress({ done });
+    expect(refusedAt(progressEntrySchema, input)).toEqual([]);
+  });
+
+  it.each([
+    -1,
+    1.5,
+    "2",
+    null,
+    true,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER + 1,
+  ])("refuses the done count %j", (done) => {
+    expect(refusedAt(progressEntrySchema, progress({ done }))).toEqual([
+      "done",
+    ]);
+  });
+
+  it.each(["lastDoneAt", "resetAt"])(
+    "refuses a %s that is not a UTC time",
+    (key) => {
+      for (const bad of [
+        "yesterday",
+        "2026-12-04",
+        "2026-12-04T08:00:00+10:00",
+        1796371200000,
+        "",
+      ]) {
+        expect(
+          refusedAt(progressEntrySchema, progress({ [key]: bad })),
+        ).toEqual([key]);
+      }
+    },
+  );
+
+  it("refuses a done count of 0 with a done time", () => {
+    expect(refusedAt(progressEntrySchema, progress({ done: 0 }))).toEqual([
+      "lastDoneAt",
+    ]);
+  });
+
+  it("refuses a done count above 0 with no done time", () => {
+    expect(
+      refusedAt(progressEntrySchema, progress({ lastDoneAt: null })),
+    ).toEqual(["lastDoneAt"]);
+  });
+
+  it("refuses a done time before the reset, even a millisecond before", () => {
+    const early = progress({ lastDoneAt: "2026-12-04T08:59:59.999Z" });
+    expect(refusedAt(progressEntrySchema, early)).toEqual(["lastDoneAt"]);
+  });
+
+  it("compares times, not strings, when the fractions differ", () => {
+    const early = progress({
+      lastDoneAt: "2026-12-04T08:59:59Z",
+      resetAt: "2026-12-04T09:00:00.000Z",
+    });
+    expect(refusedAt(progressEntrySchema, early)).toEqual(["lastDoneAt"]);
+  });
+
+  it("accepts an item id at its limit and refuses one over", () => {
+    const at = progress({ item: "a".repeat(LIMITS.slug) });
+    expect(refusedAt(progressEntrySchema, at)).toEqual([]);
+    const over = progress({ item: "a".repeat(LIMITS.slug + 1) });
+    expect(refusedAt(progressEntrySchema, over)).toEqual(["item"]);
+  });
+
+  it.each(["Has Space", "", "-lead", 5, null])(
+    "refuses the item %j, which is not a slug",
+    (item) => {
+      expect(refusedAt(progressEntrySchema, progress({ item }))).toEqual([
+        "item",
+      ]);
+    },
+  );
+
+  it("refuses an unknown key", () => {
+    expect(refusedAt(progressEntrySchema, progress({ total: 3 }))).toEqual([
+      "",
+    ]);
+  });
+
+  it.each([null, undefined, "entry", 5, true, []])(
+    "refuses %j, which is not an object",
+    (input) => {
+      expect(progressEntrySchema.safeParse(input).success).toBe(false);
     },
   );
 });
