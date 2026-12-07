@@ -6,7 +6,7 @@ import { useTodayData } from "../feed/useTodayData";
 import { homeHash, lookHash, startHash } from "../route";
 import { summarize, type Miss } from "../session/summary";
 import type {
-  AnswerStep,
+  PlayStep,
   Rating,
   SessionAction,
   SessionState,
@@ -20,8 +20,7 @@ const RATING_LABEL: Record<Rating, string> = {
 };
 
 /** What the score of a step is called: the main step is named by the kind of item. */
-function stepLabel(step: AnswerStep, state: SessionState): string {
-  if (step === "warmup") return "Warm-up";
+function stepLabel(step: PlayStep, state: SessionState): string {
   if (step === "check") return "Check";
   switch (state.manifest.kind) {
     case "quiz":
@@ -38,9 +37,6 @@ function stepLabel(step: AnswerStep, state: SessionState): string {
 function MissItem({ miss }: { miss: Miss }) {
   return (
     <li className="miss">
-      {miss.step === "warmup" && (
-        <p className="pp-tag miss__from">From: {miss.title}</p>
-      )}
       <p className="miss__prompt">
         <span className="miss__mark" aria-hidden="true">
           ✕

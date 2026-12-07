@@ -4,7 +4,7 @@ import {
   type Manifest,
   type Question,
 } from "@joes-learning-app/schema";
-import type { SessionState, WarmupQuestion } from "../session/types";
+import type { SessionState } from "../session/types";
 
 /** What the unit tests share: small manifests, questions and a session state to start from. */
 
@@ -81,11 +81,6 @@ export function htmlManifest(over: object = {}): Manifest {
   });
 }
 
-/** A warm-up question from an earlier item. */
-export function warmupQuestion(item: string, q: string): WarmupQuestion {
-  return { item, title: `Title of ${item}`, question: question(q) };
-}
-
 /**
  * A new session on a deck, at its main step. `over` replaces any field, so a test names only
  * what it cares about.
@@ -94,7 +89,6 @@ export function sessionState(over: Partial<SessionState> = {}): SessionState {
   return {
     id: SESSION_ID,
     manifest: deckManifest(),
-    warmup: [],
     step: "main",
     index: 0,
     check: [],

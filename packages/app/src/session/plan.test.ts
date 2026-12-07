@@ -96,7 +96,7 @@ describe("newSession: the main item", () => {
       const state = start(manifest.id, published(manifest));
       expect(state.step).toBe("main");
       expect(state.index).toBe(0);
-      expect(state.warmup).toEqual([]);
+      expect(state).not.toHaveProperty("warmup");
       expect(state.answers).toEqual([]);
     },
   );

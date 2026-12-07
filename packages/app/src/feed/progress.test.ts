@@ -28,7 +28,6 @@ const right = (q: string): SessionAnswer => ({
 const quizDone = (hour: number, over: object = {}) =>
   sessionState({
     manifest: quizManifest(),
-    warmup: [],
     step: "done",
     startedAt: `2026-12-04T${String(hour - 1).padStart(2, "0")}:53:00.000Z`,
     finishedAt: `2026-12-04T${String(hour).padStart(2, "0")}:00:00.000Z`,
