@@ -53,6 +53,7 @@ export {
   itemsIndexEntrySchema,
   itemsIndexSchema,
   refusedEventSchema,
+  topicsIndexEntrySchema,
 } from "./api";
 export type {
   EventBatch,
@@ -60,6 +61,7 @@ export type {
   ItemsIndex,
   ItemsIndexEntry,
   RefusedEvent,
+  TopicsIndexEntry,
 } from "./api";
 export {
   OWNER_TOKEN_HEADER,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { utcTimestamp, uuid } from "./common";
 import { manifestSchema } from "./manifest";
+import { topicSchema } from "./topic";
 
 /** The most events in one POST to the events route. */
 export const MAX_BATCH_EVENTS = 100;
@@ -51,8 +52,15 @@ export const itemsIndexSchema = z.strictObject({
   items: z.array(itemsIndexEntrySchema),
 });
 
+/** One live topic as the app reads it: the topic and when its live version was published. */
+export const topicsIndexEntrySchema = z.strictObject({
+  topic: topicSchema,
+  publishedAt: utcTimestamp,
+});
+
 export type EventBatch = z.infer<typeof eventBatchSchema>;
 export type RefusedEvent = z.infer<typeof refusedEventSchema>;
 export type EventBatchAnswer = z.infer<typeof eventBatchAnswerSchema>;
 export type ItemsIndexEntry = z.infer<typeof itemsIndexEntrySchema>;
 export type ItemsIndex = z.infer<typeof itemsIndexSchema>;
+export type TopicsIndexEntry = z.infer<typeof topicsIndexEntrySchema>;

@@ -8,11 +8,13 @@ import {
   eventBatchSchema,
   itemsIndexEntrySchema,
   itemsIndexSchema,
+  topicsIndexEntrySchema,
   type EventBatch,
   type EventBatchAnswer,
   type ItemsIndex,
   type ItemsIndexEntry,
   type RefusedEvent,
+  type TopicsIndexEntry,
 } from "./api";
 
 const manifest = (over: object = {}) => ({
@@ -27,6 +29,20 @@ const manifest = (over: object = {}) => ({
 });
 const entry = (over: object = {}) => ({
   manifest: manifest(),
+  publishedAt: "2026-12-04T08:00:00.000Z",
+  ...over,
+});
+const topic = (over: object = {}) => ({
+  id: "java-design-patterns",
+  version: 2,
+  title: "Java design patterns",
+  summary: "The patterns that show up in most Java code, one at a time.",
+  screen: "phone",
+  phases: [{ title: "Behaviour", items: ["java-observer-1"] }],
+  ...over,
+});
+const topicEntry = (over: object = {}) => ({
+  topic: topic(),
   publishedAt: "2026-12-04T08:00:00.000Z",
   ...over,
 });
@@ -300,4 +316,72 @@ describe("itemsIndexEntrySchema and itemsIndexSchema", () => {
   it("refuses an unknown key in the index", () => {
     expect(refusedAt(itemsIndexSchema, { items: [], total: 0 })).toEqual([""]);
   });
+});
+
+describe("topicsIndexEntrySchema", () => {
+  it("accepts an entry: a topic and the time it was published", () => {
+    expect(topicsIndexEntrySchema.parse(topicEntry())).toEqual(topicEntry());
+  });
+
+  it("types the entry", () => {
+    const parsed: TopicsIndexEntry = topicsIndexEntrySchema.parse(topicEntry());
+    expect(parsed.topic.phases[0]?.items[0]).toBe("java-observer-1");
+    expect(parsed.publishedAt).toBe("2026-12-04T08:00:00.000Z");
+  });
+
+  it("accepts a desktop topic", () => {
+    const desktop = topicEntry({ topic: topic({ screen: "desktop" }) });
+    expect(topicsIndexEntrySchema.parse(desktop)).toEqual(desktop);
+  });
+
+  it.each([
+    ["no topic", topicEntry({ topic: undefined }), "topic"],
+    ["no publishedAt", topicEntry({ publishedAt: undefined }), "publishedAt"],
+    [
+      "a topic that is not valid: version 0",
+      topicEntry({ topic: topic({ version: 0 }) }),
+      "topic.version",
+    ],
+    [
+      "a topic that is not valid: a bad screen",
+      topicEntry({ topic: topic({ screen: "tablet" }) }),
+      "topic.screen",
+    ],
+    [
+      "a topic that is not valid: an empty phase",
+      topicEntry({
+        topic: topic({ phases: [{ title: "Empty", items: [] }] }),
+      }),
+      "topic.phases.0.items",
+    ],
+    [
+      "a topic that is not valid: a repeated id",
+      topicEntry({
+        topic: topic({
+          phases: [{ title: "Twice", items: ["a-1", "a-1"] }],
+        }),
+      }),
+      "topic.phases.0.items.1",
+    ],
+    [
+      "a publishedAt with an offset",
+      topicEntry({ publishedAt: "2026-12-04T08:00:00+10:00" }),
+      "publishedAt",
+    ],
+    [
+      "a publishedAt that is a number",
+      topicEntry({ publishedAt: 5 }),
+      "publishedAt",
+    ],
+    ["an unknown key", topicEntry({ retired: true }), ""],
+  ])("refuses an entry with %s", (_name, input, path) => {
+    expect(refusedAt(topicsIndexEntrySchema, input)).toEqual([path]);
+  });
+
+  it.each([null, undefined, "entry", 5, true, []])(
+    "refuses %j, which is not an object",
+    (input) => {
+      expect(topicsIndexEntrySchema.safeParse(input).success).toBe(false);
+    },
+  );
 });

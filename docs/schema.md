@@ -202,6 +202,7 @@ The shapes that the phone and the API pass to each other. The routes are in [api
 | `refusedEventSchema`     | One refused event inside `refused`.                           | `RefusedEvent`     |
 | `itemsIndexEntrySchema`  | One published item: `{ manifest, publishedAt }`.              | `ItemsIndexEntry`  |
 | `itemsIndexSchema`       | The index of published items: `{ items: [...] }`.             | `ItemsIndex`       |
+| `topicsIndexEntrySchema` | One live topic: `{ topic, publishedAt }`.                     | `TopicsIndexEntry` |
 
 Three constants sit beside them. They are not in `LIMITS`, because they limit one route and not a record.
 
@@ -221,6 +222,8 @@ Three constants sit beside them. They are not in `LIMITS`, because they limit on
 | `refused` | At most 100 refusals. Each is `{ index, id, reason }`: `index` is the place in the batch (0 to 99), `id` is the event's id when it had a string id of at most 64 characters, else `null`, and `reason` is 1 to 200 characters. The phone drops these too: they will never be stored. |
 
 **The items index.** `items` is a list of `{ manifest, publishedAt }`: the manifest as in "Item manifest" above, and `publishedAt`, a `utcTimestamp`. The list may be empty.
+
+**The topics index entry.** `{ topic, publishedAt }`: the topic as in "Topic" above, whole, so that the app can count done and total from its phases, and `publishedAt`, a `utcTimestamp`: when the live version of the topic was published. The list of entries that a route returns is not here yet.
 
 Every object is strict: an unknown key is refused.
 
