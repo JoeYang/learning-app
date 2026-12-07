@@ -25,11 +25,11 @@ export interface DevSite {
    * Answers `/api` and `/api/...` with the study routes, and `/items/...` with the entry files
    * of the seeded items, and leaves every other address to `next`.
    */
-  middleware(
+  readonly middleware: (
     req: IncomingMessage,
     res: ServerResponse,
     next: (error?: unknown) => void,
-  ): void;
+  ) => void;
 }
 
 const describe = (error: unknown): string =>
@@ -98,7 +98,7 @@ export function createDevSite(options: DevSiteOptions): DevSite {
   return {
     store,
     seed,
-    middleware(req, res, next) {
+    middleware: (req, res, next) => {
       const path = pathOf(req.url ?? "");
       if (path === "/api" || path.startsWith("/api/")) {
         void api(req, res, path);
