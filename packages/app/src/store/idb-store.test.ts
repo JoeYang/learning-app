@@ -1,6 +1,12 @@
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 import { sessionState } from "../testing/fixtures";
+import {
+  OLD_ID,
+  savedFinished,
+  savedInMain,
+  savedInWarmup,
+} from "../testing/old-saved";
 import { eventN, indexNames, rawAll, rawPut } from "../testing/idb";
 import { toSaved } from "../session/saved";
 import type { SessionState } from "../session/types";
@@ -318,5 +324,76 @@ describe("a record that cannot be read", () => {
     await rawPut(factory, "sessions", { version: 99 }, "bad");
     await rawPut(factory, "sessions", "junk", "worse");
     expect(await store.listFinished()).toEqual([good]);
+  });
+});
+
+describe("sessions saved before warm-ups were taken out", () => {
+  it("are listed with the finished sessions, beside a new one, newest first", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(factory, "sessions", savedFinished(), OLD_ID);
+    const newer = finished({
+      id: "aaaaaaaa-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+      finishedAt: "2026-12-07T09:00:00.000Z",
+    });
+    await store.save(newer, []);
+    const listed = await store.listFinished();
+    expect(listed.map((s) => s.id)).toEqual([newer.id, OLD_ID]);
+    expect(listed[1]?.answers.map((a) => a.step)).toEqual([
+      "warmup",
+      "main",
+      "main",
+    ]);
+  });
+
+  it("is not listed when it was not finished", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(factory, "sessions", savedInMain(), OLD_ID);
+    expect(await store.listFinished()).toEqual([]);
+  });
+
+  it("is left out of the list when it is damaged, and the others are still listed", async () => {
+    const { factory, store } = await fresh();
+    const record = savedFinished();
+    await rawPut(
+      factory,
+      "sessions",
+      { ...record, state: { ...record.state, warmup: "w-1" } },
+      OLD_ID,
+    );
+    const good = finished({ id: "bbbbbbbb-4d5e-4f60-8a7b-9c0d1e2f3a4b" });
+    await store.save(good, []);
+    expect(await store.listFinished()).toEqual([good]);
+  });
+
+  it("can be the current session, and loads", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(factory, "sessions", savedInMain(), OLD_ID);
+    await rawPut(factory, "meta", OLD_ID, "current");
+    const loaded = await store.loadCurrent();
+    expect(loaded.dropped).toBeNull();
+    expect(loaded.state).toMatchObject({ id: OLD_ID, step: "main", rev: 6 });
+  });
+
+  it("is kept as history when it was finished and is cleared as the current session", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(factory, "sessions", savedFinished(), OLD_ID);
+    await rawPut(factory, "meta", OLD_ID, "current");
+    await store.clearCurrent();
+    expect((await store.listFinished()).map((s) => s.id)).toEqual([OLD_ID]);
+  });
+
+  it("is dropped with its reason when it stopped in a warm-up that does not add up", async () => {
+    const { factory, store } = await fresh();
+    const record = savedInWarmup();
+    await rawPut(
+      factory,
+      "sessions",
+      { ...record, state: { ...record.state, index: 5 } },
+      OLD_ID,
+    );
+    await rawPut(factory, "meta", OLD_ID, "current");
+    const loaded = await store.loadCurrent();
+    expect(loaded.state).toBeNull();
+    expect(loaded.dropped).toMatch(/^damaged: state\.index/);
   });
 });
