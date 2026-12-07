@@ -19,7 +19,7 @@ export interface SeedOptions {
 }
 
 /** A line that holds no control character, so that nothing in a file name or a manifest can drive the terminal. */
-const tidy = (text: string): string => text.replace(/\p{Cc}/gu, "?");
+export const tidy = (text: string): string => text.replace(/\p{Cc}/gu, "?");
 
 /** The first problem of a manifest that the schema refused, as `where: what`. */
 function firstIssue(error: {
