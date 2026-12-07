@@ -2,8 +2,6 @@ import type { Manifest } from "@joes-learning-app/schema";
 import { CHECK_MAX } from "../session/plan";
 import type { SessionState, Step } from "../session/types";
 
-const ORDER: readonly Step[] = ["warmup", "main", "check", "done"];
-
 /** "1 question", "3 questions". */
 function questions(n: number): string {
   return `${String(n)} ${n === 1 ? "question" : "questions"}`;
@@ -11,34 +9,39 @@ function questions(n: number): string {
 
 /**
  * The strip of Figure 1, drawn as a stepper from what a session has: the kind of the main step,
- * how many warm-up and check questions it holds, and the step it is at (null: none yet, all to
- * do). Each step is a numbered dot on a line, with its name and what it holds under it (the
- * minutes of the main step when `minutes` is given). A step with no question has a dashed dot
- * and says "none"; a step that is done shows a tick.
+ * how many check questions it holds, and the step it is at (null: none yet, all to do). Each
+ * step is a numbered dot on a line, with its name and what it holds under it (the minutes of
+ * the main step when `minutes` is given). A check with no question has a dashed dot and says
+ * "none"; a step that is done shows a tick. `warmups` is for a session saved before warm-ups
+ * were taken out: with none, as in every new session, the strip has no warm-up step.
  */
 export function Strip({
   kind,
-  warmups,
+  warmups = 0,
   checks,
   step,
   label,
   minutes,
 }: {
   kind: Manifest["kind"];
-  warmups: number;
+  warmups?: number;
   checks: number;
   step: Step | null;
   label: string;
   minutes?: number | undefined;
 }) {
   const steps = [
-    {
-      key: "warmup",
-      label: "warm-up",
-      main: false,
-      skipped: warmups === 0,
-      detail: warmups === 0 ? "none" : questions(warmups),
-    },
+    ...(warmups > 0
+      ? [
+          {
+            key: "warmup",
+            label: "warm-up",
+            main: false,
+            skipped: false,
+            detail: questions(warmups),
+          },
+        ]
+      : []),
     {
       key: "main",
       label: kind,
@@ -54,7 +57,12 @@ export function Strip({
       detail: checks === 0 ? "none" : questions(checks),
     },
   ] as const;
-  const here = step === null ? -1 : ORDER.indexOf(step);
+  const here =
+    step === null
+      ? -1
+      : step === "done"
+        ? steps.length
+        : steps.findIndex((entry) => entry.key === step);
   return (
     <ol className="strip" aria-label={label}>
       {steps.map((entry, i) => {

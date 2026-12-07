@@ -12,8 +12,6 @@ const card = (manifest: Card["manifest"], position: number): Card => ({
   position,
   why: null,
   source: "app",
-  warmups: [],
-  warmupCount: 0,
   checkCount: 0,
   minutes: 10,
 });
