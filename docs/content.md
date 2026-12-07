@@ -34,7 +34,7 @@ content/
 
 ## The Java track: five sessions
 
-The track "Java for low-latency trading" has five narrated decks, each about ten minutes with five self-marking questions. Sessions 2 to 5 open with warm-up questions from the sessions before them.
+The track "Java for low-latency trading" has five narrated decks, each about ten minutes with five self-marking questions. The feed names warm-up questions from the sessions before them for sessions 2 to 5, but the app no longer asks warm-ups: a session is the deck, then its check.
 
 | #   | Id                          | Subject                                            | Java and check class                               |
 | --- | --------------------------- | -------------------------------------------------- | -------------------------------------------------- |
@@ -48,7 +48,7 @@ Where things live:
 
 - `content/src/java-ll-<n>-<name>.ts` is the source of a deck. `content/src/java-ll/common.ts` holds the track name, the engine (`edge-tts`), the voice (`en-GB-RyanNeural`) and `javaSnippet`.
 - `content/src/sessions.ts` lists the sessions in order, each with its check class.
-- `content/src/java-ll.feed.json` is the feed (`set_feed` takes its `entries`): session 1 has no warm-up, and each later session has 2 or 3, from earlier sessions.
+- `content/src/java-ll.feed.json` is the feed (`set_feed` takes its `entries`): session 1 has no warm-up, and each later session lists 2 or 3, from earlier sessions. The app ignores them.
 
 The snippet rule: code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)), at most 16 lines and 60 columns, and in practice at most 12 lines, which is what fits a phone slide with nothing else on it. So a slide cannot show code that does not compile.
 
