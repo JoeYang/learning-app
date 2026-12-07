@@ -31,7 +31,7 @@ Workbox, built by `vite-plugin-pwa` (`generateSW`, mode `prompt`). Only the file
 On each open with signal (and when the page returns to the front, at most once in 2 minutes), the sync round (`sync.ts`) reads the feed and the index from the network, keeps copies of them, and runs `saveRound`:
 
 1. `itemsToKeep` (`keep.ts`) picks what to keep: with auto-save on, the first 3 cards of Today (`KEEP_TOP`); with it off, only the items whose Save button was tapped. The item of the session in progress is always kept, at the version that session began with.
-2. The entry file of each is downloaded and stored. A quiz has no entry file: the saved index is enough, and its questions are the warm-ups of other items. The warm-up questions come from the quizzes of the index, so the kept index is what the warm-ups play from.
+2. The entry file of each is downloaded and stored. A quiz has no entry file: the saved index is enough, because its questions are in the manifest.
 3. Saved files that are no longer kept are deleted, after the downloads. The old version of an item whose new version could not be saved stays.
 
 `withSaved` (`content/saved-source.ts`) puts the copies in front of the network. It asks the network first. When the network fails with `offline`, `timeout` or `signed-out`, the copy answers, and the page knows that a copy answered. A fault of the server (`status`), a record the schema refuses and a file that is too big are errors: they are shown, not hidden behind an old copy.

@@ -8,7 +8,7 @@ import {
 } from "../testing/fixtures";
 import { fallbackOrder } from "./fallback";
 import { fromSessions, liveItems } from "./history";
-import { todayCards, warmupsFor } from "./today";
+import { todayCards } from "./today";
 
 const at = (hour: number) =>
   `2026-12-01T${String(hour).padStart(2, "0")}:00:00.000Z`;
@@ -140,98 +140,10 @@ describe("todayCards: the app's own cards", () => {
   });
 });
 
-describe("warmupsFor", () => {
-  const index = indexOf(quiz, deck, page);
-  const ref = (item: string, q: string) => ({ item, q });
-
-  it("takes the warm-ups of the entry that resolve, with no repeat", () => {
-    const feed = feedOf(1, [
-      {
-        item: "observer-1",
-        rank: 1,
-        warmup: [
-          ref("strategy-quiz", "s-2"),
-          ref("strategy-quiz", "s-2"),
-          ref("gone-1", "q-1"),
-          ref("strategy-quiz", "nope"),
-          ref("drill-page", "h-1"),
-        ],
-      },
-    ]);
-    expect(warmupsFor("observer-1", feed, index, [])).toEqual([
-      ref("strategy-quiz", "s-2"),
-      ref("drill-page", "h-1"),
-    ]);
-  });
-
-  const history = [finishedOn(quiz, 1)];
-  const fromFallback = [
-    ref("strategy-quiz", "s-1"),
-    ref("strategy-quiz", "s-2"),
-    ref("strategy-quiz", "s-3"),
-  ];
-
-  it("falls back when the item has no entry", () => {
-    const feed = feedOf(1, [{ item: "drill-page", rank: 1 }]);
-    expect(warmupsFor("observer-1", feed, index, history)).toEqual(
-      fromFallback,
-    );
-  });
-
-  it("falls back when the entry lists none", () => {
-    const feed = feedOf(1, [{ item: "observer-1", rank: 1 }]);
-    expect(warmupsFor("observer-1", feed, index, history)).toEqual(
-      fromFallback,
-    );
-  });
-
-  it("falls back when none of the entry's refs resolve", () => {
-    const feed = feedOf(1, [
-      { item: "observer-1", rank: 1, warmup: [ref("gone-1", "q-1")] },
-    ]);
-    expect(warmupsFor("observer-1", feed, index, history)).toEqual(
-      fromFallback,
-    );
-  });
-
-  it("starts an item that the feed does not name with the fallback's warm-ups", () => {
-    expect(warmupsFor("observer-1", feedOf(0, []), index, history)).toEqual(
-      fromFallback,
-    );
-  });
-
-  it("has none for an empty history", () => {
-    expect(warmupsFor("observer-1", feedOf(0, []), index, [])).toEqual([]);
-  });
-
-  it("never takes one from the main item", () => {
-    const refs = warmupsFor("strategy-quiz", feedOf(0, []), index, history);
-    expect(refs).toEqual([]);
-  });
-
-  it("reads the warm-up of the entry for this item and no other", () => {
-    const feed = feedOf(1, [
-      {
-        item: "observer-1",
-        rank: 1,
-        warmup: [ref("strategy-quiz", "s-1")],
-      },
-      {
-        item: "drill-page",
-        rank: 2,
-        warmup: [ref("strategy-quiz", "s-2")],
-      },
-    ]);
-    expect(warmupsFor("drill-page", feed, index, history)).toEqual([
-      ref("strategy-quiz", "s-2"),
-    ]);
-  });
-});
-
 describe("the counts and the minutes of a card", () => {
   const index = indexOf(quiz, deck);
 
-  it("adds 2 minutes for the warm-up and 2 for the check: 10 + 2 + 2 = 14", () => {
+  it("adds 2 minutes for the check: 10 + 2 = 12, whatever warm-ups the entry lists", () => {
     const feed = feedOf(1, [
       {
         item: "observer-1",
@@ -240,17 +152,25 @@ describe("the counts and the minutes of a card", () => {
       },
     ]);
     const [card] = todayCards(feed, index, []);
-    expect(card).toMatchObject({
-      warmupCount: 1,
-      checkCount: 3,
-      minutes: 14,
-    });
-    expect(card?.warmups).toEqual([{ item: "strategy-quiz", q: "s-1" }]);
+    expect(card).toMatchObject({ checkCount: 3, minutes: 12 });
   });
 
-  it("gives a quiz no check, and no extra minutes with no warm-up", () => {
+  it("has no warm-ups in a card", () => {
+    const feed = feedOf(1, [
+      {
+        item: "observer-1",
+        rank: 1,
+        warmup: [{ item: "strategy-quiz", q: "s-1" }],
+      },
+    ]);
+    const [card] = todayCards(feed, index, [finishedOn(quiz, 1)]);
+    expect(card).not.toHaveProperty("warmups");
+    expect(card).not.toHaveProperty("warmupCount");
+  });
+
+  it("gives a quiz no check, and no extra minutes", () => {
     const feed = feedOf(1, [{ item: "strategy-quiz", rank: 1 }]);
     const [card] = todayCards(feed, index, []);
-    expect(card).toMatchObject({ warmupCount: 0, checkCount: 0, minutes: 10 });
+    expect(card).toMatchObject({ checkCount: 0, minutes: 10 });
   });
 });

@@ -68,7 +68,7 @@ export function Settings() {
         </label>
         <p className="setting__help">
           {on
-            ? "When the app opens with signal, it saves the next 3 sessions and their warm-up questions, so they play with no signal."
+            ? "When the app opens with signal, it saves the next 3 sessions, so they play with no signal."
             : "Nothing is saved by itself. Each card has a Save button."}
         </p>
       </section>

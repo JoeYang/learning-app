@@ -26,7 +26,6 @@ export function FeedCard({
       <h3 className="card__title">{manifest.title}</h3>
       <Strip
         kind={manifest.kind}
-        warmups={card.warmupCount}
         checks={card.checkCount}
         step={null}
         label={`Steps of ${manifest.title}`}

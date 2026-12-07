@@ -54,7 +54,7 @@ A session is **one item**, then its **check**, then the done screen (Figure 1). 
 
 **Rules** (`reduce(state, action, now)` answers `{ state, events }`). An action that does not fit changes nothing: the same state object comes back, with no events. Every change adds one to `rev`. The state that was given is never changed.
 
-- A question of the app (warm-up, quiz, check) is marked on the first tap: the right answer and the why show at once. There is no second try, so `firstTry` is true. A second tap on the same question is ignored. Next comes only after an answer, so a double tap moves on once. Skip moves on with no event, and counts as a miss.
+- A question of the app (quiz, check) is marked on the first tap: the right answer and the why show at once. There is no second try, so `firstTry` is true. A second tap on the same question is ignored. Next comes only after an answer, so a double tap moves on once. Skip moves on with no event, and counts as a miss.
 - A deck or an html item runs in the frame. Its `progress`, `answer` and `done` are taken only in the main step of a deck or an html item. A progress that is the one kept already (as when a resumed deck says where it is) is not news. An answer is taken only for a question of the manifest, and is marked by the key of the manifest, not by the `correct` the item sends. It records the slide that the item last reported (else the slide the manifest names for the question, else none).
 - A listen is played by the app. `done` is made when the audio ends. Its position is kept.
 - A quiz shows all its questions, one at a time, in the main step. The last answer (or skip) makes the `done` event.
@@ -72,16 +72,16 @@ A failure of the feed or the index shows `LoadError`: Sign in on a 403, Retry on
 
 **How cards drop off.** A session records the feed version it began under (`feedVersion` in the saved record: a number, or null for a record saved before T-12, which still loads; `SAVED_VERSION` stays 1). `todayCards` takes Claude's entries by rank, and leaves out an entry whose item is not in the index and one whose item has a finished session with the same `feedVersion` as the feed now. The positions close up. A new version of the feed brings the item back. The caveat: an item that Claude retires is gone from the index, so its entry is not shown, and a session of it still counts in the history. Retiring an item that the feed names also writes the feed at the next version (see `docs/api.md`, `POST /api/owner/retire`), so every card done under the old version comes back until Claude sets the feed again.
 
-**Today's cards for T-13.** `todayCards(feed, index, finished)` in `feed/today.ts` returns `Card[]` (`feed/card.ts`: `manifest`, `position`, `why`, `source` `"claude"` or `"app"`, `warmups`, `warmupCount`, `checkCount`, `minutes`). `minutes` is the manifest's minutes, plus 2 with a warm-up and 2 with a check (a quiz has none; the check has at most `CHECK_MAX` questions). T-13 reads it to know which items to save for offline use.
+**Today's cards for T-13.** `todayCards(feed, index, finished)` in `feed/today.ts` returns `Card[]` (`feed/card.ts`: `manifest`, `position`, `why`, `source` `"claude"` or `"app"`, `checkCount`, `minutes`). `minutes` is the manifest's minutes, plus 2 with a check (a quiz has none; the check has at most `CHECK_MAX` questions). T-13 reads it to know which items to save for offline use.
 
 ## The fallback rules
 
 When Claude has not set the feed, the app still offers something. The rules live in `feed/fallback.ts`, with the shapes it reads in `feed/types.ts`. It is a small pure module that a person may rewrite: it imports types only, and reads no clock, store, network or randomness. Its header comment states the rules, and this page does not repeat them, so that it stays true after a rewrite. The interface the app depends on:
 
 - `fallbackOrder(live: LiveItem[], done: DoneItem[]): string[]`: the item ids to offer, in order. Used when Claude's list is empty or used up; those cards say "picked by the app".
-- `fallbackWarmups({ questions, done, answers, mainItem, max? }: WarmupInput): QuestionRef[]`: the warm-up questions to ask when none were chosen. It never takes one from `mainItem`.
+- `fallbackWarmups({ questions, done, answers, mainItem, max? }: WarmupInput): QuestionRef[]`: the warm-up questions to ask when none were chosen. It never takes one from `mainItem`. Nothing calls it any more: warm-ups were taken out of the session, and the feed (with this module) goes in a later change.
 
-The app calls them only from `feed/today.ts` (`todayCards` and `warmupsFor`). `feed/history.ts` turns the finished sessions into `DoneItem` and `PastAnswer` lists (oldest first), and the index into `LiveItem` and `QuestionRef` lists. `warmupsFor(itemId, feed, index, finished)` takes the entry's warm-up refs that resolve; when there is no entry, or it lists none or none resolve, it asks `fallbackWarmups`. A start from the Library has no entry, so it gets the fallback's warm-ups too.
+The app calls `fallbackOrder` only from `feed/today.ts` (`todayCards`). `feed/history.ts` turns the finished sessions into `DoneItem` and `PastAnswer` lists (oldest first), and the index into `LiveItem` and `QuestionRef` lists.
 
 ## The done screen
 
