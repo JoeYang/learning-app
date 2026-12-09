@@ -715,6 +715,24 @@ body {
   cursor: pointer;
 }
 
+/*
+ * The Library's fold of the other screen's topics. A flex summary loses the browser's marker,
+ * so it draws its own, which turns when the fold opens. The "/ ''" gives it no words for a
+ * screen reader (the summary already says whether it is expanded); a browser that does not
+ * know that form keeps the plain one before it.
+ */
+.fold > summary::before {
+  content: "▸";
+  content: "▸" / "";
+  width: 1em;
+  color: var(--ink-muted);
+}
+
+.fold[open] > summary::before {
+  content: "▾";
+  content: "▾" / "";
+}
+
 /* The topic page: the summary, the count, Continue, and the phases with their ticks. */
 .topic__summary {
   margin: 0 0 var(--space-2);

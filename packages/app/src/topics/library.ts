@@ -61,7 +61,12 @@ const SCREEN_NAME: Readonly<Record<Screen, string>> = {
   desktop: "Desktop",
 };
 
+/** The name of the topics made for a screen, "Desktop topics": the name of the list in the fold. */
+export function foldName(screen: Screen): string {
+  return `${SCREEN_NAME[screen]} topics`;
+}
+
 /** The words of the fold: its screen and how many topics it holds, "Desktop topics (2)". */
 export function foldLabel(folded: LibraryShelves["folded"]): string {
-  return `${SCREEN_NAME[folded.screen]} topics (${String(folded.topics.length)})`;
+  return `${foldName(folded.screen)} (${String(folded.topics.length)})`;
 }

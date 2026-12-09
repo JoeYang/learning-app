@@ -57,6 +57,26 @@ test.describe("the library", () => {
     await expect(page.getByText("Shown from the copy")).toHaveCount(0);
   });
 
+  test("the fold shows a marker that turns when it opens, and its list has a name", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/library");
+    const summary = fold(page).locator("summary");
+    const marker = () =>
+      summary.evaluate((el) => getComputedStyle(el, "::before").content);
+    await expect(summary).toBeVisible();
+    expect(await marker()).toContain("▸");
+    await summary.click();
+    await expect(fold(page)).toHaveAttribute("open");
+    expect(await marker()).toContain("▾");
+    const name = desktop(page) ? "Phone topics" : "Desktop topics";
+    await expect(
+      page.getByRole("list", { name, exact: true }).locator(".shelf__item"),
+    ).toHaveCount(desktop(page) ? 3 : 1);
+  });
+
   test("a folded topic can still be opened", async ({ page, context }) => {
     await mockApi(context, topicCatalog());
     await page.goto("/#/library");
