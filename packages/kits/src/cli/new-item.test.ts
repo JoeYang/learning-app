@@ -328,6 +328,51 @@ describe("new-item, when writing fails", () => {
     ]);
     expect(await exists(dir)).toBe(false);
   });
+
+  it("says so, and keeps the first error, when the folder it made cannot be removed", async () => {
+    const cwd = await temp();
+    const dir = join(cwd, "item");
+    let removed = "";
+    const { code, out, err } = await cli(
+      ["--kind", "quiz", "--id", "try-item", "--dir", dir],
+      cwd,
+      {
+        write: () =>
+          Promise.reject(Object.assign(new Error("full"), { code: "ENOSPC" })),
+        remove: (path) => {
+          removed = path;
+          return Promise.reject(
+            Object.assign(new Error("denied"), { code: "EACCES" }),
+          );
+        },
+      },
+    );
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(removed).toBe(dir);
+    expect(err).toEqual([
+      `new-item: could not write ${join(dir, "manifest.json")}: ENOSPC. Cleanup failed too: could not remove ${dir} (EACCES). Remove it by hand.`,
+    ]);
+    expect(await exists(dir)).toBe(true);
+  });
+
+  it("does not throw when the removal throws something that is not an error with a code", async () => {
+    const cwd = await temp();
+    const dir = join(cwd, "item");
+    const { code, err } = await cli(
+      ["--kind", "quiz", "--id", "try-item", "--dir", dir],
+      cwd,
+      {
+        write: () =>
+          Promise.reject(Object.assign(new Error("full"), { code: "ENOSPC" })),
+        remove: () => Promise.reject(new Error("odd")),
+      },
+    );
+    expect(code).toBe(2);
+    expect(err).toEqual([
+      `new-item: could not write ${join(dir, "manifest.json")}: ENOSPC. Cleanup failed too: could not remove ${dir} (odd). Remove it by hand.`,
+    ]);
+  });
 });
 
 describe("new-item, help", () => {

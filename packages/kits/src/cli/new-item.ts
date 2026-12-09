@@ -17,10 +17,14 @@ Exit code 0: the folder was written. 2: a usage error or a refusal, and nothing 
 /** The folder next to the item folders where the topic files are. It is not an item. */
 const TOPICS_FOLDER = "topics";
 
-/** What a test can change: the folder that relative paths start from, and how a file is written. */
+/**
+ * What a test can change: the folder that relative paths start from, how a file is written, and
+ * how a file or folder is removed when a run has to be undone.
+ */
 export interface Options {
   cwd?: string;
   write?: (path: string, data: string | Buffer) => Promise<void>;
+  remove?: (path: string) => Promise<void>;
 }
 
 /**
@@ -166,13 +170,15 @@ export async function main(
   }
 
   const write = options.write ?? ((path, data) => writeFile(path, data));
+  const remove =
+    options.remove ?? ((path) => rm(path, { recursive: true, force: true }));
   for (const [name, content] of Object.entries(files)) {
     try {
       await write(join(dir, name), content);
     } catch (error) {
-      await rm(dir, { recursive: true, force: true });
+      const end = await cleanUp([{ path: dir, shown }], remove);
       io.err(
-        `new-item: could not write ${join(shown, name)}: ${code(error)}. Nothing was left behind.`,
+        `new-item: could not write ${join(shown, name)}: ${code(error)}. ${end}`,
       );
       return 2;
     }
@@ -183,10 +189,18 @@ export async function main(
       await write(copy, topic.text);
       await rename(copy, topic.file);
     } catch (error) {
-      await rm(copy, { force: true });
-      await rm(dir, { recursive: true, force: true });
+      const end = await cleanUp(
+        [
+          {
+            path: copy,
+            shown: `${topic.shownFile}.${String(process.pid)}.tmp`,
+          },
+          { path: dir, shown },
+        ],
+        remove,
+      );
       io.err(
-        `new-item: could not update ${topic.shownFile}: ${code(error)}. Nothing was left behind.`,
+        `new-item: could not update ${topic.shownFile}: ${code(error)}. ${end}`,
       );
       return 2;
     }
@@ -202,6 +216,29 @@ export async function main(
   }
   io.out(`Next: edit the files, then run: npm run check-item ${shown}`);
   return 0;
+}
+
+/**
+ * Undoes a failed run: removes each path, and goes on with the next one when a removal fails.
+ * It never throws, so that the error which made the cleanup necessary is always the one shown.
+ * It answers the end of that message: that nothing was left behind, or which paths were, and why.
+ * `shown` is a path as the author reads it.
+ */
+async function cleanUp(
+  paths: { path: string; shown: string }[],
+  remove: (path: string) => Promise<void>,
+): Promise<string> {
+  const left: string[] = [];
+  for (const { path, shown } of paths) {
+    try {
+      await remove(path);
+    } catch (error) {
+      left.push(`${shown} (${code(error)})`);
+    }
+  }
+  return left.length === 0
+    ? "Nothing was left behind."
+    : `Cleanup failed too: could not remove ${left.join(", ")}. Remove ${left.length === 1 ? "it" : "them"} by hand.`;
 }
 
 function usageError(io: Io, message: string): number {

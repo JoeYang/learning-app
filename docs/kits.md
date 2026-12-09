@@ -169,7 +169,7 @@ A file that does not exist is a refusal (1), with a `topic` problem, not a usage
 
 ### `npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>] [--topic <id>]` (`src/cli/new-item.ts`)
 
-`main(argv, io, options)` writes the files of a template (see above) into a new folder. The folder is `content/<id>` under the working folder, or `--dir`. A path that is not absolute starts at the working folder. `options` lets a test set that folder (`cwd`) and replace the function that writes a file (`write`), to make the disk fail.
+`main(argv, io, options)` writes the files of a template (see above) into a new folder. The folder is `content/<id>` under the working folder, or `--dir`. A path that is not absolute starts at the working folder. `options` lets a test set that folder (`cwd`) and replace the function that writes a file (`write`) and the one that removes a path when a run is undone (`remove`), to make the disk fail.
 
 It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the files, then run: npm run check-item <folder>`, and exits **0**. Everything else exits **2** and writes nothing:
 
@@ -179,7 +179,7 @@ It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the 
 - the id `topics`, or a folder (`--dir`) whose name is `topics`: that folder holds the topic files, and `check-item` would read the manifest of an item there as a topic (`"topics" is the folder of the topic files, so an item cannot be named or made there. Nothing was written. Choose another --id or --dir.`). An id such as `topics-1` is fine;
 - a folder or file that exists already, with `already exists. Nothing was written.` What is in it is not touched. The folder is made with a plain `mkdir`, so two runs at the same time cannot both succeed;
 - a parent folder that cannot be made (`could not make the folder <parent>: ENOTDIR.`);
-- a file that cannot be written (`could not write <file>: ENOSPC. Nothing was left behind.`). The folder that was made is removed, so a half-written item is never left.
+- a file that cannot be written (`could not write <file>: ENOSPC. Nothing was left behind.`). The folder that was made is removed, so a half-written item is never left. The removal can fail too (`EACCES`, `EBUSY`). It never throws: every path is tried, and the message keeps the first error and then names each path that is still there, with its code, so that the author can remove it: `could not write <file>: ENOSPC. Cleanup failed too: could not remove <folder> (EACCES). Remove it by hand.` The same goes for the copy of the topic and the folder when `--topic` fails (`could not update <file>: ...`).
 
 `--help` prints the usage and exits 0.
 

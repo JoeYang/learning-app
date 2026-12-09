@@ -375,6 +375,48 @@ describe("new-item --topic, when writing fails", () => {
     ]);
   });
 
+  it("names each path that cannot be removed, with the first error, when the cleanup fails too", async () => {
+    const { cwd, file } = await workspace();
+    const before = await readFile(file, "utf8");
+    const tried: string[] = [];
+    const { code, out, err } = await cli(add("java-bridge-1"), cwd, {
+      write: (path, data) =>
+        path.endsWith(".tmp") ? failWith("ENOSPC")() : writeFile(path, data),
+      remove: (path) => {
+        tried.push(path);
+        return failWith("EACCES")();
+      },
+    });
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    // Both removals were tried, although the first one failed.
+    expect(tried).toEqual([
+      expect.stringMatching(/java-design-patterns\.json\.\d+\.tmp$/),
+      join(cwd, "content", "java-bridge-1"),
+    ]);
+    expect(err).toEqual([
+      expect.stringMatching(
+        /^new-item: could not update .*java-design-patterns\.json: ENOSPC\. Cleanup failed too: could not remove .*java-design-patterns\.json\.\d+\.tmp \(EACCES\), content\/java-bridge-1 \(EACCES\)\. Remove them by hand\.$/,
+      ),
+    ]);
+    expect(await readFile(file, "utf8")).toBe(before);
+  });
+
+  it("names only the path that cannot be removed when the other one is gone", async () => {
+    const { cwd } = await workspace();
+    const { err } = await cli(add("java-bridge-1"), cwd, {
+      write: (path, data) =>
+        path.endsWith(".tmp") ? failWith("ENOSPC")() : writeFile(path, data),
+      remove: (path) =>
+        path.endsWith(".tmp") ? rm(path, { force: true }) : failWith("EBUSY")(),
+    });
+    expect(err).toEqual([
+      expect.stringMatching(
+        /ENOSPC\. Cleanup failed too: could not remove content\/java-bridge-1 \(EBUSY\)\. Remove it by hand\.$/,
+      ),
+    ]);
+  });
+
   it("does not touch the topic when the item cannot be written", async () => {
     const { cwd, file } = await workspace();
     const before = await readFile(file, "utf8");
