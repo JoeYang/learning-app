@@ -55,6 +55,38 @@ export const cancelled = (error: unknown): boolean =>
 export const conditionFailed = (error: unknown): boolean =>
   error instanceof Error && error.name === "ConditionalCheckFailedException";
 
+/**
+ * Every row of one partition of the table, page by page, each page read consistently. A
+ * fault of the table is a StoreError.
+ */
+export async function queryPartition(
+  client: StoreClient,
+  table: string,
+  pk: string,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  let start: Row | undefined;
+  do {
+    let page: QueryCommandOutput;
+    try {
+      page = await client.send(
+        new QueryCommand({
+          TableName: table,
+          KeyConditionExpression: "pk = :pk",
+          ExpressionAttributeValues: { ":pk": { S: pk } },
+          ExclusiveStartKey: start,
+          ConsistentRead: true,
+        }),
+      );
+    } catch (error) {
+      throw fault(error);
+    }
+    rows.push(...(page.Items ?? []));
+    start = page.LastEvaluatedKey;
+  } while (start !== undefined);
+  return rows;
+}
+
 /** An event without the server's time: what two copies of one event share. */
 function withoutReceived(event: unknown): unknown {
   if (typeof event !== "object" || event === null || Array.isArray(event)) {
@@ -233,32 +265,11 @@ export class DynamoStore implements StudyStore {
   }
 
   async listItems(): Promise<ItemsIndexEntry[]> {
-    const items: ItemsIndexEntry[] = [];
-    let start: Row | undefined;
-    do {
-      let page: QueryCommandOutput;
-      try {
-        page = await this.client.send(
-          new QueryCommand({
-            TableName: this.table,
-            KeyConditionExpression: "pk = :pk",
-            ExpressionAttributeValues: { ":pk": { S: "ITEM" } },
-            ExclusiveStartKey: start,
-            ConsistentRead: true,
-          }),
-        );
-      } catch (error) {
-        throw fault(error);
-      }
-      for (const row of page.Items ?? []) {
-        const item = this.itemOf(row);
-        if (item !== undefined) {
-          items.push(item);
-        }
-      }
-      start = page.LastEvaluatedKey;
-    } while (start !== undefined);
-    return items;
+    const rows = await queryPartition(this.client, this.table, "ITEM");
+    return rows.flatMap((row) => {
+      const item = this.itemOf(row);
+      return item === undefined ? [] : [item];
+    });
   }
 
   /** The item a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */

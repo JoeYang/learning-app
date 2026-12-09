@@ -24,6 +24,7 @@ import {
   cancelled,
   conditionFailed,
   fault,
+  queryPartition,
   type Row,
 } from "../dynamo-store";
 import type {
@@ -209,32 +210,11 @@ export class DynamoOwnerStore implements OwnerStore {
    * logged by id and left out, as the phone's index leaves it out.
    */
   async listAllItems(): Promise<ItemRecord[]> {
-    const items: ItemRecord[] = [];
-    let start: Row | undefined;
-    do {
-      let page: QueryCommandOutput;
-      try {
-        page = await this.client.send(
-          new QueryCommand({
-            TableName: this.table,
-            KeyConditionExpression: "pk = :pk",
-            ExpressionAttributeValues: { ":pk": { S: "ITEM" } },
-            ExclusiveStartKey: start,
-            ConsistentRead: true,
-          }),
-        );
-      } catch (error) {
-        throw fault(error);
-      }
-      for (const row of page.Items ?? []) {
-        const item = this.recordOf(row);
-        if (item !== undefined) {
-          items.push(item);
-        }
-      }
-      start = page.LastEvaluatedKey;
-    } while (start !== undefined);
-    return items;
+    const rows = await queryPartition(this.client, this.table, "ITEM");
+    return rows.flatMap((row) => {
+      const item = this.recordOf(row);
+      return item === undefined ? [] : [item];
+    });
   }
 
   async readItem(id: string): Promise<ItemRecord | undefined> {
@@ -249,21 +229,35 @@ export class DynamoOwnerStore implements OwnerStore {
    * attribute because a condition cannot look inside the manifest's JSON. A phone's
    * index reads `manifest` and `publishedAt` and ignores the rest.
    */
-  async putLiveItem(manifest: Manifest, at: string): Promise<PutLiveResult> {
+  putLiveItem(manifest: Manifest, at: string): Promise<PutLiveResult> {
+    return this.putLive("ITEM", "manifest", manifest, at);
+  }
+
+  /**
+   * The conditional put of a whole record, an ITEM or a TOPIC: `value` is kept as JSON in
+   * `field`, with its own `version` beside it so that the condition can read it. When the
+   * condition fails, the stored version is read and given back.
+   */
+  private async putLive(
+    pk: string,
+    field: string,
+    value: { readonly id: string; readonly version: number },
+    at: string,
+  ): Promise<PutLiveResult> {
     try {
       await this.client.send(
         new PutItemCommand({
           TableName: this.table,
           Item: {
-            pk: { S: "ITEM" },
-            sk: { S: manifest.id },
-            manifest: { S: JSON.stringify(manifest) },
+            pk: { S: pk },
+            sk: { S: value.id },
+            [field]: { S: JSON.stringify(value) },
             publishedAt: { S: at },
-            version: { N: String(manifest.version) },
+            version: { N: String(value.version) },
           },
           ConditionExpression: "attribute_not_exists(pk) OR version < :version",
           ExpressionAttributeValues: {
-            ":version": { N: String(manifest.version) },
+            ":version": { N: String(value.version) },
           },
         }),
       );
@@ -273,8 +267,8 @@ export class DynamoOwnerStore implements OwnerStore {
         throw fault(error);
       }
     }
-    const current = await this.read("ITEM", manifest.id);
-    return { result: "conflict", version: versionOf(current) };
+    const current = await this.read(pk, value.id);
+    return { result: "conflict", version: versionOf(current, field) };
   }
 
   /**
@@ -324,16 +318,7 @@ export class DynamoOwnerStore implements OwnerStore {
     retire: boolean,
     feed: { feed: FeedSnapshot; entries: FeedEntry[] } | undefined,
   ): Promise<void> {
-    const mark = {
-      TableName: this.table,
-      Key: { pk: { S: "ITEM" }, sk: { S: id } },
-      UpdateExpression: "SET retired = :retired, retiredAt = :at",
-      ConditionExpression: "attribute_exists(pk)",
-      ExpressionAttributeValues: {
-        ":retired": { BOOL: true },
-        ":at": { S: at },
-      },
-    };
+    const mark = this.retiredMark("ITEM", id, at);
     const rewrite = (change: { feed: FeedSnapshot; entries: FeedEntry[] }) => ({
       TableName: this.table,
       Item: {
@@ -361,6 +346,20 @@ export class DynamoOwnerStore implements OwnerStore {
     }
   }
 
+  /** The update that marks a record retired at `at`, only if the record is there. */
+  private retiredMark(pk: string, id: string, at: string) {
+    return {
+      TableName: this.table,
+      Key: { pk: { S: pk }, sk: { S: id } },
+      UpdateExpression: "SET retired = :retired, retiredAt = :at",
+      ConditionExpression: "attribute_exists(pk)",
+      ExpressionAttributeValues: {
+        ":retired": { BOOL: true },
+        ":at": { S: at },
+      },
+    };
+  }
+
   /** The record a row holds, or undefined when it is damaged. A damaged one is logged by id. */
   private recordOf(row: Row): ItemRecord | undefined {
     const id = row.sk?.S ?? "";
@@ -369,20 +368,7 @@ export class DynamoOwnerStore implements OwnerStore {
       if (manifest.id !== id) {
         throw new Error("the manifest is of another id");
       }
-      const publishedAt = utcTimestamp.parse(row.publishedAt?.S);
-      // A record that says it is retired but not when (it was not made here): the time it
-      // was published stands in, so that the item is never shown live.
-      const retiredAt = utcTimestamp.safeParse(row.retiredAt?.S);
-      return {
-        manifest,
-        publishedAt,
-        retiredAt:
-          row.retired?.BOOL === true
-            ? retiredAt.success
-              ? retiredAt.data
-              : publishedAt
-            : null,
-      };
+      return { manifest, ...timesOf(row) };
     } catch (error) {
       this.log(`an item is damaged and is left out: ${id}`, error);
       return undefined;
@@ -417,21 +403,39 @@ function withoutItem(entries: readonly FeedEntry[], id: string): FeedEntry[] {
 }
 
 /**
- * The version an ITEM row stands at: its own `version`, or else the one in its manifest
+ * When a record went live, and when it was retired or null while it is live. A time that is
+ * not a UTC time throws. A record that says it is retired but not when (it was not made
+ * here) gets the time it was published, so that it is never shown live.
+ */
+function timesOf(row: Row): { publishedAt: string; retiredAt: string | null } {
+  const publishedAt = utcTimestamp.parse(row.publishedAt?.S);
+  const retiredAt = utcTimestamp.safeParse(row.retiredAt?.S);
+  return {
+    publishedAt,
+    retiredAt:
+      row.retired?.BOOL === true
+        ? retiredAt.success
+          ? retiredAt.data
+          : publishedAt
+        : null,
+  };
+}
+
+/**
+ * The version a row stands at: its own `version`, or else the one in the JSON of `field`
  * (a row that was not made here), or 0 when there is none to read.
  */
-function versionOf(row: Row | undefined): number {
+function versionOf(row: Row | undefined, field: string): number {
   const own = Number(row?.version?.N);
   if (Number.isInteger(own)) {
     return own;
   }
   try {
-    const manifest = JSON.parse(row?.manifest?.S ?? "") as {
+    const value = JSON.parse(row?.[field]?.S ?? "") as {
       version?: unknown;
     };
-    return typeof manifest.version === "number" &&
-      Number.isInteger(manifest.version)
-      ? manifest.version
+    return typeof value.version === "number" && Number.isInteger(value.version)
+      ? value.version
       : 0;
   } catch {
     return 0;
