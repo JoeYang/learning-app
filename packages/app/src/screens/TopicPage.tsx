@@ -1,3 +1,4 @@
+import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
@@ -48,6 +49,7 @@ function TopicBody({ page }: { page: Page }) {
   return (
     <>
       <h1 className="pp-h pp-h--1">{topic.topic.title}</h1>
+      <CopyNote fromCopy={page.fromCopy} />
       <p className="topic__summary">{topic.topic.summary}</p>
       <p className="topic__count">{countOf(topic)}</p>
       {next !== null ? (
@@ -83,7 +85,7 @@ function TopicBody({ page }: { page: Page }) {
  * `#/topic/<id>`: one topic of the Library, from the catalog hook (`topicPageView`). Its
  * summary, Continue (the half-finished item, else the first not done, in phase order), and its
  * phases with their ticks and items in order, each of which can be opened. Loading, a failed
- * route (with Retry) and a topic the catalog does not have each say so.
+ * route (with Retry), the copy on the phone and a topic the catalog does not have each say so.
  */
 export function TopicPage({ id }: { id: string }) {
   const { data, retry } = useCatalog();

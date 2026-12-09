@@ -190,4 +190,24 @@ test.describe("the topic page", () => {
     );
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
+
+  test("with no signal it shows the copy on the phone, and says so", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/topic/patterns");
+    await expect(page.locator(".topic__count")).toHaveText("1 of 2 done");
+    await expect(page.getByText(/saved on this phone/)).toHaveCount(0);
+    await context.route(/\/api\/(items|topics|progress)$/, (route) =>
+      route.abort("internetdisconnected"),
+    );
+    await page.reload();
+    await expect(page.locator(".topic__count")).toHaveText("1 of 2 done");
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Shown from the copy saved on this phone" }),
+    ).toBeVisible();
+  });
 });
