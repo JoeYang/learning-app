@@ -1,10 +1,12 @@
 import type { Screen } from "@joes-learning-app/schema";
 import type { CatalogData } from "../feed/catalog";
+import type { SessionState } from "../session/types";
 import type { CatalogItem, CatalogTopic } from "./types";
 
 /**
- * What the Library and the topic page show, made from the catalog hook's answer by the pure
- * functions of `library.ts` and `topic-page.ts`, so that every rule is tested without a page.
+ * What Home, the Library and the topic page show, made from the catalog hook's answer by the
+ * pure functions of `home.ts`, `library.ts` and `topic-page.ts`, so that every rule is tested
+ * without a page.
  * The screens only draw them. `loading` and `failed` are the hook's own: no part of the catalog
  * is shown when a route fails.
  */
@@ -87,3 +89,44 @@ export interface TopicPage {
 /** The topic page: `unknown` when the catalog loaded and has no live topic of that id. */
 export type TopicPageView =
   NotReady | { readonly status: "unknown"; readonly id: string } | TopicPage;
+
+/** One topic in progress on Home: its done of total, and where Resume goes. */
+export interface HomeRow {
+  readonly topic: CatalogTopic;
+  /** How much is done: "1 of 3 done". */
+  readonly count: string;
+  /**
+   * Where Resume goes: the topic's `continueTarget` (the half-finished item, back in its
+   * session, else the first item not done, in phase order). Null only when there is none.
+   */
+  readonly resume: ItemLink | null;
+  /**
+   * A session is in progress on this phone and it is not of this topic: Resume would start a
+   * new one in its place, so it cannot be tapped. One session at a time.
+   */
+  readonly resumeDisabled: boolean;
+}
+
+/** Home, from a catalog that loaded. */
+export interface HomeShelves {
+  readonly status: "ready";
+  /** The catalog is the last fetched copy on the phone: the screen says so. */
+  readonly fromCopy: boolean;
+  /** The topics in progress (started, not finished) made for this screen, in the server's order. */
+  readonly topics: readonly HomeRow[];
+  /** The topics in progress made for the other screen (`screen`), in the same order, to fold. */
+  readonly folded: {
+    readonly screen: Screen;
+    readonly topics: readonly HomeRow[];
+  };
+  /**
+   * The half-finished session on this phone when no topic listed here holds it (an item in no
+   * topic, an item that is not live, or an item of a finished topic studied again), so that it
+   * can still be resumed. Null when there is none, or a topic row resumes it.
+   */
+  readonly elsewhere: SessionState | null;
+  /** Nothing is in progress: no topic, here or folded, and no session on its own. */
+  readonly empty: boolean;
+}
+
+export type HomeView = NotReady | HomeShelves;
