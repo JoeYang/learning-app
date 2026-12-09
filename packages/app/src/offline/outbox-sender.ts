@@ -5,6 +5,7 @@ import {
   type StudyEventInput,
 } from "@joes-learning-app/schema";
 import type { OutboxStore, RefusedEntry, SyncState } from "./types";
+import { bodyHash } from "../content/body-hash";
 
 /** The most bytes of JSON in one batch. The API takes 64 KiB; this keeps well under it. */
 export const BATCH_MAX_BYTES = 48 * 1024;
@@ -70,11 +71,6 @@ type Answer =
   | { kind: "bad" }
   | { kind: "signed-out" }
   | { kind: "fail" };
-
-const hex = (bytes: ArrayBuffer): string =>
-  [...new Uint8Array(bytes)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
 
 const encoder = new TextEncoder();
 
@@ -146,17 +142,14 @@ export function createOutboxSender(options: SenderOptions): OutboxSender {
     let timer: unknown = null;
     try {
       const body = JSON.stringify({ events: batch });
-      const digest = await crypto.subtle.digest(
-        "SHA-256",
-        encoder.encode(body),
-      );
+      const hash = await bodyHash(body);
       const response = await Promise.race([
         options.fetch("/api/events", {
           method: "POST",
           credentials: "same-origin",
           headers: {
             "content-type": "application/json",
-            "x-amz-content-sha256": hex(digest),
+            "x-amz-content-sha256": hash,
           },
           body,
           signal: abort.signal,
