@@ -733,7 +733,20 @@ body {
   content: "▾" / "";
 }
 
-/* The topic page: the summary, the count, Continue, and the phases with their ticks. */
+/*
+ * The topic page: the link back to the Library, the summary, the count, Continue, and the
+ * phases with their ticks.
+ */
+.pp .back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  text-decoration: none;
+}
+
 .topic__summary {
   margin: 0 0 var(--space-2);
 }
