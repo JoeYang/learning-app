@@ -181,6 +181,15 @@ It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the 
 
 `--help` prints the usage and exits 0.
 
+### The topic plan of `new-item` (`src/cli/topic-add.ts`)
+
+`planAdd(file, shownFile, topicId, itemId)` decides whether `new-item --topic` can add an item to a topic, and writes nothing. `file` is the topic file and `shownFile` is the same path as the author reads it, for messages. It answers `{ plan: { next, phase } }`, the topic as it will be (the id at the end of the last phase) and the title of that phase, or `{ refusal }`, the lines of a refusal. Each says `Nothing was written.`, and a refusal is for:
+
+- a topic that does not exist: `there is no topic "x": content/topics/x.json does not exist. Nothing was written. Make the topic file first, or leave out --topic.`;
+- a topic file that is not good: its problems, as `readTopicFile` words them, and `the topic file is not good. Nothing was written. Run npm run check-topic <file> and fix it.`;
+- a topic that lists the id already, in any phase: `the topic x lists y already (phase 2, "Structure"). ...` The folder of the item may be missing, and then the author leaves out `--topic` to make it alone;
+- a last phase that has 50 items already, the most the schema allows (`LIMITS.phaseItemsMax`). A last phase with 49 takes the 50th, and an earlier phase may be full.
+
 ### `npm run build-item <source.ts> [-- --out <folder>] [--cache <folder>] [--silent]` (`src/cli/build-item.ts`)
 
 `main(argv, io, deps)` builds a narrated deck or a listen from a TypeScript source and answers the exit code. It parses its arguments with `parseArgs` from `node:util`. `deps` lets a test set the environment (`env`), the working folder (`cwd`), `fetch` and `sleep` for the owner API, `load` (the function that imports the source) and `check` (the checker). The source is a module whose default export is a deck (it has `slides`) or a listen (it has `chapters`), such as `content/src/<id>.ts`; the folder is `content/<id>`, or `--out`.
