@@ -171,6 +171,11 @@ function sameEvent(text: string | undefined, event: StudyEvent): boolean {
  * the sort key of that EVENT item. The marker is what makes an id unique. Keying the
  * events by `received` lets a reader ask for what arrived since a time.
  *
+ * `PROGRESS <item>` holds the item's progress since its latest reset: `doneCount` (a number),
+ * `lastDoneAt` (the server's time of the last done, there only while `doneCount` is above 0)
+ * and `resetAt` (the server's time of the latest reset, there once the item was reset). A done
+ * updates it in the event's own transaction, and a reset in the reset's.
+ *
  * `FEED current` holds `version` (a number) and `entries` (the list as JSON). The owner
  * writes it. `FEED fetched` holds `fetchedAt`, the latest time a phone fetched the feed.
  * It is a different item, so a phone's fetch can never race with the owner setting the feed.
@@ -197,11 +202,20 @@ export class DynamoStore implements StudyStore {
    * Stores the event once. When the transaction is cancelled, an earlier write holds the
    * id: the marker says where its event is, and the two are compared. A cancel with no
    * marker is not a duplicate, so it is a StoreError: the caller may send it again.
+   *
+   * A `done` also counts on its item's progress row, in the same transaction, so that the
+   * row never counts an event that is not stored, or misses one that is, and a resent done
+   * counts nothing. Nothing else is read, and the EVENT partition never is.
    */
   async putEvent(event: StudyEvent): Promise<PutEventResult> {
     try {
       await this.client.send(
-        new TransactWriteItemsCommand({ TransactItems: this.eventPuts(event) }),
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            ...this.eventPuts(event),
+            ...(event.type === "done" ? [this.progressCount(event)] : []),
+          ],
+        }),
       );
       return "stored";
     } catch (error) {
@@ -238,6 +252,28 @@ export class DynamoStore implements StudyStore {
         },
       },
     ];
+  }
+
+  /**
+   * The update of the item's progress row that counts a done, and makes it the last done
+   * time. A done counts only when the server got it after the latest reset (`resetAt`), so
+   * one in the reset's own millisecond does not, and the last done time only moves on. A row
+   * that is not there is made. Times are 24-character UTC texts, so text order is time order.
+   */
+  private progressCount(event: StudyEvent) {
+    return {
+      Update: {
+        TableName: this.table,
+        Key: { pk: { S: "PROGRESS" }, sk: { S: event.item } },
+        UpdateExpression: "SET lastDoneAt = :received ADD doneCount :one",
+        ConditionExpression:
+          "(attribute_not_exists(resetAt) OR resetAt < :received) AND (attribute_not_exists(lastDoneAt) OR lastDoneAt <= :received)",
+        ExpressionAttributeValues: {
+          ":received": { S: event.received },
+          ":one": { N: "1" },
+        },
+      },
+    };
   }
 
   private async compareWithStored(

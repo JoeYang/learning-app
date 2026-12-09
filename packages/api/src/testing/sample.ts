@@ -42,6 +42,20 @@ export function answerEvent(over: Record<string, unknown> = {}): StudyEvent {
   return studyEventSchema.parse({ ...answerInput(), received, ...over });
 }
 
+/**
+ * A `done` event as the server stores it, checked against the schema: the end of an item. Every
+ * call makes a new event id and session id.
+ */
+export function doneEvent(over: Record<string, unknown> = {}): StudyEvent {
+  return studyEventSchema.parse({
+    ...answerInput(),
+    type: "done",
+    data: {},
+    received,
+    ...over,
+  });
+}
+
 /** A deck manifest, checked against the schema. */
 export function sampleManifest(over: Record<string, unknown> = {}): Manifest {
   return manifestSchema.parse({
