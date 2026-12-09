@@ -340,6 +340,36 @@ describe("DynamoOwnerStore.retireTopic", () => {
     expect(fake.sent).toEqual(["GetItemCommand", "GetItemCommand"]);
   });
 
+  it("does not mark a topic that was retired after it was read, even when the revision did not move", async () => {
+    const fake = new FakeDynamo(table);
+    const writer = new DynamoOwnerStore(fake, table, vi.fn());
+    await putTopic(writer, topic("t-1"), at);
+    // Just before the write, the row says retired, and the revision is as it was read: only
+    // the topic's own condition can stop the mark.
+    const hooks = [
+      () => {
+        retireByHand(fake, "t-1", "2026-12-05T09:00:00.000Z");
+        return Promise.resolve();
+      },
+    ];
+    const client = {
+      async send(command: { constructor: { name: string } }) {
+        if (command.constructor.name === "TransactWriteItemsCommand") {
+          await hooks.shift()?.();
+        }
+        return (fake as unknown as { send(c: unknown): Promise<unknown> }).send(
+          command,
+        );
+      },
+    };
+    const store = new DynamoOwnerStore(client as never, table, vi.fn());
+    expect(await store.retireTopic("t-1", later)).toBe("retired");
+    expect(fake.rows.get("TOPIC|t-1")?.retiredAt?.S).toBe(
+      "2026-12-05T09:00:00.000Z",
+    );
+    expect(await store.topicsRevision()).toBe(1);
+  });
+
   it("keeps the first time when two retires arrive at once: the later write is refused, and both say retired", async () => {
     const { store, fake } = setup();
     await putTopic(store, topic("t-1"), at);

@@ -105,6 +105,35 @@ describe("POST /api/owner/topics/retire", () => {
     },
   );
 
+  it("tries again when the topics revision refused the write, and is a 409 after the third time", async () => {
+    const w = await seeded();
+    w.fake.sent.length = 0;
+    w.fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "ConditionalCheckFailed" },
+    ];
+    const answer = await retire(w, { id: "java-patterns" });
+    expect(answer.status).toBe(409);
+    expect(
+      w.fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(3);
+  });
+
+  it("is a 503 after one try, and the topic stays live, when the table throttles the transaction", async () => {
+    const w = await seeded();
+    w.fake.sent.length = 0;
+    w.fake.cancelTransactions = [{ Code: "ThrottlingError" }, { Code: "None" }];
+    const answer = await retire(w, { id: "java-patterns" });
+    expect(answer.status).toBe(503);
+    expect(
+      w.fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(1);
+    w.fake.cancelTransactions = undefined;
+    expect((await w.study.listTopics()).map((t) => t.topic.id)).toEqual([
+      "java-patterns",
+    ]);
+  });
+
   it("is a 409 that says to try again when the topics keep changing under it, and the topic stays live", async () => {
     const w = await seeded();
     w.store.retireTopic = () => Promise.resolve("conflict" as const);

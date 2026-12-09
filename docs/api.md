@@ -368,7 +368,7 @@ The marker is what makes the id unique. The same event sent again later has a la
 
 ## Faults
 
-- **A fault of the store** (the table is down, a call times out, access is refused, a write is cancelled with no marker) is a `StoreError`. The route answers 503, logs `the study store failed` with the fault, and says nothing of it to the phone.
+- **A fault of the store** (the table is down, a call times out, access is refused, a write is cancelled with no marker) is a `StoreError`. So is an owner transaction (a retire, a topic publish) that is cancelled for any reason but a lost race: only `ConditionalCheckFailed` (a row is not as it was read: the topics revision, the feed, the topic) and `TransactionConflict` are read again and tried again, up to 3 times; a throttled, refused or unexplained cancel is a 503 at once, after one try. The route answers 503, logs `the study store failed` with the fault, and says nothing of it to the phone.
 - **A fault of S3** (down, throttled, access refused, a manifest over the cap, no size in the answer) is an `UploadError`, and **a fault of Polly** (down, throttled, refused, too slow, an answer that is not an MP3) is a `SpeechError`. The owner route answers 503 for either, naming S3 or speech, and logs the fault once. Each names its kind (`S3 did not answer: ThrottlingException`) and never the bucket, the key, the account or the text.
 - **Anything else** (a damaged feed, a bug) is not caught here. The gate logs it and answers a plain 500 that shows nothing of it.
 - **No answer is a 403**, because CloudFront would turn it into the login page. A wrong or missing owner token is a 401. The sweep in `respond.test.ts` includes these routes and every owner route, with more than 150 requests.

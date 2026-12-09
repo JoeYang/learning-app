@@ -106,6 +106,35 @@ describe("POST /api/owner/topics/publish, with another write at the same moment"
     },
   );
 
+  it("tries again when the topics revision refused the write, and is a 409 after the third time", async () => {
+    const w = ownerWorld();
+    await w.store.putLiveItem(sampleManifest({ id: "a-1" }), published);
+    w.fake.sent.length = 0;
+    w.fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "ConditionalCheckFailed" },
+    ];
+    const answer = await publish(w.deps, topicOf("mine", [["a-1"]]));
+    expect(answer.status).toBe(409);
+    expect(
+      w.fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(3);
+  });
+
+  it("is a 503 after one try, and writes nothing, when the table throttles the transaction", async () => {
+    const w = ownerWorld();
+    await w.store.putLiveItem(sampleManifest({ id: "a-1" }), published);
+    w.fake.sent.length = 0;
+    w.fake.cancelTransactions = [{ Code: "None" }, { Code: "ThrottlingError" }];
+    const answer = await publish(w.deps, topicOf("mine", [["a-1"]]));
+    expect(answer.status).toBe(503);
+    expect(
+      w.fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(1);
+    w.fake.cancelTransactions = undefined;
+    expect(await w.store.readTopic("mine")).toBeUndefined();
+  });
+
   it("reads and checks again when the topics moved under it, and sees what moved them", async () => {
     const fake = new FakeDynamo(table);
     const writer = new DynamoOwnerStore(fake, table, vi.fn());
