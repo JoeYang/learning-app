@@ -2,6 +2,7 @@ import type {
   FeedEntry,
   ItemsIndexEntry,
   Manifest,
+  ProgressEntry,
   StudyEvent,
   Topic,
   TopicsIndexEntry,
@@ -43,6 +44,8 @@ export interface StudyStore {
   listItems(): Promise<ItemsIndexEntry[]>;
   /** Every published topic that is not retired, in no particular order. */
   listTopics(): Promise<TopicsIndexEntry[]>;
+  /** The progress of every item that has a progress row, in no particular order. */
+  listProgress(): Promise<ProgressEntry[]>;
 }
 
 /** The feed with the time a phone last fetched it, or null when none has. */

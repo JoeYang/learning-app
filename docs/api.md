@@ -1,25 +1,27 @@
 # The API routes
 
-Four routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items and the live topics. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, and make speech. They are [further down](#the-owner-routes).
+Five routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items, the live topics and the progress of each item. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, and make speech. They are [further down](#the-owner-routes).
 
 ```
 phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /api/login ──► the gate
                                                    │ every other address
                                                    ▼
-                                           createRoutes() ── POST /api/events ─► events.ts ─┐
-                                                          ── GET  /api/feed   ─► feed.ts   ─┼─► StudyStore ─► DynamoDB
-                                                          ── GET  /api/items  ─► items.ts  ─┤   (dynamo-store.ts)
-                                                          ── GET  /api/topics ─► topics.ts ─┘
+                                           createRoutes() ── POST /api/events   ─► events.ts   ─┐
+                                                          ── GET  /api/feed     ─► feed.ts     ─┤
+                                                          ── GET  /api/items    ─► items.ts    ─┼─► StudyStore ─► DynamoDB
+                                                          ── GET  /api/topics   ─► topics.ts   ─┤   (dynamo-store.ts)
+                                                          ── GET  /api/progress ─► progress.ts ─┘
 ```
 
 ## The routes
 
-| Route         | Method | What it does                                                                    |
-| ------------- | ------ | ------------------------------------------------------------------------------- |
-| `/api/events` | POST   | Stores a batch of events, each once, by its id. Adds the server's time to each. |
-| `/api/feed`   | GET    | Answers the feed with its version, and records the time of the fetch.           |
-| `/api/items`  | GET    | Answers the published items that are not retired.                               |
-| `/api/topics` | GET    | Answers the published topics that are not retired.                              |
+| Route           | Method | What it does                                                                    |
+| --------------- | ------ | ------------------------------------------------------------------------------- |
+| `/api/events`   | POST   | Stores a batch of events, each once, by its id. Adds the server's time to each. |
+| `/api/feed`     | GET    | Answers the feed with its version, and records the time of the fetch.           |
+| `/api/items`    | GET    | Answers the published items that are not retired.                               |
+| `/api/topics`   | GET    | Answers the published topics that are not retired.                              |
+| `/api/progress` | GET    | Answers the progress of each item since its latest reset.                       |
 
 Another method on one of these is a 405. Any other address is a 404 (`{"error": "no such address"}`). Every answer is JSON, is not cached and has no CORS header: the gate sets that for all of them (see gate.md).
 
@@ -123,6 +125,21 @@ No body.
 The 200 body is a `TopicsIndex` (`topicsIndexSchema`): every published topic that is not retired, each whole (its phases and their item ids in order) with the time its live version was published, the earliest first and then by id. Times are compared as moments. The list is empty before a topic is published. A topic only names items: the app reads them from `GET /api/items`, and an id there that is not a live item (a retired one) is for the app to leave out.
 
 A stored topic that is damaged (its JSON is not valid or fails `topicSchema`, its id is not its key, or its `publishedAt` is not a UTC time) is left out and logged by its id, as a damaged item is. The list is one answer, so it must stay under the Lambda's 6 MB response limit: a usual topic is a few KB, and even the largest the schema allows is under 100 KB, so that is room for hundreds of usual topics.
+
+## `GET /api/progress`
+
+No body. It reads the PROGRESS rows ([the table](#the-table)), never the events.
+
+| Status | When                                                  | Body                                                                            |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 200    | always, when the store works                          | `{"progress": [{"item", "done", "lastDoneAt", "resetAt"}, ...]}`                |
+| 405    | the method is not GET                                 | `{"error": "this address takes GET only"}`                                      |
+| 500    | a fault inside                                        | `{"error": "something went wrong here; try again in a moment"}`                 |
+| 503    | the store cannot be reached; or the site is not ready | `{"error": "the study data cannot be reached just now; try again in a moment"}` |
+
+The 200 body is a `ProgressIndex` (`progressIndexSchema`, [schema.md](schema.md)): one entry for each item that has a progress row, by item id. `done` counts the `done` events the server got after the item's latest reset, `lastDoneAt` is the server's time of the last of them (null when `done` is 0), and `resetAt` is the server's time of the latest reset (null when there was none). **An item with no `done` and no reset has no entry**: the app takes it as not done. A retired item keeps its entry; the app leaves out what is not a live item. Every device reads the same list, so they agree on what is done. The times are the server's `received`, never the phone's `at`: a `done` sent late from a tunnel, with an `at` before a reset, counts when the server got it after the reset.
+
+A row that is damaged (a count that is not a whole number, a time that is not a UTC time, a done time with a count of 0 or before the reset) is left out and logged by its item. The list is one answer: an entry is under 150 bytes, so the 6 MB limit is room for tens of thousands of items.
 
 ## The owner routes
 
@@ -317,7 +334,7 @@ One DynamoDB table with string keys `pk` and `sk`, the same table as the gate's 
 | `ITEM`     | `<id>`             | `manifest` (S): the manifest as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired                                                                                               | the owner API: confirm, retire                                                          | `GET /api/items`, the owner API                                                                      |
 | `TOPIC`    | `<id>`             | `topic` (S): the topic as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired                                                                                                     | the owner API: topic publish, topic retire                                              | `GET /api/topics`, the owner API                                                                     |
 | `TOPICS`   | `revision`         | `version` (N): the topics revision, 1 or more; `updatedAt` (S)                                                                                                                                                                             | the owner API: topic publish, topic retire and item retire, each in its own transaction | the owner API: before the checks of a topic publish and of an item retire, and before a topic retire |
-| `PROGRESS` | `<item>`           | `doneCount` (N): the `done` events the server got after the latest reset; `lastDoneAt` (S): the server time of the last of them, only while `doneCount` is above 0; `resetAt` (S): the server time of the latest reset, once there was one | `POST /api/events` (a `done`), in the event's own transaction                           | —                                                                                                    |
+| `PROGRESS` | `<item>`           | `doneCount` (N): the `done` events the server got after the latest reset; `lastDoneAt` (S): the server time of the last of them, only while `doneCount` is above 0; `resetAt` (S): the server time of the latest reset, once there was one | `POST /api/events` (a `done`), in the event's own transaction                           | `GET /api/progress`                                                                                  |
 | `TRY`      | `<scope>#<window>` | the gate's counts (gate.md)                                                                                                                                                                                                                | the gate                                                                                | the gate                                                                                             |
 
 Notes on the layout:
@@ -343,7 +360,7 @@ Notes on the layout:
 | `PutItem`            | `FEED current` at `version + 1`, with `attribute_not_exists(pk)` (the first feed) or `version = :expected`                                                                                                                                                                                                                                                                                                                 | `dynamodb:PutItem`                        |
 | `PutItem`            | `ITEM <id>`, with `attribute_not_exists(pk) OR version < :version`                                                                                                                                                                                                                                                                                                                                                         | `dynamodb:PutItem`                        |
 | `TransactWriteItems` | A topic retire: an Update of `TOPIC <id>` (`SET retired, retiredAt`, if it exists and `attribute_not_exists(retired)`, so that of two retires at once the second is refused and the first time stays) and a Put of `TOPICS revision` at the next revision, together                                                                                                                                                        | `dynamodb:UpdateItem`, `dynamodb:PutItem` |
-| `Query`              | `pk = ITEM` or `pk = TOPIC`, page by page. Always `ConsistentRead`.                                                                                                                                                                                                                                                                                                                                                        | `dynamodb:Query`                          |
+| `Query`              | `pk = ITEM`, `pk = TOPIC` or `pk = PROGRESS`, page by page. Always `ConsistentRead`.                                                                                                                                                                                                                                                                                                                                       | `dynamodb:Query`                          |
 | `Query`              | `pk = EVENT AND sk >= :since`, or `sk > :after` after a cursor, one more than the page. Always `ConsistentRead`.                                                                                                                                                                                                                                                                                                           | `dynamodb:Query`                          |
 
 AWS checks each Put inside a transaction as `dynamodb:PutItem` (["Using IAM with DynamoDB transactions"](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html): permissions for `Put`, `Update`, `Delete` and `Get` follow the underlying operations; only `ConditionCheck` has its own action). So the role of T-4 (`GetItem`, `PutItem`, `UpdateItem`, `Query` on the table) covers all of these calls, the owner's too.
@@ -393,6 +410,7 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | `dynamo-store.test.ts`, `dynamo-store-feed.test.ts`                       | the table layout, an event stored once (30 at once), a conflict, a cancel with no marker, paging, damaged items, every fault                                                                                                                                                                                                                                                                                                  |
 | `dynamo-store-progress.test.ts`                                           | a done counted in its own transaction with no Query, no row for an item with no done, a resent done counted once (30 at once too, and after a reset), a late done after a reset (an earlier `at`), a done before the reset or in its millisecond stored and not counted, an earlier done keeping the later time, the table down, a clash, the row unreadable, a row that keeps refusing (3 tries), a throttled cancel (1 try) |
 | `feed.test.ts`, `items.test.ts`, `topics.test.ts`                         | version 0, a set feed, the fetch time, sorting, retired and damaged items and topics, the store down                                                                                                                                                                                                                                                                                                                          |
+| `progress.test.ts`                                                        | the progress list: empty, made by done events, a reset item at 0, no entry for an item with no done, by item id across pages, damaged rows left out and logged, the store down at any page                                                                                                                                                                                                                                    |
 | `routes.test.ts`                                                          | each route through the gate, 405 and 404, the POST rules on `/api/events`, a 64 KiB body, 503 and not 500                                                                                                                                                                                                                                                                                                                     |
 | `respond.test.ts`                                                         | the sweep that shows no answer is a 403: the phone's routes, and every owner route with every refusal and fault it has                                                                                                                                                                                                                                                                                                        |
 | `owner/token.test.ts`                                                     | the owner token: right, missing, wrong, none stored; 30 wrong at once count 5; a right token never locked out; no log line holds a token                                                                                                                                                                                                                                                                                      |

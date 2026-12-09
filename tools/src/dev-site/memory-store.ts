@@ -6,6 +6,7 @@ import type {
 } from "@joes-learning-app/api";
 import type {
   ItemsIndexEntry,
+  ProgressEntry,
   StudyEvent,
   TopicsIndexEntry,
 } from "@joes-learning-app/schema";
@@ -63,6 +64,29 @@ export class MemoryStore implements StudyStore {
   /** No topic: the dev site does not read `content/topics/` yet, so `GET /api/topics` is empty. */
   listTopics(): Promise<TopicsIndexEntry[]> {
     return Promise.resolve([]);
+  }
+
+  /**
+   * The done events of each item that has one, as `GET /api/progress` gives them: the count,
+   * and the server's time of the last. The dev site has no topic, so no item is ever reset.
+   */
+  listProgress(): Promise<ProgressEntry[]> {
+    const progress = new Map<string, ProgressEntry>();
+    for (const event of this.stored.values()) {
+      if (event.type !== "done") {
+        continue;
+      }
+      const had = progress.get(event.item);
+      const last = had?.lastDoneAt ?? null;
+      progress.set(event.item, {
+        item: event.item,
+        done: (had?.done ?? 0) + 1,
+        lastDoneAt:
+          last !== null && last > event.received ? last : event.received,
+        resetAt: null,
+      });
+    }
+    return Promise.resolve([...progress.values()]);
   }
 
   /** Replaces every item with `items`. */

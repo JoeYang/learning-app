@@ -177,7 +177,7 @@ describe("the handler", () => {
 
   it("answers 404 for an address that is none of the study routes", async () => {
     const { handle } = setup();
-    expect((await handle(event("GET", "/api/progress"))).statusCode).toBe(404);
+    expect((await handle(event("GET", "/api/none"))).statusCode).toBe(404);
   });
 
   it("serves the study routes on the table, with no routes given", async () => {
