@@ -8,7 +8,7 @@ import {
   readyCatalog,
   topicOf,
 } from "../testing/topics";
-import { libraryView } from "./library";
+import { countOf, foldLabel, libraryView, tagOf } from "./library";
 import type { LibraryShelves, LibraryView } from "./views";
 
 /** The view of a catalog that loaded; it fails the test when it is not `ready`. */
@@ -191,5 +191,49 @@ describe("Library: the topics", () => {
       );
       expect(view.empty).toBe(false);
     }
+  });
+});
+
+describe("Library: the words", () => {
+  const one = (progress: string[], topicItems: string[]) => {
+    const view = shelves(
+      libraryView(
+        readyCatalog(
+          itemsOf("a", "b", "c"),
+          [topicOf("t", [["One", topicItems]])],
+          {
+            progress: { progress: progress.map(doneOnServer) },
+          },
+        ),
+        "phone",
+      ),
+    );
+    const topic = view.topics[0];
+    if (topic === undefined) throw new Error("no topic");
+    return topic;
+  };
+
+  it("counts done of total", () => {
+    expect(countOf(one(["a"], ["a", "b", "c"]))).toBe("1 of 3 done");
+    expect(countOf(one([], ["a"]))).toBe("0 of 1 done");
+  });
+
+  it("says that a topic with no live item has nothing to study, and gives it no tag", () => {
+    const empty = one([], ["retired"]);
+    expect(countOf(empty)).toBe("No items to study");
+    expect(tagOf(empty)).toBeNull();
+  });
+
+  it("tags a topic new, in progress or finished", () => {
+    expect(tagOf(one([], ["a", "b"]))).toBe("new");
+    expect(tagOf(one(["a"], ["a", "b"]))).toBe("in progress");
+    expect(tagOf(one(["a", "b"], ["a", "b"]))).toBe("finished");
+  });
+
+  it("names the fold by its screen and counts its topics", () => {
+    expect(foldLabel({ screen: "desktop", topics: [one([], ["a"])] })).toBe(
+      "Desktop topics (1)",
+    );
+    expect(foldLabel({ screen: "phone", topics: [] })).toBe("Phone topics (0)");
   });
 });
