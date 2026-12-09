@@ -57,7 +57,7 @@ The inputs are built from `packages/schema` (`setFeedInputSchema`, `ownerItemsQu
 
 - **`set_feed`** checks the input first, so a bad feed never reaches the API: the refusal lists the problems (the first 8, and how many more). A 409 says `the feed is at version 4, not 2`: call `get_feed` again. A 400 of the API lists each entry that names an item that is not live, or a question that its item has not.
 - **`list_items`** takes `track` exactly as published (1 to 60 characters). A blank track is no track.
-- **`retire_item`** answers `no item <id>` for an item that is not there, and says that a later, higher version makes it live again. Retiring twice gives the same answer.
+- **`retire_item`** answers `no item <id>` for an item that is not there, and says that a later, higher version makes it live again. Retiring twice gives the same answer. An item that a live topic lists is not retired: the answer names the topic and says to publish a version of it without the item, or to retire the topic, first (`conflict`; nothing was changed).
 - **`list_topics`** reads `GET /api/owner/topics`, which answers what the app gets from `GET /api/topics`: the live topics only, the earliest published first. A topic is a list of item ids; `list_items` says what each item is.
 - **`retire_topic`** checks the id first (a slug, as `retire_item` does), and answers `no topic <id>` for a topic that is not there. Retiring twice gives the same answer. The items stay live: only the topic leaves the app's list.
 
@@ -130,19 +130,19 @@ The session file is `$STUDY_SESSION_FILE` (an absolute path) when it is set, els
 
 Every fault is a `StudyError` with a `kind` and a message that says what is wrong and what to do. A message never holds the owner token, a cookie or the passcode, and is never made from the message of a system error (where a header or an address could be repeated).
 
-| Kind            | When                                                                                                    | What to do                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `config`        | no `STUDY_OWNER_TOKEN`, a token that cannot go in a header, or a site that is not allowed               | Export the token from `.deploy/owner-token` and start `claude` again.                |
-| `not-signed-in` | no session file, a damaged one, or the site shows its login page (a 403, a redirect)                    | `npm run study-login`. No restart is needed.                                         |
-| `bad-token`     | the API answered 401                                                                                    | The token is old or wrong. Export it again; after `new-owner-token` allow 5 minutes. |
-| `rate-limited`  | 429: too many wrong tries                                                                               | Wait 15 minutes. A right token is never locked out, so look for a wrong token.       |
-| `conflict`      | 409: an old feed version, a version that is not above the live (or stored) one, a feed that changed     | Read again (`get_feed`, `list_items`) and ask again. Nothing was changed.            |
-| `rejected`      | 400, or a local rule: a bad input, a folder outside `content/`                                          | Read the message: it says where.                                                     |
-| `not-found`     | 404, or a folder or an entry file that is not there                                                     | Check the id or the folder.                                                          |
-| `unavailable`   | the site, S3 or the table cannot be reached; a timeout (15 seconds a request, 120 for an upload); a 5xx | Try again in a moment. A sync wrote nothing; a publish did not change what is live.  |
-| `unexpected`    | an answer that is not what the API documents, or an upload address that is not https                    | A fault of the site or of this client: look at the message.                          |
-| `local-file`    | a results file with a bad line, a session file that others can read, a file that cannot be written      | The message names the file, and the line. Nothing was changed.                       |
-| `check-failed`  | `check-item` refused the folder, or could not run                                                       | Fix each `FAIL` line, then publish again. Nothing was sent.                          |
+| Kind            | When                                                                                                                                 | What to do                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `config`        | no `STUDY_OWNER_TOKEN`, a token that cannot go in a header, or a site that is not allowed                                            | Export the token from `.deploy/owner-token` and start `claude` again.                |
+| `not-signed-in` | no session file, a damaged one, or the site shows its login page (a 403, a redirect)                                                 | `npm run study-login`. No restart is needed.                                         |
+| `bad-token`     | the API answered 401                                                                                                                 | The token is old or wrong. Export it again; after `new-owner-token` allow 5 minutes. |
+| `rate-limited`  | 429: too many wrong tries                                                                                                            | Wait 15 minutes. A right token is never locked out, so look for a wrong token.       |
+| `conflict`      | 409: an old feed version, a version that is not above the live (or stored) one, a feed that changed, an item that a live topic lists | Read again (`get_feed`, `list_items`) and ask again. Nothing was changed.            |
+| `rejected`      | 400, or a local rule: a bad input, a folder outside `content/`                                                                       | Read the message: it says where.                                                     |
+| `not-found`     | 404, or a folder or an entry file that is not there                                                                                  | Check the id or the folder.                                                          |
+| `unavailable`   | the site, S3 or the table cannot be reached; a timeout (15 seconds a request, 120 for an upload); a 5xx                              | Try again in a moment. A sync wrote nothing; a publish did not change what is live.  |
+| `unexpected`    | an answer that is not what the API documents, or an upload address that is not https                                                 | A fault of the site or of this client: look at the message.                          |
+| `local-file`    | a results file with a bad line, a session file that others can read, a file that cannot be written                                   | The message names the file, and the line. Nothing was changed.                       |
+| `check-failed`  | `check-item` refused the folder, or could not run                                                                                    | Fix each `FAIL` line, then publish again. Nothing was sent.                          |
 
 Any other error is `internal error: this is a fault of the study server`; it is logged to stderr with its name and its stack frames, not its message.
 
