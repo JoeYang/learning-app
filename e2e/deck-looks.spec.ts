@@ -306,7 +306,7 @@ test.describe("printed", () => {
   );
 
   for (const look of [...LOOKS, "none"] as const) {
-    test(`a deck with the ${look} look is one page for each slide, of the size of its page`, async ({
+    test(`a deck ${look === "none" ? "that no topic lists" : `in a ${look} topic`} is one page for each slide, of the size of its page`, async ({
       page,
     }) => {
       await page.route(`${ORIGIN}/**`, (route) =>
@@ -333,6 +333,36 @@ test.describe("printed", () => {
             : [800, 500];
       expect(Number(media?.[1])).toBeCloseTo(width * 0.75, 0);
       expect(Number(media?.[2])).toBeCloseTo(height * 0.75, 0);
+    });
+  }
+});
+
+// A browser that ignores the size in `@page` prints on its own paper, such as Letter, 816 px wide.
+// The page of a look is then laid out at its own size, and must still start inside the paper.
+test.describe("printed on paper that is wider than the page of the look", () => {
+  for (const look of [...LOOKS, "none"] as const) {
+    test(`a deck ${look === "none" ? "that no topic lists" : `in a ${look} topic`} starts inside the paper`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 816, height: 1056 });
+      await page.emulateMedia({ media: "print" });
+      await page.route(`${ORIGIN}/**`, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: pages.get(look) ?? "",
+        }),
+      );
+      await page.goto(`${ORIGIN}/deck.html`);
+      const box = await page.locator(".slide").first().boundingBox();
+      expect(box).not.toBeNull();
+      expect(
+        box?.x ?? -1,
+        "the slide starts at the left of the paper",
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        box?.y ?? -1,
+        "the slide starts at the top of the paper",
+      ).toBeGreaterThanOrEqual(0);
     });
   }
 });
