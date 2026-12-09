@@ -1,36 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
-import { fromNetwork } from "../content/source";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useServices } from "../services";
 import { loadCatalog, type CatalogData } from "./catalog";
+import { catalogDeps, createCatalogLoader } from "./catalog-loader";
 
 /**
- * Loads the catalog for a screen (`loadCatalog`): the items, the topics and the progress from
- * the server, with the copies on the phone in front, grouped by the topic model. It is
- * `loading`, then `ready` (marked `fromCopy` when it is the last fetched copy) or `failed`,
- * naming the route that failed. `retry` loads again.
+ * Loads the catalog for a screen: a thin wrapper of `createCatalogLoader` over `loadCatalog`
+ * with the services (`catalogDeps`), where the rules are and are tested. It is `loading`, then
+ * `ready` (marked `fromCopy` when it is the last fetched copy) or `failed`, naming the route
+ * that failed. `retry` loads again.
  */
 export function useCatalog(): { data: CatalogData; retry: () => void } {
   const services = useServices();
-  const [data, setData] = useState<CatalogData>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
-
+  const loader = useMemo(
+    () => createCatalogLoader(() => loadCatalog(catalogDeps(services))),
+    [services],
+  );
   useEffect(() => {
-    const gone = new AbortController();
-    void loadCatalog({
-      source: services.offline?.source.answers ?? fromNetwork(services.source),
-      store: services.store,
-      waitingDone: () => services.offline?.waitingDone() ?? Promise.resolve([]),
-    }).then((next) => {
-      if (!gone.signal.aborted) setData(next);
-    });
-    return () => {
-      gone.abort();
-    };
-  }, [services, attempt]);
-
-  const retry = useCallback(() => {
-    setData({ status: "loading" });
-    setAttempt((n) => n + 1);
-  }, []);
-  return { data, retry };
+    loader.start();
+  }, [loader]);
+  const data = useSyncExternalStore(loader.subscribe, loader.snapshot);
+  return { data, retry: loader.retry };
 }

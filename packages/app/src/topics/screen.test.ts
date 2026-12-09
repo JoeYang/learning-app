@@ -41,6 +41,7 @@ describe("currentScreen: the 1024 px breakpoint", () => {
     [719, "phone"],
     [1023, "phone"],
     [1024, "desktop"],
+    [1025, "desktop"],
     [1440, "desktop"],
   ] as const)("is %i px wide: %s", (width, screen) => {
     expect(currentScreen(windowOf(width))).toBe(screen);
