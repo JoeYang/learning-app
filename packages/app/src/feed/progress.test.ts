@@ -3,11 +3,18 @@ import type {
   TopicsIndexEntry,
 } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
+import { ContentError } from "../content/source";
 import type { SessionAnswer, SessionState } from "../session/types";
 import { deckManifest, quizManifest, sessionState } from "../testing/fixtures";
 import { buildCatalog } from "../topics/model";
 import type { Catalog, CatalogInput } from "../topics/types";
-import { progressOf, RECENT_MAX, summarizeProgress } from "./progress";
+import type { CatalogData } from "./catalog";
+import {
+  progressOf,
+  progressView,
+  RECENT_MAX,
+  summarizeProgress,
+} from "./progress";
 
 const index = {
   items: [
@@ -325,5 +332,55 @@ describe("summarizeProgress: sessions after a reset", () => {
       scores: [{ step: "main", asked: 1, right: 1 }],
     });
     expect(result.recent[9]?.finishedAt).toBe("2026-12-07T12:00:00.000Z");
+  });
+});
+
+describe("progressView", () => {
+  const ready: CatalogData = {
+    status: "ready",
+    catalog: catalogOf(),
+    fromCopy: false,
+  };
+
+  it("is the failed state of the hook, with the route and the error, when a route fails (route fails)", () => {
+    const error = new ContentError(
+      "status",
+      "The progress could not be loaded.",
+      { status: 503 },
+    );
+    const failed: CatalogData = { status: "failed", route: "progress", error };
+    expect(progressView(failed, [])).toEqual({
+      status: "failed",
+      route: "progress",
+      error,
+    });
+    // The sessions do not matter: nothing of a half-loaded catalog is shown.
+    expect(progressView(failed, null).status).toBe("failed");
+    expect(progressView(failed, [finishedAt("a", AFTER)]).status).toBe(
+      "failed",
+    );
+  });
+
+  it("is loading while the catalog or the sessions load", () => {
+    expect(progressView({ status: "loading" }, [])).toEqual({
+      status: "loading",
+    });
+    expect(progressView({ status: "loading" }, null)).toEqual({
+      status: "loading",
+    });
+    expect(progressView(ready, null)).toEqual({ status: "loading" });
+  });
+
+  it("is ready with the summary, and says when the catalog was the copy", () => {
+    const sessions = [finishedAt("c", AFTER)];
+    expect(progressView(ready, sessions)).toEqual({
+      status: "ready",
+      fromCopy: false,
+      progress: summarizeProgress(sessions, ready.catalog),
+    });
+    expect(progressView({ ...ready, fromCopy: true }, sessions)).toMatchObject({
+      status: "ready",
+      fromCopy: true,
+    });
   });
 });
