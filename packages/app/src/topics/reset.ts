@@ -2,6 +2,7 @@ import {
   resetTopicAnswerSchema,
   type ResetTopicAnswer,
 } from "@joes-learning-app/schema";
+import { bodyHash } from "../content/body-hash";
 
 /** How long a reset may take. A tunnel can stall a request; this ends it. */
 export const RESET_TIMEOUT_MS = 15_000;
@@ -36,13 +37,6 @@ export type ResetResult =
 /** Resets a topic on the server, by its id. */
 export type ResetTopic = (id: string) => Promise<ResetResult>;
 
-const encoder = new TextEncoder();
-
-const hex = (bytes: ArrayBuffer): string =>
-  [...new Uint8Array(bytes)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
 const isAbort = (error: unknown) =>
   error instanceof DOMException &&
   (error.name === "AbortError" || error.name === "TimeoutError");
@@ -74,16 +68,13 @@ export function createTopicReset(
     let response: Response;
     try {
       const body = JSON.stringify({ id });
-      const digest = await crypto.subtle.digest(
-        "SHA-256",
-        encoder.encode(body),
-      );
+      const hash = await bodyHash(body);
       response = await fetchFn("/api/topics/reset", {
         method: "POST",
         credentials: "same-origin",
         headers: {
           "content-type": "application/json",
-          "x-amz-content-sha256": hex(digest),
+          "x-amz-content-sha256": hash,
         },
         body,
         signal: AbortSignal.timeout(timeoutMs),
