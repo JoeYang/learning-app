@@ -10,13 +10,14 @@ const world = useWorld();
 const connect = useServer(world);
 
 describe("the tools", () => {
-  it("are eight, each with a title, a description and an input schema", async () => {
+  it("are nine, each with a title, a description and an input schema", async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "get_feed",
       "list_items",
       "list_topics",
       "publish_item",
+      "publish_topic",
       "retire_item",
       "retire_topic",
       "set_feed",
@@ -45,6 +46,7 @@ describe("the tools", () => {
       publish_item: [false, false],
       retire_item: [false, true],
       list_topics: [true, false],
+      publish_topic: [false, false],
       retire_topic: [false, true],
     });
   });
@@ -65,6 +67,7 @@ describe("the tools", () => {
     expect(input("retire_item")?.required).toEqual(["id"]);
     expect(input("retire_topic")?.required).toEqual(["id"]);
     expect(input("list_topics")?.required).toBeUndefined();
+    expect(input("publish_topic")?.required).toEqual(["id"]);
     expect(input("sync_results")?.required).toBeUndefined();
   });
 });
@@ -187,6 +190,33 @@ describe("each tool works against the fake site", () => {
     expect((await call(client, "list_topics")).text).toBe(
       "No topics are published yet.",
     );
+  });
+
+  it("publish_topic publishes content/topics/<id>.json", async () => {
+    for (const manifest of [quizManifest(), deckManifest()]) {
+      world.fake.store.items.set(manifest.id, {
+        manifest,
+        publishedAt: minutesPast9(0),
+        retiredAt: null,
+      });
+    }
+    await world.repo.addTopic(sampleTopic());
+    const result = await call(await connect(), "publish_topic", {
+      id: "java-patterns",
+    });
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain(
+      "Published the topic java-patterns version 1",
+    );
+    expect(world.fake.store.topics.get("java-patterns")?.retiredAt).toBeNull();
+  });
+
+  it("publish_topic refuses an id that is not a slug, and reads and sends nothing", async () => {
+    const result = await call(await connect(), "publish_topic", {
+      id: "../../etc/passwd",
+    });
+    expect(result.isError).toBe(true);
+    expect(world.fake.requests).toEqual([]);
   });
 
   it("retire_topic refuses an id that is not a slug, and sends nothing", async () => {
