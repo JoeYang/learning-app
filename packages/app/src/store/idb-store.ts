@@ -28,6 +28,36 @@ export async function openIdbStore(factory: IDBFactory): Promise<SessionStore> {
     return result;
   };
 
+  /**
+   * Forgets the current session, in one transaction, when `only` is null or is its id. A
+   * finished session is history and stays; one that was not finished is discarded. True when
+   * it cleared one.
+   */
+  async function clear(only: string | null): Promise<boolean> {
+    try {
+      const tx = db.transaction([SESSIONS, META], "readwrite");
+      const done = committed(tx);
+      done.catch(() => undefined);
+      const sessions = tx.objectStore(SESSIONS);
+      const meta = tx.objectStore(META);
+      const id = await request<unknown>(meta.get(CURRENT));
+      if (only !== null && id !== only) {
+        await done;
+        return false;
+      }
+      if (typeof id === "string") {
+        const parsed = parseSaved(await request<unknown>(sessions.get(id)));
+        // A finished session is history and stays. One that was not finished is discarded.
+        if (!parsed.ok || parsed.state.finishedAt === null) sessions.delete(id);
+      }
+      meta.delete(CURRENT);
+      await done;
+      return typeof id === "string";
+    } catch (error) {
+      throw storeError("write", "The session could not be cleared", error);
+    }
+  }
+
   return {
     persistent: true,
 
@@ -118,27 +148,9 @@ export async function openIdbStore(factory: IDBFactory): Promise<SessionStore> {
         }
       }),
 
-    clearCurrent: () =>
-      enqueue(async () => {
-        try {
-          const tx = db.transaction([SESSIONS, META], "readwrite");
-          const done = committed(tx);
-          done.catch(() => undefined);
-          const sessions = tx.objectStore(SESSIONS);
-          const meta = tx.objectStore(META);
-          const id = await request<unknown>(meta.get(CURRENT));
-          if (typeof id === "string") {
-            const parsed = parseSaved(await request<unknown>(sessions.get(id)));
-            // A finished session is history and stays. One that was not finished is discarded.
-            if (!parsed.ok || parsed.state.finishedAt === null)
-              sessions.delete(id);
-          }
-          meta.delete(CURRENT);
-          await done;
-        } catch (error) {
-          throw storeError("write", "The session could not be cleared", error);
-        }
-      }),
+    clearCurrent: () => enqueue(() => clear(null).then(() => undefined)),
+
+    clearCurrentIf: (id: string) => enqueue(() => clear(id)),
 
     listFinished: () =>
       enqueue(async (): Promise<readonly SessionState[]> => {

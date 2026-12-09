@@ -36,6 +36,11 @@ export class MemoryStore implements SessionStore {
     return Promise.resolve();
   }
 
+  clearCurrentIf(id: string): Promise<boolean> {
+    if (this.#current !== id) return Promise.resolve(false);
+    return this.clearCurrent().then(() => true);
+  }
+
   clearCurrent(): Promise<void> {
     if (this.#current !== null) {
       const state = this.#sessions.get(this.#current);
