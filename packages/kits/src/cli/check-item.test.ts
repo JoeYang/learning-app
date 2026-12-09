@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -96,6 +96,44 @@ describe("check-item main", () => {
     expect(code).toBe(1);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatch(/^FAIL folder: .* does not exist\. /);
+  });
+
+  it("exits 1 and names the limit for an item that is too long for its topic", async () => {
+    const root = await mkdtemp(join(tmpdir(), "check-item-cli-"));
+    folders.push(root);
+    await mkdir(join(root, "topics"));
+    await writeFile(
+      join(root, "topics", "t.json"),
+      JSON.stringify({
+        id: "t",
+        version: 1,
+        title: "A topic",
+        summary: "A topic for a test.",
+        screen: "phone",
+        phases: [{ title: "Only phase", items: [quiz.id] }],
+      }),
+    );
+    const folder = join(root, quiz.id);
+    await mkdir(folder);
+    await writeFile(
+      join(folder, "manifest.json"),
+      JSON.stringify({ ...quiz, minutes: 11 }),
+    );
+    const { code, out } = await cli([folder]);
+    expect(code).toBe(1);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatch(
+      /^FAIL screen: the item takes 11 minutes, but the topic t \(.*t\.json\) is for a phone, and an item in it takes at most 10 minutes\./,
+    );
+    await writeFile(
+      join(folder, "manifest.json"),
+      JSON.stringify({ ...quiz, minutes: 10 }),
+    );
+    expect(await cli([folder])).toEqual({
+      code: 0,
+      out: [`check-item: ${folder}: passed`],
+      err: [],
+    });
   });
 
   it("keeps one line for each problem, whatever the message holds", async () => {

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { ITEM_MAX_BYTES, MANIFEST_MAX_BYTES } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
+import { SCREEN_MINUTES } from "./check/screen-limit";
 
 const root = resolve(import.meta.dirname, "../../..");
 const file = resolve(root, ".claude/skills/make-study-item/SKILL.md");
@@ -89,6 +90,14 @@ describe("the make-study-item skill: what it tells the session", () => {
   it("states the size limits that the code has", () => {
     expect(body).toContain(`${String(ITEM_MAX_BYTES / (1024 * 1024))} MiB`);
     expect(body).toContain(`${String(MANIFEST_MAX_BYTES / 1024)} KiB`);
+  });
+
+  it("states the time limit of each screen, from the code", () => {
+    expect(body).toContain("topic");
+    for (const [screen, minutes] of Object.entries(SCREEN_MINUTES)) {
+      expect(body).toContain(`\`${screen}\` topic`);
+      expect(body).toContain(`${String(minutes)} minutes`);
+    }
   });
 
   it("tells the session not to change the checker to make an item pass", () => {

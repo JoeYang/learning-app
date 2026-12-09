@@ -176,6 +176,7 @@ describe("the guide covers every check and the commands", () => {
     done: true,
     runtime: true,
     browser: true,
+    screen: true,
     topic: true,
     items: true,
   };

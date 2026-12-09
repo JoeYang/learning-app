@@ -1,0 +1,215 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkItem } from "./check-item";
+
+const question = {
+  id: "obs-3",
+  prompt: "Who is told when the subject changes?",
+  options: ["The observers", "The subject"],
+  answer: 0,
+  why: "The subject notifies every observer it holds.",
+};
+const quiz = (id: string, minutes: number) => ({
+  id,
+  version: 1,
+  title: "A try quiz",
+  track: "Tests",
+  kind: "quiz",
+  minutes,
+  questions: [question],
+});
+const topic = (screen: string, ids: string[]) => ({
+  id: "some-topic",
+  version: 1,
+  title: "Some topic",
+  summary: "A topic for the tests.",
+  screen,
+  phases: [{ title: "Only phase", items: ids }],
+});
+
+const roots: string[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await Promise.all(
+    roots.splice(0).map((f) => rm(f, { recursive: true, force: true })),
+  );
+});
+
+/** A content folder in a temp folder: the item `item` of this many minutes, and these topic files. */
+async function content(minutes: number, topics: Record<string, unknown> = {}) {
+  const root = await mkdtemp(join(tmpdir(), "item-screen-"));
+  roots.push(root);
+  await mkdir(join(root, "item"));
+  await writeFile(
+    join(root, "item", "manifest.json"),
+    JSON.stringify(quiz("item", minutes)),
+  );
+  await mkdir(join(root, "topics"));
+  for (const [name, value] of Object.entries(topics)) {
+    await writeFile(
+      join(root, "topics", name),
+      typeof value === "string" ? value : JSON.stringify(value),
+    );
+  }
+  return { root, folder: join(root, "item") };
+}
+
+/** The messages for an item, each with its check name in front. */
+async function problems(folder: string): Promise<string[]> {
+  const result = await checkItem(folder);
+  expect(result.ok).toBe(result.problems.length === 0);
+  return result.problems.map((p) => `${p.check}: ${p.message}`);
+}
+
+const fix =
+  "Make the item shorter and lower minutes in manifest.json, or take it out of the topic.";
+
+describe("checkItem, an item in a phone topic", () => {
+  it("passes an item of exactly 10 minutes", async () => {
+    const { folder } = await content(10, {
+      "p.json": topic("phone", ["item"]),
+    });
+    expect(await problems(folder)).toEqual([]);
+  });
+
+  it("passes a short item", async () => {
+    const { folder } = await content(1, { "p.json": topic("phone", ["item"]) });
+    expect(await problems(folder)).toEqual([]);
+  });
+
+  it("refuses an item of 11 minutes, and names the limit and the topic", async () => {
+    const { root, folder } = await content(11, {
+      "p.json": topic("phone", ["item"]),
+    });
+    expect(await problems(folder)).toEqual([
+      `screen: the item takes 11 minutes, but the topic some-topic (${join(root, "topics", "p.json")}) is for a phone, and an item in it takes at most 10 minutes. ${fix}`,
+    ]);
+  });
+});
+
+describe("checkItem, an item in a desktop topic", () => {
+  it("passes an item of exactly 45 minutes", async () => {
+    const { folder } = await content(45, {
+      "d.json": topic("desktop", ["item"]),
+    });
+    expect(await problems(folder)).toEqual([]);
+  });
+
+  it.each([46, 60])(
+    "refuses an item of %i minutes, and names the limit",
+    async (minutes) => {
+      const { root, folder } = await content(minutes, {
+        "d.json": topic("desktop", ["item"]),
+      });
+      expect(await problems(folder)).toEqual([
+        `screen: the item takes ${String(minutes)} minutes, but the topic some-topic (${join(root, "topics", "d.json")}) is for a desktop, and an item in it takes at most 45 minutes. ${fix}`,
+      ]);
+    },
+  );
+});
+
+describe("checkItem, an item that no topic lists", () => {
+  it("has no screen limit when there is no topics folder", async () => {
+    const { root, folder } = await content(60);
+    await rm(join(root, "topics"), { recursive: true });
+    expect(await problems(folder)).toEqual([]);
+  });
+
+  it("has no screen limit when the topics folder is empty", async () => {
+    const { folder } = await content(60);
+    expect(await problems(folder)).toEqual([]);
+  });
+
+  it("has no screen limit when only other items are in the topics", async () => {
+    const { folder } = await content(60, {
+      "p.json": topic("phone", ["other-item"]),
+      "d.json": topic("desktop", ["another-item"]),
+    });
+    expect(await problems(folder)).toEqual([]);
+  });
+
+  it("has no screen limit when `topics` is a file", async () => {
+    const { root, folder } = await content(60);
+    await rm(join(root, "topics"), { recursive: true });
+    await writeFile(join(root, "topics"), "x");
+    expect(await problems(folder)).toEqual([]);
+  });
+
+  it("reads only the .json files of the topics folder", async () => {
+    const { folder } = await content(60, {
+      "p.json.bak": topic("phone", ["item"]),
+      "notes.md": "not a topic",
+    });
+    expect(await problems(folder)).toEqual([]);
+  });
+});
+
+describe("checkItem, an item in more than one topic", () => {
+  it("must meet the limit of every topic, so the shortest limit decides", async () => {
+    const both = {
+      "d.json": topic("desktop", ["item"]),
+      "p.json": topic("phone", ["item"]),
+    };
+    expect(await problems((await content(10, both)).folder)).toEqual([]);
+    expect(await problems((await content(30, both)).folder)).toEqual([
+      expect.stringContaining(
+        "is for a phone, and an item in it takes at most 10",
+      ),
+    ]);
+  });
+
+  it("names each topic that refuses it, in the order of the file names", async () => {
+    const { folder } = await content(50, {
+      "z.json": topic("phone", ["item"]),
+      "a.json": topic("desktop", ["item"]),
+    });
+    const found = await problems(folder);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain("is for a desktop");
+    expect(found[1]).toContain("is for a phone");
+  });
+});
+
+describe("checkItem, the screen limit and the rest of the check", () => {
+  it("finds the item by the id in its manifest, not by the name of its folder", async () => {
+    const { root } = await content(11, { "p.json": topic("phone", ["item"]) });
+    await mkdir(join(root, "other-name"));
+    await writeFile(
+      join(root, "other-name", "manifest.json"),
+      JSON.stringify(quiz("item", 11)),
+    );
+    expect(await problems(join(root, "other-name"))).toHaveLength(1);
+  });
+
+  it("lists the screen problem with the other problems of the item", async () => {
+    const { folder } = await content(11, {
+      "p.json": topic("phone", ["item"]),
+    });
+    await writeFile(join(folder, "notes.txt"), "x");
+    const found = await problems(folder);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatch(/^files: notes\.txt is not part of the item/);
+    expect(found[1]).toMatch(/^screen: /);
+  });
+
+  it("does not start a browser for an item that is too long", async () => {
+    const launch = vi.spyOn(chromium, "launch");
+    const { root } = await content(11, { "p.json": topic("phone", ["item"]) });
+    const folder = join(root, "page");
+    await mkdir(folder);
+    await writeFile(
+      join(folder, "manifest.json"),
+      JSON.stringify({
+        ...quiz("item", 11),
+        kind: "html",
+        entry: "index.html",
+      }),
+    );
+    await writeFile(join(folder, "index.html"), "<!doctype html><p>x</p>");
+    expect(await problems(folder)).toHaveLength(1);
+    expect(launch).not.toHaveBeenCalled();
+  });
+});
