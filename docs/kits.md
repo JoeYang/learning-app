@@ -166,7 +166,7 @@ A folder that does not exist is a refusal (1), with a `folder` problem, not a us
 
 A file that does not exist is a refusal (1), with a `topic` problem, not a usage error.
 
-### `npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>]` (`src/cli/new-item.ts`)
+### `npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>] [--topic <id>]` (`src/cli/new-item.ts`)
 
 `main(argv, io, options)` writes the files of a template (see above) into a new folder. The folder is `content/<id>` under the working folder, or `--dir`. A path that is not absolute starts at the working folder. `options` lets a test set that folder (`cwd`) and replace the function that writes a file (`write`), to make the disk fail.
 
@@ -180,6 +180,8 @@ It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the 
 - a file that cannot be written (`could not write <file>: ENOSPC. Nothing was left behind.`). The folder that was made is removed, so a half-written item is never left.
 
 `--help` prints the usage and exits 0.
+
+**`--topic <id>`** also adds the item to a topic: the id goes at the end of the last phase of `<topics folder>/<id>.json`. The topics folder is the one next to the item folder (`content/topics` for the default `content/<id>`), the same place that `check-item` and `check-topic` look. The topic id is checked with `slugId` (`"Bad_Topic" is not a valid topic id: ...`), so it cannot hold a path. The topic is read and checked first, with `planAdd` (below), and a refusal exits **2**, writes nothing and leaves the topic as it was. Then the folder is written as before, and the topic file is replaced in one step: a copy is written next to it (`<file>.<pid>.tmp`, which `check-item` does not read, because it does not end in `.json`) and moved over it. If that fails (`could not update <file>: ENOSPC. Nothing was left behind.`), the copy and the item folder are removed and the topic is as it was. The topic is written as JSON with two spaces and a newline at the end, so a hand layout is lost: run `npm run format`. The file is not locked, so do not run two `new-item --topic` at once. After `wrote ...` it prints `new-item: added <id> to the last phase ("<title>") of the topic <topic> (<file>)`.
 
 ### The topic plan of `new-item` (`src/cli/topic-add.ts`)
 
@@ -220,9 +222,9 @@ The manifest has the id, `version: 1`, a title made from the id (`try-deck` beco
 `SKILL.md` is a Claude Code project skill. A Claude Code session started in this repository lists it, and loads it when it is asked to make or change an item under `content/`. Its description says that. The body tells the session to:
 
 1. read [content-format.md](content-format.md);
-2. start from a template with `npm run new-item -- --kind <kind> --id <id>`, or, for a narrated deck or a listen, from a sample in `src/samples` with `npm run build-item content/src/<id>.ts` (it must exit 0);
+2. start from a template with `npm run new-item -- --kind <kind> --id <id>` (with `--topic <topic>` to add it to a topic), or, for a narrated deck or a listen, from a sample in `src/samples` with `npm run build-item content/src/<id>.ts` (it must exit 0);
 3. keep the bridge script and the one-file rule, give every question a key and a `why`, and give every screen of a deck or html item a `[data-study-next]` button;
-4. keep the `minutes` of the item inside the limit of the topic that lists it (10 for a phone topic, 45 for a desktop topic);
+4. keep the `minutes` of the item inside the limit of the topic that lists it (10 for a phone topic, 45 for a desktop topic); check a topic file that it changes with `npm run check-topic`;
 5. run `npm run check-item content/<id>` until it passes, and show its output before it says the item is done;
 6. not change the checker, the schema or the templates to make an item pass.
 

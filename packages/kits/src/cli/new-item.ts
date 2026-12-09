@@ -1,14 +1,17 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { slugId } from "@joes-learning-app/schema";
 import { templateFiles } from "../templates";
 import { consoleIo, isMain, type Io } from "./io";
+import { planAdd, type TopicPlan } from "./topic-add";
 
-export const USAGE = `Usage: npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>]
+export const USAGE = `Usage: npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>] [--topic <id>]
 
 Writes a new item folder that already passes npm run check-item. The id is a slug, such as
 java-observer-1. The folder is content/<id>, or --dir. It must not exist yet.
+With --topic, it also adds the item to the last phase of that topic: the file <topic>.json in
+the topics folder next to the item folder (content/topics/<topic>.json). The topic must exist.
 Exit code 0: the folder was written. 2: a usage error or a refusal, and nothing was written.`;
 
 /** What a test can change: the folder that relative paths start from, and how a file is written. */
@@ -22,6 +25,11 @@ export interface Options {
  * exit code: 0 when it wrote them, 2 when it refused or could not write. A refusal writes
  * nothing. If a file cannot be written, the folder it made is removed again, so a half-written
  * item is never left behind.
+ *
+ * With `--topic`, the topic is read and checked first (`planAdd`), so that a refusal writes
+ * nothing. After the folder is written, the topic file is replaced in one step: a copy is
+ * written next to it and moved over it. If that fails, the item folder is removed and the topic
+ * is as it was.
  */
 export async function main(
   argv: string[],
@@ -37,6 +45,7 @@ export async function main(
         kind: { type: "string" },
         id: { type: "string" },
         dir: { type: "string" },
+        topic: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -68,6 +77,20 @@ export async function main(
     io.err(`new-item: ${JSON.stringify(values.id)} is not a valid id: ${why}.`);
     return 2;
   }
+  let topicId: string | undefined;
+  if (values.topic !== undefined) {
+    const parsedTopic = slugId.safeParse(values.topic);
+    if (!parsedTopic.success) {
+      const why = parsedTopic.error.issues
+        .map((issue) => issue.message)
+        .join("; ");
+      io.err(
+        `new-item: ${JSON.stringify(values.topic)} is not a valid topic id: ${why}.`,
+      );
+      return 2;
+    }
+    topicId = parsedTopic.data;
+  }
   let files;
   try {
     files = templateFiles(values.kind, id.data);
@@ -80,6 +103,21 @@ export async function main(
 
   const shown = values.dir ?? join("content", id.data);
   const dir = resolve(options.cwd ?? process.cwd(), shown);
+  let topic:
+    | { id: string; file: string; shownFile: string; plan: TopicPlan }
+    | undefined;
+  if (topicId !== undefined) {
+    // The topics folder is next to the item folder, where `check-item` and `check-topic` look.
+    const name = `${topicId}.json`;
+    const file = join(dirname(dir), "topics", name);
+    const shownFile = join(dirname(shown), "topics", name);
+    const planned = await planAdd(file, shownFile, topicId, id.data);
+    if (!("plan" in planned)) {
+      for (const line of planned.refusal) io.err(`new-item: ${line}`);
+      return 2;
+    }
+    topic = { id: topicId, file, shownFile, plan: planned.plan };
+  }
   try {
     await mkdir(dirname(dir), { recursive: true });
   } catch (error) {
@@ -111,10 +149,29 @@ export async function main(
       return 2;
     }
   }
+  if (topic !== undefined) {
+    const copy = `${topic.file}.${String(process.pid)}.tmp`;
+    try {
+      await write(copy, `${JSON.stringify(topic.plan.next, null, 2)}\n`);
+      await rename(copy, topic.file);
+    } catch (error) {
+      await rm(copy, { force: true });
+      await rm(dir, { recursive: true, force: true });
+      io.err(
+        `new-item: could not update ${topic.shownFile}: ${code(error)}. Nothing was left behind.`,
+      );
+      return 2;
+    }
+  }
   const count = Object.keys(files).length;
   io.out(
     `new-item: wrote ${shown} (a ${values.kind} item, ${String(count)} ${count === 1 ? "file" : "files"})`,
   );
+  if (topic !== undefined) {
+    io.out(
+      `new-item: added ${id.data} to the last phase (${JSON.stringify(topic.plan.phase)}) of the topic ${topic.id} (${topic.shownFile})`,
+    );
+  }
   io.out(`Next: edit the files, then run: npm run check-item ${shown}`);
   return 0;
 }

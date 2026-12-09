@@ -100,6 +100,13 @@ describe("the make-study-item skill: what it tells the session", () => {
     }
   });
 
+  it("tells the session how to put an item in a topic, and how to check a topic", () => {
+    expect(body).toContain("content/topics/<topic>.json");
+    expect(body).toContain("--topic <topic>");
+    expect(body).toContain("last phase");
+    expect(body).toContain("npm run check-topic content/topics/<topic>.json");
+  });
+
   it("tells the session not to change the checker to make an item pass", () => {
     expect(body).toMatch(/do not change the checker/i);
   });
@@ -135,11 +142,17 @@ describe("the make-study-item skill: what it points at exists", () => {
     expect(existsSync(resolve(root, "docs/content-format.md"))).toBe(true);
   });
 
-  it("points at the three root scripts, and they exist", () => {
+  it("points at the four root scripts, and they exist", () => {
     expect(scripts["new-item"]).toContain("new-item.ts");
     expect(scripts["check-item"]).toContain("check-item.ts");
+    expect(scripts["check-topic"]).toContain("check-topic.ts");
     expect(scripts["build-item"]).toContain("build-item.ts");
-    for (const name of ["new-item", "check-item", "build-item"]) {
+    for (const name of [
+      "new-item",
+      "check-item",
+      "check-topic",
+      "build-item",
+    ]) {
       const target = /(\S+\.ts)/.exec(scripts[name] ?? "")?.[1];
       expect(target).toBeDefined();
       expect(existsSync(resolve(root, target ?? "missing"))).toBe(true);
