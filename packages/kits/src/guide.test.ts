@@ -176,6 +176,8 @@ describe("the guide covers every check and the commands", () => {
     done: true,
     runtime: true,
     browser: true,
+    topic: true,
+    items: true,
   };
 
   for (const check of Object.keys(checks)) {

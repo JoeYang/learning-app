@@ -201,6 +201,18 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 
 `Chromium would not start: ...`. Run `npx playwright install chromium`, then check again. This is an environment error, so the exit code is 2.
 
+## The output of the check of a topic
+
+The check of a topic file (see [Topics](#topics)) also prints one line for each problem, `FAIL <check>: <message>`. It has two check names of its own.
+
+### `topic`
+
+`<file> does not exist`, `<file> is not a file`, `<file> is not valid JSON`, `<file> is N bytes. The most allowed is 262144 bytes.`, or `<file>: <field>: <reason>` for each field that the schema refuses. The field is named, for example `screen` or `phases.1.items.0`. `(whole file)` means the file is not an object. Fix the file or the field. It reports every fault of the schema, and it does not look for the item folders until the schema passes.
+
+### `items`
+
+`phase 2 ("Structure"): the item java-decorator-1 has no folder: content/java-decorator-1 does not exist.` Every item of a topic has a folder next to the `topics` folder that holds the file: for `content/topics/x.json` it is `content/<id>`. Make the item with `npm run new-item`, or take the id out of the topic.
+
 ## Code on a slide comes from `snippet()`
 
 A narrated deck that shows code never writes the code inline. The code lives in a real source file (for Java, a `.java` file under `content/src/java`), and the slide takes it with `snippet(file, name)` from `@joes-learning-app/kits`, which answers the lines between `// snippet:<name>` and `// end-snippet:<name>`. So the file that a test compiles is the file that the slide shows. A region that is unknown, opened twice, never closed, ended with no start, or empty is refused with a message that names the file and the region. See [content.md](content.md) for how the content tests compile the files.

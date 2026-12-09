@@ -21,6 +21,8 @@
 | `done`      | the item never called `study.done()` when the checker drove it                                           |
 | `runtime`   | the item threw an error, or asked for an outside URL, when it ran                                        |
 | `browser`   | Chromium would not start                                                                                 |
+| `topic`     | a topic file is missing, too big, not JSON, or fails the schema (the check of a topic file only)         |
+| `items`     | an item of a topic has no folder (the check of a topic file only)                                        |
 
 `CheckOptions` are all optional. `maxBytes` (default `ITEM_MAX_BYTES`, 25 MiB), `timeoutMs` (default 30 000) and `maxClicks` (default 300) set the caps. `executablePath` points at another Chromium binary. Tests use them to set small caps and to make Chromium go missing.
 
