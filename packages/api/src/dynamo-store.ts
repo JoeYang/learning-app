@@ -139,6 +139,41 @@ export async function queryPartition(
   return rows;
 }
 
+/** How many times a done is written again when its progress row holds a later time than it. */
+const progressTries = 3;
+
+/**
+ * How a done counts on its progress row: `latest`, as the last done; `earlier`, as a done
+ * before the last one that is there; `none`, not at all (it came before the latest reset).
+ * An event that is not a done is always `none`.
+ */
+type Count = "latest" | "earlier" | "none";
+
+/**
+ * How a done counts on the row as it is now, by the server's times. Times are 24-character
+ * UTC texts, so text order is time order.
+ */
+function countFor(row: Row | undefined, event: StudyEvent): Count {
+  const resetAt = row?.resetAt?.S;
+  const lastDoneAt = row?.lastDoneAt?.S;
+  if (resetAt !== undefined && !(resetAt < event.received)) {
+    return "none";
+  }
+  return lastDoneAt !== undefined && lastDoneAt > event.received
+    ? "earlier"
+    : "latest";
+}
+
+/** Whether the only part of an event's transaction that was refused is the progress row's condition. */
+function onlyProgressRefused(error: unknown): boolean {
+  const [eventPut, marker, progress] = reasonsOf(error);
+  return (
+    eventPut === "None" &&
+    marker === "None" &&
+    progress === "ConditionalCheckFailed"
+  );
+}
+
 /** An event without the server's time: what two copies of one event share. */
 function withoutReceived(event: unknown): unknown {
   if (typeof event !== "object" || event === null || Array.isArray(event)) {
@@ -204,26 +239,38 @@ export class DynamoStore implements StudyStore {
    * marker is not a duplicate, so it is a StoreError: the caller may send it again.
    *
    * A `done` also counts on its item's progress row, in the same transaction, so that the
-   * row never counts an event that is not stored, or misses one that is, and a resent done
-   * counts nothing. Nothing else is read, and the EVENT partition never is.
+   * row never counts an event that is not stored, or misses one that is. The row's condition
+   * (see `progressCount`) refuses it when the row holds a later server time than this done:
+   * then the row is read, and the event is written again with the count that fits, up to 3
+   * times in all. Nothing else is read, and the EVENT partition never is.
    */
   async putEvent(event: StudyEvent): Promise<PutEventResult> {
-    try {
-      await this.client.send(
-        new TransactWriteItemsCommand({
-          TransactItems: [
-            ...this.eventPuts(event),
-            ...(event.type === "done" ? [this.progressCount(event)] : []),
-          ],
-        }),
-      );
-      return "stored";
-    } catch (error) {
-      if (!cancelled(error)) {
-        throw fault(error);
+    let count: Count = event.type === "done" ? "latest" : "none";
+    for (let attempt = 0; attempt < progressTries; attempt++) {
+      try {
+        await this.client.send(
+          new TransactWriteItemsCommand({
+            TransactItems: [
+              ...this.eventPuts(event),
+              ...this.progressCount(event, count),
+            ],
+          }),
+        );
+        return "stored";
+      } catch (error) {
+        if (!cancelled(error)) {
+          throw fault(error);
+        }
+        if (count === "none" || !onlyProgressRefused(error)) {
+          return this.compareWithStored(event, error);
+        }
+        // The id is free, and the row has a later time than this done: count it as the row says.
+        count = countFor(await this.read("PROGRESS", event.item), event);
       }
-      return this.compareWithStored(event, error);
     }
+    throw new StoreError(
+      "the progress of the item kept changing while a done was stored",
+    );
   }
 
   /**
@@ -255,25 +302,38 @@ export class DynamoStore implements StudyStore {
   }
 
   /**
-   * The update of the item's progress row that counts a done, and makes it the last done
-   * time. A done counts only when the server got it after the latest reset (`resetAt`), so
-   * one in the reset's own millisecond does not, and the last done time only moves on. A row
-   * that is not there is made. Times are 24-character UTC texts, so text order is time order.
+   * The update of the item's progress row that counts a done, or none. A done counts only
+   * when the server got it after the latest reset (`resetAt`), so one in the reset's own
+   * millisecond does not. `latest` also makes it the last done time, only if no later one is
+   * there; `earlier` only counts it. A row that is not there is made.
    */
-  private progressCount(event: StudyEvent) {
-    return {
-      Update: {
-        TableName: this.table,
-        Key: { pk: { S: "PROGRESS" }, sk: { S: event.item } },
-        UpdateExpression: "SET lastDoneAt = :received ADD doneCount :one",
-        ConditionExpression:
-          "(attribute_not_exists(resetAt) OR resetAt < :received) AND (attribute_not_exists(lastDoneAt) OR lastDoneAt <= :received)",
-        ExpressionAttributeValues: {
-          ":received": { S: event.received },
-          ":one": { N: "1" },
+  private progressCount(event: StudyEvent, count: Count) {
+    if (count === "none") {
+      return [];
+    }
+    const afterReset = "attribute_not_exists(resetAt) OR resetAt < :received";
+    return [
+      {
+        Update: {
+          TableName: this.table,
+          Key: { pk: { S: "PROGRESS" }, sk: { S: event.item } },
+          ...(count === "latest"
+            ? {
+                UpdateExpression:
+                  "SET lastDoneAt = :received ADD doneCount :one",
+                ConditionExpression: `(${afterReset}) AND (attribute_not_exists(lastDoneAt) OR lastDoneAt <= :received)`,
+              }
+            : {
+                UpdateExpression: "ADD doneCount :one",
+                ConditionExpression: afterReset,
+              }),
+          ExpressionAttributeValues: {
+            ":received": { S: event.received },
+            ":one": { N: "1" },
+          },
         },
       },
-    };
+    ];
   }
 
   private async compareWithStored(
