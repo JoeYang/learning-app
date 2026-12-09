@@ -38,6 +38,59 @@ const existsCondition = "attribute_exists(pk)";
 // A topic is retired once: the second of two retires at once keeps the first one's time.
 const onceCondition = "attribute_exists(pk) AND attribute_not_exists(retired)";
 const retireExpression = "SET retired = :retired, retiredAt = :at";
+// The study store's progress row: a done counts only when it came after the latest reset, by
+// the server's time, and the two times of the row only move on.
+const afterReset = "attribute_not_exists(resetAt) OR resetAt < :received";
+const latestCondition = `(${afterReset}) AND (attribute_not_exists(lastDoneAt) OR lastDoneAt <= :received)`;
+const resetCondition =
+  "(attribute_not_exists(resetAt) OR resetAt <= :at) AND (attribute_not_exists(lastDoneAt) OR lastDoneAt <= :at)";
+
+/** What each update of a progress row does to the row, and the one condition it goes with. */
+const progressUpdates: Readonly<
+  Record<
+    string,
+    {
+      condition: string;
+      apply: (row: Item, values: Record<string, AttributeValue>) => Item;
+    }
+  >
+> = {
+  "SET lastDoneAt = :received ADD doneCount :one": {
+    condition: latestCondition,
+    apply: (row, values) => ({
+      ...row,
+      doneCount: added(row, values),
+      lastDoneAt: structuredClone(values[":received"] ?? { S: "" }),
+    }),
+  },
+  "ADD doneCount :one": {
+    condition: afterReset,
+    apply: (row, values) => ({ ...row, doneCount: added(row, values) }),
+  },
+  "SET doneCount = :zero, resetAt = :at REMOVE lastDoneAt": {
+    condition: resetCondition,
+    apply: (row, values) => {
+      const kept = { ...row };
+      delete kept.lastDoneAt;
+      return {
+        ...kept,
+        doneCount: structuredClone(values[":zero"] ?? { N: "0" }),
+        resetAt: structuredClone(values[":at"] ?? { S: "" }),
+      };
+    },
+  },
+};
+
+/** `ADD doneCount :one`: a count that is not there is 0. */
+function added(
+  row: Item,
+  values: Record<string, AttributeValue>,
+): AttributeValue {
+  return {
+    N: String(Number(row.doneCount?.N ?? 0) + Number(values[":one"]?.N)),
+  };
+}
+
 const queryConditions = [
   "pk = :pk",
   "pk = :pk AND sk >= :since",
@@ -279,6 +332,27 @@ export class FakeDynamo implements DynamoClient {
       if (entry.Update !== undefined) {
         const { Key, UpdateExpression, ConditionExpression } = entry.Update;
         const values = entry.Update.ExpressionAttributeValues ?? {};
+        const progress = Object.hasOwn(progressUpdates, UpdateExpression ?? "")
+          ? progressUpdates[UpdateExpression ?? ""]
+          : undefined;
+        if (progress !== undefined) {
+          if (ConditionExpression !== progress.condition) {
+            throw new Error(
+              `the fake wants the condition of ${UpdateExpression ?? ""} to be ${progress.condition}`,
+            );
+          }
+          return [
+            {
+              key: rowKey(Key),
+              condition: ConditionExpression,
+              values,
+              write: () => {
+                const current = this.rows.get(rowKey(Key)) ?? { ...Key };
+                this.rows.set(rowKey(Key), progress.apply(current, values));
+              },
+            },
+          ];
+        }
         if (UpdateExpression !== retireExpression) {
           throw new Error(`the fake does not know ${UpdateExpression ?? ""}`);
         }
@@ -356,6 +430,28 @@ export class FakeDynamo implements DynamoClient {
       }
     } else if (condition === onceCondition) {
       if (current === undefined || current.retired !== undefined) {
+        throw refusal();
+      }
+    } else if (condition === afterReset || condition === latestCondition) {
+      const received = values?.[":received"]?.S ?? "";
+      const resetAt = current?.resetAt?.S;
+      const lastDoneAt = current?.lastDoneAt?.S;
+      if (
+        (resetAt !== undefined && !(resetAt < received)) ||
+        (condition === latestCondition &&
+          lastDoneAt !== undefined &&
+          !(lastDoneAt <= received))
+      ) {
+        throw refusal();
+      }
+    } else if (condition === resetCondition) {
+      const at = values?.[":at"]?.S ?? "";
+      const resetAt = current?.resetAt?.S;
+      const lastDoneAt = current?.lastDoneAt?.S;
+      if (
+        (resetAt !== undefined && !(resetAt <= at)) ||
+        (lastDoneAt !== undefined && !(lastDoneAt <= at))
+      ) {
         throw refusal();
       }
     } else if (condition === feedCondition) {
