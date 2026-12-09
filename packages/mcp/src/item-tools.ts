@@ -18,7 +18,10 @@ const day = (time: string): string => time.slice(0, 10);
  */
 const heldBody = z.object({ topics: z.array(slugId).min(1) });
 
-/** One item on one line: what it is, whether it is live, when it was studied and how it went. */
+/**
+ * One item on one line: what it is, whether it is live, when it was studied, when it was last
+ * reset (only once it was), and how it went since then.
+ */
 function describeItem(item: OwnerItem): string {
   const state = item.retired ? `retired ${day(item.retiredAt ?? "")}` : "live";
   const studied =
@@ -26,10 +29,17 @@ function describeItem(item: OwnerItem): string {
       ? "never studied"
       : `studied ${day(item.firstStudiedAt)} to ${day(item.lastStudiedAt)}`;
   const s = item.scores;
+  const reset =
+    item.resetAt === null
+      ? []
+      : [
+          `reset ${plural(s.resets, "time")}, last ${day(item.resetAt)}, scores since then`,
+        ];
   return [
     `${item.id} v${String(item.version)} ${item.kind}, track ${item.track}, ${state}`,
     `published ${day(item.publishedAt)}`,
     studied,
+    ...reset,
     `answers ${String(s.answers)}, correct ${String(s.correct)}, first-try ${String(s.firstTryCorrect)}, sessions ${String(s.sessions)}, done ${String(s.done)}, last rating ${s.lastRating ?? "none"}`,
   ].join("; ");
 }

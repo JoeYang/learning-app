@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listItems, retireItem } from "./item-tools";
-import { answerEvent, doneEvent, ratingEvent } from "./testing/events";
+import {
+  answerEvent,
+  doneEvent,
+  ratingEvent,
+  resetEvent,
+} from "./testing/events";
 import { FakeApi } from "./testing/fake-api";
 import { clientFor, failureOf } from "./testing/harness";
 import { deckManifest, quizManifest } from "./testing/items";
@@ -56,6 +61,31 @@ describe("listItems", () => {
     );
     expect(lines[2]).toBe(
       "java-observer-deck v1 deck, track Java design patterns, retired 2026-12-03; published 2026-12-01; never studied; answers 0, correct 0, first-try 0, sessions 0, done 0, last rating none",
+    );
+  });
+
+  it("says when an item was reset and how often, and that its scores are since then", async () => {
+    publish(quizManifest());
+    fake.store.events.push(
+      answerEvent({ received: "2026-12-02T09:00:00.000Z" }),
+      resetEvent({ received: "2026-12-03T09:00:00.000Z" }),
+      resetEvent({ received: "2026-12-05T09:00:00.000Z" }),
+      answerEvent({ received: "2026-12-06T09:00:00.000Z", correct: false }),
+    );
+    const lines = (await listItems(client(), {})).split("\n");
+    expect(lines[1]).toBe(
+      "java-observer-1 v1 quiz, track Java design patterns, live; published 2026-12-01; studied 2026-12-02 to 2026-12-06; reset 2 times, last 2026-12-05, scores since then; answers 1, correct 0, first-try 0, sessions 1, done 0, last rating none",
+    );
+  });
+
+  it("says reset 1 time, not 1 times", async () => {
+    publish(quizManifest());
+    fake.store.events.push(
+      resetEvent({ received: "2026-12-03T09:00:00.000Z" }),
+    );
+    const lines = (await listItems(client(), {})).split("\n");
+    expect(lines[1]).toContain(
+      "never studied; reset 1 time, last 2026-12-03, scores since then;",
     );
   });
 

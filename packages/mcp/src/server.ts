@@ -113,7 +113,7 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "List items",
       description:
-        "List every published item, retired ones too, with its kind, track, version, times and scores (answers, correct, first-try correct, sessions, done, last rating). Pass a track to keep the items of that track.",
+        "List every published item, retired ones too, with its kind, track, version, times, its resets (how many, and the latest) and its scores since the latest reset (answers, correct, first-try correct, sessions, done, last rating). Pass a track to keep the items of that track.",
       inputSchema: ownerItemsQuerySchema.shape,
       annotations: hints(true, false, true),
     },
