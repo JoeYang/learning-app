@@ -4,7 +4,7 @@ import type {
   IncomingMessage,
   ServerResponse,
 } from "node:http";
-import { MANIFEST_MAX_BYTES } from "@joes-learning-app/schema";
+import { MANIFEST_MAX_BYTES, TOPIC_MAX_BYTES } from "@joes-learning-app/schema";
 
 /** The pieces of the fake site that do not hold state: the answers, the faults and the POST rules. */
 
@@ -90,7 +90,9 @@ export function postRefusal(
   const cap =
     request.path === "/api/owner/publish"
       ? MANIFEST_MAX_BYTES + 1024
-      : 64 * 1024;
+      : request.path === "/api/owner/topics/publish"
+        ? TOPIC_MAX_BYTES + 1024
+        : 64 * 1024;
   if (Buffer.byteLength(request.body) > cap) {
     return say(400, "the body is too big");
   }

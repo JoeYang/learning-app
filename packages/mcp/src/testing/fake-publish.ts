@@ -8,6 +8,7 @@ import {
 import type { FakeApi } from "./fake-api";
 import { say, type Answer, type RecordedRequest } from "./fake-http";
 import { reasonOf } from "./fake-owner";
+import { liveTopicsListing } from "./fake-topics";
 
 /** The owner routes that publish and retire, over the fake's store, with the form of the upload. */
 
@@ -98,6 +99,16 @@ function retire(fake: FakeApi, request: RecordedRequest): Answer {
     return say(400, `send {"id": <item>}; ${reasonOf(input.error)}`);
   }
   const { id } = input.data;
+  const topics = liveTopicsListing(fake.store, id);
+  if (topics.length > 0) {
+    return {
+      status: 409,
+      body: {
+        error: `${id} is in the live topic "${topics.join('", "')}": publish a version of the topic without it, or retire the topic, first; nothing was changed`,
+        topics,
+      },
+    };
+  }
   const item = fake.store.items.get(id);
   if (item === undefined) {
     return say(404, `there is no item ${id}`);
