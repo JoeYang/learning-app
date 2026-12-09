@@ -7,6 +7,7 @@ import {
   readyCatalog,
   topicOf,
 } from "../testing/topics";
+import type { SendResult } from "../offline/outbox-sender";
 import type { SessionState } from "../session/types";
 import { createDiscarder, discardTopic, type DiscardDeps } from "./discard";
 import type { ResetResult } from "./reset";
@@ -81,10 +82,15 @@ function depsOf(
   result: ResetResult | (() => Promise<ResetResult>),
   store = storeOf(null),
   online = true,
+  send: () => Promise<SendResult> = () => Promise.resolve("empty"),
 ) {
   const calls: string[] = [];
   const deps: DiscardDeps = {
     online: () => online,
+    sendOutbox: () => {
+      calls.push("send the outbox");
+      return send();
+    },
     reset: (id) => {
       calls.push(id);
       return typeof result === "function" ? result() : Promise.resolve(result);
@@ -95,13 +101,14 @@ function depsOf(
 }
 
 describe("discardTopic: the reset works", () => {
-  it("resets the topic on the server by its id, and says so", async () => {
+  it("sends the outbox first, then resets the topic on the server by its id, and says so", async () => {
     const { deps, calls } = depsOf(resetOk("patterns", ["a", "b"]));
     expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
       kind: "discarded",
       session: "none",
     });
-    expect(calls).toEqual(["patterns"]);
+    // A done that waits reaches the server before the reset, so it does not count after it.
+    expect(calls).toEqual(["send the outbox", "patterns"]);
   });
 
   it("clears the local half-finished item when it is in that topic", async () => {
@@ -165,6 +172,81 @@ describe("discardTopic: the reset works", () => {
     expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
       kind: "discarded",
       session: "kept",
+    });
+  });
+});
+
+describe("discardTopic: the outbox before the reset", () => {
+  it.each<SendResult>(["empty", "sent"])(
+    "says nothing more when the outbox is %s",
+    async (sent) => {
+      const { deps } = depsOf(
+        resetOk("patterns", ["a"]),
+        storeOf(null),
+        true,
+        () => Promise.resolve(sent),
+      );
+      expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
+        kind: "discarded",
+        session: "none",
+      });
+    },
+  );
+
+  it.each<SendResult>(["retry", "signed-out", "busy"])(
+    "still resets when the outbox could not be sent (%s), and says that what waits counts later",
+    async (sent) => {
+      const { deps, calls } = depsOf(
+        resetOk("patterns", ["a"]),
+        storeOf(null),
+        true,
+        () => Promise.resolve(sent),
+      );
+      expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
+        kind: "discarded",
+        session: "none",
+        unsent: true,
+      });
+      expect(calls).toEqual(["send the outbox", "patterns"]);
+    },
+  );
+
+  it("still resets when sending throws", async () => {
+    const { deps, calls } = depsOf(
+      resetOk("patterns", ["a"]),
+      storeOf(null),
+      true,
+      () => Promise.reject(new Error("the outbox store is down")),
+    );
+    expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
+      kind: "discarded",
+      session: "none",
+      unsent: true,
+    });
+    expect(calls).toEqual(["send the outbox", "patterns"]);
+  });
+
+  it("sends nothing offline", async () => {
+    const { deps, calls } = depsOf(
+      resetOk("patterns", ["a"]),
+      storeOf(null),
+      false,
+    );
+    await discardTopic(deps, topicNamed("patterns"));
+    expect(calls).toEqual([]);
+  });
+
+  it("says nothing of the outbox when the reset fails: nothing was changed", async () => {
+    const { deps } = depsOf(
+      { ok: false, kind: "unavailable", status: 503 },
+      storeOf(null),
+      true,
+      () => Promise.resolve("retry"),
+    );
+    expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
+      kind: "failed",
+      reason: "unavailable",
+      status: 503,
     });
   });
 });
@@ -273,10 +355,10 @@ describe("createDiscarder: one Discard at a time", () => {
     const second = discarder.discard(topicNamed("patterns"));
     expect(await second).toBeNull();
     // The reset is asked for once the session at confirm is read.
-    await expect.poll(() => calls.length).toBe(1);
+    await expect.poll(() => calls.includes("patterns")).toBe(true);
     answer(resetOk("patterns", ["a", "b"]));
     expect(await first).toEqual({ kind: "discarded", session: "none" });
-    expect(calls).toEqual(["patterns"]);
+    expect(calls).toEqual(["send the outbox", "patterns"]);
   });
 
   it("takes a new Discard once the last one has its answer, a failed one too", async () => {
@@ -288,7 +370,7 @@ describe("createDiscarder: one Discard at a time", () => {
     const discarder = createDiscarder(deps);
     await discarder.discard(topicNamed("patterns"));
     await discarder.discard(topicNamed("patterns"));
-    expect(calls).toEqual(["patterns", "patterns"]);
+    expect(calls.filter((c) => c === "patterns")).toHaveLength(2);
   });
 
   it("an offline Discard holds nothing up", async () => {

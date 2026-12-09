@@ -4,7 +4,11 @@ import { MemoryStore } from "../store/memory-store";
 import type { SessionStore } from "../store/types";
 import { openIdbOffline } from "./idb-offline";
 import { createMemorySaved } from "./memory-saved";
-import { createOutboxSender, startSender } from "./outbox-sender";
+import {
+  createOutboxSender,
+  startSender,
+  type SendResult,
+} from "./outbox-sender";
 import { requestPersist } from "./persist";
 import {
   pageStorage,
@@ -36,6 +40,8 @@ export interface Offline {
   storage(): Promise<StorageInfo>;
   /** The items whose `done` waits in the outbox (`OutboxStore.waitingDone`). */
   waitingDone(): Promise<readonly string[]>;
+  /** Sends what waits in the outbox now, with the one sender of the page (`OutboxSender.send`). */
+  sendOutbox(): Promise<SendResult>;
 }
 
 /** The stores, opened on IndexedDB, or in memory when the session store is in memory. */
@@ -149,6 +155,7 @@ export function createOffline(
     source,
     sync,
     waitingDone: () => outbox.waitingDone(),
+    sendOutbox: () => sender.send(),
     setAutoSave(on) {
       writeAutoSave(on, storage);
       return sync.settingsChanged();

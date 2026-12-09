@@ -27,6 +27,20 @@ describe("discardNote: the words on Home", () => {
     });
   });
 
+  it("says that answers not sent yet will count when they arrive, when the outbox could not be sent first", () => {
+    expect(note({ kind: "discarded", session: "none", unsent: true })).toEqual({
+      ok: false,
+      text: "Design patterns was discarded. Answers on this phone that are not sent yet will count when they arrive, so it may not show 0.",
+      reload: true,
+      signIn: false,
+    });
+    expect(
+      note({ kind: "discarded", session: "kept", unsent: true }).text,
+    ).toBe(
+      "Design patterns was discarded, but its session in progress could not be cleared on this phone. Answers on this phone that are not sent yet will count when they arrive, so it may not show 0.",
+    );
+  });
+
   it("says Discard needs signal, offline", () => {
     expect(note({ kind: "needs-signal" })).toEqual({
       ok: false,
