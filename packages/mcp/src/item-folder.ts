@@ -12,10 +12,12 @@ const NOT_IN_CONTENT =
  * direct child of the real `content/` is accepted, so that `..`, an absolute path elsewhere and
  * a link that leads out all fail the same way: no file outside content/ is read or sent. The
  * message does not repeat a path that is outside content/, so that it tells nothing about it.
+ * `outside` is that message, for a caller whose folder is not an item's.
  */
 export async function resolveItemFolder(
   paths: Paths,
   folder: string,
+  outside: string = NOT_IN_CONTENT,
 ): Promise<string> {
   const shown = folder.length > 100 ? `${folder.slice(0, 100)}…` : folder;
   let content: string;
@@ -46,7 +48,7 @@ export async function resolveItemFolder(
     );
   }
   if (dirname(real) !== content) {
-    throw new StudyError("rejected", NOT_IN_CONTENT);
+    throw new StudyError("rejected", outside);
   }
   if (!(await stat(real)).isDirectory()) {
     throw new StudyError("rejected", `${shown} is not a folder.`);
