@@ -71,6 +71,6 @@ The person ran the spike checks on 2026-12-05 on an iPhone (iOS 27.x); see [spik
 ## The tests
 
 - Unit tests sit beside each module (`offline/*.test.ts`, `store/db.test.ts`, `device/wake-lock.test.ts`), on `fake-indexeddb` and fake timers.
-- The e2e tests run in Chromium at iPhone and desktop size (`npm run e2e`), and in WebKit too before a deploy (`npm run e2e:all`). `service-worker.spec.ts`, `offline.spec.ts` run on the built app (port 5182) against a fake of the site (`e2e/support/fake-api.ts`), with a run of its own for each test, named by the cookie `e2e-run`. `wake-lock.spec.ts` runs on the dev server with a fake wake lock.
+- The e2e tests run in Chromium at iPhone and desktop size (`npm run e2e`), and in WebKit too before a deploy (`npm run e2e:all`). `service-worker.spec.ts`, `offline.spec.ts` run on the built app (port 5182) against a fake of the site (`e2e/support/fake-api.ts`), with a run of its own for each test, named by the cookie `e2e-run`. No screen shows what is saved while Home is on the topics (until #39), so `offline.spec.ts` reads the `saved` store (`readSavedIds` in `e2e/support/idb.ts`) and starts its sessions by their address. `wake-lock.spec.ts` runs on the dev server with a fake wake lock.
 - A test cuts the network with the fake site (`run.cut()`), not with `context.setOffline`, because Playwright's offline switch does not reach a service worker's requests.
 - Two builds, A and B (`APP_BUILD=e2e-a` and `e2e-b`), let a test serve a new version and check the update.

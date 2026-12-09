@@ -48,7 +48,7 @@ test("the caches hold the app shell and no API, item or login page", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.locator(".card").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await waitForShell(page);
   const urls = (await cachedUrls(page)).map((u) => new URL(u).pathname);
   expect(urls.length).toBeGreaterThan(2);
