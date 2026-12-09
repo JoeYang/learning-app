@@ -74,6 +74,14 @@ const ids = (list: readonly { manifest: { id: string } }[]) =>
 const phasesOf = (t: CatalogTopic | undefined) =>
   t?.phases.map((p) => [p.title, ids(p.items)]);
 
+/** The first topic, and whether each of its items is done. */
+const doneOf = (catalog: Catalog) =>
+  Object.fromEntries(
+    (catalog.topics[0]?.phases ?? [])
+      .flatMap((p) => p.items)
+      .map((i) => [i.manifest.id, i.done]),
+  );
+
 describe("buildCatalog: the groups", () => {
   it("groups a topic's live items by phase, in the topic's order and not the index's", () => {
     const catalog = build({
@@ -247,5 +255,60 @@ describe("buildCatalog: done, total and in progress", () => {
   it("marks a half-finished item that is in no topic under Other", () => {
     const catalog = build({ current: session("d", null) });
     expect(catalog.other.map((i) => i.halfFinished)).toEqual([false, true]);
+  });
+});
+
+describe("buildCatalog: the done rule", () => {
+  it("counts an item done when the server says so, with no session on this phone (another device)", () => {
+    const catalog = build({
+      progress: { progress: [progress("a", 1, RESET)] },
+    });
+    expect(doneOf(catalog)).toEqual({ a: true, b: false });
+  });
+
+  it("counts an item that was never reset done when this phone finished it, though the server has nothing yet (the outbox lags)", () => {
+    const catalog = build({
+      finished: [session("a", "2026-12-06T09:00:00.000Z")],
+    });
+    expect(doneOf(catalog)).toEqual({ a: true, b: false });
+  });
+
+  it("counts a session this phone finished after the reset, though the server still says 0 (the outbox lags)", () => {
+    const catalog = build({
+      progress: { progress: [progress("a", 0, RESET)] },
+      finished: [session("a", "2026-12-06T10:00:00.001Z")],
+    });
+    expect(doneOf(catalog)).toEqual({ a: true, b: false });
+  });
+
+  it("ignores a session this phone finished before the reset, or in its millisecond", () => {
+    const catalog = build({
+      progress: {
+        progress: [progress("a", 0, RESET), progress("b", 0, RESET)],
+      },
+      finished: [session("a", "2026-12-06T09:59:59.999Z"), session("b", RESET)],
+    });
+    expect(doneOf(catalog)).toEqual({ a: false, b: false });
+    expect(catalog.topics[0]?.state).toBe("new");
+  });
+
+  it("counts the item when one of its sessions is after the reset and another before it", () => {
+    const catalog = build({
+      progress: { progress: [progress("a", 0, RESET)] },
+      finished: [
+        session("a", "2026-12-05T09:00:00.000Z"),
+        session("a", "2026-12-06T11:00:00.000Z"),
+      ],
+    });
+    expect(doneOf(catalog).a).toBe(true);
+  });
+
+  it("does not count a session that is not finished, nor a finished session of another item", () => {
+    const catalog = build({
+      finished: [session("c", "2026-12-06T09:00:00.000Z")],
+      current: session("a", null),
+    });
+    expect(doneOf(catalog)).toEqual({ a: false, b: false });
+    expect(catalog.other.map((i) => i.done)).toEqual([true, false]);
   });
 });
