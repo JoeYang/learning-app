@@ -127,12 +127,13 @@ describe("renderDeck, a look that is not one", () => {
     },
   );
 
-  it.each([null, 7, {}, ["phone"], true])(
-    "refuses %j, which is not text",
-    (look) => {
-      expect(() =>
-        renderDeck(deck, clips, "silent", look as unknown as DeckLook),
-      ).toThrow(BuildError);
+  it.each([null, 7, {}, ["phone"], true].map((look) => ({ look })))(
+    "refuses $look, which is not text",
+    ({ look }) => {
+      const run = () =>
+        renderDeck(deck, clips, "silent", look as unknown as DeckLook);
+      expect(run).toThrow(BuildError);
+      expect(run).toThrow(/is not one of phone, desktop/);
     },
   );
 
