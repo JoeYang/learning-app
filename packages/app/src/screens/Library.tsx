@@ -3,9 +3,11 @@ import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
 import { useCatalog } from "../feed/useCatalog";
-import { startHash, topicHash } from "../route";
+import { topicHash } from "../route";
+import { itemTag } from "../topics/item-link";
 import { countOf, foldLabel, libraryView, tagOf } from "../topics/library";
-import type { CatalogItem, CatalogTopic } from "../topics/types";
+import type { CatalogTopic } from "../topics/types";
+import type { ItemLink } from "../topics/views";
 import { useScreen } from "../topics/useScreen";
 
 /** One topic: its title, summary, done of total and state, and Open to its page. */
@@ -38,24 +40,27 @@ function TopicCard({ topic }: { topic: CatalogTopic }) {
   );
 }
 
-/** One item in no topic: its title, kind, minutes and whether it is done, and Start. */
-function OtherItem({ item }: { item: CatalogItem }) {
-  const { manifest } = item;
+/**
+ * One item in no topic: its title, kind, minutes and tag (new, done or in progress), and how it
+ * opens, as on a topic page: Resume for the half-finished item, else Start.
+ */
+function OtherItem({ link }: { link: ItemLink }) {
+  const { manifest } = link.item;
   return (
     <li className="shelf__item" data-item={manifest.id}>
       <div className="shelf__text">
         <p className="shelf__title">{manifest.title}</p>
         <p className="shelf__meta">
           {manifest.kind} · {manifest.minutes} min ·{" "}
-          <span className="pp-tag">{item.done ? "done" : "new"}</span>
+          <span className="pp-tag">{itemTag(link.item)}</span>
         </p>
       </div>
       <a
         className="btn btn--ghost"
-        href={startHash(manifest.id)}
-        aria-label={`Start ${manifest.title}`}
+        href={link.href}
+        aria-label={`${link.action} ${manifest.title}`}
       >
-        Start
+        {link.action}
       </a>
     </li>
   );
@@ -103,8 +108,8 @@ export function Library() {
             <section className="track" aria-label="Other">
               <h2 className="track__name">Other</h2>
               <ul className="shelf shelf--tiles">
-                {view.other.map((item) => (
-                  <OtherItem key={item.manifest.id} item={item} />
+                {view.other.map((link) => (
+                  <OtherItem key={link.item.manifest.id} link={link} />
                 ))}
               </ul>
             </section>
