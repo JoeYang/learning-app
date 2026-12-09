@@ -23,7 +23,14 @@ export interface ApiControl {
   /** Answer the feed with this body (status 200) in place of the feed, e.g. text that is not JSON. */
   feedBody: string | null;
   itemsStatus: number;
-  /** The feed, the index and the items that the site answers with. A test may replace them. */
+  /** The status of `GET /api/topics`; 200 answers the catalog's topics. */
+  topicsStatus: number;
+  /** The status of `GET /api/progress`; 200 answers the catalog's progress. */
+  progressStatus: number;
+  /**
+   * The feed, the index, the items, the topics and the progress that the site answers with. A
+   * test may replace them.
+   */
   catalog: Catalog;
   /** Make the page wait this long for an entry. */
   entryDelayMs: number;
@@ -38,7 +45,8 @@ const json = (status: number, body: unknown) => ({
 });
 
 /**
- * Stands in for the site: `GET /api/feed`, `GET /api/items` and `GET /items/<id>/<version>/<entry>`.
+ * Stands in for the site: `GET /api/feed`, `GET /api/items`, `GET /api/topics`, `GET /api/progress`
+ * and `GET /items/<id>/<version>/<entry>`.
  * Everything else is left to the dev server. Dropped at the end of the test with the context.
  */
 export async function mockApi(
@@ -53,12 +61,14 @@ export async function mockApi(
     feedAbort: false,
     feedBody: null,
     itemsStatus: 200,
+    topicsStatus: 200,
+    progressStatus: 200,
     catalog,
     entryDelayMs: 0,
     entryBody: new Map(),
   };
   await context.route(
-    /\/(api\/(feed|items)|items\/[^/]+\/\d+\/[^/]+)$/,
+    /\/(api\/(feed|items|topics|progress)|items\/[^/]+\/\d+\/[^/]+)$/,
     async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
@@ -92,6 +102,22 @@ export async function mockApi(
           control.itemsStatus === 200
             ? json(200, control.catalog.index)
             : { status: control.itemsStatus, body: "no" },
+        );
+        return;
+      }
+      if (path === "/api/topics") {
+        await route.fulfill(
+          control.topicsStatus === 200
+            ? json(200, control.catalog.topics ?? { topics: [] })
+            : { status: control.topicsStatus, body: "no" },
+        );
+        return;
+      }
+      if (path === "/api/progress") {
+        await route.fulfill(
+          control.progressStatus === 200
+            ? json(200, control.catalog.progress ?? { progress: [] })
+            : { status: control.progressStatus, body: "no" },
         );
         return;
       }

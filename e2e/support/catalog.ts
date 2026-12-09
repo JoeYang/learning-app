@@ -5,6 +5,8 @@ import {
   type Feed,
   type ItemsIndex,
   type Manifest,
+  type ProgressIndex,
+  type TopicsIndex,
 } from "@joes-learning-app/schema";
 import { bridgeClientScript } from "../../packages/kits/src/bridge-client";
 import { templateFiles } from "../../packages/kits/src/templates";
@@ -21,6 +23,10 @@ export interface Catalog {
   items: FixtureItem[];
   index: ItemsIndex;
   feed: Feed;
+  /** The live topics (`GET /api/topics`). None when left out. */
+  topics?: TopicsIndex;
+  /** The server's progress of each item (`GET /api/progress`). Nothing done when left out. */
+  progress?: ProgressIndex;
 }
 
 /** The items are published one hour apart, in the order of the list, from this time. */
