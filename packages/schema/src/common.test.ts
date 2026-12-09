@@ -5,6 +5,7 @@ import {
   ITEM_MAX_BYTES,
   LIMITS,
   MANIFEST_MAX_BYTES,
+  TOPIC_MAX_BYTES,
   boundedText,
   slugId,
   utcTimestamp,
@@ -107,6 +108,14 @@ describe("LIMITS", () => {
     expect(Object.values(LIMITS).every(Number.isInteger)).toBe(true);
     expect(LIMITS.optionsMin).toBeLessThanOrEqual(LIMITS.optionsMax);
     expect(LIMITS.minutesMin).toBeLessThanOrEqual(LIMITS.minutesMax);
+  });
+});
+
+describe("the byte limit for a topic file", () => {
+  it("is 128 KiB, a whole number, and below the manifest limit", () => {
+    expect(TOPIC_MAX_BYTES).toBe(128 * 1024);
+    expect(Number.isInteger(TOPIC_MAX_BYTES)).toBe(true);
+    expect(TOPIC_MAX_BYTES).toBeLessThan(MANIFEST_MAX_BYTES);
   });
 });
 

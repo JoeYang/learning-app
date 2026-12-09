@@ -58,6 +58,11 @@ export const topicsIndexEntrySchema = z.strictObject({
   publishedAt: utcTimestamp,
 });
 
+/** The topics list: every live topic, as `GET /api/topics` answers it. */
+export const topicsIndexSchema = z.strictObject({
+  topics: z.array(topicsIndexEntrySchema),
+});
+
 /**
  * The progress of one item, as the server keeps it. It counts only what came after the latest
  * reset: `done` is the number of `done` events received since, `lastDoneAt` is the server's time
@@ -92,4 +97,5 @@ export type EventBatchAnswer = z.infer<typeof eventBatchAnswerSchema>;
 export type ItemsIndexEntry = z.infer<typeof itemsIndexEntrySchema>;
 export type ItemsIndex = z.infer<typeof itemsIndexSchema>;
 export type TopicsIndexEntry = z.infer<typeof topicsIndexEntrySchema>;
+export type TopicsIndex = z.infer<typeof topicsIndexSchema>;
 export type ProgressEntry = z.infer<typeof progressEntrySchema>;
