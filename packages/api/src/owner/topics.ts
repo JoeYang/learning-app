@@ -159,7 +159,9 @@ export function postPublishTopic(
  * POST /api/owner/topics/retire {id}: takes the topic out of the app's list and frees its
  * items for another topic. The items, their results and the feed do not change. Retiring a
  * topic that is already retired is a 200 and changes nothing. A topic that is not there is
- * a 404. A fault of the store is a 503. A version published later makes it live again.
+ * a 404. A fault of the store is a 503. A version published later makes it live again. The
+ * retire moves the topics revision on; when the topics keep changing under it, three tries in
+ * a row, it is a 409 with nothing changed: ask again.
  */
 export function postRetireTopic(
   request: Request,
@@ -171,8 +173,15 @@ export function postRetireTopic(
       return say(400, `send {"id": <topic>}; ${reasonOf(input.error)}`);
     }
     const { id } = input.data;
-    if ((await store.retireTopic(id, now().toISOString())) === "not-found") {
+    const result = await store.retireTopic(id, now().toISOString());
+    if (result === "not-found") {
       return say(404, `there is no topic ${id}`);
+    }
+    if (result === "conflict") {
+      return say(
+        409,
+        `the topics kept changing while ${id} was being retired, and nothing was changed; try again`,
+      );
     }
     const body: RetireAnswer = { id, retired: true };
     return { status: 200, body };

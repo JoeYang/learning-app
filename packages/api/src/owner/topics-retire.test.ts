@@ -105,9 +105,25 @@ describe("POST /api/owner/topics/retire", () => {
     },
   );
 
+  it("is a 409 that says to try again when the topics keep changing under it, and the topic stays live", async () => {
+    const w = await seeded();
+    w.store.retireTopic = () => Promise.resolve("conflict" as const);
+    const answer = await retire(w, { id: "java-patterns" });
+    expect(answer).toEqual({
+      status: 409,
+      body: {
+        error:
+          "the topics kept changing while java-patterns was being retired, and nothing was changed; try again",
+      },
+    });
+    expect((await w.study.listTopics()).map((t) => t.topic.id)).toEqual([
+      "java-patterns",
+    ]);
+  });
+
   it.each([
     ["at the read", 0],
-    ["at the write", 1],
+    ["at the write", 2],
   ])(
     "is a 503 when the table fails %s, and the topic stays live",
     async (_name, failAfter) => {

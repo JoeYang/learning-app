@@ -59,7 +59,7 @@ The inputs are built from `packages/schema` (`setFeedInputSchema`, `ownerItemsQu
 - **`list_items`** takes `track` exactly as published (1 to 60 characters). A blank track is no track.
 - **`retire_item`** answers `no item <id>` for an item that is not there, and says that a later, higher version makes it live again. Retiring twice gives the same answer. An item that a live topic lists is not retired: the answer names the topic and says to publish a version of it without the item, or to retire the topic, first (`conflict`; nothing was changed).
 - **`list_topics`** reads `GET /api/owner/topics`, which answers what the app gets from `GET /api/topics`: the live topics only, the earliest published first. A topic is a list of item ids; `list_items` says what each item is.
-- **`retire_topic`** checks the id first (a slug, as `retire_item` does), and answers `no topic <id>` for a topic that is not there. Retiring twice gives the same answer. The items stay live: only the topic leaves the app's list.
+- **`retire_topic`** checks the id first (a slug, as `retire_item` does), and answers `no topic <id>` for a topic that is not there. Retiring twice gives the same answer. The items stay live: only the topic leaves the app's list. When the topics keep changing under the retire, the API answers 409 (`conflict`) and nothing was changed: ask again.
 
 ## How `sync_results` works
 
