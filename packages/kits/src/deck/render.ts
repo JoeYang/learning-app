@@ -7,12 +7,14 @@ import type { Clip } from "../narration/narrate";
 import { escapeHtml } from "../templates/common";
 import type {
   BuildProblem,
+  DeckLook,
   DeckSource,
   QuestionSlideSource,
   QuestionSource,
   SpeechEngine,
 } from "../types";
 import { deckManifest } from "./manifest";
+import { lookProblem } from "./look";
 import { cols, env } from "./markup";
 import { validateDeck } from "./validate";
 
@@ -40,11 +42,16 @@ export type NarrationVoice = { engine: SpeechEngine; voice: string } | "silent";
  * block with the narration, the sound and the length of each slide, and the engine and the voice
  * that spoke it (or `"silent"`), the bridge client, and
  * `deck.js`. There is no address in it, so it runs offline from a `blob:` URL.
+ *
+ * `look` is the look of the topic that lists the deck (`phone` or `desktop`). It names the look on
+ * the page (`data-look`) and adds the rules of that look after `deck.css`. A deck with no look is
+ * rendered as it always was, and any other value is refused.
  */
 export function renderDeck(
   source: DeckSource,
   clips: readonly Clip[],
   narration: NarrationVoice = "silent",
+  look?: DeckLook,
 ): RenderedDeck {
   const problems = validateDeck(source);
   if (problems.length > 0) throw new BuildError(problems);
@@ -56,6 +63,8 @@ export function renderDeck(
       },
     ]);
   }
+  const wrongLook = lookProblem(look);
+  if (wrongLook !== undefined) throw new BuildError([wrongLook]);
   const seconds = clips.reduce((sum, clip) => sum + clip.seconds, 0);
   const minutes = Math.max(1, Math.ceil(seconds / 60));
   const manifest = parseManifest(source, minutes, seconds);
@@ -70,13 +79,13 @@ export function renderDeck(
     secs: clips.map((clip) => Math.round(clip.seconds * 1000) / 1000),
   };
   const html = `<!doctype html>
-<html lang="en" data-theme="paper">
+<html lang="en" data-theme="paper"${look === undefined ? "" : ` data-look="${look}"`}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escapeHtml(source.title)}</title>
 <style>
-${asset("../../../../.lavish/preprint.css")}${asset("./deck.css")}</style>
+${asset("../../../../.lavish/preprint.css")}${asset("./deck.css")}${look === undefined ? "" : asset(`./look-${look}.css`)}</style>
 </head>
 <body>
 <main class="deck" id="deck"><div class="stage" id="stage">
