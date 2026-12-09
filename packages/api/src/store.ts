@@ -102,8 +102,11 @@ export type PutTopicResult = PutLiveResult | { readonly result: "stale" };
 export type RetireResult =
   "retired" | "not-found" | "conflict" | { readonly heldBy: readonly string[] };
 
-/** What retiring a topic came to. `retired`: it is retired now, or already was. `not-found`: no such topic. */
-export type RetireTopicResult = "retired" | "not-found";
+/**
+ * What retiring a topic came to. `retired`: it is retired now, or already was. `not-found`:
+ * no such topic. `conflict`: the topics kept changing under the write, three times in a row.
+ */
+export type RetireTopicResult = "retired" | "not-found" | "conflict";
 
 /**
  * What the owner routes keep and read, apart from what a phone uses (`StudyStore`).
@@ -174,7 +177,8 @@ export interface OwnerStore {
   /**
    * Retires the topic at time `at`: it leaves the topics list, and its items are free to be
    * in another topic. The items themselves do not change. Retiring a retired topic changes
-   * nothing and is `retired`; a topic that is not there is `not-found`.
+   * nothing and is `retired`; a topic that is not there is `not-found`. The write moves the
+   * topics revision on; when the topics keep changing under it, it is a `conflict`.
    */
   retireTopic(id: string, at: string): Promise<RetireTopicResult>;
 }

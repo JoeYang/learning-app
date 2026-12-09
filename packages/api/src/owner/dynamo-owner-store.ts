@@ -57,7 +57,7 @@ export interface OwnerClient {
   ): Promise<TransactWriteItemsCommandOutput>;
 }
 
-/** How many times a retire reads and writes again when the feed changed under it. */
+/** How many times a retire reads and writes again when the feed or the topics changed under it. */
 const retireTries = 3;
 
 /**
@@ -481,32 +481,41 @@ export class DynamoOwnerStore implements OwnerStore {
   }
 
   /**
-   * Marks the topic retired. One read, then one update only if it is not retired yet, so
-   * that a topic retired again keeps the time it was first retired. No feed or item changes:
-   * a topic is not in the feed, and its items stay as they are.
+   * Marks the topic retired, and moves the topics revision on, in one transaction: the mark
+   * only if the topic is not retired yet, so that a topic retired again keeps the time it was
+   * first retired, and the revision only if it is still the one read before the topic. When
+   * the transaction is cancelled (another retire came first, or another write of the topics),
+   * it reads both again, up to 3 times in all, and then it is a `conflict`. No feed or item
+   * changes: a topic is not in the feed, and its items stay as they are.
    */
   async retireTopic(id: string, at: string): Promise<RetireTopicResult> {
-    const row = await this.read("TOPIC", id);
-    if (row === undefined) {
-      return "not-found";
-    }
-    if (row.retired?.BOOL === true) {
-      return "retired";
-    }
-    try {
-      await this.client.send(
-        new UpdateItemCommand(this.retiredMark("TOPIC", id, at, true)),
-      );
-    } catch (error) {
-      if (!conditionFailed(error)) {
-        throw fault(error);
+    for (let attempt = 0; attempt < retireTries; attempt++) {
+      const revision = await this.topicsRevision();
+      const row = await this.read("TOPIC", id);
+      if (row === undefined) {
+        return "not-found";
       }
-      // Another retire came first, and its time stays; or the topic is gone.
-      return (await this.read("TOPIC", id)) === undefined
-        ? "not-found"
-        : "retired";
+      if (row.retired?.BOOL === true) {
+        return "retired";
+      }
+      try {
+        await this.client.send(
+          new TransactWriteItemsCommand({
+            TransactItems: [
+              { Update: this.retiredMark("TOPIC", id, at, true) },
+              { Put: this.revisionMove(revision, at) },
+            ],
+          }),
+        );
+        return "retired";
+      } catch (error) {
+        if (!cancelled(error)) {
+          throw fault(error);
+        }
+        // The topic or the revision is not as it was read: read them again.
+      }
     }
-    return "retired";
+    return "conflict";
   }
 
   /** The topic record a row holds, or undefined when it is damaged. A damaged one is logged by id. */

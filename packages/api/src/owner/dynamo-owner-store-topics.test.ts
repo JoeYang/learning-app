@@ -336,7 +336,8 @@ describe("DynamoOwnerStore.retireTopic", () => {
       "retired",
     );
     expect(fake.rows.get("TOPIC|t-1")).toEqual(before);
-    expect(fake.sent).toEqual(["GetItemCommand"]);
+    // The topics revision and the topic are read; nothing is written.
+    expect(fake.sent).toEqual(["GetItemCommand", "GetItemCommand"]);
   });
 
   it("keeps the first time when two retires arrive at once: the later write is refused, and both say retired", async () => {
@@ -377,11 +378,45 @@ describe("DynamoOwnerStore.retireTopic", () => {
       StoreError,
     );
     fake.failWith = undefined;
-    fake.failAfter = 1;
+    // The topics revision and the topic are read, and the write fails.
+    fake.failAfter = 2;
     await expect(store.retireTopic("t-1", later)).rejects.toBeInstanceOf(
       StoreError,
     );
     fake.failAfter = undefined;
     expect(fake.rows.get("TOPIC|t-1")).toEqual(before);
+  });
+
+  it("moves the topics revision on in the same write", async () => {
+    const { store, fake } = setup();
+    await putTopic(store, topic("t-1"), at);
+    fake.sent.length = 0;
+    await store.retireTopic("t-1", later);
+    expect(await store.topicsRevision()).toBe(2);
+    expect(fake.sent).toContain("TransactWriteItemsCommand");
+  });
+
+  it("reads again when the topics moved under it, and is a conflict, with the topic live, after the third time", async () => {
+    const fake = new FakeDynamo(table);
+    const writer = new DynamoOwnerStore(fake, table, vi.fn());
+    await putTopic(writer, topic("t-1"), at);
+    const hooks = ["x-1", "x-2", "x-3", "x-4"].map(
+      (id) => () => putTopic(writer, topic(id), at),
+    );
+    const client = {
+      async send(command: { constructor: { name: string } }) {
+        if (command.constructor.name === "TransactWriteItemsCommand") {
+          await hooks.shift()?.();
+        }
+        return (fake as unknown as { send(c: unknown): Promise<unknown> }).send(
+          command,
+        );
+      },
+    };
+    const store = new DynamoOwnerStore(client as never, table, vi.fn());
+    expect(await store.retireTopic("t-1", later)).toBe("conflict");
+    expect((await writer.readTopic("t-1"))?.retiredAt).toBeNull();
+    hooks.length = 0;
+    expect(await store.retireTopic("t-1", later)).toBe("retired");
   });
 });
