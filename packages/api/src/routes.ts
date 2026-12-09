@@ -3,6 +3,7 @@ import { getFeed } from "./feed";
 import { getItems } from "./items";
 import { isOwnerPath } from "./owner/router";
 import { getProgress } from "./progress";
+import { RESET_TOPIC_PATH, postResetTopic } from "./reset";
 import { say } from "./respond";
 import type { StudyStore } from "./store";
 import { getTopics } from "./topics";
@@ -47,6 +48,7 @@ function only(
  * | /api/items     | GET    | the index of published items                            |
  * | /api/topics    | GET    | the live topics                                         |
  * | /api/progress  | GET    | the progress of each item, since its latest reset       |
+ * | /api/topics/reset | POST | start the progress of a topic's items again          |
  *
  * Another method on one of them is a 405. Any other address is a 404. Every address under
  * /api/owner/ goes to `owner`, the owner routes (owner/router.ts), which check the owner
@@ -74,6 +76,10 @@ export function createRoutes({ store, now, log, owner }: RoutesDeps): Routes {
         return only("GET", request, () => getTopics({ store, log: write }));
       case "/api/progress":
         return only("GET", request, () => getProgress({ store, log: write }));
+      case RESET_TOPIC_PATH:
+        return only("POST", request, () =>
+          postResetTopic(request, { store, now: clock, log: write }),
+        );
       default:
         return Promise.resolve(say(404, "no such address"));
     }

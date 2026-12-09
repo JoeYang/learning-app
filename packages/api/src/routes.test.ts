@@ -5,6 +5,7 @@ import {
   feedSchema,
   itemsIndexSchema,
   progressIndexSchema,
+  resetTopicAnswerSchema,
   topicsIndexSchema,
 } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
@@ -183,6 +184,43 @@ describe("the routes, end to end through the gate", () => {
     ]);
   });
 
+  it("POST /api/topics/reset resets a live topic, through the gate's rules for a POST", async () => {
+    const { fake, deps } = setup();
+    fake.rows.set("TOPIC|t-1", {
+      pk: { S: "TOPIC" },
+      sk: { S: "t-1" },
+      topic: { S: JSON.stringify(sampleTopic({ id: "t-1" })) },
+      publishedAt: { S: "2026-12-04T08:00:00.000Z" },
+    });
+    const answer = await send(deps, "POST", "/api/topics/reset", {
+      body: { id: "t-1" },
+    });
+    expect(answer.status).toBe(200);
+    expect(resetTopicAnswerSchema.parse(answer.body)).toEqual({
+      id: "t-1",
+      items: sampleTopic().phases.flatMap((phase) => phase.items),
+      resetAt: now.toISOString(),
+    });
+    const progress = await send(deps, "GET", "/api/progress");
+    expect(progressIndexSchema.parse(progress.body).progress).toHaveLength(2);
+  });
+
+  it.each([
+    ["a content type that is text", { "content-type": "text/plain" }, 415],
+    ["another origin", { origin: "https://evil.example" }, 400],
+  ])(
+    "POST /api/topics/reset with %s is refused by the gate, and nothing is read or written",
+    async (_name, headers, status) => {
+      const { fake, deps } = setup();
+      const answer = await send(deps, "POST", "/api/topics/reset", {
+        body: { id: "t-1" },
+        headers,
+      });
+      expect(answer.status).toBe(status);
+      expect(fake.sent).toEqual([]);
+    },
+  );
+
   it("gives every answer the gate's headers: JSON, not cached, not sniffed", async () => {
     const { deps } = setup();
     for (const [method, path] of [
@@ -217,6 +255,8 @@ describe("the routes: other methods and other addresses", () => {
     ["/api/topics", "DELETE", "GET"],
     ["/api/progress", "POST", "GET"],
     ["/api/progress", "PUT", "GET"],
+    ["/api/topics/reset", "GET", "POST"],
+    ["/api/topics/reset", "DELETE", "POST"],
   ])(
     "answers 405 for %s with %s, and says which method it takes",
     async (path, method, takes) => {
@@ -239,6 +279,8 @@ describe("the routes: other methods and other addresses", () => {
     "/api/topics/t-1",
     "/api/Topics",
     "/api/progress/a-1",
+    "/api/topics/reset/t-1",
+    "/api/topic/reset",
     "/api/events/../login",
   ])("keeps the gate's 404 for %s", async (path) => {
     const { fake, deps } = setup();
@@ -423,6 +465,7 @@ describe("the routes when the store fails", () => {
     ["GET", "/api/items", {}],
     ["GET", "/api/topics", {}],
     ["GET", "/api/progress", {}],
+    ["POST", "/api/topics/reset", { body: { id: "t-1" } }],
   ])("answers a 503, not a 500, for %s %s", async (method, path, options) => {
     const { fake, deps, log } = setup();
     fake.failWith = down;
@@ -468,6 +511,10 @@ describe("the routes when the store fails", () => {
       ["GET", "/api/progress", {}, false],
       ["GET", "/api/progress", {}, true],
       ["POST", "/api/progress", { body: {} }, false],
+      ["POST", "/api/topics/reset", { body: { id: "t-1" } }, false],
+      ["POST", "/api/topics/reset", { body: { id: "t-1" } }, true],
+      ["POST", "/api/topics/reset", { body: {} }, false],
+      ["GET", "/api/topics/reset", {}, false],
       ["GET", "/api/none", {}, false],
     ] as const) {
       const { fake, deps } = setup();
