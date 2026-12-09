@@ -88,6 +88,9 @@ async function exists(path: string): Promise<boolean> {
   );
 }
 
+const failWith = (code: string) => () =>
+  Promise.reject(Object.assign(new Error("injected"), { code }));
+
 describe("new-item --topic, the item is added", () => {
   it("adds the id to the last phase, and says so", async () => {
     const { cwd, file } = await workspace();
@@ -263,6 +266,63 @@ describe("new-item --topic, the last phase is full", () => {
     ]);
     expect(await readFile(file, "utf8")).toBe(before);
     expect(await exists(join(cwd, "content", "item-50"))).toBe(false);
+  });
+});
+
+describe("new-item --topic, when writing fails", () => {
+  it("leaves the topic and the folder as they were when the topic cannot be written", async () => {
+    const { cwd, file } = await workspace();
+    const before = await readFile(file, "utf8");
+    const { code, out, err } = await cli(add("java-bridge-1"), cwd, {
+      write: (path, data) =>
+        path.endsWith(".tmp") ? failWith("ENOSPC")() : writeFile(path, data),
+    });
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(err).toEqual([
+      `new-item: could not update ${join("content", "topics", "java-design-patterns.json")}: ENOSPC. Nothing was left behind.`,
+    ]);
+    expect(await readFile(file, "utf8")).toBe(before);
+    expect(await exists(join(cwd, "content", "java-bridge-1"))).toBe(false);
+    expect(await readdir(join(cwd, "content", "topics"))).toEqual([
+      "java-design-patterns.json",
+    ]);
+  });
+
+  it("leaves nothing behind when a half-written topic cannot be moved into place", async () => {
+    const { cwd, file } = await workspace();
+    const { code, err } = await cli(add("java-bridge-1"), cwd, {
+      // After the copy is written, a folder takes the place of the topic file: the move fails.
+      write: async (path, data) => {
+        await writeFile(path, data);
+        if (path.endsWith(".tmp")) {
+          await rm(file);
+          await mkdir(file);
+        }
+      },
+    });
+    expect(code).toBe(2);
+    expect(err).toEqual([
+      expect.stringMatching(
+        /^new-item: could not update .*java-design-patterns\.json: (EISDIR|ENOTEMPTY|EEXIST)\. Nothing was left behind\.$/,
+      ),
+    ]);
+    expect(await exists(join(cwd, "content", "java-bridge-1"))).toBe(false);
+    expect(await readdir(join(cwd, "content", "topics"))).toEqual([
+      "java-design-patterns.json",
+    ]);
+  });
+
+  it("does not touch the topic when the item cannot be written", async () => {
+    const { cwd, file } = await workspace();
+    const before = await readFile(file, "utf8");
+    const { code, err } = await cli(add("java-bridge-1"), cwd, {
+      write: failWith("ENOSPC"),
+    });
+    expect(code).toBe(2);
+    expect(err[0]).toMatch(/could not write .*: ENOSPC\. Nothing was left/);
+    expect(await readFile(file, "utf8")).toBe(before);
+    expect(await exists(join(cwd, "content", "java-bridge-1"))).toBe(false);
   });
 });
 
