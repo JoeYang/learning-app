@@ -8,7 +8,7 @@ import {
   topicOf,
 } from "../testing/topics";
 import type { SessionState } from "../session/types";
-import { discardTopic, type DiscardDeps } from "./discard";
+import { createDiscarder, discardTopic, type DiscardDeps } from "./discard";
 import type { ResetResult } from "./reset";
 import type { CatalogTopic } from "./types";
 
@@ -215,6 +215,49 @@ describe("discardTopic: offline and failures change nothing", () => {
       kind: "failed",
       reason: "conflict",
       status: 409,
+    });
+  });
+});
+
+describe("createDiscarder: one Discard at a time", () => {
+  it("a Discard tapped twice sends one reset; the second tap is ignored", async () => {
+    let answer!: (result: ResetResult) => void;
+    const { deps, calls } = depsOf(
+      () =>
+        new Promise<ResetResult>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const discarder = createDiscarder(deps);
+    const first = discarder.discard(topicNamed("patterns"));
+    const second = discarder.discard(topicNamed("patterns"));
+    expect(await second).toBeNull();
+    await Promise.resolve();
+    answer(resetOk("patterns", ["a", "b"]));
+    expect(await first).toEqual({ kind: "discarded", session: "none" });
+    expect(calls).toEqual(["patterns"]);
+  });
+
+  it("takes a new Discard once the last one has its answer, a failed one too", async () => {
+    const { deps, calls } = depsOf({
+      ok: false,
+      kind: "unavailable",
+      status: 503,
+    });
+    const discarder = createDiscarder(deps);
+    await discarder.discard(topicNamed("patterns"));
+    await discarder.discard(topicNamed("patterns"));
+    expect(calls).toEqual(["patterns", "patterns"]);
+  });
+
+  it("an offline Discard holds nothing up", async () => {
+    const { deps } = depsOf(resetOk("patterns", ["a"]), storeOf(null), false);
+    const discarder = createDiscarder(deps);
+    expect(await discarder.discard(topicNamed("patterns"))).toEqual({
+      kind: "needs-signal",
+    });
+    expect(await discarder.discard(topicNamed("patterns"))).toEqual({
+      kind: "needs-signal",
     });
   });
 });
