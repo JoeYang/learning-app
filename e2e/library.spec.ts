@@ -54,7 +54,7 @@ test.describe("the library", () => {
     }
     await expect(fold(page)).not.toHaveAttribute("open");
     await expect(folded(page).first()).toBeHidden();
-    await expect(page.getByText("Shown from the copy")).toHaveCount(0);
+    await expect(page.getByText("Showing the last copy")).toHaveCount(0);
   });
 
   test("the fold shows a marker that turns when it opens, and its list has a name", async ({
@@ -255,9 +255,10 @@ test.describe("the library when the catalog fails", () => {
     await page.reload();
     await expect(other(page)).toHaveText([/A loose quiz/]);
     await expect(
-      page
-        .getByRole("status")
-        .filter({ hasText: "Shown from the copy saved on this phone" }),
+      page.getByRole("status").filter({
+        hasText:
+          "Showing the last copy saved on this phone. The done counts may be out of date.",
+      }),
     ).toBeVisible();
   });
 
