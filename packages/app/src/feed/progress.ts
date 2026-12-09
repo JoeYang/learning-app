@@ -28,6 +28,14 @@ export interface TopicProgress {
 }
 
 /**
+ * A key for a row of the topic list. A topic's id is a slug, which may be "other", so the
+ * Other row cannot be keyed by that word: every topic's key has the prefix `topic:`, which the
+ * Other row's key does not.
+ */
+export const topicKey = (row: TopicProgress): string =>
+  row.id === null ? "other" : `topic:${row.id}`;
+
+/**
  * What the progress screen shows. The topics come from the catalog (the server). The sessions,
  * minutes, scores and ratings come from this phone's own sessions, and count only those that
  * ended after the latest reset of their topic.
