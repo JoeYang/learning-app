@@ -62,7 +62,9 @@ export interface ReloadWhenSafeDeps {
  * event in the middle of it. Before the app starts, the page makes none. `reloading`: the page
  * reloads on the new version. `none`: nothing waits, the screen is not Home, or no worker controls
  * the page. `timed-out`: the new version did not take over within `TAKE_OVER_TIMEOUT_MS`, and the
- * app starts on the old one. It never throws.
+ * app starts on the old one. The message cannot be taken back, so the new version may still take
+ * over later: that is passed to `onLateTakeOver`, which reloads only on a safe screen
+ * (`reloadWhenSafe`). It never throws.
  */
 export async function applyWaitingAtStart(
   deps: StartUpdateDeps,
@@ -75,11 +77,15 @@ export async function applyWaitingAtStart(
     () => null,
   );
   if (waiting === null) return "none";
+  let timedOut = false;
   const tookOver = new Promise<boolean>((resolve) => {
     deps.container.addEventListener("controllerchange", () => {
-      resolve(true);
+      // After the timeout the app runs: the take-over is passed on, never a reload from here.
+      if (timedOut) deps.onLateTakeOver?.();
+      else resolve(true);
     });
     deps.setTimeout(() => {
+      timedOut = true;
       resolve(false);
     }, TAKE_OVER_TIMEOUT_MS);
   });
@@ -87,4 +93,26 @@ export async function applyWaitingAtStart(
   if (!(await tookOver)) return "timed-out";
   deps.reload();
   return "reloading";
+}
+
+/**
+ * Reloads the page on a new version that has taken over it, only where a reload breaks nothing
+ * (`mayApplyUpdate`: Home); elsewhere, at the next address that allows it. It reloads once.
+ */
+export function reloadWhenSafe(deps: ReloadWhenSafeDeps): ReloadWhenSafe {
+  let needed = false;
+  let reloading = false;
+  const reloadIfSafe = () => {
+    if (needed && !reloading && mayApplyUpdate(deps.route())) {
+      reloading = true;
+      deps.reload();
+    }
+  };
+  return {
+    needReload() {
+      needed = true;
+      reloadIfSafe();
+    },
+    routeChanged: reloadIfSafe,
+  };
 }
