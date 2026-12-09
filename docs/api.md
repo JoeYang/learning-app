@@ -233,9 +233,12 @@ In every case that is not a 200, **the old version is still the live one**, in `
 | 400    | the body is not `{"id": <slug>}`                                                                                        |
 | 404    | there is no such item                                                                                                   |
 | 409    | the feed changed under the write three times in a row, and nothing was changed: ask again                               |
+| 409    | `{"error", "topics": ["<topic>", ...]}`: a live topic lists the item, and nothing was changed (below)                   |
 | 503    | the table cannot be reached                                                                                             |
 
 A version published later makes the item live again; the feed is Claude's to set again.
+
+**An item that a live topic lists is not retired**, so that no live topic lists an item the app cannot open. The topics are read first; when one or more live topics list the item, the answer is a 409 whose `error` names them (`a-1 is in the live topic "t-1": publish a version of the topic without it, or retire the topic, first; nothing was changed`) and whose `topics` lists their ids, and the item, the feed and the topics are as they were. A retired topic does not hold its items. Like the topic publish, this is a check before the write, not part of it.
 
 ### `POST /api/owner/topics/publish`
 
@@ -382,7 +385,7 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | `owner/dynamo-owner-store*.test.ts`                                       | results in pages with no event lost, the feed set at a version (exactly one of two wins), items and topics put live at a higher version, retire in a transaction, races                                                                         |
 | `owner/results.test.ts`, `feed.test.ts`, `items.test.ts`, `stats.test.ts` | the owner's results, feed and item list, every refusal, the store down                                                                                                                                                                          |
 | `owner/s3-uploads.test.ts`, `publish*.test.ts`                            | the form's policy decoded, and each way a publish can go wrong, with the old version still live                                                                                                                                                 |
-| `owner/retire.test.ts`, `speech.test.ts`, `polly.test.ts`                 | retire (feed, index, results), speech (cap, voices, Polly throttled, down, slow)                                                                                                                                                                |
+| `owner/retire.test.ts`, `speech.test.ts`, `polly.test.ts`                 | retire (feed, index, results, refused while a live topic lists the item), speech (cap, voices, Polly throttled, down, slow)                                                                                                                     |
 | `owner/topics-retire.test.ts`                                             | a topic retired (out of the list, items kept and freed), retired twice, not there, a bad body, the store down at the read and at the write                                                                                                      |
 | `owner/topics-publish*.test.ts`                                           | a topic published, replaced at a higher version, refused at the same or a lower one, brought back from retired, a bad body, the store down; an unknown, a retired and a taken item, each by its place, items freed by a retire or a new version |
 | `owner/router.test.ts`, `lambda.test.ts`                                  | each owner route end to end through the gate, the token on a GET and a POST route, the rules for a POST on each, the whole Lambda                                                                                                               |

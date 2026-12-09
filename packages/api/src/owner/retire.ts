@@ -16,6 +16,11 @@ import { orOwnerUnavailable } from "./unavailable";
  * nothing. An item that does not exist is a 404. When the feed keeps changing under the
  * write, three tries in a row, it is a 409 with nothing changed: ask again. A fault of the
  * store is a 503. A version published later makes a retired item live again.
+ *
+ * An item that a live topic lists is not retired: it is a 409 that names the topics, in
+ * `topics`, and nothing is changed, so that no live topic lists an item the app cannot open.
+ * Retire the topic, or publish a version of it without the item, first. The topics are read
+ * before the write, not in it, as the topic publish reads the items.
  */
 export function postRetire(
   request: Request,
@@ -27,6 +32,23 @@ export function postRetire(
       return say(400, `send {"id": <item>}; ${reasonOf(input.error)}`);
     }
     const { id } = input.data;
+    const topics = (await store.listAllTopics())
+      .filter(
+        ({ topic, retiredAt }) =>
+          retiredAt === null &&
+          topic.phases.some((phase) => phase.items.includes(id)),
+      )
+      .map(({ topic }) => topic.id);
+    if (topics.length > 0) {
+      const named = topics.map((topic) => `"${topic}"`).join(", ");
+      return {
+        status: 409,
+        body: {
+          error: `${id} is in the live ${topics.length === 1 ? "topic" : "topics"} ${named}: publish a version of the topic without it, or retire the topic, first; nothing was changed`,
+          topics,
+        },
+      };
+    }
     const result = await store.retireItem(id, now().toISOString());
     if (result === "not-found") {
       return say(404, `there is no item ${id}`);
