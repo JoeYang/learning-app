@@ -97,6 +97,7 @@ function setup(
     progress: () => Promise.reject(new Error("unused")),
     entry: () => Promise.reject(new Error("unused")),
     servedFromCopy: () => flags.copy,
+    catalogFromCopy: () => flags.copy,
   };
   const picks = { value: options.picks ?? [] };
   const autoSave = { value: options.autoSave ?? true };
@@ -192,6 +193,7 @@ describe("a round with signal", () => {
         progress: () => Promise.reject(new Error("unused")),
         entry: () => Promise.reject(new Error("unused")),
         servedFromCopy: () => false,
+        catalogFromCopy: () => false,
       },
       network,
       saved,
@@ -272,6 +274,7 @@ describe("a round with signal", () => {
           progress: () => Promise.reject(new Error("unused")),
           entry: () => Promise.reject(new Error("unused")),
           servedFromCopy: () => false,
+          catalogFromCopy: () => false,
         },
         network: { entry: (m: EntryManifest) => Promise.resolve(blobOf(m.id)) },
         saved,

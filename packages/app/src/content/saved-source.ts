@@ -1,4 +1,9 @@
-import type { Feed, ItemsIndex } from "@joes-learning-app/schema";
+import type {
+  Feed,
+  ItemsIndex,
+  ProgressIndex,
+  TopicsIndex,
+} from "@joes-learning-app/schema";
 import type { SavedStore } from "../offline/types";
 import {
   ContentError,
@@ -23,15 +28,20 @@ const FALL_BACK: readonly ContentErrorKind[] = [
 export interface SavedContentSource extends ContentSource {
   /** True when the last answer to `feed` or to `items` was the copy, because the network failed. */
   servedFromCopy(): boolean;
+  /**
+   * True when the last answer to `items`, to `topics` or to `progress` was the copy, because the
+   * network failed: what the catalog shows is then the last fetched copy, not the server's now.
+   */
+  catalogFromCopy(): boolean;
 }
 
 /**
  * Puts the phone's own copies in front of `network` (design 5.3).
  *
- * - `feed` and `items` ask the network first. A success is kept as the copy, and the time is
- *   recorded as the last sync. When the network fails (offline, a timeout, signed out) the copy
- *   answers, if there is one; signed out also sets the flag. With
- *   no copy, the first error is thrown again.
+ * - `feed`, `items`, `topics` and `progress` ask the network first. A success is kept as the
+ *   copy, and the time is recorded as the last sync. When the network fails (offline, a timeout,
+ *   signed out) the copy answers, if there is one; signed out also sets the flag. With no copy,
+ *   the first error is thrown again.
  * - `entry` uses the saved file of that id and version first, and the network when there is none.
  * - Two identical calls made at once share one request.
  *
@@ -43,7 +53,12 @@ export function withSaved(
   store: SavedStore,
   now: () => Date = () => new Date(),
 ): SavedContentSource {
-  const fromCopy = { feed: false, items: false };
+  const fromCopy = {
+    feed: false,
+    items: false,
+    topics: false,
+    progress: false,
+  };
   const inFlight = new Map<string, Promise<unknown>>();
 
   /** Runs `make` once for as long as another call with the same key is waiting. */
@@ -64,7 +79,7 @@ export function withSaved(
 
   /** The network first, then the copy. */
   async function networkFirst<T>(
-    which: "feed" | "items",
+    which: keyof typeof fromCopy,
     fetchNetwork: () => Promise<T>,
     keep: (value: T) => Promise<void>,
     copy: () => Promise<T | null>,
@@ -94,6 +109,8 @@ export function withSaved(
 
   return {
     servedFromCopy: () => fromCopy.feed || fromCopy.items,
+    catalogFromCopy: () =>
+      fromCopy.items || fromCopy.topics || fromCopy.progress,
 
     feed: (): Promise<Feed> =>
       shared("feed", () =>
@@ -115,8 +132,25 @@ export function withSaved(
         ),
       ),
 
-    topics: () => network.topics(),
-    progress: () => network.progress(),
+    topics: (): Promise<TopicsIndex> =>
+      shared("topics", () =>
+        networkFirst(
+          "topics",
+          () => network.topics(),
+          (topics) => store.putTopics(topics),
+          () => store.getTopics(),
+        ),
+      ),
+
+    progress: (): Promise<ProgressIndex> =>
+      shared("progress", () =>
+        networkFirst(
+          "progress",
+          () => network.progress(),
+          (progress) => store.putProgress(progress),
+          () => store.getProgress(),
+        ),
+      ),
 
     entry: (manifest: EntryManifest): Promise<Blob> =>
       shared(`entry/${manifest.id}/${String(manifest.version)}`, async () => {
