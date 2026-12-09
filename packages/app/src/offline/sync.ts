@@ -165,7 +165,8 @@ export function createSync(deps: SyncDeps): Sync {
       const session = await deps.session().catch(() => null);
       const finished: readonly SessionState[] =
         (await session?.listFinished().catch(() => null)) ?? [];
-      const current = (await session?.peekCurrent().catch(() => null)) ?? null;
+      const current =
+        (await session?.peekCurrent().catch(() => null))?.manifest ?? null;
       if (fetched === null) return;
       const cards = todayCards(fetched[0], fetched[1], finished);
       const keep = itemsToKeep({
