@@ -58,3 +58,19 @@ export interface ContentSource {
   /** The entry file of an item, as a Blob: a page to show in a frame, or audio to play. */
   entry(manifest: EntryManifest): Promise<Blob>;
 }
+
+/** One answer, and whether it was the copy on the phone because the network failed. */
+export interface Answer<T> {
+  readonly value: T;
+  readonly fromCopy: boolean;
+}
+
+/**
+ * The three routes the catalog is loaded from, each answer with whether it was the copy. Each
+ * call says it for itself, so that another caller in between cannot change what it says.
+ */
+export interface CatalogSource {
+  items(): Promise<Answer<ItemsIndex>>;
+  topics(): Promise<Answer<TopicsIndex>>;
+  progress(): Promise<Answer<ProgressIndex>>;
+}
