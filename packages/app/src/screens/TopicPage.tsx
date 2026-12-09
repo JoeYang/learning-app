@@ -6,7 +6,7 @@ import { useCatalog } from "../feed/useCatalog";
 import { libraryHash } from "../route";
 import { itemTag } from "../topics/item-link";
 import { countOf } from "../topics/library";
-import { topicPageView } from "../topics/topic-page";
+import { pageTitle, topicPageView } from "../topics/topic-page";
 import type { ItemLink, TopicPage as Page } from "../topics/views";
 
 /** A tick for what is done. The words beside it say it for a screen reader. */
@@ -47,7 +47,6 @@ function TopicBody({ page }: { page: Page }) {
   const { topic, next } = page;
   return (
     <>
-      <h1 className="pp-h pp-h--1">{topic.topic.title}</h1>
       <CopyNote fromCopy={page.fromCopy} />
       <p className="topic__summary">{topic.topic.summary}</p>
       <p className="topic__count">{countOf(topic)}</p>
@@ -90,10 +89,8 @@ export function TopicPage({ id }: { id: string }) {
   const { data, retry } = useCatalog();
   const view = topicPageView(data, id);
   return (
-    <Screen
-      title={view.status === "ready" ? view.topic.topic.title : "Topic"}
-      bottom={<TabBar current="library" />}
-    >
+    <Screen title={pageTitle(view)} bottom={<TabBar current="library" />}>
+      <h1 className="pp-h pp-h--1">{pageTitle(view)}</h1>
       {view.status === "loading" && <p className="notice">Loading…</p>}
       {view.status === "failed" && (
         <LoadError error={view.error} onRetry={retry} />

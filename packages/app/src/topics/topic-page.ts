@@ -8,6 +8,14 @@ const ALL_DONE = "Every item is done.";
 /** In place of Continue, for a topic with no live item (its items were retired). */
 const NOTHING = "This topic has no items to study now.";
 
+/**
+ * The title of the page, in its top bar and its heading: the topic's once it loaded, else
+ * "Topic" (while it loads, when a route failed, and for a topic the catalog has not got).
+ */
+export function pageTitle(view: TopicPageView): string {
+  return view.status === "ready" ? view.topic.topic.title : "Topic";
+}
+
 /** How many of the ids the topic lists are not live items, in words, or null when none. */
 function missingWords(count: number): string | null {
   if (count === 0) return null;

@@ -7,7 +7,7 @@ import {
   readyCatalog,
   topicOf,
 } from "../testing/topics";
-import { topicPageView } from "./topic-page";
+import { pageTitle, topicPageView } from "./topic-page";
 import type { TopicPage, TopicPageView } from "./views";
 
 /** The page of a topic that loaded; it fails the test when it is not `ready`. */
@@ -47,6 +47,23 @@ describe("topic page: loading, failure and an unknown topic", () => {
 
   it("says that a topic is unknown when the catalog has no live topic of that id", () => {
     expect(view({}, "nope")).toEqual({ status: "unknown", id: "nope" });
+  });
+});
+
+describe("topic page: its title", () => {
+  it("is the topic's title once it loaded", () => {
+    expect(pageTitle(view())).toBe("Topic t");
+  });
+
+  it("is Topic while it loads, when a route failed and for an unknown topic", () => {
+    const error = new ContentError("offline", "no connection");
+    for (const shown of [
+      topicPageView({ status: "loading" }, "t"),
+      topicPageView({ status: "failed", route: "topics", error }, "t"),
+      view({}, "nope"),
+    ]) {
+      expect(pageTitle(shown)).toBe("Topic");
+    }
   });
 });
 
