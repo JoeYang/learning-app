@@ -97,16 +97,48 @@ export interface ProgressSummary {
 }
 
 /**
+ * For each live item, the server's time (ms) of the latest reset of its topic: the latest
+ * `resetAt` among the topic's live items, since a reset starts every item of its topic again.
+ * An item in no topic has its own. An item that was never reset, and one that is not live, has
+ * no entry.
+ */
+function resetOfItems(catalog: Catalog): Map<string, number> {
+  const resets = new Map<string, number>();
+  for (const { phases } of catalog.topics) {
+    const items = phases.flatMap((p) => p.items);
+    const times = items.flatMap((i) =>
+      i.resetAt === null ? [] : [Date.parse(i.resetAt)],
+    );
+    if (times.length > 0) {
+      const latest = Math.max(...times);
+      for (const { manifest } of items) resets.set(manifest.id, latest);
+    }
+  }
+  for (const { manifest, resetAt } of catalog.other) {
+    if (resetAt !== null) resets.set(manifest.id, Date.parse(resetAt));
+  }
+  return resets;
+}
+
+/**
  * The progress screen from the catalog and this phone's finished sessions. Done and total are
- * the catalog's (the server's, never counted again here). The sessions, minutes, scores and
- * ratings are this phone's finished sessions; one that is not finished never counts.
+ * the catalog's (the server's, never counted again here). A session counts for the scores
+ * when it ended after the latest reset of its topic (or of its item, in no topic); one that
+ * ended at the very time of the reset is before it, as on the server. A session of an item
+ * that is not live has no topic to know a reset by, and counts. A session that is not finished
+ * never counts. The reset is the server's time and the end of a session is this phone's clock:
+ * a phone whose clock is off can keep or drop a session near a reset.
  */
 export function summarizeProgress(
   finished: readonly SessionState[],
   catalog: Catalog,
 ): ProgressSummary {
+  const resets = resetOfItems(catalog);
   const sessions = finished.filter(
-    (s): s is SessionState & { finishedAt: string } => s.finishedAt !== null,
+    (s): s is SessionState & { finishedAt: string } =>
+      s.finishedAt !== null &&
+      Date.parse(s.finishedAt) >
+        (resets.get(s.manifest.id) ?? Number.NEGATIVE_INFINITY),
   );
   const newestFirst = [...sessions].sort(
     (a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt),
