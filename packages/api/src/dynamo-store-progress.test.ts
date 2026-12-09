@@ -9,6 +9,7 @@ const item = "java-observer-1";
 const row = `PROGRESS|${item}`;
 
 /** Server times around the sample's `received`, in order. */
+const before = "2026-12-04T09:29:00.000Z";
 const later = "2026-12-04T09:31:00.000Z";
 const latest = "2026-12-04T09:32:00.000Z";
 
@@ -39,6 +40,9 @@ function resetRow(fake: FakeDynamo, at: string): void {
     resetAt: { S: at },
   });
 }
+
+const eventKeys = (fake: FakeDynamo) =>
+  [...fake.rows.keys()].filter((key) => key.startsWith("EVENT|"));
 
 describe("DynamoStore.putEvent keeps the progress row of a done", () => {
   it("counts a done in the same transaction as the event and its marker, and reads nothing", async () => {
@@ -89,6 +93,18 @@ describe("DynamoStore.putEvent keeps the progress row of a done", () => {
     });
   });
 
+  it("keeps the latest server time when a done with an earlier one is stored after it", async () => {
+    const { fake, store } = setup();
+    await store.putEvent(doneEvent({ received: later }));
+    expect(await store.putEvent(doneEvent())).toBe("stored");
+    expect(progressRow(fake)).toEqual({
+      doneCount: "2",
+      lastDoneAt: later,
+      resetAt: undefined,
+    });
+    expect(eventKeys(fake)).toHaveLength(2);
+  });
+
   it("orders by the server's time, not the phone's: a done with an older `at` still moves the time on", async () => {
     const { fake, store } = setup();
     await store.putEvent(doneEvent({ at: "2026-12-04T09:00:00.000Z" }));
@@ -98,11 +114,12 @@ describe("DynamoStore.putEvent keeps the progress row of a done", () => {
     expect(progressRow(fake)?.lastDoneAt).toBe(later);
   });
 
-  it("does not scan the EVENT partition: no Query", async () => {
+  it("does not scan the EVENT partition: no Query, whatever the row holds", async () => {
     const { fake, store } = setup();
     resetRow(fake, received);
     await store.putEvent(doneEvent({ received: later }));
-    await store.putEvent(doneEvent({ received: latest }));
+    await store.putEvent(doneEvent({ received: before }));
+    await store.putEvent(doneEvent({ received: received }));
     expect(fake.sent).not.toContain("QueryCommand");
   });
 });
@@ -169,6 +186,38 @@ describe("DynamoStore.putEvent: a done and the latest reset, by the server's tim
       resetAt: received,
     });
   });
+
+  it.each([
+    ["before the reset", before],
+    ["in the reset's own millisecond", received],
+  ])(
+    "stores a done the server got %s, and does not count it",
+    async (_name, time) => {
+      const { fake, store } = setup();
+      resetRow(fake, received);
+      const done = doneEvent({ received: time });
+      expect(await store.putEvent(done)).toBe("stored");
+      expect(fake.rows.has(`EVENT|${time}#${done.id}`)).toBe(true);
+      expect(fake.rows.has(`ID|${done.id}`)).toBe(true);
+      expect(progressRow(fake)).toEqual({
+        doneCount: "0",
+        lastDoneAt: undefined,
+        resetAt: received,
+      });
+    },
+  );
+
+  it("counts an earlier done after the reset, and keeps the later done time", async () => {
+    const { fake, store } = setup();
+    resetRow(fake, before);
+    await store.putEvent(doneEvent({ received: latest }));
+    expect(await store.putEvent(doneEvent({ received: later }))).toBe("stored");
+    expect(progressRow(fake)).toEqual({
+      doneCount: "2",
+      lastDoneAt: latest,
+      resetAt: before,
+    });
+  });
 });
 
 describe("DynamoStore.putEvent of a done when the table fails", () => {
@@ -193,6 +242,49 @@ describe("DynamoStore.putEvent of a done when the table fails", () => {
     await expect(store.putEvent(doneEvent())).rejects.toBeInstanceOf(
       StoreError,
     );
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it("is a StoreError when the row cannot be read after its condition failed, and writes nothing more", async () => {
+    const { fake, store } = setup();
+    resetRow(fake, received);
+    fake.failAfter = 1;
+    await expect(
+      store.putEvent(doneEvent({ received: before })),
+    ).rejects.toBeInstanceOf(StoreError);
+    expect(eventKeys(fake)).toEqual([]);
+    expect(progressRow(fake)?.doneCount).toBe("0");
+  });
+
+  it("tries 3 times when the progress row keeps refusing, then is a StoreError, with nothing written", async () => {
+    const { fake, store } = setup();
+    fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "None" },
+      { Code: "ConditionalCheckFailed" },
+    ];
+    await expect(store.putEvent(doneEvent())).rejects.toThrow(
+      "the progress of the item kept changing",
+    );
+    expect(
+      fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(3);
+    expect(fake.rows.size).toBe(0);
+  });
+
+  it("is not tried again when it is throttled: one try, a StoreError, nothing written", async () => {
+    const { fake, store } = setup();
+    fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "None" },
+      { Code: "ThrottlingError" },
+    ];
+    await expect(store.putEvent(doneEvent())).rejects.toBeInstanceOf(
+      StoreError,
+    );
+    expect(
+      fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(1);
     expect(fake.rows.size).toBe(0);
   });
 });
