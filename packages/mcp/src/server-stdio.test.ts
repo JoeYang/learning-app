@@ -22,6 +22,7 @@ const TOOLS = [
   "list_items",
   "list_topics",
   "publish_item",
+  "publish_topic",
   "retire_item",
   "retire_topic",
   "set_feed",

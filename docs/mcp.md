@@ -41,18 +41,19 @@ claude                                             # from the repo root
 
 Each answer is text for Claude. A fault is an `isError` answer with a message that names the cause and says what to do; see [Errors](#errors).
 
-| Tool           | Input                                                                            | Answer                                                                                                                          |
-| -------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `sync_results` | none                                                                             | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, answers, ratings, items               |
-| `get_feed`     | none                                                                             | The version, when a phone last fetched it, each entry, and the JSON that `set_feed` takes                                       |
-| `set_feed`     | `version` (the one `get_feed` gave), `entries` (`item`, `rank`, `why`, `warmup`) | `The feed is set: version 4, 3 entries.`                                                                                        |
-| `list_items`   | `track` (optional, exact)                                                        | One line for each item, retired ones too: kind, track, version, state, times, scores                                            |
-| `publish_item` | `folder`, directly inside `content/`                                             | `Published <id> version <v>: it went live at <time>. Uploaded deck.html (N bytes).`                                             |
-| `retire_item`  | `id`                                                                             | `Retired <id>. It is hidden ... and its results are kept.`                                                                      |
-| `list_topics`  | none                                                                             | One block for each live topic: id, version, screen, title, the day it was published, then each phase with its item ids in order |
-| `retire_topic` | `id`                                                                             | `Retired the topic <id>. It is out of the app's list; its items are kept, and are free to be in another topic. ...`             |
+| Tool            | Input                                                                            | Answer                                                                                                                          |
+| --------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sync_results`  | none                                                                             | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, answers, ratings, items               |
+| `get_feed`      | none                                                                             | The version, when a phone last fetched it, each entry, and the JSON that `set_feed` takes                                       |
+| `set_feed`      | `version` (the one `get_feed` gave), `entries` (`item`, `rank`, `why`, `warmup`) | `The feed is set: version 4, 3 entries.`                                                                                        |
+| `list_items`    | `track` (optional, exact)                                                        | One line for each item, retired ones too: kind, track, version, state, times, scores                                            |
+| `publish_item`  | `folder`, directly inside `content/`                                             | `Published <id> version <v>: it went live at <time>. Uploaded deck.html (N bytes).`                                             |
+| `retire_item`   | `id`                                                                             | `Retired <id>. It is hidden ... and its results are kept.`                                                                      |
+| `list_topics`   | none                                                                             | One block for each live topic: id, version, screen, title, the day it was published, then each phase with its item ids in order |
+| `publish_topic` | `id`: the file `content/topics/<id>.json`                                        | `Published the topic <id> version <v>: it went live at <time>. It lists N items in M phases.`                                   |
+| `retire_topic`  | `id`                                                                             | `Retired the topic <id>. It is out of the app's list; its items are kept, and are free to be in another topic. ...`             |
 
-The inputs are built from `packages/schema` (`setFeedInputSchema`, `ownerItemsQuerySchema`, `retireInputSchema`), so a rule of an input is written once. The hints of the protocol: `get_feed`, `list_items` and `list_topics` only read; `set_feed`, `retire_item` and `retire_topic` may destroy (they replace or hide); `sync_results` writes a local file and may be run again.
+The inputs are built from `packages/schema` (`setFeedInputSchema`, `ownerItemsQuerySchema`, `retireInputSchema`, and `slugId` for the id of `publish_topic`), so a rule of an input is written once. The hints of the protocol: `get_feed`, `list_items` and `list_topics` only read; `set_feed`, `retire_item` and `retire_topic` may destroy (they replace or hide); `sync_results` writes a local file and may be run again.
 
 - **`set_feed`** checks the input first, so a bad feed never reaches the API: the refusal lists the problems (the first 8, and how many more). A 409 says `the feed is at version 4, not 2`: call `get_feed` again. A 400 of the API lists each entry that names an item that is not live, or a question that its item has not.
 - **`list_items`** takes `track` exactly as published (1 to 60 characters). A blank track is no track.
@@ -86,6 +87,18 @@ Only the second call of the API makes a version live ([api.md](api.md)), so the 
 5. **`POST /api/owner/publish/confirm`.** The only call that changes what is live.
 
 A fault in step 3 or 4 leaves what was live as it was, and the message ends with `Nothing that is live was changed.` A confirm that got no answer (a timeout, a cut connection, a 5xx) ends with `It is not known whether the new version went live: call list_items to see which version is live.`
+
+## How `publish_topic` works
+
+A topic has no file to upload: one call of the API makes it live ([api.md](api.md#post-apiownertopicspublish)). Each step runs only when the one before passed:
+
+1. **The id** must be a slug, so it names one file and climbs out of no folder (`rejected`, nothing is read).
+2. **The folder** `content/topics/` is found as an item folder is (`item-folder.ts`): followed through every link, and it must be a direct child of the real `content/`; a link that leads out is refused (`rejected`) and the message does not repeat the path outside.
+3. **The file** `content/topics/<id>.json` is read as `manifest.json` is (`safe-read.ts`): a plain file, opened without following a link, at most `TOPIC_MAX_BYTES` (128 KiB). A missing file is `not-found`; a link, a folder or a file over the cap is `rejected`.
+4. **The schema.** The file must be JSON and pass `topicSchema`, and its `id` must be the name of the file; when it does not, the answer lists the problems (`local-file`). Until here, **no request is made**, and every message ends with `Nothing was sent.`
+5. **`POST /api/owner/topics/publish`** with the topic. A version that is not above the stored one is a 409 (`conflict`): raise `version` in the file. An item that is not published, is retired or is in another live topic is a 400 whose problems are listed one a line (`rejected`). Either ends with `Nothing was changed.`
+
+A call that got no answer (a timeout, a cut connection, a 5xx) ends with `It is not known whether the topic went live: call list_topics to see which version is live.`
 
 ## The start-of-session note
 
@@ -123,7 +136,7 @@ Every fault is a `StudyError` with a `kind` and a message that says what is wron
 | `not-signed-in` | no session file, a damaged one, or the site shows its login page (a 403, a redirect)                    | `npm run study-login`. No restart is needed.                                         |
 | `bad-token`     | the API answered 401                                                                                    | The token is old or wrong. Export it again; after `new-owner-token` allow 5 minutes. |
 | `rate-limited`  | 429: too many wrong tries                                                                               | Wait 15 minutes. A right token is never locked out, so look for a wrong token.       |
-| `conflict`      | 409: an old feed version, a version that is not above the live one, a feed that changed                 | Read again (`get_feed`, `list_items`) and ask again. Nothing was changed.            |
+| `conflict`      | 409: an old feed version, a version that is not above the live (or stored) one, a feed that changed     | Read again (`get_feed`, `list_items`) and ask again. Nothing was changed.            |
 | `rejected`      | 400, or a local rule: a bad input, a folder outside `content/`                                          | Read the message: it says where.                                                     |
 | `not-found`     | 404, or a folder or an entry file that is not there                                                     | Check the id or the folder.                                                          |
 | `unavailable`   | the site, S3 or the table cannot be reached; a timeout (15 seconds a request, 120 for an upload); a 5xx | Try again in a moment. A sync wrote nothing; a publish did not change what is live.  |
@@ -150,6 +163,7 @@ Nothing else is secret: the site's address is public, and the session file holds
 | `client.ts`, `client-errors.ts`                       | The one place that sends the cookies and the token, and turns an answer or a fault into a result or a `StudyError`.                                      |
 | `results.ts`, `results-file.ts`, `results-summary.ts` | `sync_results`: the pages, the dedupe, the write, the summary.                                                                                           |
 | `tools.ts`, `item-tools.ts`, `topic-tools.ts`         | `get_feed`, `set_feed`, `list_items`, `retire_item`, `list_topics`, `retire_topic`, and `runTool`, which makes an answer from a result or an error.      |
+| `publish-topic.ts`                                    | `publish_topic`: the id, the topic file through `item-folder.ts` and `safe-read.ts`, the schema, then one call.                                          |
 | `publish.ts`, `item-folder.ts`, `upload.ts`           | `publish_item`: the folder rule, the order of the steps, the upload to S3.                                                                               |
 | `safe-read.ts`                                        | `readRegularFile`: opens `manifest.json` and the entry file without following a link, with a size limit, and takes the kind and size from the open file. |
 | `session.ts`, `cookies.ts`, `site.ts`, `config.ts`    | The session file, the cookies, the rule for the site's address, the environment.                                                                         |
@@ -162,7 +176,7 @@ Nothing else is secret: the site's address is public, and the session file holds
 `npm test -w packages/mcp`. Every tool is tried against a fake of the site, on loopback, that does what CloudFront and the Lambda do: the login page for a request with no cookies, a 401 for a wrong token, the rules of a POST, pages and cursors, and an upload form that refuses a file that does not come last.
 
 - `failures.test.ts` calls each of the six tools through an MCP client against ten faults (the site down, a timeout, 503, 429, no token, a wrong token, no session, a damaged one, one that others can read, cookies that the gate refuses). Each must be an error answer that names the cause, holds no secret, and changes nothing: not the results file, the session file, the feed or the live items, and nothing is uploaded.
-- `results*.test.ts`, `publish*.test.ts` and the tests of the commands break each step and check the same.
+- `results*.test.ts`, `publish*.test.ts` (`publish-topic.test.ts` for topics) and the tests of the commands break each step and check the same.
 - `server-stdio.test.ts` and the `*-process.test.ts` files start `main.ts`, the login and the note as child processes, as Claude Code and you do.
 - `wiring.test.ts` reads `.mcp.json` and `.claude/settings.json`: the server name, that each path exists, that no value is a secret, and that git tracks `settings.json` and nothing of `.claude/worktrees`.
 

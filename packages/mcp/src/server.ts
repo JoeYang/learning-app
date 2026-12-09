@@ -5,10 +5,12 @@ import {
   ownerItemsQuerySchema,
   retireInputSchema,
   setFeedInputSchema,
+  slugId,
 } from "@joes-learning-app/schema";
 import { z } from "zod";
 import { retireItem, listItems } from "./item-tools";
 import { publishItem } from "./publish";
+import { publishTopic } from "./publish-topic";
 import { syncResults } from "./results";
 import { listTopics, retireTopic } from "./topic-tools";
 import { getFeed, runTool, setFeed } from "./tools";
@@ -37,7 +39,7 @@ const INSTRUCTIONS = [
   "Start with sync_results (new answers are added to results/events.jsonl), and list_items for what is published.",
   "To change the feed: get_feed, then set_feed with the version that get_feed gave.",
   "To publish: make the item under content/<id> (see docs/content-format.md), then publish_item with that folder. It runs check-item first and uploads nothing if it fails.",
-  "list_topics shows the live topics: each puts published items in order, and an item is in one live topic at most.",
+  "list_topics shows the live topics: each puts published items in order, and an item is in one live topic at most. To publish a topic: write content/topics/<id>.json (see docs/content-format.md), then publish_topic with its id.",
 ].join(" ");
 
 /** The annotations of a tool, with the hints that the protocol names. */
@@ -162,6 +164,22 @@ export function createServer(deps: ServerDeps): McpServer {
       annotations: hints(true, false, true),
     },
     () => run(({ client }) => listTopics(client)),
+  );
+
+  server.registerTool(
+    "publish_topic",
+    {
+      title: "Publish a topic",
+      description:
+        "Publish the topic in content/topics/<id>.json. It checks the file against the topic schema first and sends nothing when it fails. Every item the topic lists must be live and in no other live topic, and the version in the file must be above the stored one. The topic is live as soon as this answers.",
+      inputSchema: {
+        id: slugId.describe(
+          "The topic's id: the name of its file in content/topics/, without .json",
+        ),
+      },
+      annotations: hints(false, false, false),
+    },
+    ({ id }) => run(({ client, paths }) => publishTopic({ client, paths }, id)),
   );
 
   server.registerTool(
