@@ -1,7 +1,9 @@
 import {
   TOPIC_MAX_BYTES,
   publishTopicInputSchema,
+  retireInputSchema,
   type PublishTopicAnswer,
+  type RetireAnswer,
   type Topic,
 } from "@joes-learning-app/schema";
 import { reasonOf } from "../events";
@@ -14,6 +16,9 @@ import { problemsAnswer } from "./problems";
 
 /** The path of the topic publish route. */
 export const PUBLISH_TOPIC_PATH = "/api/owner/topics/publish";
+
+/** The path of the topic retire route. */
+export const RETIRE_TOPIC_PATH = "/api/owner/topics/retire";
 
 /**
  * The most bytes that a POST to the topic publish route may have: a topic file of the
@@ -111,6 +116,30 @@ export function postPublishTopic(
       version: topic.version,
       publishedAt,
     };
+    return { status: 200, body };
+  }, log);
+}
+
+/**
+ * POST /api/owner/topics/retire {id}: takes the topic out of the app's list and frees its
+ * items for another topic. The items, their results and the feed do not change. Retiring a
+ * topic that is already retired is a 200 and changes nothing. A topic that is not there is
+ * a 404. A fault of the store is a 503. A version published later makes it live again.
+ */
+export function postRetireTopic(
+  request: Request,
+  { store, now, log }: OwnerDeps,
+): Promise<Answer> {
+  return orUnavailable(async () => {
+    const input = retireInputSchema.safeParse(request.body ?? {});
+    if (!input.success) {
+      return say(400, `send {"id": <topic>}; ${reasonOf(input.error)}`);
+    }
+    const { id } = input.data;
+    if ((await store.retireTopic(id, now().toISOString())) === "not-found") {
+      return say(404, `there is no topic ${id}`);
+    }
+    const body: RetireAnswer = { id, retired: true };
     return { status: 200, body };
   }, log);
 }

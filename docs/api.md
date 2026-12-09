@@ -1,6 +1,6 @@
 # The API routes
 
-Four routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items and the live topics. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items, publish topics, and make speech. They are [further down](#the-owner-routes).
+Four routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items and the live topics. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, and make speech. They are [further down](#the-owner-routes).
 
 ```
 phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /api/login ──► the gate
@@ -157,6 +157,7 @@ Every request needs the header `x-owner-token`, and every POST needs `x-amz-cont
 | `/api/owner/publish/confirm` | POST   | Makes an uploaded version live. The only call that changes what is live.                   | `confirmInputSchema`, `confirmAnswerSchema`           |
 | `/api/owner/retire`          | POST   | Hides an item from the index and the feed, and keeps its results.                          | `retireInputSchema`, `retireAnswerSchema`             |
 | `/api/owner/topics/publish`  | POST   | Makes a version of a topic live, if each item it lists is live and in no other live topic. | `publishTopicInputSchema`, `publishTopicAnswerSchema` |
+| `/api/owner/topics/retire`   | POST   | Takes a topic out of the app's list and frees its items. The items stay.                   | `retireInputSchema`, `retireAnswerSchema`             |
 | `/api/owner/speech`          | POST   | Text to an MP3 with Amazon Polly.                                                          | `speechInputSchema`, `speechAnswerSchema`             |
 
 Another method on one of these is a 405 (`this address takes GET or POST only` for the feed), and any other address under `/api/owner/` a 404 (with the right token; without it, the 401 comes first). The statuses of every route are 200, 400 (the request is not what the route takes: the answer says where and never repeats the value), 401, 404, 405, 409 (the stored state refuses the write), 415 and 429 (the gate's and the token's), 500 and 503 (below).
@@ -251,6 +252,19 @@ A topic does not change its items, and publishing one does not change the feed.
 
 The items are checked before the write, not in it: a topic may list up to 1,000 items, more than one DynamoDB transaction holds (100). So an item that is retired, or put in another topic, in the moment between the check and the write is not seen, and two topics published at the same moment could both list one item. The owner is one person working through one MCP server, so two such calls at the same moment are not expected; and the app is to leave out an item id that is not a live item (#31).
 
+### `POST /api/owner/topics/retire`
+
+`{"id": "<topic>"}` takes the topic out of `GET /api/topics` and frees its items, so that another topic may list them. Its items, their results and the feed do not change, and the record is kept (`retired`, `retiredAt`). One read, then one update only if it is not retired yet.
+
+| Status | When                                                                                                                    |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| 200    | `{"id", "retired": true}`. Also for a topic that is already retired (nothing changes, and the first `retiredAt` stays). |
+| 400    | the body is not `{"id": <slug>}`                                                                                        |
+| 404    | there is no such topic (an item of that id is not a topic)                                                              |
+| 503    | the table cannot be reached; the topic stays as it was                                                                  |
+
+A version published later makes the topic live again, if its items pass the rules of the publish.
+
 ### `POST /api/owner/speech`
 
 `{"text": "<1 to 3000 characters>", "voice": "<name>"}` turns text into an MP3 with Amazon Polly (the neural engine, as plain text, so that a `<speak>` in it is read out and not taken as markup). `SPEECH_MAX_CHARS` is 3,000, counted in Unicode code points. `voice` is one of `SPEECH_VOICES`, the first by default:
@@ -284,15 +298,15 @@ Anything else (a bug, a damaged stored feed) is a plain 500 that shows nothing, 
 
 One DynamoDB table with string keys `pk` and `sk`, the same table as the gate's counts (gate.md). The code is `dynamo-store.ts`.
 
-| `pk`    | `sk`               | Attributes                                                                                                                                   | Written by                                      | Read by                                                           |
-| ------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
-| `EVENT` | `<received>#<id>`  | `event` (S): the stored event as JSON, with `received`                                                                                       | `POST /api/events`                              | `GET /api/owner/results` and `/items`                             |
-| `ID`    | `<id>`             | `ref` (S): the `sk` of the EVENT item                                                                                                        | `POST /api/events`, in the same transaction     | `POST /api/events`, when a write is cancelled                     |
-| `FEED`  | `current`          | `version` (N), `entries` (S): the list of feed entries as JSON, `updatedAt` (S)                                                              | the owner API: set feed, retire                 | `GET /api/feed`, the owner API                                    |
-| `FEED`  | `fetched`          | `fetchedAt` (S): the latest fetch, as `2026-12-04T09:30:00.123Z`                                                                             | `GET /api/feed`                                 | `GET /api/owner/feed`, to tell Claude                             |
-| `ITEM`  | `<id>`             | `manifest` (S): the manifest as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired | the owner API: confirm, retire                  | `GET /api/items`, the owner API                                   |
-| `TOPIC` | `<id>`             | `topic` (S): the topic as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired       | the owner store (`putLiveTopic`, `retireTopic`) | `GET /api/topics`, the owner store (`readTopic`, `listAllTopics`) |
-| `TRY`   | `<scope>#<window>` | the gate's counts (gate.md)                                                                                                                  | the gate                                        | the gate                                                          |
+| `pk`    | `sk`               | Attributes                                                                                                                                   | Written by                                  | Read by                                       |
+| ------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------- |
+| `EVENT` | `<received>#<id>`  | `event` (S): the stored event as JSON, with `received`                                                                                       | `POST /api/events`                          | `GET /api/owner/results` and `/items`         |
+| `ID`    | `<id>`             | `ref` (S): the `sk` of the EVENT item                                                                                                        | `POST /api/events`, in the same transaction | `POST /api/events`, when a write is cancelled |
+| `FEED`  | `current`          | `version` (N), `entries` (S): the list of feed entries as JSON, `updatedAt` (S)                                                              | the owner API: set feed, retire             | `GET /api/feed`, the owner API                |
+| `FEED`  | `fetched`          | `fetchedAt` (S): the latest fetch, as `2026-12-04T09:30:00.123Z`                                                                             | `GET /api/feed`                             | `GET /api/owner/feed`, to tell Claude         |
+| `ITEM`  | `<id>`             | `manifest` (S): the manifest as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired | the owner API: confirm, retire              | `GET /api/items`, the owner API               |
+| `TOPIC` | `<id>`             | `topic` (S): the topic as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired       | the owner API: topic publish, topic retire  | `GET /api/topics`, the owner API              |
+| `TRY`   | `<scope>#<window>` | the gate's counts (gate.md)                                                                                                                  | the gate                                    | the gate                                      |
 
 Notes on the layout:
 
@@ -369,5 +383,6 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | `owner/results.test.ts`, `feed.test.ts`, `items.test.ts`, `stats.test.ts` | the owner's results, feed and item list, every refusal, the store down                                                                                                                                                                          |
 | `owner/s3-uploads.test.ts`, `publish*.test.ts`                            | the form's policy decoded, and each way a publish can go wrong, with the old version still live                                                                                                                                                 |
 | `owner/retire.test.ts`, `speech.test.ts`, `polly.test.ts`                 | retire (feed, index, results), speech (cap, voices, Polly throttled, down, slow)                                                                                                                                                                |
+| `owner/topics-retire.test.ts`                                             | a topic retired (out of the list, items kept and freed), retired twice, not there, a bad body, the store down at the read and at the write                                                                                                      |
 | `owner/topics-publish*.test.ts`                                           | a topic published, replaced at a higher version, refused at the same or a lower one, brought back from retired, a bad body, the store down; an unknown, a retired and a taken item, each by its place, items freed by a retire or a new version |
 | `owner/router.test.ts`, `lambda.test.ts`                                  | each owner route end to end through the gate, the token on a GET and a POST route, the rules for a POST on each, the whole Lambda                                                                                                               |
