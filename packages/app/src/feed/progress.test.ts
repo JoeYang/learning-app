@@ -1,7 +1,13 @@
+import type {
+  ProgressEntry,
+  TopicsIndexEntry,
+} from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
-import type { SessionAnswer } from "../session/types";
+import type { SessionAnswer, SessionState } from "../session/types";
 import { deckManifest, quizManifest, sessionState } from "../testing/fixtures";
-import { progressOf, RECENT_MAX } from "./progress";
+import { buildCatalog } from "../topics/model";
+import type { Catalog, CatalogInput } from "../topics/types";
+import { progressOf, RECENT_MAX, summarizeProgress } from "./progress";
 
 const index = {
   items: [
@@ -87,5 +93,181 @@ describe("progressOf", () => {
       { step: "main", asked: 1, right: 1 },
     ]);
     expect(result.recent[9]?.finishedAt).toBe("2026-12-04T12:00:00.000Z");
+  });
+});
+
+const PUBLISHED = "2026-12-01T00:00:00.000Z";
+/** The server's time of the reset in these tests, and a time before it and one after it. */
+const RESET = "2026-12-06T10:00:00.000Z";
+const AFTER = "2026-12-06T11:00:00.000Z";
+
+const quizzes = (...ids: string[]) => ({
+  items: ids.map((id) => ({
+    manifest: quizManifest({ id, title: `Item ${id}` }),
+    publishedAt: PUBLISHED,
+  })),
+});
+
+const topicOf = (id: string, ids: string[]): TopicsIndexEntry => ({
+  topic: {
+    id,
+    version: 1,
+    title: `Topic ${id}`,
+    summary: "About it.",
+    screen: "phone",
+    phases: [{ title: "One", items: ids }],
+  },
+  publishedAt: PUBLISHED,
+});
+
+/** The server's progress of an item: `done` dones since the reset at `resetAt`. */
+const entry = (
+  item: string,
+  done: number,
+  resetAt: string | null = null,
+): ProgressEntry => ({
+  item,
+  done,
+  lastDoneAt: done === 0 ? null : AFTER,
+  resetAt,
+});
+
+/** Items a and b in topic t-1, c in topic t-2, d in no topic. */
+const catalogOf = (over: Partial<CatalogInput> = {}): Catalog =>
+  buildCatalog({
+    items: quizzes("a", "b", "c", "d"),
+    topics: { topics: [topicOf("t-1", ["a", "b"]), topicOf("t-2", ["c"])] },
+    progress: { progress: [] },
+    waitingDone: [],
+    current: null,
+    ...over,
+  });
+
+let made = 0;
+/** A finished session of `item` that took 7 minutes and ended at `end`. */
+const finishedAt = (item: string, end: string, over: object = {}) =>
+  sessionState({
+    id: `6f1c2b3a-4d5e-4f60-8a7b-${String(++made).padStart(12, "0")}`,
+    manifest: quizManifest({ id: item, title: `Item ${item}` }),
+    step: "done",
+    startedAt: new Date(Date.parse(end) - 7 * 60_000).toISOString(),
+    finishedAt: end,
+    answers: [{ ...right("s-1"), item }],
+    ...over,
+  });
+
+const recentItems = (
+  finished: readonly SessionState[],
+  catalog: Catalog = catalogOf(),
+) => summarizeProgress(finished, catalog).recent.map((r) => r.item);
+
+describe("summarizeProgress: done and total from the server", () => {
+  it("counts an item done on another device as done, with no local session for it (other device)", () => {
+    const catalog = catalogOf({
+      progress: { progress: [entry("a", 1, RESET)] },
+    });
+    const result = summarizeProgress([finishedAt("c", AFTER)], catalog);
+    expect(result.topics).toEqual([
+      { id: "t-1", title: "Topic t-1", done: 1, total: 2 },
+      { id: "t-2", title: "Topic t-2", done: 0, total: 1 },
+      { id: null, title: "Other", done: 0, total: 1 },
+    ]);
+  });
+
+  it("does not count a local session as done: only the server's progress or the outbox does", () => {
+    const result = summarizeProgress([finishedAt("a", AFTER)], catalogOf());
+    expect(result.topics.map((t) => t.done)).toEqual([0, 0, 0]);
+    expect(result.sessions).toBe(1);
+  });
+
+  it("counts a done that waits in the outbox", () => {
+    const result = summarizeProgress([], catalogOf({ waitingDone: ["c"] }));
+    expect(result.topics.map((t) => t.done)).toEqual([0, 1, 0]);
+  });
+
+  it("with no local sessions still shows done and total from the server, and empty scores (no local sessions)", () => {
+    const result = summarizeProgress(
+      [],
+      catalogOf({
+        progress: { progress: [entry("a", 2), entry("b", 1), entry("d", 1)] },
+      }),
+    );
+    expect(result.topics).toEqual([
+      { id: "t-1", title: "Topic t-1", done: 2, total: 2 },
+      { id: "t-2", title: "Topic t-2", done: 0, total: 1 },
+      { id: null, title: "Other", done: 1, total: 1 },
+    ]);
+    expect(result).toMatchObject({ sessions: 0, minutes: 0, recent: [] });
+  });
+
+  it("lists the items in no topic as Other, last, and has no Other row when there are none", () => {
+    expect(summarizeProgress([], catalogOf()).topics.at(-1)).toEqual({
+      id: null,
+      title: "Other",
+      done: 0,
+      total: 1,
+    });
+    const all = catalogOf({
+      topics: { topics: [topicOf("t-1", ["a", "b", "c", "d"])] },
+    });
+    expect(summarizeProgress([], all).topics.map((t) => t.id)).toEqual(["t-1"]);
+  });
+
+  it("keeps a topic with no live item as 0 of 0", () => {
+    const catalog = catalogOf({
+      topics: { topics: [topicOf("t-1", ["gone"])] },
+    });
+    expect(summarizeProgress([], catalog).topics[0]).toEqual({
+      id: "t-1",
+      title: "Topic t-1",
+      done: 0,
+      total: 0,
+    });
+  });
+
+  it("has no topic row for an empty catalog", () => {
+    const empty = buildCatalog({
+      items: { items: [] },
+      topics: { topics: [] },
+      progress: { progress: [] },
+      waitingDone: [],
+      current: null,
+    });
+    expect(summarizeProgress([], empty)).toEqual({
+      topics: [],
+      sessions: 0,
+      minutes: 0,
+      recent: [],
+    });
+  });
+});
+
+describe("summarizeProgress: this phone's sessions", () => {
+  it("leaves out a session that is not finished", () => {
+    const unfinished = sessionState({
+      manifest: quizManifest({ id: "a" }),
+      finishedAt: null,
+    });
+    expect(recentItems([unfinished])).toEqual([]);
+  });
+
+  it("keeps the last 10 sessions, newest first, with their scores and rating", () => {
+    const many = Array.from({ length: 12 }, (_, n) =>
+      finishedAt(
+        "c",
+        `2026-12-07T${String(n + 10).padStart(2, "0")}:00:00.000Z`,
+        { rating: n === 11 ? "about-right" : null },
+      ),
+    );
+    const result = summarizeProgress(many, catalogOf());
+    expect(result.sessions).toBe(12);
+    expect(result.minutes).toBe(84);
+    expect(result.recent).toHaveLength(RECENT_MAX);
+    expect(result.recent[0]).toMatchObject({
+      finishedAt: "2026-12-07T21:00:00.000Z",
+      rating: "about-right",
+      scores: [{ step: "main", asked: 1, right: 1 }],
+    });
+    expect(result.recent[9]?.finishedAt).toBe("2026-12-07T12:00:00.000Z");
   });
 });
