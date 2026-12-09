@@ -372,11 +372,17 @@ export class FakeDynamo implements DynamoClient {
       }
       return [];
     });
-    // DynamoDB takes at most 100 actions in one transaction, each on an item of its own.
-    if (
-      entries.length > 100 ||
-      new Set(entries.map((entry) => entry.key)).size < entries.length
-    ) {
+    // DynamoDB takes at most 100 actions in one transaction, of every kind (Put, Update, Delete
+    // and ConditionCheck), each on an item of its own.
+    const actions = (input.TransactItems ?? []).map((entry) =>
+      rowKey(
+        entry.Put?.Item ??
+          entry.Update?.Key ??
+          entry.Delete?.Key ??
+          entry.ConditionCheck?.Key,
+      ),
+    );
+    if (actions.length > 100 || new Set(actions).size < actions.length) {
       throw Object.assign(
         new Error(
           "a transaction holds at most 100 actions, each on an item of its own",
@@ -491,7 +497,11 @@ export class FakeDynamo implements DynamoClient {
     const named =
       command instanceof TransactWriteItemsCommand
         ? (command.input.TransactItems ?? []).map(
-            (entry) => entry.Put?.TableName ?? entry.Update?.TableName,
+            (entry) =>
+              entry.Put?.TableName ??
+              entry.Update?.TableName ??
+              entry.Delete?.TableName ??
+              entry.ConditionCheck?.TableName,
           )
         : [(command.input as { TableName?: string }).TableName];
     if (this.table !== undefined && named.some((name) => name !== this.table)) {

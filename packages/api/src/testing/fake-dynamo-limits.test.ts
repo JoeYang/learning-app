@@ -38,4 +38,48 @@ describe("FakeDynamo: the limits of a transaction, as DynamoDB has them", () => 
     expect((error as Error).name).toBe("ValidationException");
     expect(table.rows.size).toBe(0);
   });
+
+  it.each([
+    [
+      "a ConditionCheck",
+      {
+        ConditionCheck: {
+          TableName: "t",
+          Key: { pk: { S: "Y" }, sk: { S: "c" } },
+          ConditionExpression: "attribute_exists(pk)",
+        },
+      },
+    ],
+    [
+      "a Delete",
+      { Delete: { TableName: "t", Key: { pk: { S: "Y" }, sk: { S: "d" } } } },
+    ],
+  ])(
+    "counts %s as an action: 100 puts and it are 101, refused, with nothing written",
+    async (_name, action) => {
+      const table = new FakeDynamo("t");
+      const command = puts(100);
+      command.input.TransactItems?.push(action);
+      const error = await table
+        .send(command)
+        .catch((caught: unknown) => caught);
+      expect((error as Error).name).toBe("ValidationException");
+      expect(table.rows.size).toBe(0);
+    },
+  );
+
+  it("refuses a ConditionCheck on an item that a Put of the same transaction writes", async () => {
+    const table = new FakeDynamo("t");
+    const command = puts(1);
+    command.input.TransactItems?.push({
+      ConditionCheck: {
+        TableName: "t",
+        Key: { pk: { S: "X" }, sk: { S: "k-0" } },
+        ConditionExpression: "attribute_not_exists(pk)",
+      },
+    });
+    const error = await table.send(command).catch((caught: unknown) => caught);
+    expect((error as Error).name).toBe("ValidationException");
+    expect(table.rows.size).toBe(0);
+  });
 });
