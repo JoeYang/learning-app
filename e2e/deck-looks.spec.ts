@@ -298,3 +298,41 @@ test.describe("a deck on a phone held upright", () => {
     });
   });
 });
+
+test.describe("printed", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "page.pdf is made by Chromium only",
+  );
+
+  for (const look of [...LOOKS, "none"] as const) {
+    test(`a deck with the ${look} look is one page for each slide, of the size of its page`, async ({
+      page,
+    }) => {
+      await page.route(`${ORIGIN}/**`, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: pages.get(look) ?? "",
+        }),
+      );
+      await page.goto(`${ORIGIN}/deck.html`);
+      const pdf = (
+        await page.pdf({ preferCSSPageSize: true, printBackground: true })
+      ).toString("latin1");
+      const count = (pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+      expect(count).toBe(slideCount);
+      const media = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(
+        pdf,
+      );
+      // A CSS pixel is 0.75 of a point.
+      const [width, height] =
+        look === "phone"
+          ? [400, 720]
+          : look === "desktop"
+            ? [960, 540]
+            : [800, 500];
+      expect(Number(media?.[1])).toBeCloseTo(width * 0.75, 0);
+      expect(Number(media?.[2])).toBeCloseTo(height * 0.75, 0);
+    });
+  }
+});
