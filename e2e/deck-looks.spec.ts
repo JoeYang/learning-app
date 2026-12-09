@@ -17,9 +17,9 @@ import {
 } from "@playwright/test";
 
 // The narrated deck in the look of its topic, in the frame that the app puts an item in. The
-// sample deck is built twice by the build-item command, with --silent, so that no site and no
-// passcode are needed: into a folder with a phone topic that lists it, and into one with a desktop
-// topic that lists it. The test imports no code of the kits.
+// sample deck is built three times by the build-item command, with --silent, so that no site and
+// no passcode are needed: into a folder with a phone topic that lists it, into one with a desktop
+// topic that lists it, and into one with no topic. The test imports no code of the kits.
 
 const ORIGIN = "https://study.test";
 const ROOT = resolve(import.meta.dirname, "..");
@@ -28,28 +28,31 @@ const ID = "observer-deck";
 type Look = "phone" | "desktop";
 const LOOKS: Look[] = ["phone", "desktop"];
 
-/** The page of each build, by the look of its topic. */
-const pages = new Map<Look, string>();
+/** The page of each build, by the look of its topic. `none`: a deck that no topic lists. */
+const pages = new Map<Look | "none", string>();
 let folder: string;
 let hostHtml: string;
+let slideCount: number;
 
 test.beforeAll(() => {
   test.setTimeout(240_000);
   folder = mkdtempSync(join(tmpdir(), "deck-looks-e2e-"));
-  for (const look of LOOKS) {
+  for (const look of [...LOOKS, "none"] as const) {
     const content = join(folder, look, "content");
     mkdirSync(join(content, "topics"), { recursive: true });
-    writeFileSync(
-      join(content, "topics", `${look}-topic.json`),
-      JSON.stringify({
-        id: `${look}-topic`,
-        version: 1,
-        title: `A ${look} topic`,
-        summary: "A topic for the tests of the looks of a deck.",
-        screen: look,
-        phases: [{ title: "Only phase", items: [ID] }],
-      }),
-    );
+    if (look !== "none") {
+      writeFileSync(
+        join(content, "topics", `${look}-topic.json`),
+        JSON.stringify({
+          id: `${look}-topic`,
+          version: 1,
+          title: `A ${look} topic`,
+          summary: "A topic for the tests of the looks of a deck.",
+          screen: look,
+          phases: [{ title: "Only phase", items: [ID] }],
+        }),
+      );
+    }
     execFileSync(
       process.execPath,
       [
@@ -64,6 +67,8 @@ test.beforeAll(() => {
     );
     pages.set(look, readFileSync(join(content, ID, "index.html"), "utf8"));
   }
+  slideCount =
+    (pages.get("none") ?? "").split('<section class="slide ').length - 1;
   hostHtml = readFileSync(join(ROOT, "e2e/fixtures/item-host.html"), "utf8");
 });
 
@@ -83,7 +88,11 @@ test.afterEach(async ({ page }) => {
 });
 
 /** Serves the host page and the deck from a fake https origin, and opens the deck at a slide. */
-async function open(page: Page, look: Look, slide = 1): Promise<FrameLocator> {
+async function open(
+  page: Page,
+  look: Look | "none",
+  slide = 1,
+): Promise<FrameLocator> {
   await page.route(`${ORIGIN}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/host.html") {
@@ -135,6 +144,48 @@ async function boxes(frame: FrameLocator) {
   };
 }
 
+/**
+ * Shows every slide with its Solution, and says how far the slide is from fitting. On a page of
+ * fixed size the body and the slide must hold everything. On a phone held upright the slide
+ * grows and the deck scrolls, so only the width has to fit. `each` looks at a slide once it is
+ * shown whole.
+ */
+async function everySlideFits(
+  frame: FrameLocator,
+  upright: boolean,
+  each: (n: number) => Promise<void> = () => Promise.resolve(),
+) {
+  for (let n = 1; n <= slideCount; n += 1) {
+    const slide = visible(frame);
+    await expect(slide).toHaveAttribute("data-i", String(n));
+    const question = slide.locator(".pp-q");
+    if ((await question.count()) > 0) {
+      const key = await question.getAttribute("data-answer");
+      await slide.locator(`.pp-choice[data-index="${String(key)}"]`).click();
+      await expect(slide.locator(".pp-env--solution")).toBeVisible();
+    }
+    const fits = await slide.evaluate((s: HTMLElement) => {
+      const body = s.querySelector<HTMLElement>(".slide__body");
+      const deck = document.getElementById("deck");
+      return {
+        bodyWide: (body?.scrollWidth ?? 0) - (body?.clientWidth ?? 0),
+        bodyTall: (body?.scrollHeight ?? 0) - (body?.clientHeight ?? 0),
+        slideTall: s.scrollHeight - s.clientHeight,
+        deckWide: (deck?.scrollWidth ?? 0) - (deck?.clientWidth ?? 0),
+      };
+    });
+    const where = `slide ${String(n)}`;
+    expect(fits.bodyWide, `${where} is too wide`).toBeLessThanOrEqual(1);
+    expect(fits.deckWide, `${where} scrolls sideways`).toBeLessThanOrEqual(1);
+    if (!upright) {
+      expect(fits.bodyTall, `${where} is too tall`).toBeLessThanOrEqual(1);
+      expect(fits.slideTall, `${where} overflows`).toBeLessThanOrEqual(1);
+    }
+    await each(n);
+    if (n < slideCount) await frame.locator("#next").click();
+  }
+}
+
 /** A screenshot of the whole page, kept as a file of the test and attached to its report. */
 async function shoot(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`);
@@ -156,9 +207,10 @@ test.describe("a deck in the look of its topic, at the size of this project", ()
       const { ratio, inside, slide, deck } = await boxes(frame);
       if (upright) {
         await expect(frame.locator("#stage")).toHaveCSS("transform", "none");
-        expect(slide.width).toBeGreaterThanOrEqual(
-          (page.viewportSize()?.width ?? 0) - 1,
-        );
+        // The whole width of the screen, and no more.
+        const width = page.viewportSize()?.width ?? 0;
+        expect(slide.width).toBeGreaterThanOrEqual(width - 1);
+        expect(slide.width).toBeLessThanOrEqual(width + 0.5);
       } else {
         await expect(frame.locator("#stage")).not.toHaveCSS(
           "transform",
@@ -192,5 +244,57 @@ test.describe("a deck in the look of its topic, at the size of this project", ()
         }
       }
     });
+
+    test(`with every Solution shown, no slide of a ${look} deck overflows its page`, async ({
+      page,
+    }) => {
+      const frame = await open(page, look);
+      await everySlideFits(frame, isUpright(page));
+    });
   }
+
+  test("a deck that no topic lists has no look, and the page of 800 by 500 it always had", async ({
+    page,
+  }) => {
+    const frame = await open(page, "none");
+    await expect(frame.locator("html")).not.toHaveAttribute("data-look", /.*/);
+    await expect(frame.locator("html")).toHaveAttribute("data-theme", "paper");
+    await everySlideFits(frame, isUpright(page), async (n) => {
+      if (n !== 2) return;
+      if (isUpright(page)) {
+        await expect(frame.locator("#stage")).toHaveCSS("transform", "none");
+        await expect(visible(frame).locator(".pp-env__body")).toHaveCSS(
+          "font-size",
+          "17px",
+        );
+      } else {
+        expect((await boxes(frame)).ratio).toBeCloseTo(800 / 500, 1);
+      }
+    });
+  });
+});
+
+test.describe("a deck on a phone held upright", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a deck in a desktop topic still reads: the slide is whole, with no overflow", async ({
+    page,
+  }) => {
+    const frame = await open(page, "desktop");
+    await expect(frame.locator("html")).toHaveAttribute("data-look", "desktop");
+    await everySlideFits(frame, true, async (n) => {
+      const slide = visible(frame);
+      // Whole: laid out at the width of the screen, not a page scaled down and not one cut off.
+      await expect(frame.locator("#stage")).toHaveCSS("transform", "none");
+      const box = await slide.boundingBox();
+      expect(box?.x ?? -1, `slide ${String(n)}`).toBeGreaterThanOrEqual(0);
+      expect(box?.width ?? 0, `slide ${String(n)}`).toBeGreaterThanOrEqual(389);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390.5);
+      // Reads: the text is the size of a page of Preprint, 17 px, and not scaled.
+      await expect(slide.locator(".slide__body")).toHaveCSS(
+        "font-size",
+        "17px",
+      );
+    });
+  });
 });
