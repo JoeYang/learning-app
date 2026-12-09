@@ -43,7 +43,7 @@ Each answer is text for Claude. A fault is an `isError` answer with a message th
 
 | Tool            | Input                                                                            | Answer                                                                                                                          |
 | --------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `sync_results`  | none                                                                             | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, answers, ratings, items               |
+| `sync_results`  | none                                                                             | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, resets, answers, ratings, items       |
 | `get_feed`      | none                                                                             | The version, when a phone last fetched it, each entry, and the JSON that `set_feed` takes                                       |
 | `set_feed`      | `version` (the one `get_feed` gave), `entries` (`item`, `rank`, `why`, `warmup`) | `The feed is set: version 4, 3 entries.`                                                                                        |
 | `list_items`    | `track` (optional, exact)                                                        | One line for each item, retired ones too: kind, track, version, state, times, scores                                            |
@@ -71,6 +71,8 @@ The rules, in the order that the code takes them (`results.ts`, `results-file.ts
 4. **It drops** the ids that the file has and the ids that came twice (the first is kept), and **sorts** the rest by `received` and then by id, so the order does not depend on how the pages came.
 5. **It writes the old bytes plus the new lines in one step**: a temporary file next to the results file, then a rename. The folder `results/` is made when it is missing. A file with no final line feed gets one. The mode of an old file is kept.
 6. **Syncs in one process take turns**, so two at once leave each event once.
+
+**Resets.** A `reset` event (the server writes one per item when a topic is discarded, see [api.md](api.md#post-apitopicsreset)) is stored in the file like any other event, so the history keeps the answers from before it. The summary names the items that the new events reset (`resets: a-1, a-2; the counts below are of what came after`, the first 10 and how many more), and counts the sessions, the answers and the ratings only from events that the server got after each item's latest reset, of the new events or of the file: by `received`, never `at`, and an event in the reset's own millisecond is before it, as the API's progress and `list_items` count. A reset is not a session. The dates and the items line count every new event.
 
 Run twice, it writes each event once, and the second run writes nothing at all (the file is not touched). **On any fault, nothing is written**: the site is down, slow or cut off, a page is broken or shows the login page, or the file is damaged. The file is byte-identical and no temporary file is left.
 

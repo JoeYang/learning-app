@@ -17,7 +17,7 @@ import {
   syncResults,
 } from "./results";
 import { readLocalEvents } from "./results-file";
-import { answerEvent, idN, minutesPast9 } from "./testing/events";
+import { answerEvent, idN, minutesPast9, resetEvent } from "./testing/events";
 import { FakeApi } from "./testing/fake-api";
 import { clientFor, failureOf } from "./testing/harness";
 import type { Paths } from "./types";
@@ -162,6 +162,20 @@ describe("syncResults", () => {
     // Stored after the sync, with a time 10 minutes before the newest: a slow Lambda's clock.
     fake.store.events.push(event(3, 30));
     expect(await sync()).toContain("1 new event");
+    expect(await localIds()).toEqual([idN(1), idN(2), idN(3)]);
+  });
+
+  it("stores the resets with the other events, and counts after a reset that the file already has", async () => {
+    fake.store.events.push(
+      event(1, 1),
+      resetEvent({ id: idN(2), received: minutesPast9(40) }),
+    );
+    expect(await sync()).toContain("resets: java-observer-1");
+    // Stored after the sync, inside the overlap, but before the reset by the server's time.
+    fake.store.events.push(event(3, 30));
+    const text = await sync();
+    expect(text).toContain("1 new event");
+    expect(text).not.toContain("answers:");
     expect(await localIds()).toEqual([idN(1), idN(2), idN(3)]);
   });
 

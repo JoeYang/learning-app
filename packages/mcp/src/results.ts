@@ -101,7 +101,8 @@ export function freshEvents(
  * the newest `received` time it has, so that an event that a slow Lambda stored late is still
  * found, reads every page, drops the ids it already has, and writes the old content plus the
  * new lines in one step. A fault on any page, or on the write, leaves the file as it was.
- * Syncs in one process take turns.
+ * Syncs in one process take turns. The summary counts after each item's latest reset, of the
+ * file or of the new events.
  */
 export function syncResults(
   client: OwnerClient,
@@ -126,6 +127,7 @@ export function syncResults(
       fresh,
       local.events.length + fresh.length,
       relative(paths.repoRoot, paths.resultsFile),
+      local.events,
     );
   });
 }
