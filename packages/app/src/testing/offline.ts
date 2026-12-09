@@ -2,7 +2,9 @@ import type {
   Feed,
   ItemsIndex,
   Manifest,
+  ProgressIndex,
   StudyEventInput,
+  TopicsIndex,
 } from "@joes-learning-app/schema";
 import {
   NEVER_SYNCED,
@@ -37,6 +39,37 @@ export function indexOf(manifests: readonly Manifest[]): ItemsIndex {
       publishedAt: new Date(
         Date.UTC(2026, 11, 4, 9 + place, 0, 0),
       ).toISOString(),
+    })),
+  };
+}
+
+/** Phone topics of one phase each, `[id, items]`, published at one time. */
+export function topicsOf(
+  topics: readonly (readonly [string, readonly string[]])[],
+): TopicsIndex {
+  return {
+    topics: topics.map(([id, items]) => ({
+      topic: {
+        id,
+        version: 1,
+        title: `Topic ${id}`,
+        summary: `About ${id}.`,
+        screen: "phone",
+        phases: [{ title: "First", items: [...items] }],
+      },
+      publishedAt: "2026-12-04T09:00:00.000Z",
+    })),
+  };
+}
+
+/** The server's progress: one done of each item, and no reset. */
+export function progressOf(items: readonly string[]): ProgressIndex {
+  return {
+    progress: items.map((item) => ({
+      item,
+      done: 1,
+      lastDoneAt: "2026-12-05T09:00:00.000Z",
+      resetAt: null,
     })),
   };
 }
@@ -92,6 +125,8 @@ export function memorySaved(
   readonly state: {
     feed: Feed | null;
     index: ItemsIndex | null;
+    topics: TopicsIndex | null;
+    progress: ProgressIndex | null;
     sync: SyncState;
   };
   readonly broken: Set<string>;
@@ -100,8 +135,16 @@ export function memorySaved(
   const state: {
     feed: Feed | null;
     index: ItemsIndex | null;
+    topics: TopicsIndex | null;
+    progress: ProgressIndex | null;
     sync: SyncState;
-  } = { feed: null, index: null, sync: { ...NEVER_SYNCED } };
+  } = {
+    feed: null,
+    index: null,
+    topics: null,
+    progress: null,
+    sync: { ...NEVER_SYNCED },
+  };
   const broken = new Set<string>();
   const failed = (method: string) =>
     Promise.reject(new Error(`${method} is broken`));
@@ -126,6 +169,24 @@ export function memorySaved(
     putIndex: (index) => {
       if (broken.has("putIndex")) return failed("putIndex");
       state.index = index;
+      return Promise.resolve();
+    },
+    getTopics: () => {
+      if (broken.has("getTopics")) return failed("getTopics");
+      return Promise.resolve(state.topics);
+    },
+    putTopics: (topics) => {
+      if (broken.has("putTopics")) return failed("putTopics");
+      state.topics = topics;
+      return Promise.resolve();
+    },
+    getProgress: () => {
+      if (broken.has("getProgress")) return failed("getProgress");
+      return Promise.resolve(state.progress);
+    },
+    putProgress: (progress) => {
+      if (broken.has("putProgress")) return failed("putProgress");
+      state.progress = progress;
       return Promise.resolve();
     },
     getEntry: (id, version) => {

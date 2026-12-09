@@ -1,4 +1,9 @@
-import type { Feed, ItemsIndex } from "@joes-learning-app/schema";
+import type {
+  Feed,
+  ItemsIndex,
+  ProgressIndex,
+  TopicsIndex,
+} from "@joes-learning-app/schema";
 import { NEVER_SYNCED, type SavedStore, type SyncState } from "./types";
 
 /**
@@ -8,6 +13,8 @@ import { NEVER_SYNCED, type SavedStore, type SyncState } from "./types";
 export function createMemorySaved(): SavedStore {
   let feed: Feed | null = null;
   let index: ItemsIndex | null = null;
+  let topics: TopicsIndex | null = null;
+  let progress: ProgressIndex | null = null;
   let sync: SyncState = NEVER_SYNCED;
   const entries = new Map<
     string,
@@ -23,6 +30,16 @@ export function createMemorySaved(): SavedStore {
     getIndex: () => Promise.resolve(index),
     putIndex: (next) => {
       index = next;
+      return Promise.resolve();
+    },
+    getTopics: () => Promise.resolve(topics),
+    putTopics: (next) => {
+      topics = next;
+      return Promise.resolve();
+    },
+    getProgress: () => Promise.resolve(progress),
+    putProgress: (next) => {
+      progress = next;
       return Promise.resolve();
     },
     getEntry: (id, version) =>
