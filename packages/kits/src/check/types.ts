@@ -1,4 +1,7 @@
-/** The part of the checker that found a problem. `topic` and `items` are for a topic file. */
+/**
+ * The part of the checker that found a problem. `screen` is an item that is too long for the
+ * screen of its topic. `topic` is a bad topic file (and `items` a topic item with no folder).
+ */
 export type CheckName =
   | "folder"
   | "manifest"
@@ -11,6 +14,7 @@ export type CheckName =
   | "done"
   | "runtime"
   | "browser"
+  | "screen"
   | "topic"
   | "items";
 

@@ -4,7 +4,7 @@
 
 ## The checker (`src/check`)
 
-`checkItem(folder)` decides whether an item folder is one that the app can use. It answers a `CheckResult`: `{ ok, problems }`. `ok` is true exactly when `problems` is empty. Each problem is a `CheckProblem`: `{ check, message }`. The checker reports every problem it finds in the part it ran, not only the first. It runs the static check first (see below). Only when that finds nothing, and the entry is an `.html` file (a `deck` or an `html` item), does it run the item in headless Chromium. A `quiz` and a `listen` have no page to run. `checkItem(folder, options)` is exported from `@joes-learning-app/kits`: the `check-item` command and `publish_item` call it.
+`checkItem(folder)` decides whether an item folder is one that the app can use. It answers a `CheckResult`: `{ ok, problems }`. `ok` is true exactly when `problems` is empty. Each problem is a `CheckProblem`: `{ check, message }`. The checker reports every problem it finds in the part it ran, not only the first. It runs the static check first, then the screen check (see below). Only when those find nothing, and the entry is an `.html` file (a `deck` or an `html` item), does it run the item in headless Chromium. A `quiz` and a `listen` have no page to run. `checkItem(folder, options)` is exported from `@joes-learning-app/kits`: the `check-item` command and `publish_item` call it.
 
 `check` says which part found the problem:
 
@@ -21,6 +21,7 @@
 | `done`      | the item never called `study.done()` when the checker drove it                                           |
 | `runtime`   | the item threw an error, or asked for an outside URL, when it ran                                        |
 | `browser`   | Chromium would not start                                                                                 |
+| `screen`    | the item takes more minutes than the screen of a topic that lists it allows                              |
 | `topic`     | a topic file is missing, too big, not JSON, or fails the schema (the check of a topic file only)         |
 | `items`     | an item of a topic has no folder (the check of a topic file only)                                        |
 
@@ -73,6 +74,15 @@ A topic is a JSON file, `content/topics/<id>.json`. Its format is in [content-fo
 
 1. **topic.** `readTopicFile` (above): the file, the size and the schema. When it finds a problem, the check stops there: the phases cannot be trusted, so the item folders are not looked for.
 2. **items.** Every item id of every phase must have a folder. The folders are next to the `topics` folder that holds the file: for `content/topics/x.json` an item `java-observer-1` is `content/java-observer-1`. A link to a folder counts as a folder. A missing folder, a path that is a file, and a path that cannot be looked at (`could not read <path>: ELOOP.`) are each one `items` problem, in the order of the topic, and each names the phase by its place and title and the item by its id: `phase 2 ("Structure"): the item java-decorator-1 has no folder: content/java-decorator-1 does not exist. Make it with npm run new-item, or take the id out of the topic.` Only the folder is looked at, not what is in it: `check-item` checks the item.
+
+## The screen check (`src/check/item-screen.ts`, `screen-limit.ts`)
+
+`checkItem` runs `checkScreen(folder, manifest)` once the manifest is valid, even when the static check found other problems, and so lists them together. A topic says where it is shown first, its `screen`, and each screen has a limit in `SCREEN_MINUTES` (`screen-limit.ts`): an item in a **phone** topic takes at most **10** minutes, and an item in a **desktop** topic at most **45**. The limit is inclusive. It compares the `minutes` of the manifest with the limit.
+
+- **Which topics.** The topics are the `.json` files in the `topics` folder next to the item's folder: for `content/x` it is `content/topics`. They are read in the order of their names. The item is the `id` of its manifest, not the name of its folder. A topic lists the item when the id is in any of its phases.
+- **An item in no topic has no screen limit.** So has an item when there is no `topics` folder, or `topics` is a file (`ENOENT` and `ENOTDIR`).
+- **An item in more than one topic** must meet the limit of each, so the shortest decides. Each topic that refuses it is one `screen` problem, and the message names the topic, its file and the limit: `the item takes 11 minutes, but the topic java-design-patterns (content/topics/java-design-patterns.json) is for a phone, and an item in it takes at most 10 minutes. Make the item shorter and lower minutes in manifest.json, or take it out of the topic.`
+- The headless run does not start while there is a `screen` problem.
 
 ## The static check (`src/check/static.ts`)
 
@@ -202,8 +212,9 @@ The manifest has the id, `version: 1`, a title made from the id (`try-deck` beco
 1. read [content-format.md](content-format.md);
 2. start from a template with `npm run new-item -- --kind <kind> --id <id>`, or, for a narrated deck or a listen, from a sample in `src/samples` with `npm run build-item content/src/<id>.ts` (it must exit 0);
 3. keep the bridge script and the one-file rule, give every question a key and a `why`, and give every screen of a deck or html item a `[data-study-next]` button;
-4. run `npm run check-item content/<id>` until it passes, and show its output before it says the item is done;
-5. not change the checker, the schema or the templates to make an item pass.
+4. keep the `minutes` of the item inside the limit of the topic that lists it (10 for a phone topic, 45 for a desktop topic);
+5. run `npm run check-item content/<id>` until it passes, and show its output before it says the item is done;
+6. not change the checker, the schema or the templates to make an item pass.
 
 `src/skill.test.ts` keeps it true: the name matches the folder, the description is set (at most 1024 characters, and it starts with `Use when`), the body names the guide and the three commands, and the guide, the three root scripts and the two samples exist.
 

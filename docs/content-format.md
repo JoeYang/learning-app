@@ -77,8 +77,10 @@ A topic is one JSON object. `topicSchema` checks it, and every limit is in [sche
 | `version` | a whole number, 1 or more. Raise it when you change a published topic                        |
 | `title`   | text, not blank, at most 120 characters                                                      |
 | `summary` | text, not blank, at most 500 characters                                                      |
-| `screen`  | `phone` or `desktop`: where the topic is shown first                                         |
+| `screen`  | `phone` or `desktop`: where the topic is shown first, and how long its items may be (below)  |
 | `phases`  | 1 to 20 phases, in order. Each is `{ title, items }`: a title and 1 to 50 item ids, in order |
+
+The `screen` sets the time limit of each item in the topic. A phone topic is short and punchy: an item takes at most 10 minutes (`minutes` in its manifest). A desktop topic is longer and academic: an item takes at most 45. The limit is inclusive, and `npm run check-item` applies it to each item that a topic lists (see the `screen` check, above). An item that is in no topic has no such limit.
 
 An item id may appear once in the whole topic. A phase with no item, a repeated id, a `screen` that is not `phone` or `desktop` and a `version` of 0 are refused. A field that is not in the table is refused.
 
@@ -155,7 +157,7 @@ So every screen must have a visible, enabled `[data-study-next]` once the learne
 
 `npm run check-item <folder>` prints one line for each problem, `FAIL <check>: <message>`, or `check-item: <folder>: passed`. The exit code is **0** for a pass, **1** when the item is refused, and **2** for a usage or environment error (no folder given, or Chromium would not start).
 
-It runs the static checks first. It runs the page only when they find nothing. Each problem has a `check` name. This is what each one means and how to fix it.
+It runs the static checks and the screen check first. It runs the page only when they find nothing. Each problem has a `check` name. This is what each one means and how to fix it.
 
 ### `folder`
 
@@ -200,6 +202,10 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 ### `browser`
 
 `Chromium would not start: ...`. Run `npx playwright install chromium`, then check again. This is an environment error, so the exit code is 2.
+
+### `screen`
+
+`the item takes 11 minutes, but the topic java-design-patterns (content/topics/java-design-patterns.json) is for a phone, and an item in it takes at most 10 minutes.` An item in a topic must fit the screen of the topic: at most 10 minutes for a `phone` topic, and at most 45 for a `desktop` topic. Exactly 10 and exactly 45 pass. Shorten the item and lower `minutes` in `manifest.json`, or take the item out of the topic. An item that is in no topic has no such limit. An item in two topics must fit both, so the shorter limit decides. The check reads the `.json` files of the `topics` folder next to the item folder.
 
 ## The output of the check of a topic
 
