@@ -112,7 +112,7 @@ export async function retireItem(
     if (error instanceof StudyError && error.kind === "conflict") {
       throw new StudyError(
         "conflict",
-        "the feed changed while the item was being retired, so nothing was changed. Ask again.",
+        "the feed or the topics changed while the item was being retired, so nothing was changed. Ask again.",
         { status: 409 },
       );
     }

@@ -297,12 +297,28 @@ export class DynamoOwnerStore implements OwnerStore {
    * was read, so that a set feed that arrives meanwhile is not overwritten with a stale
    * list. A lost race reads and writes again, up to 3 times in all, and then it is a
    * `conflict`. A retired item that is retired again keeps the time it was first retired.
+   *
+   * An item that a live topic lists is not retired: the answer names the topics. The topics
+   * revision is read before the topics, and the write moves it on only if it is still that,
+   * so a topic published between the check and the write cancels the write, and the next
+   * try sees it.
    */
   async retireItem(id: string, at: string): Promise<RetireResult> {
     for (let attempt = 0; attempt < retireTries; attempt++) {
+      const revision = await this.topicsRevision();
       const item = await this.read("ITEM", id);
       if (item === undefined) {
         return "not-found";
+      }
+      const heldBy = (await this.listAllTopics())
+        .filter(
+          ({ topic, retiredAt }) =>
+            retiredAt === null &&
+            topic.phases.some((phase) => phase.items.includes(id)),
+        )
+        .map(({ topic }) => topic.id);
+      if (heldBy.length > 0) {
+        return { heldBy };
       }
       const feed = await this.study.readFeed();
       const entries = withoutItem(feed.entries, id);
@@ -317,24 +333,29 @@ export class DynamoOwnerStore implements OwnerStore {
           at,
           retire,
           feedChanges ? { feed, entries } : undefined,
+          revision,
         );
         return "retired";
       } catch (error) {
         if (!conditionFailed(error) && !cancelled(error)) {
           throw fault(error);
         }
-        // The item or the feed is not as it was read: read it again.
+        // The item, the feed or the topics are not as they were read: read them again.
       }
     }
     return "conflict";
   }
 
-  /** The writes of one retire: the item's mark and the feed, together when both are needed. */
+  /**
+   * The writes of one retire, in one transaction: the item's mark and the feed, each when it
+   * is needed, and always the topics revision moved on from `revision`.
+   */
   private async writeRetire(
     id: string,
     at: string,
     retire: boolean,
     feed: { feed: FeedSnapshot; entries: FeedEntry[] } | undefined,
+    revision: number,
   ): Promise<void> {
     const mark = this.retiredMark("ITEM", id, at);
     const rewrite = (change: { feed: FeedSnapshot; entries: FeedEntry[] }) => ({
@@ -351,17 +372,15 @@ export class DynamoOwnerStore implements OwnerStore {
         ":expected": { N: String(change.feed.version) },
       },
     });
-    if (feed === undefined) {
-      await this.client.send(new UpdateItemCommand(mark));
-    } else if (!retire) {
-      await this.client.send(new PutItemCommand(rewrite(feed)));
-    } else {
-      await this.client.send(
-        new TransactWriteItemsCommand({
-          TransactItems: [{ Update: mark }, { Put: rewrite(feed) }],
-        }),
-      );
-    }
+    await this.client.send(
+      new TransactWriteItemsCommand({
+        TransactItems: [
+          ...(retire ? [{ Update: mark }] : []),
+          ...(feed === undefined ? [] : [{ Put: rewrite(feed) }]),
+          { Put: this.revisionMove(revision, at) },
+        ],
+      }),
+    );
   }
 
   /**

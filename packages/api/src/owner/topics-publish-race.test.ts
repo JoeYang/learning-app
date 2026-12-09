@@ -10,6 +10,7 @@ import {
 import { sampleManifest, sampleTopic } from "../testing/sample";
 import type { OwnerDeps } from "./deps";
 import { DynamoOwnerStore } from "./dynamo-owner-store";
+import { postRetire } from "./retire";
 import { PUBLISH_TOPIC_PATH, postPublishTopic } from "./topics";
 
 const published = "2026-12-04T08:00:00.000Z";
@@ -73,6 +74,37 @@ describe("POST /api/owner/topics/publish, with another write at the same moment"
     );
     expect(await holders(w.store, "a-1")).toHaveLength(1);
   });
+
+  it.each([
+    ["the publish first", false],
+    ["the retire first", true],
+  ])(
+    "lets one of a topic publish and a retire of its item at once win (%s): no live topic lists a retired item",
+    async (_name, retireFirst) => {
+      const w = ownerWorld();
+      await w.store.putLiveItem(sampleManifest({ id: "a-1" }), published);
+      const calls = [
+        () => publish(w.deps, topicOf("one", [["a-1"]])),
+        () =>
+          postRetire(
+            ownerRequest("POST", "/api/owner/retire", { body: { id: "a-1" } }),
+            w.deps,
+          ),
+      ];
+      const answers = await Promise.all(
+        (retireFirst ? calls.reverse() : calls).map((call) => call()),
+      );
+      // The loser sees the winner: a 400 for a retired item, or a 409 for a listed one.
+      expect(answers.filter((a) => a.status === 200)).toHaveLength(1);
+      expect(answers.every((a) => [200, 400, 409].includes(a.status))).toBe(
+        true,
+      );
+      const retired = (await w.store.readItem("a-1"))?.retiredAt !== null;
+      const listed = (await holders(w.store, "a-1")).length > 0;
+      expect(retired && listed).toBe(false);
+      expect(retired || listed).toBe(true);
+    },
+  );
 
   it("reads and checks again when the topics moved under it, and sees what moved them", async () => {
     const fake = new FakeDynamo(table);
