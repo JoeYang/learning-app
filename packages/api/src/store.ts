@@ -23,6 +23,19 @@ export class StoreError extends Error {
  */
 export type PutEventResult = "stored" | "already" | "conflict";
 
+/**
+ * What one try at resetting a topic came to. `reset`: the progress of every item of the
+ * topic starts again (`items`, in the topic's order). `not-found`: there is no live topic of
+ * that id (none, a retired one, or a damaged one). `too-many`: the topic has more items
+ * (`items`) than one reset can hold (`RESET_ITEMS_MAX`). `stale`: the topics or a progress row
+ * changed under the write. In every case but `reset`, nothing was written.
+ */
+export type ResetTopicResult =
+  | { readonly result: "reset"; readonly items: readonly string[] }
+  | { readonly result: "not-found" }
+  | { readonly result: "too-many"; readonly items: number }
+  | { readonly result: "stale" };
+
 /** The feed as Claude last set it, without the time a phone last fetched it. */
 export interface FeedSnapshot {
   readonly version: number;
