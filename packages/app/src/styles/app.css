@@ -715,6 +715,39 @@ body {
   cursor: pointer;
 }
 
+/* The topic page: the summary, the count, Continue, and the phases with their ticks. */
+.topic__summary {
+  margin: 0 0 var(--space-2);
+}
+
+.topic__count,
+.phase__count {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.topic__continue {
+  width: 100%;
+  max-width: var(--measure);
+  margin: 0 0 var(--space-4);
+}
+
+.phase__title {
+  margin-bottom: 0;
+}
+
+.shelf__item .tick {
+  flex: 0 0 1em;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+}
+
+.shelf__item .tick + .shelf__text {
+  flex: 1;
+}
+
 .btn--stack {
   flex-direction: column;
   min-width: 0;
