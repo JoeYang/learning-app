@@ -7,6 +7,8 @@ import type {
 import type { SavedStore } from "../offline/types";
 import {
   ContentError,
+  type Answer,
+  type CatalogSource,
   type ContentErrorKind,
   type ContentSource,
   type EntryManifest,
@@ -29,10 +31,10 @@ export interface SavedContentSource extends ContentSource {
   /** True when the last answer to `feed` or to `items` was the copy, because the network failed. */
   servedFromCopy(): boolean;
   /**
-   * True when the last answer to `items`, to `topics` or to `progress` was the copy, because the
-   * network failed: what the catalog shows is then the last fetched copy, not the server's now.
+   * `items`, `topics` and `progress` again, each answer with whether it was the copy, because
+   * the network failed. Each call says it for itself, so that a later call cannot change it.
    */
-  catalogFromCopy(): boolean;
+  readonly answers: CatalogSource;
 }
 
 /**
@@ -53,12 +55,7 @@ export function withSaved(
   store: SavedStore,
   now: () => Date = () => new Date(),
 ): SavedContentSource {
-  const fromCopy = {
-    feed: false,
-    items: false,
-    topics: false,
-    progress: false,
-  };
+  const fromCopy = { feed: false, items: false };
   const inFlight = new Map<string, Promise<unknown>>();
 
   /** Runs `make` once for as long as another call with the same key is waiting. */
@@ -77,20 +74,18 @@ export function withSaved(
       .setSync({ lastSyncedAt: now().toISOString(), signedOut: false })
       .catch(() => undefined);
 
-  /** The network first, then the copy. */
+  /** The network first, then the copy, with whether the copy answered. */
   async function networkFirst<T>(
-    which: keyof typeof fromCopy,
     fetchNetwork: () => Promise<T>,
     keep: (value: T) => Promise<void>,
     copy: () => Promise<T | null>,
-  ): Promise<T> {
+  ): Promise<Answer<T>> {
     let failure: unknown;
     try {
       const value = await fetchNetwork();
       await keep(value).catch(() => undefined);
       await synced();
-      fromCopy[which] = false;
-      return value;
+      return { value, fromCopy: false };
     } catch (error) {
       failure = error;
     }
@@ -100,57 +95,67 @@ export function withSaved(
       }
       const saved = await copy().catch(() => null);
       if (saved !== null) {
-        fromCopy[which] = true;
-        return saved;
+        return { value: saved, fromCopy: true };
       }
     }
     throw failure;
   }
 
-  return {
-    servedFromCopy: () => fromCopy.feed || fromCopy.items,
-    catalogFromCopy: () =>
-      fromCopy.items || fromCopy.topics || fromCopy.progress,
+  /** Keeps whether the last answer to the feed or the items was the copy, for `servedFromCopy`. */
+  const noted =
+    (which: keyof typeof fromCopy) =>
+    <T>(answer: Answer<T>): Answer<T> => {
+      fromCopy[which] = answer.fromCopy;
+      return answer;
+    };
 
-    feed: (): Promise<Feed> =>
+  const answers = {
+    feed: (): Promise<Answer<Feed>> =>
       shared("feed", () =>
         networkFirst(
-          "feed",
           () => network.feed(),
           (feed) => store.putFeed(feed),
           () => store.getFeed(),
-        ),
+        ).then(noted("feed")),
       ),
-
-    items: (): Promise<ItemsIndex> =>
+    items: (): Promise<Answer<ItemsIndex>> =>
       shared("items", () =>
         networkFirst(
-          "items",
           () => network.items(),
           (index) => store.putIndex(index),
           () => store.getIndex(),
-        ),
+        ).then(noted("items")),
       ),
-
-    topics: (): Promise<TopicsIndex> =>
+    topics: (): Promise<Answer<TopicsIndex>> =>
       shared("topics", () =>
         networkFirst(
-          "topics",
           () => network.topics(),
           (topics) => store.putTopics(topics),
           () => store.getTopics(),
         ),
       ),
-
-    progress: (): Promise<ProgressIndex> =>
+    progress: (): Promise<Answer<ProgressIndex>> =>
       shared("progress", () =>
         networkFirst(
-          "progress",
           () => network.progress(),
           (progress) => store.putProgress(progress),
           () => store.getProgress(),
         ),
       ),
+  };
+  const valueOf = <T>(answer: Answer<T>): T => answer.value;
+
+  return {
+    servedFromCopy: () => fromCopy.feed || fromCopy.items,
+    answers: {
+      items: answers.items,
+      topics: answers.topics,
+      progress: answers.progress,
+    },
+    feed: () => answers.feed().then(valueOf),
+    items: () => answers.items().then(valueOf),
+    topics: () => answers.topics().then(valueOf),
+    progress: () => answers.progress().then(valueOf),
 
     entry: (manifest: EntryManifest): Promise<Blob> =>
       shared(`entry/${manifest.id}/${String(manifest.version)}`, async () => {

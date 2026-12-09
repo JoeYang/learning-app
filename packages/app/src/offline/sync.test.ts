@@ -1,7 +1,11 @@
 import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import type { SavedContentSource } from "../content/saved-source";
-import { ContentError, type EntryManifest } from "../content/source";
+import {
+  ContentError,
+  type CatalogSource,
+  type EntryManifest,
+} from "../content/source";
 import type { SessionState } from "../session/types";
 import {
   deckManifest,
@@ -37,6 +41,13 @@ const manifestOf = (id: string): Manifest => {
   return found;
 };
 const feed: Feed = feedOf(1, ["a", "b", "c", "d", "q"]);
+
+/** The catalog's answers, which the sync round never asks for. */
+const unusedAnswers: CatalogSource = {
+  items: () => Promise.reject(new Error("unused")),
+  topics: () => Promise.reject(new Error("unused")),
+  progress: () => Promise.reject(new Error("unused")),
+};
 const index: ItemsIndex = indexOf(manifests);
 
 function fakeSender() {
@@ -97,7 +108,7 @@ function setup(
     progress: () => Promise.reject(new Error("unused")),
     entry: () => Promise.reject(new Error("unused")),
     servedFromCopy: () => flags.copy,
-    catalogFromCopy: () => flags.copy,
+    answers: unusedAnswers,
   };
   const picks = { value: options.picks ?? [] };
   const autoSave = { value: options.autoSave ?? true };
@@ -193,7 +204,7 @@ describe("a round with signal", () => {
         progress: () => Promise.reject(new Error("unused")),
         entry: () => Promise.reject(new Error("unused")),
         servedFromCopy: () => false,
-        catalogFromCopy: () => false,
+        answers: unusedAnswers,
       },
       network,
       saved,
@@ -274,7 +285,7 @@ describe("a round with signal", () => {
           progress: () => Promise.reject(new Error("unused")),
           entry: () => Promise.reject(new Error("unused")),
           servedFromCopy: () => false,
-          catalogFromCopy: () => false,
+          answers: unusedAnswers,
         },
         network: { entry: (m: EntryManifest) => Promise.resolve(blobOf(m.id)) },
         saved,

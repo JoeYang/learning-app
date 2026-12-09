@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { fromNetwork } from "../content/source";
 import { useServices } from "../services";
 import { loadCatalog, type CatalogData } from "./catalog";
 
@@ -16,10 +17,9 @@ export function useCatalog(): { data: CatalogData; retry: () => void } {
   useEffect(() => {
     const gone = new AbortController();
     void loadCatalog({
-      source: services.source,
+      source: services.offline?.source.answers ?? fromNetwork(services.source),
       store: services.store,
       waitingDone: () => services.offline?.waitingDone() ?? Promise.resolve([]),
-      fromCopy: () => services.offline?.source.catalogFromCopy() ?? false,
     }).then((next) => {
       if (!gone.signal.aborted) setData(next);
     });

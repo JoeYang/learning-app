@@ -1,4 +1,4 @@
-import { ContentError, type ContentSource } from "../content/source";
+import { ContentError, type CatalogSource } from "../content/source";
 import type { SessionStore } from "../store/types";
 import { buildCatalog } from "../topics/model";
 import type { Catalog } from "../topics/types";
@@ -28,14 +28,15 @@ export type CatalogData =
 
 /** What loading the catalog needs. */
 export interface CatalogDeps {
-  /** The content source: with the copies in front of the network on the page. */
-  readonly source: Pick<ContentSource, CatalogRoute>;
+  /**
+   * The three routes, each answer with whether it was the copy: the saved source's `answers` on
+   * the page, `fromNetwork` of a plain source elsewhere.
+   */
+  readonly source: CatalogSource;
   /** This phone's session store: the current session. */
   readonly store: Promise<Pick<SessionStore, "peekCurrent">>;
   /** The items whose `done` waits in this phone's outbox (`OutboxStore.waitingDone`). */
   readonly waitingDone: () => Promise<readonly string[]>;
-  /** Whether the last answers came from the copy (`catalogFromCopy`); false with no offline layer. */
-  readonly fromCopy: () => boolean;
 }
 
 /** The words of each route, for an error that is not a ContentError. */
@@ -118,12 +119,16 @@ export async function loadCatalog(
   return {
     status: "ready",
     catalog: buildCatalog({
-      items: itemsGot.value,
-      topics: topicsGot.value,
-      progress: progress.value,
+      items: itemsGot.value.value,
+      topics: topicsGot.value.value,
+      progress: progress.value.value,
       waitingDone,
       current: currentGot,
     }),
-    fromCopy: deps.fromCopy(),
+    // Each answer says for itself whether it was the copy, so no other caller can change it.
+    fromCopy:
+      itemsGot.value.fromCopy ||
+      topicsGot.value.fromCopy ||
+      progress.value.fromCopy,
   };
 }
