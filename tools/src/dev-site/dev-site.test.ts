@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { StoreError } from "@joes-learning-app/api";
 import {
   progressIndexSchema,
+  resetTopicAnswerSchema,
   topicsIndexSchema,
 } from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -249,6 +250,100 @@ describe("createDevSite: the topics and the progress", () => {
     expect((await site.get("/api/topics")).status).toBe(503);
     expect((await site.get("/api/progress")).status).toBe(503);
     expect((await site.get("/api/topics")).status).toBe(200);
+  });
+});
+
+describe("createDevSite: a topic reset", () => {
+  /** A site with the topic t-1 of a-1 and b-1, and a done of a-1 sent to it. */
+  async function withDone() {
+    await item("a-1");
+    await item("b-1");
+    await topic("t-1", "a-1", "b-1");
+    const site = await start();
+    await site.post(
+      "/api/events",
+      { events: [event(1)] },
+      { origin: site.origin },
+    );
+    return {
+      ...site,
+      reset: (body: unknown, origin = site.origin) =>
+        site.post("/api/topics/reset", body, { origin }),
+    };
+  }
+
+  it("answers the API's 200, and GET /api/progress counts after the reset", async () => {
+    const site = await withDone();
+    const reply = await site.reset({ id: "t-1" });
+    expect(reply.status).toBe(200);
+    const answer = resetTopicAnswerSchema.parse(reply.json());
+    expect(answer).toMatchObject({ id: "t-1", items: ["a-1", "b-1"] });
+    const progress = progressIndexSchema.parse(
+      (await site.get("/api/progress")).json(),
+    );
+    expect(progress.progress).toEqual([
+      { item: "a-1", done: 0, lastDoneAt: null, resetAt: answer.resetAt },
+      { item: "b-1", done: 0, lastDoneAt: null, resetAt: answer.resetAt },
+    ]);
+    expect(store.events().map((e) => e.type)).toEqual([
+      "done",
+      "reset",
+      "reset",
+    ]);
+  });
+
+  it("reads content/topics again before a reset, so that a topic written since can be reset", async () => {
+    const site = await withDone();
+    await item("c-1");
+    await topic("t-2", "c-1");
+    const reply = await site.reset({ id: "t-2" });
+    expect(reply.status).toBe(200);
+    expect(reply.json()).toMatchObject({ items: ["c-1"] });
+  });
+
+  it("answers the API's 404 for a topic that is not live, and changes nothing", async () => {
+    const site = await withDone();
+    const reply = await site.reset({ id: "gone-1" });
+    expect(reply.status).toBe(404);
+    expect(reply.json()).toEqual({
+      error: "there is no live topic gone-1; nothing was changed",
+    });
+    expect(store.events()).toHaveLength(1);
+  });
+
+  it("answers the API's 409 for a topic of more than 33 items, and changes nothing", async () => {
+    const ids = Array.from({ length: 34 }, (_, i) => `i-${String(i)}`);
+    for (const id of ids) await item(id);
+    await topic("big-1", ...ids);
+    const site = await start();
+    const reply = await site.post(
+      "/api/topics/reset",
+      { id: "big-1" },
+      { origin: site.origin },
+    );
+    expect(reply.status).toBe(409);
+    expect(reply.json()).toEqual({
+      error:
+        "the topic big-1 has 34 items, and one reset can hold at most 33; nothing was changed",
+    });
+    expect(store.events()).toEqual([]);
+  });
+
+  it("refuses a bad body, and a POST from another origin, with the API's 400", async () => {
+    const site = await withDone();
+    expect((await site.reset({ id: "t-1", more: 1 })).status).toBe(400);
+    expect(
+      (await site.reset({ id: "t-1" }, "http://evil.example")).status,
+    ).toBe(400);
+    expect(store.events()).toHaveLength(1);
+  });
+
+  it("gives the route's own 503 when the store fails, and writes nothing", async () => {
+    const site = await withDone();
+    vi.spyOn(store, "resetTopic").mockRejectedValueOnce(new StoreError("down"));
+    expect((await site.reset({ id: "t-1" })).status).toBe(503);
+    expect(store.events()).toHaveLength(1);
+    expect((await site.reset({ id: "t-1" })).status).toBe(200);
   });
 });
 

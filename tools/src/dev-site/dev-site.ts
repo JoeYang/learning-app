@@ -48,8 +48,9 @@ function pathOf(url: string): string {
 /**
  * The part of the site that the dev server stands in for: what CloudFront sends to the Lambda
  * (`/api/*`) and to S3 (`/items/*`). The API is `createRoutes` over a `MemoryStore`, seeded from
- * `content/` and `content/topics/`; the files are `content/<id>/<entry>`. `GET /api/items` and
- * `GET /api/topics` read them again, so that a new or changed item or topic shows after a reload.
+ * `content/` and `content/topics/`; the files are `content/<id>/<entry>`. `GET /api/items`,
+ * `GET /api/topics` and `POST /api/topics/reset` read them again, so that a new or changed item
+ * or topic shows after a reload, and can be reset.
  */
 export function createDevSite(options: DevSiteOptions): DevSite {
   const { contentDir, log } = options;
@@ -78,9 +79,12 @@ export function createDevSite(options: DevSiteOptions): DevSite {
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
+    // The files are read again for each request that shows or resets them, so that a change
+    // shows after a reload, and a reset resets the topic as its file is now.
     if (
-      req.method === "GET" &&
-      (path === "/api/items" || path === "/api/topics")
+      (req.method === "GET" &&
+        (path === "/api/items" || path === "/api/topics")) ||
+      (req.method === "POST" && path === "/api/topics/reset")
     ) {
       await seed();
     }
