@@ -7,7 +7,12 @@ import { say, type Answer, type RecordedRequest } from "./fake-http";
 import { reasonOf } from "./fake-owner";
 import type { FakeStore } from "./fake-store";
 
-/** The owner routes of topics, over the fake's store, with the rules of the API (api.md). */
+/**
+ * The owner routes of topics, over the fake's store, with the rules of the API (api.md). Each
+ * route reads, checks and writes with no await in between, so calls at the same moment are
+ * taken one after the other: one wins and the other sees it, as the topics revision makes the
+ * API do.
+ */
 
 /** The ids of the live topics that list an item, other than `except`. */
 export function liveTopicsListing(

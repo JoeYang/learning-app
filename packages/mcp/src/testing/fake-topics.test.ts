@@ -110,3 +110,36 @@ describe("the fake's topic routes", () => {
     ).toBe(200);
   });
 });
+
+describe("the fake's topic routes, with calls at the same moment", () => {
+  /** The live topics that list an item. */
+  const holders = (item: string) =>
+    [...fake.store.topics.values()].filter(
+      ({ topic, retiredAt }) =>
+        retiredAt === null &&
+        topic.phases.some((phase) => phase.items.includes(item)),
+    );
+
+  it("publishes one of two topics that list the same item at once", async () => {
+    const answers = await Promise.all([
+      publish(
+        sampleTopic({ id: "one", phases: [{ title: "A", items: ["a-1"] }] }),
+      ),
+      publish(
+        sampleTopic({ id: "two", phases: [{ title: "A", items: ["a-1"] }] }),
+      ),
+    ]);
+    expect(answers.map((a) => a.status).sort()).toEqual([200, 400]);
+    expect(holders("a-1")).toHaveLength(1);
+  });
+
+  it("lets one of a topic publish and a retire of its item at once win", async () => {
+    const answers = await Promise.all([
+      publish(sampleTopic({ phases: [{ title: "A", items: ["a-1"] }] })),
+      call("POST", "/api/owner/retire", { id: "a-1" }),
+    ]);
+    expect(answers.filter((a) => a.status === 200)).toHaveLength(1);
+    const retired = fake.store.items.get("a-1")?.retiredAt !== null;
+    expect(retired && holders("a-1").length > 0).toBe(false);
+  });
+});
