@@ -54,6 +54,15 @@ export function ratingEvent(
   };
 }
 
+/** A reset, as the server stores it when a topic is discarded: its own session, `at` as `received`. */
+export function resetEvent(b: Base): StudyEvent {
+  return {
+    ...base({ session: randomUUID(), ...b }),
+    type: "reset",
+    data: {},
+  };
+}
+
 export function progressEvent(b: Base): StudyEvent {
   return { ...base(b), type: "progress", data: { at: 1, of: 5 } };
 }

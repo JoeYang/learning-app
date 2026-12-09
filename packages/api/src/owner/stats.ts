@@ -38,6 +38,10 @@ function emptyTally(): Tally {
  * events, whatever their order; an event of an item that is not in the list is ignored.
  * Times are the server's `received`, so that a phone's clock cannot change them. The
  * events of every version of an item count, and so do the events of a retired one.
+ *
+ * The scores count only what the server got after the item's latest reset, as its progress
+ * row does: an event in the reset's own millisecond is taken as before it. The studied times
+ * keep the whole history. So the resets are found first, and the events are read again.
  */
 export function itemStats(
   items: readonly ItemRecord[],
@@ -47,18 +51,20 @@ export function itemStats(
   for (const { manifest } of items) {
     tallies.set(manifest.id, emptyTally());
   }
+  // Times are 24-character UTC texts, so that text order is time order.
   for (const event of events) {
     const tally = tallies.get(event.item);
-    if (tally === undefined) {
-      continue;
-    }
-    // Times are 24-character UTC texts, so that text order is time order.
-    if (event.type === "reset") {
-      // A reset is the server's, not studying: it has no session of a phone, and no studied time.
+    if (tally !== undefined && event.type === "reset") {
       tally.resets += 1;
       if (tally.resetAt === null || event.received > tally.resetAt) {
         tally.resetAt = event.received;
       }
+    }
+  }
+  for (const event of events) {
+    const tally = tallies.get(event.item);
+    // A reset is the server's, not studying: it has no session of a phone, and no studied time.
+    if (tally === undefined || event.type === "reset") {
       continue;
     }
     if (tally.first === null || event.received < tally.first) {
@@ -66,6 +72,9 @@ export function itemStats(
     }
     if (tally.last === null || event.received > tally.last) {
       tally.last = event.received;
+    }
+    if (tally.resetAt !== null && !(event.received > tally.resetAt)) {
+      continue;
     }
     tally.sessions.add(event.session);
     switch (event.type) {

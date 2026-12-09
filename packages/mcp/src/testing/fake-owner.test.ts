@@ -14,6 +14,7 @@ import {
   idN,
   minutesPast9,
   ratingEvent,
+  resetEvent,
 } from "./events";
 import { FakeApi } from "./fake-api";
 import { deckManifest, quizManifest } from "./items";
@@ -262,6 +263,33 @@ describe("GET /api/owner/items", () => {
     expect(list.items[0]?.lastStudiedAt).toBe(minutesPast9(5));
     expect(list.items[1]?.scores.answers).toBe(0);
     expect(list.items[1]?.firstStudiedAt).toBeNull();
+  });
+
+  it("counts the scores after the latest reset, and shows the resets, as the API does", async () => {
+    publishAll();
+    fake.store.events.push(
+      answerEvent({ received: minutesPast9(1) }),
+      resetEvent({ received: minutesPast9(2) }),
+      doneEvent({ received: minutesPast9(2) }),
+      answerEvent({ received: minutesPast9(3), correct: false }),
+    );
+    const list = ownerItemsSchema.parse(
+      await (await get("/api/owner/items")).json(),
+    );
+    expect(list.items[0]).toMatchObject({
+      firstStudiedAt: minutesPast9(1),
+      lastStudiedAt: minutesPast9(3),
+      resetAt: minutesPast9(2),
+      scores: {
+        answers: 1,
+        correct: 0,
+        firstTryCorrect: 0,
+        sessions: 1,
+        done: 0,
+        lastRating: null,
+        resets: 1,
+      },
+    });
   });
 
   it("keeps the items of one track with ?track=", async () => {
