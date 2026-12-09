@@ -42,6 +42,7 @@ function services(
     store: Promise.resolve(store),
     now: () => new Date("2026-12-05T09:00:00.000Z"),
     newId: () => "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+    resetTopic: () => Promise.reject(new Error("not used")),
     handoff: createHandoff(),
   };
 }

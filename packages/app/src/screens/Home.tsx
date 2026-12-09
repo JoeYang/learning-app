@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
 import { SyncStatus } from "../components/SyncStatus";
@@ -9,9 +9,12 @@ import { clock } from "../listen/clock";
 import { libraryHash, sessionHash, settingsHash } from "../route";
 import { useServices } from "../services";
 import type { SessionState } from "../session/types";
+import { createDiscarder } from "../topics/discard";
+import { discardNote, type DiscardNote } from "../topics/discard-note";
 import { homeView, sessionCardOf } from "../topics/home";
 import { foldLabel, foldName } from "../topics/library";
 import { useScreen } from "../topics/useScreen";
+import type { CatalogTopic } from "../topics/types";
 import type { HomeRow } from "../topics/views";
 
 type Current =
@@ -61,15 +64,88 @@ function SessionCard({ state }: { state: SessionState }) {
   );
 }
 
+/** Where a Discard of a topic is: asked to confirm, or waiting for the server. */
+type Discarding = {
+  readonly topic: string;
+  readonly step: "confirm" | "working";
+} | null;
+
+/** What the rows of Home do with a Discard. */
+interface DiscardControls {
+  readonly discarding: Discarding;
+  /** The first tap: ask to confirm (or say that Discard needs signal). */
+  readonly ask: (topic: CatalogTopic) => void;
+  readonly keep: (topic: CatalogTopic) => void;
+  readonly confirm: (topic: CatalogTopic) => void;
+}
+
+/** The question of a Discard, in its row: it takes the focus when it opens. */
+function ConfirmDiscard({
+  title,
+  working,
+  onConfirm,
+  onKeep,
+}: {
+  title: string;
+  working: boolean;
+  onConfirm: () => void;
+  onKeep: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.focus();
+  }, []);
+  return (
+    <div
+      ref={box}
+      className="home-topic__confirm notice notice--warn"
+      role="group"
+      aria-label={`Discard ${title}?`}
+      tabIndex={-1}
+    >
+      <p>
+        Discard {title}? Its progress starts again from 0 on every device.
+        Answers already sent stay.
+      </p>
+      <div className="notice__actions">
+        <button
+          type="button"
+          className="btn"
+          disabled={working}
+          onClick={onConfirm}
+        >
+          Discard
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          disabled={working}
+          onClick={onKeep}
+        >
+          Keep
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * One topic in progress: its title, done of total, and Resume, to its Continue target. While a
- * session of another topic is in progress, Resume is a disabled button.
+ * One topic in progress: its title, done of total, Resume, to its Continue target, and
+ * Discard, which asks to confirm in the row. While a session of another topic is in progress,
+ * Resume is a disabled button.
  */
-function TopicRow({ row }: { row: HomeRow }) {
+function TopicRow({
+  row,
+  controls,
+}: {
+  row: HomeRow;
+  controls: DiscardControls;
+}) {
   const { id, title } = row.topic.topic;
   const label = `Resume ${title}`;
+  const mine = controls.discarding?.topic === id ? controls.discarding : null;
   return (
-    <li className="shelf__item" data-topic={id}>
+    <li className="shelf__item home-topic" data-topic={id}>
       <div className="shelf__text">
         <p className="shelf__title">{title}</p>
         <p className="shelf__meta">{row.count}</p>
@@ -85,18 +161,46 @@ function TopicRow({ row }: { row: HomeRow }) {
               Resume
             </a>
           ))}
+        {mine === null && (
+          <button
+            type="button"
+            className="btn btn--ghost"
+            data-discard={id}
+            aria-label={`Discard ${title}`}
+            disabled={controls.discarding?.step === "working"}
+            onClick={() => {
+              controls.ask(row.topic);
+            }}
+          >
+            Discard
+          </button>
+        )}
       </div>
+      {mine !== null && (
+        <ConfirmDiscard
+          title={title}
+          working={mine.step === "working"}
+          onConfirm={() => {
+            controls.confirm(row.topic);
+          }}
+          onKeep={() => {
+            controls.keep(row.topic);
+          }}
+        />
+      )}
     </li>
   );
 }
 
 /**
- * Home: the topics in progress, from the catalog hook (`homeView`), each with its done of total
- * and Resume; the other screen's topics folded under its name. While a session is in progress,
+ * Home: the topics in progress, from the catalog hook (`homeView`), each with its done of total,
+ * Resume and Discard; the other screen's topics folded under its name. While a session is in progress,
  * Resume on another topic cannot be tapped, and a session that no listed topic resumes has a
  * card of its own, which shows when a route failed too. When the saved session could not be
  * read, a note says it was dropped. Loading, a failed route (with Retry), the copy on the phone
- * and nothing in progress each say so.
+ * and nothing in progress each say so. Discard asks to confirm, then resets the topic on the
+ * server (`createDiscarder`, one at a time) and says how it went (`discardNote`); offline it
+ * says it needs signal and calls nothing.
  */
 export function Home() {
   const services = useServices();
@@ -132,6 +236,57 @@ export function Home() {
     };
   }, [services]);
 
+  const [discarding, setDiscarding] = useState<Discarding>(null);
+  const [note, setNote] = useState<DiscardNote | null>(null);
+  // Keep gives the focus back to the topic's Discard button, once it is drawn again.
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    const id = refocus.current;
+    if (id === null) return;
+    refocus.current = null;
+    document
+      .querySelector<HTMLButtonElement>(`[data-discard="${id}"]`)
+      ?.focus();
+  }, [discarding]);
+  const discarder = useMemo(
+    () =>
+      createDiscarder({
+        online: () => navigator.onLine,
+        reset: services.resetTopic,
+        store: services.store,
+      }),
+    [services],
+  );
+  const controls: DiscardControls = {
+    discarding,
+    ask(topic) {
+      setNote(null);
+      if (!navigator.onLine) {
+        setNote(discardNote({ kind: "needs-signal" }, topic.topic.title));
+        return;
+      }
+      setDiscarding({ topic: topic.topic.id, step: "confirm" });
+    },
+    keep(topic) {
+      refocus.current = topic.topic.id;
+      setDiscarding(null);
+    },
+    confirm(topic) {
+      setDiscarding({ topic: topic.topic.id, step: "working" });
+      void discarder.discard(topic).then((outcome) => {
+        // A second tap while the first waits is ignored: the first one answers.
+        if (outcome === null) return;
+        setDiscarding(null);
+        const said = discardNote(outcome, topic.topic.title);
+        setNote(said);
+        if (outcome.kind === "discarded" && outcome.session === "cleared") {
+          setCurrent({ status: "ready", state: null, dropped: null });
+        }
+        if (said.reload) retry();
+      });
+    },
+  };
+
   // Home waits for the session as well as the catalog: which topic holds it decides what shows.
   const session = current.status === "ready" ? current.state : null;
   const view =
@@ -158,6 +313,21 @@ export function Home() {
         </p>
       )}
       {onItsOwn !== null && <SessionCard state={onItsOwn} />}
+      {note !== null && (
+        <div
+          className={note.ok ? "notice" : "notice notice--warn"}
+          role={note.ok ? "status" : "alert"}
+        >
+          <p>{note.text}</p>
+          {note.signIn && (
+            <div className="notice__actions">
+              <a className="btn" href="/login.html">
+                Sign in
+              </a>
+            </div>
+          )}
+        </div>
+      )}
       {view.status === "loading" && <p className="notice">Loading…</p>}
       {view.status === "failed" && (
         <LoadError error={view.error} onRetry={retry} />
@@ -174,7 +344,11 @@ export function Home() {
           {view.topics.length > 0 && (
             <ul className="shelf shelf--tiles" aria-label="Topics in progress">
               {view.topics.map((row) => (
-                <TopicRow key={row.topic.topic.id} row={row} />
+                <TopicRow
+                  key={row.topic.topic.id}
+                  row={row}
+                  controls={controls}
+                />
               ))}
             </ul>
           )}
@@ -191,7 +365,11 @@ export function Home() {
                 aria-label={foldName(view.folded.screen)}
               >
                 {view.folded.topics.map((row) => (
-                  <TopicRow key={row.topic.topic.id} row={row} />
+                  <TopicRow
+                    key={row.topic.topic.id}
+                    row={row}
+                    controls={controls}
+                  />
                 ))}
               </ul>
             </details>
