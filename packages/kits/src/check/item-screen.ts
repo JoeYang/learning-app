@@ -14,8 +14,8 @@ const FIX =
  * item in a topic must take at most the minutes of the screen of the topic (`SCREEN_MINUTES`,
  * inclusive). An item in no topic has no limit. An item in more than one topic must meet the
  * limit of each, so the shortest one decides; each topic that refuses it is one problem. The
- * topic files are read in the order of their names. A topic file that cannot be used, and a
- * `topics` folder that cannot be read, are left out.
+ * topic files are read in the order of their names. A topic file that cannot be used is a
+ * `topic` problem too, because the item might be in it, and then its limit would go unchecked.
  */
 export async function checkScreen(
   folder: string,
@@ -27,15 +27,23 @@ export async function checkScreen(
     names = (await readdir(topicsFolder))
       .filter((name) => name.endsWith(".json"))
       .sort((a, b) => (a < b ? -1 : 1));
-  } catch {
-    // No topics folder, a file where it would be, or a folder that cannot be read.
-    return [];
+  } catch (error) {
+    const code = errorCode(error);
+    // No topics folder, or a file where it would be: the item is in no topic.
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    return [
+      {
+        check: "topic",
+        message: `could not read the topics folder ${shown(topicsFolder)}: ${code}.`,
+      },
+    ];
   }
 
   const problems: CheckProblem[] = [];
   for (const name of names) {
     const file = shown(join(topicsFolder, name));
-    const { topic } = await readTopicFile(file);
+    const { topic, problems: unusable } = await readTopicFile(file);
+    problems.push(...unusable);
     if (topic === undefined) continue;
     if (!topic.phases.some((phase) => phase.items.includes(manifest.id))) {
       continue;
@@ -57,4 +65,13 @@ function shown(path: string): string {
   return inside === "" || inside.startsWith("..") || isAbsolute(inside)
     ? path
     : inside;
+}
+
+function errorCode(error: unknown): string {
+  return typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+    ? error.code
+    : String(error);
 }

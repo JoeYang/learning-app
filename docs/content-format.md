@@ -205,7 +205,7 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 
 ### `screen`
 
-`the item takes 11 minutes, but the topic java-design-patterns (content/topics/java-design-patterns.json) is for a phone, and an item in it takes at most 10 minutes.` An item in a topic must fit the screen of the topic: at most 10 minutes for a `phone` topic, and at most 45 for a `desktop` topic. Exactly 10 and exactly 45 pass. Shorten the item and lower `minutes` in `manifest.json`, or take the item out of the topic. An item that is in no topic has no such limit. An item in two topics must fit both, so the shorter limit decides. The check reads the `.json` files of the `topics` folder next to the item folder.
+`the item takes 11 minutes, but the topic java-design-patterns (content/topics/java-design-patterns.json) is for a phone, and an item in it takes at most 10 minutes.` An item in a topic must fit the screen of the topic: at most 10 minutes for a `phone` topic, and at most 45 for a `desktop` topic. Exactly 10 and exactly 45 pass. Shorten the item and lower `minutes` in `manifest.json`, or take the item out of the topic. An item that is in no topic has no such limit. An item in two topics must fit both, so the shorter limit decides. The check reads the `.json` files of the `topics` folder next to the item folder, and a topic file that cannot be used is reported as a `topic` problem (below), because the item might be in it.
 
 ## The output of the check of a topic
 
@@ -213,7 +213,7 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 
 ### `topic`
 
-`<file> does not exist`, `<file> is not a file`, `<file> is not valid JSON`, `<file> is N bytes. The most allowed is 262144 bytes.`, or `<file>: <field>: <reason>` for each field that the schema refuses. The field is named, for example `screen` or `phases.1.items.0`. `(whole file)` means the file is not an object. Fix the file or the field. It reports every fault of the schema, and it does not look for the item folders until the schema passes.
+`<file> does not exist`, `<file> is not a file`, `<file> is not valid JSON`, `<file> is N bytes. The most allowed is 262144 bytes.`, or `<file>: <field>: <reason>` for each field that the schema refuses. The field is named, for example `screen` or `phases.1.items.0`. `(whole file)` means the file is not an object. Fix the file or the field. `npm run check-item` reads the topic files too, to find the screen of an item, and reports a bad one with this name. It reports every fault of the schema, and it does not look for the item folders until the schema passes.
 
 ### `items`
 
