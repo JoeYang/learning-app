@@ -1,0 +1,251 @@
+import type {
+  ProgressEntry,
+  TopicsIndexEntry,
+} from "@joes-learning-app/schema";
+import { describe, expect, it } from "vitest";
+import { deckManifest, sessionState } from "../testing/fixtures";
+import { buildCatalog } from "./model";
+import type { Catalog, CatalogInput, CatalogTopic } from "./types";
+
+const PUBLISHED = "2026-12-01T00:00:00.000Z";
+const RESET = "2026-12-06T10:00:00.000Z";
+
+const items = (...ids: string[]) => ({
+  items: ids.map((id) => ({
+    manifest: deckManifest({ id, title: `Item ${id}` }),
+    publishedAt: PUBLISHED,
+  })),
+});
+
+/** A topic of `phases`, each `[title, ids]`. */
+const topic = (
+  id: string,
+  phases: [string, string[]][],
+  over: Record<string, unknown> = {},
+): TopicsIndexEntry => ({
+  topic: {
+    id,
+    version: 1,
+    title: `Topic ${id}`,
+    summary: "About it.",
+    screen: "phone",
+    phases: phases.map(([title, ids]) => ({ title, items: ids })),
+    ...over,
+  },
+  publishedAt: PUBLISHED,
+});
+
+/** The server's progress of an item: `done` dones since the reset at `resetAt`. */
+const progress = (
+  item: string,
+  done: number,
+  resetAt: string | null = null,
+): ProgressEntry => ({
+  item,
+  done,
+  lastDoneAt: done === 0 ? null : "2026-12-06T12:00:00.000Z",
+  resetAt,
+});
+
+let sessions = 0;
+/** A session of `item` on this phone, finished at `finishedAt` (or not finished, with null). */
+const session = (item: string, finishedAt: string | null) =>
+  sessionState({
+    id: `6f1c2b3a-4d5e-4f60-8a7b-${String(++sessions).padStart(12, "0")}`,
+    manifest: deckManifest({ id: item }),
+    step: finishedAt === null ? "main" : "done",
+    finishedAt,
+  });
+
+const build = (over: Partial<CatalogInput> = {}): Catalog =>
+  buildCatalog({
+    items: items("a", "b", "c", "d"),
+    topics: { topics: [topic("t-1", [["One", ["a", "b"]]])] },
+    progress: { progress: [] },
+    finished: [],
+    current: null,
+    ...over,
+  });
+
+const ids = (list: readonly { manifest: { id: string } }[]) =>
+  list.map((i) => i.manifest.id);
+
+/** Each phase of the topic as `[title, ids]`. */
+const phasesOf = (t: CatalogTopic | undefined) =>
+  t?.phases.map((p) => [p.title, ids(p.items)]);
+
+describe("buildCatalog: the groups", () => {
+  it("groups a topic's live items by phase, in the topic's order and not the index's", () => {
+    const catalog = build({
+      topics: {
+        topics: [
+          topic("t-1", [
+            ["First", ["b", "a"]],
+            ["Second", ["c"]],
+          ]),
+        ],
+      },
+    });
+    expect(phasesOf(catalog.topics[0])).toEqual([
+      ["First", ["b", "a"]],
+      ["Second", ["c"]],
+    ]);
+    expect(catalog.topics[0]?.topic.id).toBe("t-1");
+    expect(catalog.topics[0]?.publishedAt).toBe(PUBLISHED);
+  });
+
+  it("puts the live items in no topic under Other, in the order of the index", () => {
+    expect(ids(build().other)).toEqual(["c", "d"]);
+  });
+
+  it("puts every item under Other when there is no topic", () => {
+    const catalog = build({ topics: { topics: [] } });
+    expect(catalog.topics).toEqual([]);
+    expect(ids(catalog.other)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("keeps the topics in the server's order", () => {
+    const catalog = build({
+      topics: {
+        topics: [topic("t-2", [["P", ["c"]]]), topic("t-1", [["P", ["a"]]])],
+      },
+    });
+    expect(catalog.topics.map((t) => t.topic.id)).toEqual(["t-2", "t-1"]);
+  });
+
+  it("has nothing at all with no item and no topic", () => {
+    expect(build({ items: { items: [] }, topics: { topics: [] } })).toEqual({
+      topics: [],
+      other: [],
+    });
+  });
+});
+
+describe("buildCatalog: ids that are not live items", () => {
+  it("leaves out a retired id, counts it nowhere, and names it in missing", () => {
+    const catalog = build({
+      topics: { topics: [topic("t-1", [["P", ["a", "gone", "b"]]])] },
+    });
+    expect(phasesOf(catalog.topics[0])).toEqual([["P", ["a", "b"]]]);
+    expect(catalog.topics[0]?.missing).toEqual(["gone"]);
+    expect(catalog.topics[0]?.total).toBe(2);
+  });
+
+  it("leaves out a phase that has no live item, and keeps the others in order", () => {
+    const catalog = build({
+      topics: {
+        topics: [
+          topic("t-1", [
+            ["One", ["a"]],
+            ["Gone", ["x", "y"]],
+            ["Three", ["b"]],
+          ]),
+        ],
+      },
+    });
+    expect(phasesOf(catalog.topics[0])).toEqual([
+      ["One", ["a"]],
+      ["Three", ["b"]],
+    ]);
+    expect(catalog.topics[0]?.missing).toEqual(["x", "y"]);
+  });
+
+  it("keeps a topic with no live item as 0 of 0, new and not finished, with every id missing", () => {
+    const catalog = build({
+      topics: { topics: [topic("t-1", [["P", ["x", "y"]]])] },
+    });
+    expect(catalog.topics[0]).toMatchObject({
+      phases: [],
+      missing: ["x", "y"],
+      done: 0,
+      total: 0,
+      state: "new",
+    });
+  });
+
+  it("gives an item that two topics list to the first only, as the server keeps it in one", () => {
+    const catalog = build({
+      topics: {
+        topics: [
+          topic("t-1", [["P", ["a"]]]),
+          topic("t-2", [["P", ["a", "b"]]]),
+        ],
+      },
+    });
+    expect(phasesOf(catalog.topics[0])).toEqual([["P", ["a"]]]);
+    expect(phasesOf(catalog.topics[1])).toEqual([["P", ["b"]]]);
+    expect(catalog.topics[1]?.missing).toEqual([]);
+    expect(ids(catalog.other)).toEqual(["c", "d"]);
+  });
+
+  it("ignores the progress, the sessions and the current session of an item that is not live", () => {
+    const catalog = build({
+      progress: { progress: [progress("gone", 3)] },
+      finished: [session("gone", RESET)],
+      current: session("gone", null),
+    });
+    expect(catalog.topics[0]).toMatchObject({
+      done: 0,
+      total: 2,
+      state: "new",
+    });
+    expect(ids(catalog.other)).toEqual(["c", "d"]);
+  });
+});
+
+describe("buildCatalog: done, total and in progress", () => {
+  it("counts the done items of each topic against its live items", () => {
+    const catalog = build({
+      topics: {
+        topics: [
+          topic("t-1", [["P", ["a", "b", "c"]]]),
+          topic("t-2", [["P", ["d"]]]),
+        ],
+      },
+      progress: { progress: [progress("a", 1), progress("d", 2)] },
+    });
+    expect(catalog.topics.map((t) => [t.done, t.total])).toEqual([
+      [1, 3],
+      [1, 1],
+    ]);
+  });
+
+  it("is new when nothing is done and no session of it is half-finished", () => {
+    expect(build().topics[0]?.state).toBe("new");
+  });
+
+  it("is in progress when some items are done", () => {
+    const catalog = build({ progress: { progress: [progress("a", 1)] } });
+    expect(catalog.topics[0]?.state).toBe("in-progress");
+  });
+
+  it("is in progress when nothing is done but an item of it is half-finished on this phone", () => {
+    const catalog = build({ current: session("b", null) });
+    expect(catalog.topics[0]?.state).toBe("in-progress");
+    expect(catalog.topics[0]?.phases[0]?.items[1]?.halfFinished).toBe(true);
+  });
+
+  it("is finished when every live item is done", () => {
+    const catalog = build({
+      progress: { progress: [progress("a", 1), progress("b", 1)] },
+    });
+    expect(catalog.topics[0]).toMatchObject({
+      done: 2,
+      total: 2,
+      state: "finished",
+    });
+  });
+
+  it("marks no item half-finished when the current session is finished: it waits on the done screen", () => {
+    const catalog = build({
+      current: session("a", "2026-12-06T09:00:00.000Z"),
+    });
+    const all = catalog.topics.flatMap((t) => t.phases.flatMap((p) => p.items));
+    expect(all.some((i) => i.halfFinished)).toBe(false);
+  });
+
+  it("marks a half-finished item that is in no topic under Other", () => {
+    const catalog = build({ current: session("d", null) });
+    expect(catalog.other.map((i) => i.halfFinished)).toEqual([false, true]);
+  });
+});
