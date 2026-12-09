@@ -2,6 +2,8 @@ export const packageName = "@joes-learning-app/kits";
 
 export { bridgeClientScript } from "./bridge-client";
 export { checkItem } from "./check/check-item";
+export { checkTopic } from "./check/check-topic";
+export type { TopicCheckOptions } from "./check/check-topic";
 export type {
   CheckName,
   CheckOptions,

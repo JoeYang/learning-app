@@ -67,6 +67,13 @@ A topic is a JSON file, `content/topics/<id>.json`. Its format is in [content-fo
 - A file that cannot be read gives `could not read <file>: <code>.`, for example `EACCES`. A file that does not exist says so and names a topic file as an example. A file that is not JSON says so, with the reason of the parser.
 - The schema decides what is valid, and every issue becomes a problem: `<file>: <path>: <message>`. The path is the field (`screen`, `phases.1.items.0`), or `(whole file)`. Every issue is listed, not only the first.
 
+## The topic check (`src/check/check-topic.ts`)
+
+`checkTopic(file, options)` decides whether a topic file is a good one. It answers a `CheckResult`, like `checkItem`, and is exported from `@joes-learning-app/kits`. `options.maxBytes` sets the size cap of the file (a test uses it to set a small one). It runs two parts, in this order:
+
+1. **topic.** `readTopicFile` (above): the file, the size and the schema. When it finds a problem, the check stops there: the phases cannot be trusted, so the item folders are not looked for.
+2. **items.** Every item id of every phase must have a folder. The folders are next to the `topics` folder that holds the file: for `content/topics/x.json` an item `java-observer-1` is `content/java-observer-1`. A link to a folder counts as a folder. A missing folder, a path that is a file, and a path that cannot be looked at (`could not read <path>: ELOOP.`) are each one `items` problem, in the order of the topic, and each names the phase by its place and title and the item by its id: `phase 2 ("Structure"): the item java-decorator-1 has no folder: content/java-decorator-1 does not exist. Make it with npm run new-item, or take the id out of the topic.` Only the folder is looked at, not what is in it: `check-item` checks the item.
+
 ## The static check (`src/check/static.ts`)
 
 `checkStatic(folder, options)` runs the checks that do not run the item. It answers `{ problems, manifest, entryHtml }`. `entryHtml` is the text of an `.html` entry that was read. The headless run uses that same text, so the file is read once. It lists every fault it finds, in this order, and it checks no more after a fault that makes the next check meaningless:
