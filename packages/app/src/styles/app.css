@@ -831,6 +831,19 @@ body {
   min-width: 0;
 }
 
+/* A topic on Home: its Discard asks to confirm below it, across the whole row. */
+.home-topic {
+  flex-wrap: wrap;
+}
+
+.home-topic__confirm {
+  flex: 1 0 100%;
+}
+
+.home-topic__confirm p {
+  margin: 0;
+}
+
 /* The buttons of a topic on Home (Resume, Discard), side by side. */
 .shelf__actions {
   display: flex;

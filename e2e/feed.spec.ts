@@ -37,7 +37,7 @@ test.describe("Home, one session at a time", () => {
 });
 
 test.describe("phone first", () => {
-  test("each Resume and each tab is at least 44 px high and wide at iPhone size", async ({
+  test("each Resume, each Discard and each tab is at least 44 px high and wide at iPhone size", async ({
     page,
     context,
   }) => {
@@ -46,9 +46,9 @@ test.describe("phone first", () => {
     await page.goto("/");
     await page.locator("details.fold summary").click();
     const targets = page.locator(".shelf__item .btn, nav[aria-label='Tabs'] a");
-    // Two Resumes and three tabs.
-    await expect(targets).toHaveCount(5);
-    for (let n = 0; n < 5; n += 1) {
+    // Two Resumes, two Discards and three tabs.
+    await expect(targets).toHaveCount(7);
+    for (let n = 0; n < 7; n += 1) {
       const box = await targets.nth(n).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
       expect(box?.width).toBeGreaterThanOrEqual(44);

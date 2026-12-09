@@ -5,6 +5,7 @@ import { createOffline, type Offline } from "./offline/create-offline";
 import type { SessionState } from "./session/types";
 import { openStore } from "./store/open-store";
 import type { SessionStore } from "./store/types";
+import { createTopicReset, type ResetTopic } from "./topics/reset";
 
 /** What the screens use from the outside, so that nothing in them reaches for a global. */
 export interface Services {
@@ -13,6 +14,8 @@ export interface Services {
   readonly store: Promise<SessionStore>;
   readonly now: () => Date;
   readonly newId: () => string;
+  /** Resets a topic on the server (`POST /api/topics/reset`): Discard on Home. */
+  readonly resetTopic: ResetTopic;
   /**
    * A session that could not be saved when it was started. The session screen takes it from
    * here, so that the session still runs, and says that it is not saved.
@@ -66,6 +69,7 @@ export function createServices(): Services {
     store,
     now: () => new Date(),
     newId: () => crypto.randomUUID(),
+    resetTopic: createTopicReset(window.fetch.bind(window)),
     handoff: createHandoff(),
     offline,
   };
