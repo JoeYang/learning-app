@@ -89,6 +89,12 @@ export type PutLiveResult =
   | { readonly result: "conflict"; readonly version: number };
 
 /**
+ * What putting a topic live came to: as for an item, or `stale` when the topics revision is
+ * no longer the one the caller read, so that what it checked may have changed.
+ */
+export type PutTopicResult = PutLiveResult | { readonly result: "stale" };
+
+/**
  * What retiring came to. `retired`: it is retired now, or already was. `not-found`: no
  * such item. `conflict`: the feed kept changing under the write, three times in a row.
  */
@@ -145,11 +151,22 @@ export interface OwnerStore {
   /** One topic, retired or not, or undefined when there is none. */
   readTopic(id: string): Promise<TopicRecord | undefined>;
   /**
-   * Makes this topic the live version of its id, at time `at`, but only if there is no
-   * record of it or its version is lower than this one. A retired topic that gets a higher
-   * version is live again. It checks nothing about the items the topic lists.
+   * The topics revision: a number that every write of the topics, and every retire of an
+   * item, moves on by one. 0 before the first. Read it before reading what a write checks.
    */
-  putLiveTopic(topic: Topic, at: string): Promise<PutLiveResult>;
+  topicsRevision(): Promise<number>;
+  /**
+   * Makes this topic the live version of its id, at time `at`, but only if there is no
+   * record of it or its version is lower than this one (`conflict`), and only if the topics
+   * revision is still `revision` (`stale`). The revision moves on in the same write. A
+   * retired topic that gets a higher version is live again. It checks nothing about the
+   * items the topic lists: the caller checks them at the revision it read.
+   */
+  putLiveTopic(
+    topic: Topic,
+    at: string,
+    revision: number,
+  ): Promise<PutTopicResult>;
   /**
    * Retires the topic at time `at`: it leaves the topics list, and its items are free to be
    * in another topic. The items themselves do not change. Retiring a retired topic changes

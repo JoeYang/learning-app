@@ -5,6 +5,7 @@ import {
   now,
   ownerRequest,
   ownerWorld,
+  putTopic,
 } from "../testing/owner-world";
 import { sampleManifest, sampleQuiz, sampleTopic } from "../testing/sample";
 import {
@@ -23,7 +24,7 @@ async function seeded(): Promise<World> {
   const w = ownerWorld();
   await w.store.putLiveItem(sampleManifest(), published);
   await w.store.putLiveItem(sampleQuiz(), published);
-  await w.store.putLiveTopic(sampleTopic(), published);
+  await putTopic(w.store, sampleTopic(), published);
   return w;
 }
 

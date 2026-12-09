@@ -36,6 +36,7 @@ import type {
   OwnerFeed,
   OwnerStore,
   PutLiveResult,
+  PutTopicResult,
   RetireResult,
   RetireTopicResult,
   SetFeedResult,
@@ -381,12 +382,83 @@ export class DynamoOwnerStore implements OwnerStore {
   }
 
   /**
-   * One conditional put of the whole TOPIC record, as for an item: it is stored only if
-   * there is none or its `version` is lower, and it has no `retired`, so that a retired
-   * topic that gets a higher version is live again.
+   * The topics revision, from `TOPICS revision`, or 0 when there is none yet. A revision that
+   * is not a whole number is damaged: a plain Error, so a 500, as a damaged feed is.
    */
-  putLiveTopic(topic: Topic, at: string): Promise<PutLiveResult> {
-    return this.putLive("TOPIC", "topic", topic, at);
+  async topicsRevision(): Promise<number> {
+    const row = await this.read("TOPICS", "revision");
+    if (row === undefined) {
+      return 0;
+    }
+    const revision = Number(row.version?.N);
+    if (!Number.isInteger(revision) || revision < 1) {
+      throw new Error("the stored topics revision is damaged");
+    }
+    return revision;
+  }
+
+  /**
+   * One transaction: the put of the whole TOPIC record, as for an item (only if there is none
+   * or its `version` is lower, and with no `retired`, so that a retired topic that gets a
+   * higher version is live again), and the topics revision moved on from `revision`, only if
+   * it is still that. When the transaction is cancelled, the topic is read: when the topic's
+   * own condition failed, or its version is not lower, it is a `conflict` with the stored
+   * version; else the revision moved: `stale`.
+   */
+  async putLiveTopic(
+    topic: Topic,
+    at: string,
+    revision: number,
+  ): Promise<PutTopicResult> {
+    let refused: boolean;
+    try {
+      await this.client.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            { Put: this.livePut("TOPIC", "topic", topic, at) },
+            { Put: this.revisionMove(revision, at) },
+          ],
+        }),
+      );
+      return { result: "live" };
+    } catch (error) {
+      if (!cancelled(error)) {
+        throw fault(error);
+      }
+      // DynamoDB names the reason of each part, in order: the first is the topic's own.
+      const reasons = (error as { CancellationReasons?: { Code?: string }[] })
+        .CancellationReasons;
+      refused = reasons?.[0]?.Code === "ConditionalCheckFailed";
+    }
+    const current = await this.read("TOPIC", topic.id);
+    const stored = current === undefined ? 0 : versionOf(current, "topic");
+    return refused || stored >= topic.version
+      ? { result: "conflict", version: stored }
+      : { result: "stale" };
+  }
+
+  /**
+   * The put that moves the topics revision on from `expected`, only if it is still that: the
+   * first one only if there is none, as the first feed is written.
+   */
+  private revisionMove(expected: number, at: string) {
+    return {
+      TableName: this.table,
+      Item: {
+        pk: { S: "TOPICS" },
+        sk: { S: "revision" },
+        version: { N: String(expected + 1) },
+        updatedAt: { S: at },
+      },
+      ...(expected === 0
+        ? { ConditionExpression: "attribute_not_exists(pk)" }
+        : {
+            ConditionExpression: "version = :expected",
+            ExpressionAttributeValues: {
+              ":expected": { N: String(expected) },
+            },
+          }),
+    };
   }
 
   /**

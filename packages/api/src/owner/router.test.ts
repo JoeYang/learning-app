@@ -14,7 +14,7 @@ import {
   topicsIndexSchema,
 } from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { now, uploadTo } from "../testing/owner-world";
+import { now, putTopic, uploadTo } from "../testing/owner-world";
 import {
   ownerSite,
   ownerToken,
@@ -360,7 +360,7 @@ describe("the owner token, on the topic routes", () => {
     const at = "2026-12-01T00:00:00.000Z";
     await s.store.putLiveItem(sampleManifest(), at);
     await s.store.putLiveItem(sampleQuiz(), at);
-    await s.store.putLiveTopic(sampleTopic(), at);
+    await putTopic(s.store, sampleTopic(), at);
     return s;
   }
 

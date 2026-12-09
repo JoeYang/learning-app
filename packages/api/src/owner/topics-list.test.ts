@@ -1,7 +1,7 @@
 import { topicsIndexSchema } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { getTopics } from "../topics";
-import { breakTable, ownerWorld } from "../testing/owner-world";
+import { breakTable, ownerWorld, putTopic } from "../testing/owner-world";
 import { sampleTopic } from "../testing/sample";
 import { getOwnerTopics } from "./topics";
 
@@ -16,19 +16,23 @@ describe("GET /api/owner/topics", () => {
 
   it("answers the live topics as the app gets them: whole, in order, with no retired one", async () => {
     const w = ownerWorld();
-    await w.store.putLiveTopic(
+    await putTopic(
+      w.store,
       sampleTopic({ id: "c-1" }),
       "2026-12-04T08:00:00.000Z",
     );
-    await w.store.putLiveTopic(
+    await putTopic(
+      w.store,
       sampleTopic({ id: "a-1" }),
       "2026-12-06T08:00:00.000Z",
     );
-    await w.store.putLiveTopic(
+    await putTopic(
+      w.store,
       sampleTopic({ id: "b-1" }),
       "2026-12-05T08:00:00.000Z",
     );
-    await w.store.putLiveTopic(
+    await putTopic(
+      w.store,
       sampleTopic({ id: "old-1", version: 3 }),
       "2026-12-01T08:00:00.000Z",
     );

@@ -13,7 +13,7 @@ import { createRoutes } from "../routes";
 import type { Settings } from "../types";
 import { FakePolly } from "./fake-polly";
 import { MemoryTries } from "./memory-tries";
-import { publishWorld } from "./owner-world";
+import { publishWorld, putTopic } from "./owner-world";
 import { quickHash } from "./quick-hash";
 import { sampleEntry, sampleManifest, sampleQuiz, sampleTopic } from "./sample";
 
@@ -261,7 +261,7 @@ export async function sweepOwnerRoutes(): Promise<
       const at = "2026-12-01T00:00:00.000Z";
       await site.store.putLiveItem(sampleManifest(), at);
       await site.store.putLiveItem(sampleQuiz(), at);
-      await site.store.putLiveTopic(sampleTopic(), at);
+      await putTopic(site.store, sampleTopic(), at);
     },
   );
   await run(
@@ -272,7 +272,7 @@ export async function sweepOwnerRoutes(): Promise<
     async (site) => {
       const at = "2026-12-01T00:00:00.000Z";
       await site.store.putLiveItem(sampleManifest(), at);
-      await site.store.putLiveTopic(sampleTopic(), at);
+      await putTopic(site.store, sampleTopic(), at);
     },
   );
   await run("a topic that does not exist", "POST", RETIRE_TOPIC_PATH, {
