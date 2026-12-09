@@ -42,6 +42,7 @@ export function buildCatalog(input: CatalogInput): Catalog {
       manifest,
       publishedAt,
       done: (server?.done ?? 0) > 0 || waiting.has(manifest.id),
+      resetAt: server?.resetAt ?? null,
       halfFinished: manifest.id === current,
     };
   };

@@ -258,6 +258,31 @@ describe("buildCatalog: done, total and in progress", () => {
   });
 });
 
+describe("buildCatalog: the reset time", () => {
+  it("gives each item the server's time of its latest reset, or null when it was never reset", () => {
+    const catalog = build({
+      progress: {
+        progress: [progress("a", 0, RESET), progress("b", 1)],
+      },
+    });
+    const all = catalog.topics.flatMap((t) => t.phases.flatMap((p) => p.items));
+    expect(all.map((i) => [i.manifest.id, i.resetAt])).toEqual([
+      ["a", RESET],
+      ["b", null],
+    ]);
+  });
+
+  it("gives an item with no progress entry no reset time, under Other too", () => {
+    const catalog = build({
+      progress: { progress: [progress("c", 0, RESET)] },
+    });
+    expect(catalog.other.map((i) => [i.manifest.id, i.resetAt])).toEqual([
+      ["c", RESET],
+      ["d", null],
+    ]);
+  });
+});
+
 describe("buildCatalog: the done rule", () => {
   it("counts an item done when the server says so, with no session on this phone (another device)", () => {
     const catalog = build({
