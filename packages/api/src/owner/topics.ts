@@ -97,10 +97,10 @@ function problemsWith(
  * topic that gets a higher version is live again. A body that is not a topic is a 400 that
  * says where, and nothing is read. A fault of the store is a 503, and nothing is written.
  *
- * The items are checked before the write, not in it: a topic can list up to 1,000 items,
- * more than one DynamoDB transaction holds. So an item retired, or put in another topic, in
- * the moment between the check and the write is not seen. The owner is one person working
- * through one MCP server, so two such calls at the same moment are not expected.
+ * A topic can list up to 1,000 items, more than one DynamoDB transaction holds, so the items
+ * are not in the write. The topics revision stands for them instead: it is read before the
+ * checks, and the write is made only if it has not moved, and moves it on. Another topic
+ * write in between moves it: then nothing is written, and it is a 409 that says to try again.
  */
 export function postPublishTopic(
   request: Request,
@@ -112,6 +112,9 @@ export function postPublishTopic(
       return say(400, `send {"topic": {...}}; ${reasonOf(input.error)}`);
     }
     const { topic } = input.data;
+    const publishedAt = now().toISOString();
+    // The revision first: a write that comes after this read moves it, and the put fails.
+    const revision = await store.topicsRevision();
     const problems = problemsWith(
       topic,
       await store.listAllItems(),
@@ -120,8 +123,7 @@ export function postPublishTopic(
     if (problems.length > 0) {
       return problemsAnswer("the topic", problems);
     }
-    const publishedAt = now().toISOString();
-    const result = await store.putLiveTopic(topic, publishedAt);
+    const result = await store.putLiveTopic(topic, publishedAt, revision);
     if (result.result === "conflict") {
       return {
         status: 409,
@@ -131,12 +133,18 @@ export function postPublishTopic(
         },
       };
     }
-    const body: PublishTopicAnswer = {
-      id: topic.id,
-      version: topic.version,
-      publishedAt,
-    };
-    return { status: 200, body };
+    if (result.result === "live") {
+      const body: PublishTopicAnswer = {
+        id: topic.id,
+        version: topic.version,
+        publishedAt,
+      };
+      return { status: 200, body };
+    }
+    return say(
+      409,
+      `the topics changed while ${topic.id} was being published, and nothing was changed; try again`,
+    );
   }, log);
 }
 

@@ -2,6 +2,7 @@ import type { AttributeValue } from "@aws-sdk/client-dynamodb";
 import { describe, expect, it, vi } from "vitest";
 import { StoreError } from "../store";
 import { FakeDynamo } from "../testing/fake-dynamo";
+import { putTopic } from "../testing/owner-world";
 import { sampleManifest, sampleTopic } from "../testing/sample";
 import { DynamoOwnerStore } from "./dynamo-owner-store";
 
@@ -47,7 +48,7 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
   it("makes a new topic live in a TOPIC row of its own", async () => {
     const { store, fake } = setup();
     const t = topic("t-1", 1);
-    expect(await store.putLiveTopic(t, at)).toEqual({ result: "live" });
+    expect(await putTopic(store, t, at)).toEqual({ result: "live" });
     const row = fake.rows.get("TOPIC|t-1");
     expect(JSON.parse(row?.topic?.S ?? "")).toEqual(t);
     expect(row?.publishedAt?.S).toBe(at);
@@ -62,9 +63,9 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
 
   it("replaces the live version with a higher one, and the time is the new one", async () => {
     const { store } = setup();
-    await store.putLiveTopic(topic("t-1", 1), at);
+    await putTopic(store, topic("t-1", 1), at);
     const v3 = topic("t-1", 3, { title: "Version three" });
-    expect(await store.putLiveTopic(v3, later)).toEqual({ result: "live" });
+    expect(await putTopic(store, v3, later)).toEqual({ result: "live" });
     expect(await store.readTopic("t-1")).toEqual({
       topic: v3,
       publishedAt: later,
@@ -79,9 +80,9 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
     "refuses %s, says the stored version, and changes nothing",
     async (_n, version) => {
       const { store, fake } = setup();
-      await store.putLiveTopic(topic("t-1", 2), at);
+      await putTopic(store, topic("t-1", 2), at);
       const before = structuredClone(fake.rows.get("TOPIC|t-1"));
-      expect(await store.putLiveTopic(topic("t-1", version), later)).toEqual({
+      expect(await putTopic(store, topic("t-1", version), later)).toEqual({
         result: "conflict",
         version: 2,
       });
@@ -92,7 +93,7 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
   it("keeps topics apart from items: an item of the same id is not touched", async () => {
     const { store, fake } = setup();
     await store.putLiveItem(sampleManifest({ id: "same-1", version: 5 }), at);
-    expect(await store.putLiveTopic(topic("same-1", 1), at)).toEqual({
+    expect(await putTopic(store, topic("same-1", 1), at)).toEqual({
       result: "live",
     });
     expect((await store.readItem("same-1"))?.manifest.version).toBe(5);
@@ -101,13 +102,13 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
 
   it("makes a retired topic live again at a higher version, and not at the same one", async () => {
     const { store, fake } = setup();
-    await store.putLiveTopic(topic("t-1", 1), at);
+    await putTopic(store, topic("t-1", 1), at);
     retireByHand(fake, "t-1");
-    expect(await store.putLiveTopic(topic("t-1", 1), later)).toEqual({
+    expect(await putTopic(store, topic("t-1", 1), later)).toEqual({
       result: "conflict",
       version: 1,
     });
-    expect(await store.putLiveTopic(topic("t-1", 2), later)).toEqual({
+    expect(await putTopic(store, topic("t-1", 2), later)).toEqual({
       result: "live",
     });
     expect(fake.rows.get("TOPIC|t-1")?.retired).toBeUndefined();
@@ -117,7 +118,7 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
   it("lets exactly one of 10 puts of the same version win", async () => {
     const { store } = setup();
     const answers = await Promise.all(
-      Array.from({ length: 10 }, () => store.putLiveTopic(topic("t-1"), at)),
+      Array.from({ length: 10 }, () => putTopic(store, topic("t-1"), at)),
     );
     expect(answers.filter((a) => a.result === "live")).toHaveLength(1);
     expect(answers.filter((a) => a.result === "conflict")).toHaveLength(9);
@@ -129,7 +130,7 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
       topic: { S: JSON.stringify(topic("t-1", 4)) },
       publishedAt: { S: at },
     });
-    expect(await store.putLiveTopic(topic("t-1", 5), at)).toEqual({
+    expect(await putTopic(store, topic("t-1", 5), at)).toEqual({
       result: "conflict",
       version: 4,
     });
@@ -138,11 +139,84 @@ describe("DynamoOwnerStore.putLiveTopic", () => {
   it("is a StoreError when the table is down, and writes nothing", async () => {
     const { store, fake } = setup();
     fake.failWith = new Error("down");
-    await expect(store.putLiveTopic(topic("t-1"), at)).rejects.toBeInstanceOf(
+    await expect(putTopic(store, topic("t-1"), at)).rejects.toBeInstanceOf(
       StoreError,
     );
     fake.failWith = undefined;
     expect(fake.rows.has("TOPIC|t-1")).toBe(false);
+  });
+});
+
+describe("DynamoOwnerStore: the topics revision", () => {
+  it("is 0 before any topic is written, and each topic put moves it on by one, in the same write", async () => {
+    const { store, fake } = setup();
+    expect(await store.topicsRevision()).toBe(0);
+    await putTopic(store, topic("t-1"), at);
+    expect(await store.topicsRevision()).toBe(1);
+    expect(fake.rows.get("TOPICS|revision")?.version?.N).toBe("1");
+    await putTopic(store, topic("t-2"), at);
+    expect(await store.topicsRevision()).toBe(2);
+    expect(
+      fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(2);
+    expect(fake.sent).not.toContain("PutItemCommand");
+  });
+
+  it("is stale at a revision that is not the one there now, and writes nothing", async () => {
+    const { store, fake } = setup();
+    await putTopic(store, topic("t-1"), at);
+    const before = structuredClone([...fake.rows]);
+    for (const revision of [0, 5]) {
+      expect(await store.putLiveTopic(topic("t-2"), at, revision)).toEqual({
+        result: "stale",
+      });
+    }
+    expect([...fake.rows]).toEqual(before);
+  });
+
+  it("says conflict, not stale, for a version that is not above the stored one", async () => {
+    const { store } = setup();
+    await putTopic(store, topic("t-1", 2), at);
+    expect(await store.putLiveTopic(topic("t-1", 2), at, 0)).toEqual({
+      result: "conflict",
+      version: 2,
+    });
+  });
+
+  it("lets one of two puts at the same revision win, even of two different topics", async () => {
+    const { store } = setup();
+    const answers = await Promise.all([
+      store.putLiveTopic(topic("t-1"), at, 0),
+      store.putLiveTopic(topic("t-2"), at, 0),
+    ]);
+    expect(answers.map((answer) => answer.result).sort()).toEqual([
+      "live",
+      "stale",
+    ]);
+    expect(await store.topicsRevision()).toBe(1);
+  });
+
+  it("is a plain error, not a fault of the table, when the stored revision is damaged", async () => {
+    const { store, fake } = setup();
+    fake.rows.set("TOPICS|revision", {
+      pk: { S: "TOPICS" },
+      sk: { S: "revision" },
+      version: { S: "seven" },
+    });
+    const error: unknown = await store
+      .topicsRevision()
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(StoreError);
+  });
+
+  it("is a StoreError when the table is down", async () => {
+    const { store, fake } = setup();
+    fake.failWith = new Error("down");
+    await expect(store.topicsRevision()).rejects.toBeInstanceOf(StoreError);
+    await expect(
+      store.putLiveTopic(topic("t-1"), at, 0),
+    ).rejects.toBeInstanceOf(StoreError);
   });
 });
 
@@ -154,7 +228,7 @@ describe("DynamoOwnerStore.readTopic", () => {
 
   it("gives a retired record with the time it was retired, or the time it was published when none is kept", async () => {
     const { store, fake } = setup();
-    await store.putLiveTopic(topic("t-1"), at);
+    await putTopic(store, topic("t-1"), at);
     retireByHand(fake, "t-1");
     expect((await store.readTopic("t-1"))?.retiredAt).toBe(later);
     setTopic(fake, "t-2", {
@@ -202,8 +276,8 @@ describe("DynamoOwnerStore.listAllTopics", () => {
   it("lists live and retired topics, each with its times, and no item", async () => {
     const { store, fake } = setup();
     await store.putLiveItem(sampleManifest({ id: "a-1" }), at);
-    await store.putLiveTopic(topic("t-1"), at);
-    await store.putLiveTopic(topic("t-2", 2), at);
+    await putTopic(store, topic("t-1"), at);
+    await putTopic(store, topic("t-2", 2), at);
     retireByHand(fake, "t-2");
     const topics = await store.listAllTopics();
     expect(topics.map((t) => t.topic.id).sort()).toEqual(["t-1", "t-2"]);
@@ -214,7 +288,7 @@ describe("DynamoOwnerStore.listAllTopics", () => {
   it("reads every page, and leaves out a damaged record with its id logged", async () => {
     const { store, fake, log } = setup();
     for (let n = 0; n < 7; n++) {
-      await store.putLiveTopic(topic(`t-${String(n)}`), at);
+      await putTopic(store, topic(`t-${String(n)}`), at);
     }
     setTopic(fake, "broken", { topic: { S: "{oops" }, publishedAt: { S: at } });
     fake.pageSize = 3;
@@ -226,7 +300,7 @@ describe("DynamoOwnerStore.listAllTopics", () => {
   it("is a StoreError when the table is down, and when it fails on a later page", async () => {
     const { store, fake } = setup();
     for (let n = 0; n < 6; n++) {
-      await store.putLiveTopic(topic(`t-${String(n)}`), at);
+      await putTopic(store, topic(`t-${String(n)}`), at);
     }
     fake.failWith = new Error("down");
     await expect(store.listAllTopics()).rejects.toBeInstanceOf(StoreError);
@@ -240,7 +314,7 @@ describe("DynamoOwnerStore.listAllTopics", () => {
 describe("DynamoOwnerStore.retireTopic", () => {
   it("marks a live topic retired at the time given, and keeps the topic", async () => {
     const { store, fake } = setup();
-    await store.putLiveTopic(topic("t-1", 2), at);
+    await putTopic(store, topic("t-1", 2), at);
     expect(await store.retireTopic("t-1", later)).toBe("retired");
     const row = fake.rows.get("TOPIC|t-1");
     expect(row?.retired?.BOOL).toBe(true);
@@ -254,7 +328,7 @@ describe("DynamoOwnerStore.retireTopic", () => {
 
   it("changes nothing for a topic that is already retired, and keeps the first time", async () => {
     const { store, fake } = setup();
-    await store.putLiveTopic(topic("t-1"), at);
+    await putTopic(store, topic("t-1"), at);
     await store.retireTopic("t-1", later);
     const before = structuredClone(fake.rows.get("TOPIC|t-1"));
     fake.sent.length = 0;
@@ -267,7 +341,7 @@ describe("DynamoOwnerStore.retireTopic", () => {
 
   it("keeps the first time when two retires arrive at once: the later write is refused, and both say retired", async () => {
     const { store, fake } = setup();
-    await store.putLiveTopic(topic("t-1"), at);
+    await putTopic(store, topic("t-1"), at);
     // Both read the topic live before either writes; the first write wins.
     const answers = await Promise.all([
       store.retireTopic("t-1", later),
@@ -289,14 +363,14 @@ describe("DynamoOwnerStore.retireTopic", () => {
     const { store, fake } = setup();
     await store.putLiveItem(sampleManifest({ id: "java-observer-1" }), at);
     const item = structuredClone(fake.rows.get("ITEM|java-observer-1"));
-    await store.putLiveTopic(topic("t-1"), at);
+    await putTopic(store, topic("t-1"), at);
     await store.retireTopic("t-1", later);
     expect(fake.rows.get("ITEM|java-observer-1")).toEqual(item);
   });
 
   it("is a StoreError when the table is down, at the read or at the write, and changes nothing", async () => {
     const { store, fake } = setup();
-    await store.putLiveTopic(topic("t-1"), at);
+    await putTopic(store, topic("t-1"), at);
     const before = structuredClone(fake.rows.get("TOPIC|t-1"));
     fake.failWith = new Error("down");
     await expect(store.retireTopic("t-1", later)).rejects.toBeInstanceOf(

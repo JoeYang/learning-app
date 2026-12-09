@@ -10,6 +10,7 @@ import {
   now,
   ownerRequest,
   ownerWorld,
+  putTopic,
 } from "../testing/owner-world";
 import {
   answerEvent,
@@ -210,7 +211,8 @@ describe("POST /api/owner/retire, for an item that a topic lists", () => {
   /** The seeded world, with the topic t-1 live and listing b-1 and a-1. */
   async function withTopic(): Promise<World> {
     const w = await seeded();
-    await w.store.putLiveTopic(
+    await putTopic(
+      w.store,
       sampleTopic({
         id: "t-1",
         phases: [{ title: "Both", items: ["b-1", "a-1"] }],
@@ -246,7 +248,8 @@ describe("POST /api/owner/retire, for an item that a topic lists", () => {
 
   it("retires the item once a new version of the topic leaves it out", async () => {
     const w = await withTopic();
-    await w.store.putLiveTopic(
+    await putTopic(
+      w.store,
       sampleTopic({
         id: "t-1",
         version: 2,

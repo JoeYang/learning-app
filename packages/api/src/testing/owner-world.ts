@@ -1,4 +1,5 @@
 import { S3Client } from "@aws-sdk/client-s3";
+import type { Topic } from "@joes-learning-app/schema";
 import { vi } from "vitest";
 import { DynamoStore } from "../dynamo-store";
 import { DynamoOwnerStore } from "../owner/dynamo-owner-store";
@@ -10,6 +11,7 @@ import {
   type PublishDeps,
 } from "../owner/publish";
 import { S3Uploads, presignWith } from "../owner/s3-uploads";
+import type { OwnerStore, PutTopicResult } from "../store";
 import type { Answer, Request } from "../types";
 import { FakeDynamo } from "./fake-dynamo";
 import { FakeS3, type FormToPost } from "./fake-s3";
@@ -107,6 +109,15 @@ export function ownerRequest(
     query: options.query ?? {},
     ...(options.body === undefined ? {} : { body: options.body }),
   };
+}
+
+/** Puts a topic live at the topics revision there is now, as a publish that met no other write does. */
+export async function putTopic(
+  store: OwnerStore,
+  topic: Topic,
+  at: string,
+): Promise<PutTopicResult> {
+  return store.putLiveTopic(topic, at, await store.topicsRevision());
 }
 
 /** Makes every call to the table fail, as a table that is down would. */
