@@ -994,6 +994,16 @@ body {
     align-self: flex-end;
     min-width: 120px;
   }
+
+  /* A tile is a column: the question of a Discard is one more row of it, not a wrapped column
+     that would spill into the next tile. */
+  .shelf--tiles .home-topic {
+    flex-wrap: nowrap;
+  }
+
+  .shelf--tiles .home-topic__confirm {
+    flex: 0 0 auto;
+  }
 }
 
 /* The settings screen. */
