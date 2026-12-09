@@ -249,9 +249,10 @@ test.describe("the topic page", () => {
     await page.reload();
     await expect(page.locator(".topic__count")).toHaveText("1 of 2 done");
     await expect(
-      page
-        .getByRole("status")
-        .filter({ hasText: "Shown from the copy saved on this phone" }),
+      page.getByRole("status").filter({
+        hasText:
+          "Showing the last copy saved on this phone. The done counts may be out of date.",
+      }),
     ).toBeVisible();
   });
 });
