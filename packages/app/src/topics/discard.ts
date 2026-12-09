@@ -84,3 +84,24 @@ export async function discardTopic(
     session: await clearSessionOf(deps.store, result.answer.items),
   };
 }
+
+/**
+ * Runs one Discard at a time: a call while one is running answers null and calls nothing, so
+ * that a Discard tapped twice sends one reset.
+ */
+export function createDiscarder(deps: DiscardDeps): {
+  discard(topic: CatalogTopic): Promise<DiscardOutcome | null>;
+} {
+  let running = false;
+  return {
+    async discard(topic) {
+      if (running) return null;
+      running = true;
+      try {
+        return await discardTopic(deps, topic);
+      } finally {
+        running = false;
+      }
+    },
+  };
+}
