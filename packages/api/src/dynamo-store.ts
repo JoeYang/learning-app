@@ -199,35 +199,9 @@ export class DynamoStore implements StudyStore {
    * marker is not a duplicate, so it is a StoreError: the caller may send it again.
    */
   async putEvent(event: StudyEvent): Promise<PutEventResult> {
-    const sort = `${event.received}#${event.id}`;
     try {
       await this.client.send(
-        new TransactWriteItemsCommand({
-          TransactItems: [
-            {
-              Put: {
-                TableName: this.table,
-                Item: {
-                  pk: { S: "EVENT" },
-                  sk: { S: sort },
-                  event: { S: JSON.stringify(event) },
-                },
-                ConditionExpression: "attribute_not_exists(pk)",
-              },
-            },
-            {
-              Put: {
-                TableName: this.table,
-                Item: {
-                  pk: { S: "ID" },
-                  sk: { S: event.id },
-                  ref: { S: sort },
-                },
-                ConditionExpression: "attribute_not_exists(pk)",
-              },
-            },
-          ],
-        }),
+        new TransactWriteItemsCommand({ TransactItems: this.eventPuts(event) }),
       );
       return "stored";
     } catch (error) {
@@ -236,6 +210,34 @@ export class DynamoStore implements StudyStore {
       }
       return this.compareWithStored(event, error);
     }
+  }
+
+  /**
+   * The two puts of an event, each only if its key is free: `EVENT <received>#<id>`, which
+   * holds the event as JSON, and `ID <id>`, the marker that makes the id unique.
+   */
+  private eventPuts(event: StudyEvent) {
+    const sort = `${event.received}#${event.id}`;
+    return [
+      {
+        Put: {
+          TableName: this.table,
+          Item: {
+            pk: { S: "EVENT" },
+            sk: { S: sort },
+            event: { S: JSON.stringify(event) },
+          },
+          ConditionExpression: "attribute_not_exists(pk)",
+        },
+      },
+      {
+        Put: {
+          TableName: this.table,
+          Item: { pk: { S: "ID" }, sk: { S: event.id }, ref: { S: sort } },
+          ConditionExpression: "attribute_not_exists(pk)",
+        },
+      },
+    ];
   }
 
   private async compareWithStored(
