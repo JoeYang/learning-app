@@ -159,6 +159,28 @@ test.describe("the topic page", () => {
     await expect(page.locator(".phase")).toHaveCount(0);
   });
 
+  test("says Loading… under a heading until the catalog comes", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/api\/topics$/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/#/topic/patterns");
+    await expect(page.getByText("Loading…")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Topic");
+    release?.();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Design patterns",
+    );
+  });
+
   test("an unknown topic says so, with a way to the Library", async ({
     page,
     context,
@@ -167,6 +189,7 @@ test.describe("the topic page", () => {
     await page.goto("/#/topic/no-such-topic");
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("no-such-topic");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Topic");
     await alert.getByRole("link", { name: "Library" }).click();
     await expect(page).toHaveURL(/#\/library$/);
   });
@@ -182,6 +205,7 @@ test.describe("the topic page", () => {
     await expect(alert).toContainText(
       "The list of topics: the server answered 503.",
     );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Topic");
     await expect(page.locator(".phase")).toHaveCount(0);
     api.topicsStatus = 200;
     await alert.getByRole("button", { name: "Retry" }).click();
