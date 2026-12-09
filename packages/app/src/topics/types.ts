@@ -36,6 +36,11 @@ export interface CatalogItem {
    * still waits in this phone's outbox.
    */
   readonly done: boolean;
+  /**
+   * The server's time of the item's latest reset, or null when it was never reset (or has no
+   * progress entry). The Progress screen drops this phone's sessions from before it.
+   */
+  readonly resetAt: string | null;
   /** The current session on this phone is of this item, and is not finished. */
   readonly halfFinished: boolean;
 }
