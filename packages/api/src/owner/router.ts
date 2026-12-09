@@ -15,6 +15,8 @@ import { checkOwner } from "./token";
 import {
   PUBLISH_TOPIC_PATH,
   RETIRE_TOPIC_PATH,
+  TOPICS_PATH,
+  getOwnerTopics,
   postPublishTopic,
   postRetireTopic,
 } from "./topics";
@@ -53,6 +55,7 @@ export function isOwnerPath(path: string): boolean {
  * | /api/owner/publish/confirm    | POST   | make an uploaded version live                  |
  * | /api/owner/retire             | POST   | hide an item, keep its results                 |
  * | /api/owner/speech             | POST   | text to an MP3 with Amazon Polly               |
+ * | /api/owner/topics             | GET    | the live topics, as the app gets them          |
  * | /api/owner/topics/publish     | POST   | make a version of a topic live                 |
  * | /api/owner/topics/retire      | POST   | take a topic out of the list, free its items   |
  *
@@ -73,6 +76,7 @@ export function createOwnerRoutes(deps: OwnerRoutesDeps): Routes {
     [`${PUBLISH_PATH}/confirm`]: { POST: (r) => postConfirm(r, deps) },
     "/api/owner/retire": { POST: (r) => postRetire(r, deps) },
     "/api/owner/speech": { POST: (r) => postSpeech(r, deps) },
+    [TOPICS_PATH]: { GET: () => getOwnerTopics(deps) },
     [PUBLISH_TOPIC_PATH]: { POST: (r) => postPublishTopic(r, deps) },
     [RETIRE_TOPIC_PATH]: { POST: (r) => postRetireTopic(r, deps) },
   };
