@@ -154,3 +154,80 @@ test.describe("the library", () => {
     await expect(fold(page)).toHaveCount(0);
   });
 });
+
+test.describe("the library when the catalog fails", () => {
+  test("says Loading… until the catalog comes", async ({ page, context }) => {
+    await mockApi(context, topicCatalog());
+    // The topics wait until the test lets them go, so that the first state can be seen.
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/api\/topics$/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/#/library");
+    await expect(page.getByText("Loading…")).toBeVisible();
+    release?.();
+    await expect(topics(page).first()).toBeVisible();
+    await expect(page.getByText("Loading…")).toHaveCount(0);
+  });
+
+  for (const [route, words] of [
+    ["topics", "The list of topics: the server answered 503."],
+    ["progress", "The progress: the server answered 503."],
+    ["items", "The list of items: the server answered 503."],
+  ] as const) {
+    test(`a 503 on the ${route} shows its words and Retry, and no part of the Library`, async ({
+      page,
+      context,
+    }) => {
+      const api = await mockApi(context, topicCatalog());
+      api[`${route}Status`] = 503;
+      await page.goto("/#/library");
+      const alert = page.getByRole("alert");
+      await expect(alert).toContainText(words);
+      await expect(page.locator(".shelf__item")).toHaveCount(0);
+      await expect(fold(page)).toHaveCount(0);
+      api[`${route}Status`] = 200;
+      await alert.getByRole("button", { name: "Retry" }).click();
+      await expect(other(page)).toHaveText([/A loose quiz/]);
+      await expect(page.getByRole("alert")).toHaveCount(0);
+    });
+  }
+
+  test("with no signal it shows the copy on the phone, and says so", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/library");
+    await expect(other(page)).toHaveText([/A loose quiz/]);
+    await context.route(/\/api\/(items|topics|progress)$/, (route) =>
+      route.abort("internetdisconnected"),
+    );
+    await page.reload();
+    await expect(other(page)).toHaveText([/A loose quiz/]);
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Shown from the copy saved on this phone" }),
+    ).toBeVisible();
+  });
+
+  test("with no signal and no copy it says so, with Retry", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await context.route(/\/api\/(items|topics|progress)$/, (route) =>
+      route.abort("internetdisconnected"),
+    );
+    await page.goto("/#/library");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("there is no connection");
+    await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.locator(".shelf__item")).toHaveCount(0);
+  });
+});
