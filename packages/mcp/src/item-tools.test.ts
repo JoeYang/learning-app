@@ -4,6 +4,7 @@ import { answerEvent, doneEvent, ratingEvent } from "./testing/events";
 import { FakeApi } from "./testing/fake-api";
 import { clientFor, failureOf } from "./testing/harness";
 import { deckManifest, quizManifest } from "./testing/items";
+import { sampleTopic } from "./testing/topics";
 
 let fake: FakeApi;
 beforeEach(async () => {
@@ -143,6 +144,32 @@ describe("retireItem", () => {
     expect(error.kind).toBe("conflict");
     expect(error.message).toContain("Ask again");
     expect(error.message).toContain("nothing was changed");
+  });
+
+  it("names the live topic that lists the item on a 409, says what to do, and does not retire", async () => {
+    publish(quizManifest());
+    fake.store.topics.set("java-patterns", {
+      topic: sampleTopic(),
+      publishedAt: "2026-12-01T10:00:00.000Z",
+      retiredAt: null,
+    });
+    const error = await failureOf(retireItem(client(), "java-observer-1"));
+    expect(error.kind).toBe("conflict");
+    expect(error.message).toBe(
+      "java-observer-1 is in the live topic java-patterns. Publish a version of the topic without it (publish_topic), or retire the topic (retire_topic), then retire the item. Nothing was changed.",
+    );
+    expect(fake.store.items.get("java-observer-1")?.retiredAt).toBeNull();
+  });
+
+  it("does not repeat a topic id that is not a slug", async () => {
+    publish(quizManifest());
+    fake.fail("/api/owner/retire", {
+      status: 409,
+      body: { error: "held", topics: ["<b>not a slug</b>"] },
+    });
+    const error = await failureOf(retireItem(client(), "java-observer-1"));
+    expect(error.kind).toBe("conflict");
+    expect(error.message).not.toContain("not a slug");
   });
 
   it("passes on a fault of the site, and does not retire", async () => {

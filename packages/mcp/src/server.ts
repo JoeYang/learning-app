@@ -148,7 +148,7 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "Retire an item",
       description:
-        "Hide an item from the index and from the feed. Its results are kept. A later, higher version of it makes it live again.",
+        "Hide an item from the index and from the feed. Its results are kept. A later, higher version of it makes it live again. An item that a live topic lists is not retired: publish the topic without it, or retire the topic, first.",
       inputSchema: retireInputSchema.shape,
       annotations: hints(false, true, true),
     },

@@ -3,12 +3,20 @@ import {
   ownerItemsSchema,
   retireAnswerSchema,
   retireInputSchema,
+  slugId,
   type OwnerItem,
 } from "@joes-learning-app/schema";
+import { z } from "zod";
 import { issueLines, plural } from "./tools";
 import { StudyError, type OwnerClient } from "./types";
 
 const day = (time: string): string => time.slice(0, 10);
+
+/**
+ * The body of the 409 that refuses to retire an item a live topic lists: the topics' ids. They
+ * are checked as slugs before they are repeated to Claude.
+ */
+const heldBody = z.object({ topics: z.array(slugId).min(1) });
 
 /** One item on one line: what it is, whether it is live, when it was studied and how it went. */
 function describeItem(item: OwnerItem): string {
@@ -85,6 +93,21 @@ export async function retireItem(
   } catch (error) {
     if (error instanceof StudyError && error.kind === "not-found") {
       throw new StudyError("not-found", `no item ${id}`, { status: 404 });
+    }
+    const held = heldBody.safeParse(
+      error instanceof StudyError ? error.body : undefined,
+    );
+    if (
+      error instanceof StudyError &&
+      error.kind === "conflict" &&
+      held.success
+    ) {
+      const named = held.data.topics.join(", ");
+      throw new StudyError(
+        "conflict",
+        `${id} is in the live ${held.data.topics.length === 1 ? "topic" : "topics"} ${named}. Publish a version of the topic without it (publish_topic), or retire the topic (retire_topic), then retire the item. Nothing was changed.`,
+        { status: 409, body: error.body },
+      );
     }
     if (error instanceof StudyError && error.kind === "conflict") {
       throw new StudyError(
