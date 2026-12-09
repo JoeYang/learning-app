@@ -74,6 +74,7 @@ describe("topic page: the topic", () => {
     );
     expect(shown.topic.topic.summary).toBe("What t is about.");
     expect([shown.topic.done, shown.topic.total]).toEqual([1, 3]);
+    expect(shown.count).toBe("1 of 3 done");
     expect(shown.fromCopy).toBe(true);
   });
 
@@ -181,7 +182,7 @@ describe("topic page: Continue", () => {
     expect(shown.instead).toBe("Every item is done.");
   });
 
-  it("is none for a topic with no live item, which says it has nothing to study instead", () => {
+  it("is none for a topic with no live item, which says once, in its place, that it has nothing to study", () => {
     const shown = page(
       topicPageView(
         readyCatalog(items, [topicOf("gone", [["One", ["x", "y"]]])]),
@@ -191,6 +192,8 @@ describe("topic page: Continue", () => {
     expect(shown.next).toBeNull();
     expect(shown.phases).toEqual([]);
     expect(shown.instead).toBe("This topic has no items to study now.");
-    expect(shown.missing).toBe("2 of its items are not in the Library now.");
+    // Not "No items to study" and "2 of its items are not in the Library now." as well.
+    expect(shown.count).toBeNull();
+    expect(shown.missing).toBeNull();
   });
 });

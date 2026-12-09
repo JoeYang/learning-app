@@ -140,7 +140,7 @@ test.describe("the topic page", () => {
     await expect(title(page)).toHaveText("The median voter");
   });
 
-  test("a topic with no live item says it has nothing to study, with no Continue", async ({
+  test("a topic with no live item says once that it has nothing to study, with no Continue", async ({
     page,
     context,
   }) => {
@@ -152,9 +152,9 @@ test.describe("the topic page", () => {
     await expect(
       page.getByText("This topic has no items to study now."),
     ).toBeVisible();
-    await expect(
-      page.getByText("1 of its items is not in the Library now."),
-    ).toBeVisible();
+    await expect(page.locator(".topic__count")).toHaveCount(0);
+    await expect(page.getByText(/not in the Library now/)).toHaveCount(0);
+    await expect(page.getByText(/no items to study/i)).toHaveCount(1);
     await expect(continueLink(page)).toHaveCount(0);
     await expect(page.locator(".phase")).toHaveCount(0);
   });

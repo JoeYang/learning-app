@@ -5,7 +5,6 @@ import { TabBar } from "../components/TabBar";
 import { useCatalog } from "../feed/useCatalog";
 import { libraryHash } from "../route";
 import { itemTag } from "../topics/item-link";
-import { countOf } from "../topics/library";
 import { pageTitle, topicPageView } from "../topics/topic-page";
 import type { ItemLink, TopicPage as Page } from "../topics/views";
 
@@ -49,7 +48,7 @@ function TopicBody({ page }: { page: Page }) {
     <>
       <CopyNote fromCopy={page.fromCopy} />
       <p className="topic__summary">{topic.topic.summary}</p>
-      <p className="topic__count">{countOf(topic)}</p>
+      {page.count !== null && <p className="topic__count">{page.count}</p>}
       {next !== null ? (
         <a className="btn btn--stack topic__continue" href={next.href}>
           Continue

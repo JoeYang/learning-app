@@ -1,5 +1,6 @@
 import type { CatalogData } from "../feed/catalog";
 import { linkOf } from "./item-link";
+import { countOf } from "./library";
 import { continueTarget } from "./model";
 import type { TopicPage, TopicPageView } from "./views";
 
@@ -30,26 +31,29 @@ function missingWords(count: number): string | null {
  * its summary and done of total; Continue (`continueTarget`: the half-finished item, else the
  * first item not done, in phase order), or the words that say why there is none; the phases
  * with their done counts and their items, each of which can be opened; and how many listed
- * items are not live. It reads no clock and changes nothing it is given.
+ * items are not live. A topic with no live item says so once, in place of Continue: no count
+ * and no line of missing items beside it. It reads no clock and changes nothing it is given.
  */
 export function topicPageView(data: CatalogData, id: string): TopicPageView {
   if (data.status !== "ready") return data;
   const topic = data.catalog.topics.find((t) => t.topic.id === id);
   if (topic === undefined) return { status: "unknown", id };
   const target = continueTarget(topic);
+  const empty = topic.total === 0;
   const shown: TopicPage = {
     status: "ready",
     fromCopy: data.fromCopy,
     topic,
+    count: empty ? null : countOf(topic),
     next: target === null ? null : linkOf(target),
-    instead: target !== null ? null : topic.total === 0 ? NOTHING : ALL_DONE,
+    instead: target !== null ? null : empty ? NOTHING : ALL_DONE,
     phases: topic.phases.map((phase) => ({
       title: phase.title,
       done: phase.items.filter((i) => i.done).length,
       total: phase.items.length,
       items: phase.items.map(linkOf),
     })),
-    missing: missingWords(topic.missing.length),
+    missing: empty ? null : missingWords(topic.missing.length),
   };
   return shown;
 }
