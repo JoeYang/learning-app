@@ -1,0 +1,156 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mockApi } from "./support/api";
+import { button, option, title } from "./support/drive";
+import { topicCatalog } from "./support/topics";
+
+/**
+ * The Library (`#/library`), at iPhone and desktop size. The catalog is `topicCatalog`: on a
+ * phone "Design patterns" (1 of 2), "Voting" (finished) and "Old quizzes" (nothing to study)
+ * show, and the desktop topic "The sandbox" is folded; on a desktop it is the other way round.
+ * "A loose quiz" is in no topic.
+ */
+
+const desktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
+const topics = (page: Page) =>
+  page.getByRole("list", { name: "Topics" }).locator(".shelf__item");
+const fold = (page: Page) => page.locator("details.fold");
+const folded = (page: Page) => fold(page).locator(".shelf__item");
+const other = (page: Page) =>
+  page.getByRole("region", { name: "Other" }).locator(".shelf__item");
+
+/** Plays the quiz of the template to its done screen. */
+async function playQuiz(page: Page, id: string) {
+  await page.goto(`/#/start/${id}`);
+  await option(page, "The observers").click();
+  await button(page, /^Next/).click();
+  await option(page, "It deletes the subject").click();
+  await button(page, /^Finish/).click();
+  await expect(title(page)).toContainText("Done");
+}
+
+test.describe("the library", () => {
+  test("lists this screen's topics with done/total, finished last, and folds the other screen's", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/library");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Library");
+    if (desktop(page)) {
+      await expect(topics(page)).toHaveText([/The sandbox.*0 of 1 done.*new/]);
+      await expect(fold(page).locator("summary")).toHaveText(
+        "Phone topics (3)",
+      );
+    } else {
+      await expect(topics(page)).toHaveText([
+        /Design patterns.*1 of 2 done.*in progress/,
+        /Voting.*1 of 1 done.*finished/,
+        /Old quizzes.*No items to study/,
+      ]);
+      await expect(fold(page).locator("summary")).toHaveText(
+        "Desktop topics (1)",
+      );
+    }
+    await expect(fold(page)).not.toHaveAttribute("open");
+    await expect(folded(page).first()).toBeHidden();
+    await expect(page.getByText("Shown from the copy")).toHaveCount(0);
+  });
+
+  test("a folded topic can still be opened", async ({ page, context }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/library");
+    await fold(page).locator("summary").click();
+    const name = desktop(page) ? "Design patterns" : "The sandbox";
+    await folded(page)
+      .getByRole("link", { name: `Open ${name}` })
+      .click();
+    await expect(page).toHaveURL(
+      desktop(page) ? /#\/topic\/patterns$/ : /#\/topic\/sandbox$/,
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  });
+
+  test("a topic opens, and its Continue starts an item", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/library");
+    if (desktop(page)) await fold(page).locator("summary").click();
+    await page.getByRole("link", { name: "Open Design patterns" }).click();
+    await expect(page).toHaveURL(/#\/topic\/patterns$/);
+    await page.getByRole("link", { name: /^Continue/ }).click();
+    await expect(page).toHaveURL(/#\/session$/);
+    await expect(title(page)).toHaveText("The Observer pattern");
+  });
+
+  test("the fold follows the window across the 1024 px breakpoint", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await page.goto("/#/library");
+    await expect(fold(page).locator("summary")).toHaveText(
+      "Desktop topics (1)",
+    );
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(fold(page).locator("summary")).toHaveText("Phone topics (3)");
+    await expect(topics(page)).toHaveText([/The sandbox/]);
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await expect(fold(page).locator("summary")).toHaveText(
+      "Desktop topics (1)",
+    );
+  });
+
+  test("puts the items in no topic under Other, and Start opens one", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/library");
+    await expect(other(page)).toHaveText([/A loose quiz.*quiz.*new/]);
+    await other(page).getByRole("link", { name: "Start A loose quiz" }).click();
+    await expect(page).toHaveURL(/#\/session$/);
+    await expect(title(page)).toHaveText("A loose quiz");
+  });
+
+  test("marks an item of Other done once its done waits in the outbox", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await playQuiz(page, "loose-quiz");
+    await page.goto("/#/library");
+    await expect(other(page)).toHaveText([/A loose quiz.*done/]);
+  });
+
+  test("each Open, Start and the fold is at least 44 px high", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/library");
+    await expect(other(page)).toHaveCount(1);
+    const targets = [
+      fold(page).locator("summary"),
+      ...(await page.locator(".shelf__item a:visible").all()),
+    ];
+    for (const target of targets) {
+      const box = await target.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test("says that an empty Library is empty", async ({ page, context }) => {
+    await mockApi(context, {
+      items: [],
+      index: { items: [] },
+      feed: { version: 0, entries: [], lastFetchedAt: null },
+    });
+    await page.goto("/#/library");
+    await expect(page.getByText("Nothing in the Library yet.")).toBeVisible();
+    await expect(page.locator(".shelf__item")).toHaveCount(0);
+    await expect(fold(page)).toHaveCount(0);
+  });
+});

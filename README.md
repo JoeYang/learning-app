@@ -2,7 +2,7 @@
 
 A learning app for the iPhone: a feed of short sessions that Claude orders for you. The design is on the design page, `.lavish/learning-app-design.html`.
 
-The app has a login gate, a feed of cards (Claude's order, each with its reason), a Library, a Progress screen and a session player that works offline and queues each answer as an event (see [docs/offline.md](docs/offline.md)). A study MCP server lets a Claude Code session sync results, set the feed and publish items. Terraform and a deploy command put it on AWS. Each part has a page in `docs/`, listed below. [docs/first-session.md](docs/first-session.md) is the run sheet for the first real session on the iPhone.
+The app has a login gate, a feed of cards (Claude's order, each with its reason), a Library of topics (each with a page of its phases and items, and Continue), a Progress screen and a session player that works offline and queues each answer as an event (see [docs/offline.md](docs/offline.md)). A study MCP server lets a Claude Code session sync results, set the feed and publish items. Terraform and a deploy command put it on AWS. Each part has a page in `docs/`, listed below. [docs/first-session.md](docs/first-session.md) is the run sheet for the first real session on the iPhone.
 
 ## Layout
 
