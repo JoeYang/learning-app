@@ -8,6 +8,8 @@ This guide is for anyone, person or agent, who makes study content for the app. 
 2. Edit the files. Keep the bridge script and the one-file rule (below).
 3. Check it: `npm run check-item content/my-deck`. Fix every `FAIL` line and run it again. It must print `check-item: content/my-deck: passed` and exit with 0.
 
+To put the new item in a topic at the same time, add `--topic <id>`: `npm run new-item -- --kind deck --id my-deck --topic java-design-patterns`. It adds the id to the last phase of `content/topics/java-design-patterns.json` (see [Topics](#topics)). A topic that does not exist is refused, and so is one that is not good, one that lists the id already, and one whose last phase has 50 items, the most allowed. A refusal writes nothing.
+
 For a deck with a voice or a listen, do not start from a template. Write a source and build it with `npm run build-item` (see [Narrated decks and listens](#narrated-decks-and-listens)).
 
 A Claude Code session in this repository gets these steps from the project skill `make-study-item` (`.claude/skills/make-study-item/SKILL.md`). It tells the session to read this guide, start from a template (or from a sample, for a narrated deck or listen), and run the checker or the builder, and show its output, before it says the item is done.
@@ -67,7 +69,7 @@ The checker words a missing or wrong key and a missing or blank `why` for an aut
 
 ## Topics
 
-A topic puts items in order. It is its own record, not a file in an item folder, and it is published on its own: an item does not change when a topic does. The app does not show one yet, and no command publishes one yet. A topic is a file, `content/topics/<id>.json`, next to the item folders it lists. Check it with `npm run check-topic content/topics/<id>.json` (see [The output of the check of a topic](#the-output-of-the-check-of-a-topic)).
+A topic puts items in order. It is its own record, not a file in an item folder, and it is published on its own: an item does not change when a topic does. The app does not show one yet, and no command publishes one yet. A topic is a file, `content/topics/<id>.json`, next to the item folders it lists. Make an item in it with `npm run new-item -- --kind <kind> --id <item> --topic <id>`, which adds the item to the last phase. Check the file with `npm run check-topic content/topics/<id>.json` (see [The output of the check of a topic](#the-output-of-the-check-of-a-topic)).
 
 A topic is one JSON object. `topicSchema` checks it, and every limit is in [schema.md](schema.md).
 
