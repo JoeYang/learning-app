@@ -115,6 +115,9 @@ export function withSaved(
         ),
       ),
 
+    topics: () => network.topics(),
+    progress: () => network.progress(),
+
     entry: (manifest: EntryManifest): Promise<Blob> =>
       shared(`entry/${manifest.id}/${String(manifest.version)}`, async () => {
         const saved = await store

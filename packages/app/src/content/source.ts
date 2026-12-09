@@ -1,4 +1,10 @@
-import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
+import type {
+  Feed,
+  ItemsIndex,
+  Manifest,
+  ProgressIndex,
+  TopicsIndex,
+} from "@joes-learning-app/schema";
 
 /** Why content could not be had. Each kind has its own words on screen. */
 export type ContentErrorKind =
@@ -38,13 +44,17 @@ export class ContentError extends Error {
 export type EntryManifest = Extract<Manifest, { entry: string }>;
 
 /**
- * Where the app gets its content: the feed, the items index and the entry file of an item.
- * The HTTP source reads them from the site. T-13 puts saved items in front of it. Every call
- * rejects with a `ContentError`.
+ * Where the app gets its content: the feed, the items index, the live topics, the progress of
+ * each item and the entry file of an item. The HTTP source reads them from the site. T-13 puts
+ * saved items in front of it. Every call rejects with a `ContentError`.
  */
 export interface ContentSource {
   feed(): Promise<Feed>;
   items(): Promise<ItemsIndex>;
+  /** The live topics, `GET /api/topics`. */
+  topics(): Promise<TopicsIndex>;
+  /** Each item's progress since its latest reset, `GET /api/progress`. */
+  progress(): Promise<ProgressIndex>;
   /** The entry file of an item, as a Blob: a page to show in a frame, or audio to play. */
   entry(manifest: EntryManifest): Promise<Blob>;
 }

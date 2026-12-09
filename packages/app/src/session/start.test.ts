@@ -34,6 +34,8 @@ function services(
     source: {
       feed: () => Promise.resolve(feed),
       items: () => Promise.resolve(index),
+      topics: () => Promise.reject(new Error("not used")),
+      progress: () => Promise.reject(new Error("not used")),
       entry: () => Promise.reject(new Error("not used")),
       ...over,
     },
