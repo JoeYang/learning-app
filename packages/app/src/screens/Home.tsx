@@ -48,17 +48,45 @@ export function whereItStopped(state: SessionState): string {
   }
 }
 
+/**
+ * Resume: a link, or a disabled button while it must wait (another session is in progress, or
+ * a Discard waits for the server and could clear what it opens).
+ */
+function ResumeLink({
+  href,
+  label,
+  disabled,
+}: {
+  href: string;
+  label?: string;
+  disabled: boolean;
+}) {
+  return disabled ? (
+    <button type="button" className="btn" disabled aria-label={label}>
+      Resume
+    </button>
+  ) : (
+    <a className="btn" href={href} aria-label={label}>
+      Resume
+    </a>
+  );
+}
+
 /** The session on its own (`sessionCardOf`): its title, where it stopped, and Resume. */
-function SessionCard({ state }: { state: SessionState }) {
+function SessionCard({
+  state,
+  waiting,
+}: {
+  state: SessionState;
+  waiting: boolean;
+}) {
   return (
     <section className="resume" aria-label="A session in progress">
       <p className="pp-tag">In progress</p>
       <h2 className="resume__title">{state.manifest.title}</h2>
       <p className="resume__where">{whereItStopped(state)}</p>
       <div className="notice__actions">
-        <a className="btn" href={sessionHash()}>
-          Resume
-        </a>
+        <ResumeLink href={sessionHash()} disabled={waiting} />
       </div>
     </section>
   );
@@ -132,7 +160,7 @@ function ConfirmDiscard({
 /**
  * One topic in progress: its title, done of total, Resume, to its Continue target, and
  * Discard, which asks to confirm in the row. While a session of another topic is in progress,
- * Resume is a disabled button.
+ * or while a Discard waits for the server, Resume is a disabled button.
  */
 function TopicRow({
   row,
@@ -144,6 +172,8 @@ function TopicRow({
   const { id, title } = row.topic.topic;
   const label = `Resume ${title}`;
   const mine = controls.discarding?.topic === id ? controls.discarding : null;
+  // While a Discard waits, nothing starts or resumes: the answer could clear it.
+  const waiting = controls.discarding?.step === "working";
   return (
     <li className="shelf__item home-topic" data-topic={id}>
       <div className="shelf__text">
@@ -151,23 +181,20 @@ function TopicRow({
         <p className="shelf__meta">{row.count}</p>
       </div>
       <div className="shelf__actions">
-        {row.resume !== null &&
-          (row.resumeDisabled ? (
-            <button type="button" className="btn" disabled aria-label={label}>
-              Resume
-            </button>
-          ) : (
-            <a className="btn" href={row.resume.href} aria-label={label}>
-              Resume
-            </a>
-          ))}
+        {row.resume !== null && (
+          <ResumeLink
+            href={row.resume.href}
+            label={label}
+            disabled={row.resumeDisabled || waiting}
+          />
+        )}
         {mine === null && (
           <button
             type="button"
             className="btn btn--ghost"
             data-discard={id}
             aria-label={`Discard ${title}`}
-            disabled={controls.discarding?.step === "working"}
+            disabled={waiting}
             onClick={() => {
               controls.ask(row.topic);
             }}
@@ -312,7 +339,12 @@ export function Home() {
           The saved session was dropped: {current.dropped}.
         </p>
       )}
-      {onItsOwn !== null && <SessionCard state={onItsOwn} />}
+      {onItsOwn !== null && (
+        <SessionCard
+          state={onItsOwn}
+          waiting={discarding?.step === "working"}
+        />
+      )}
       {note !== null && (
         <div
           className={note.ok ? "notice" : "notice notice--warn"}

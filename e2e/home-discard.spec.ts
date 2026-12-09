@@ -100,6 +100,31 @@ test.describe("Discard", () => {
     ).toHaveAttribute("href", "#/start/hostile-page");
   });
 
+  test("while the reset waits, Resume cannot be tapped, and a session started meanwhile survives the answer", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context, topicCatalog());
+    api.resetDelayMs = 3000;
+    await page.goto("/");
+    await discardOf(page, "Design patterns").click();
+    const answered = page.waitForResponse(/\/api\/topics\/reset$/);
+    await confirmIn(page, "Design patterns").click();
+    await expect(
+      page.getByRole("button", { name: "Resume Design patterns" }),
+    ).toBeDisabled();
+    // A session of the topic starts another way while the reset waits (the Library, a tab).
+    await page.goto("/#/start/observer-deck");
+    await expect(title(page)).toHaveText("The Observer pattern");
+    await answered;
+    // What the app does with the answer takes a moment; it must not clear this session.
+    await page.waitForTimeout(500);
+    await page.reload();
+    await expect(page).toHaveURL(/#\/session$/);
+    await expect(title(page)).toHaveText("The Observer pattern");
+    expect(await readSession(page)).not.toBeNull();
+  });
+
   test("tapped twice sends one reset", async ({ page, context }) => {
     const api = await mockApi(context, topicCatalog());
     api.resetDelayMs = 500;
