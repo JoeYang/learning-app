@@ -99,6 +99,7 @@ describe("progressOf", () => {
 const PUBLISHED = "2026-12-01T00:00:00.000Z";
 /** The server's time of the reset in these tests, and a time before it and one after it. */
 const RESET = "2026-12-06T10:00:00.000Z";
+const BEFORE = "2026-12-06T09:00:00.000Z";
 const AFTER = "2026-12-06T11:00:00.000Z";
 
 const quizzes = (...ids: string[]) => ({
@@ -242,7 +243,62 @@ describe("summarizeProgress: done and total from the server", () => {
   });
 });
 
-describe("summarizeProgress: this phone's sessions", () => {
+describe("summarizeProgress: sessions after a reset", () => {
+  const reset = catalogOf({
+    progress: { progress: [entry("a", 0, RESET), entry("b", 1, RESET)] },
+  });
+
+  it("drops the sessions from before a reset topic's latest reset, from the scores, the ratings, the count and the minutes (reset topic)", () => {
+    const result = summarizeProgress(
+      [
+        finishedAt("a", BEFORE, { rating: "too-hard" }),
+        finishedAt("b", AFTER, { rating: "about-right" }),
+      ],
+      reset,
+    );
+    expect(result.sessions).toBe(1);
+    expect(result.minutes).toBe(7);
+    expect(result.recent.map((r) => [r.item, r.rating])).toEqual([
+      ["b", "about-right"],
+    ]);
+    // The done count is the server's, whatever the local sessions say.
+    expect(result.topics[0]).toMatchObject({ id: "t-1", done: 1, total: 2 });
+  });
+
+  it("uses the latest reset of the topic's items for an item with no reset of its own (reset topic)", () => {
+    const catalog = catalogOf({
+      progress: { progress: [entry("a", 0, RESET)] },
+    });
+    expect(
+      recentItems([finishedAt("b", BEFORE), finishedAt("b", AFTER)], catalog),
+    ).toHaveLength(1);
+  });
+
+  it("takes a session finished at the very time of the reset as before it", () => {
+    expect(recentItems([finishedAt("a", RESET)], reset)).toEqual([]);
+  });
+
+  it("keeps the sessions of a topic that was not reset, and of an item in no topic", () => {
+    expect(
+      recentItems([finishedAt("c", BEFORE), finishedAt("d", BEFORE)], reset),
+    ).toHaveLength(2);
+  });
+
+  it("uses an item's own reset for an item in no topic", () => {
+    const catalog = catalogOf({
+      progress: { progress: [entry("d", 0, RESET)] },
+    });
+    expect(
+      recentItems([finishedAt("d", BEFORE), finishedAt("d", AFTER)], catalog),
+    ).toHaveLength(1);
+  });
+
+  it("keeps a session of an item that is no longer live: no topic of it is known", () => {
+    const result = summarizeProgress([finishedAt("gone", BEFORE)], reset);
+    expect(result.sessions).toBe(1);
+    expect(result.topics.map((t) => t.total)).toEqual([2, 1, 1]);
+  });
+
   it("leaves out a session that is not finished", () => {
     const unfinished = sessionState({
       manifest: quizManifest({ id: "a" }),
