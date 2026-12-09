@@ -13,8 +13,10 @@ import {
 import {
   feedSchema,
   itemsIndexEntrySchema,
+  progressEntrySchema,
   topicsIndexEntrySchema,
   type ItemsIndexEntry,
+  type ProgressEntry,
   type StudyEvent,
   type TopicsIndexEntry,
 } from "@joes-learning-app/schema";
@@ -445,6 +447,28 @@ export class DynamoStore implements StudyStore {
       throw new Error("the stored topics revision is damaged");
     }
     return revision;
+  }
+
+  /** Every progress row, page by page. A row that is damaged is logged by its item and left out. */
+  async listProgress(): Promise<ProgressEntry[]> {
+    const rows = await queryPartition(this.client, this.table, "PROGRESS");
+    return rows.flatMap((row) => {
+      const item = row.sk?.S ?? "";
+      const entry = progressEntrySchema.safeParse({
+        item,
+        done: Number(row.doneCount?.N),
+        lastDoneAt: row.lastDoneAt?.S ?? null,
+        resetAt: row.resetAt?.S ?? null,
+      });
+      if (!entry.success) {
+        this.log(
+          `a progress row is damaged and is left out: ${item}`,
+          entry.error,
+        );
+        return [];
+      }
+      return [entry.data];
+    });
   }
 
   /** The topic a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */

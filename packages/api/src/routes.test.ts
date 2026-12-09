@@ -4,6 +4,7 @@ import {
   eventBatchAnswerSchema,
   feedSchema,
   itemsIndexSchema,
+  progressIndexSchema,
   topicsIndexSchema,
 } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
@@ -162,12 +163,33 @@ describe("the routes, end to end through the gate", () => {
     expect(topicsIndexSchema.parse(answer.body).topics).toHaveLength(1);
   });
 
+  it("GET /api/progress answers the progress of each item", async () => {
+    const { fake, deps } = setup();
+    fake.rows.set("PROGRESS|a-1", {
+      pk: { S: "PROGRESS" },
+      sk: { S: "a-1" },
+      doneCount: { N: "1" },
+      lastDoneAt: { S: "2026-12-04T08:00:00.000Z" },
+    });
+    const answer = await send(deps, "GET", "/api/progress");
+    expect(answer.status).toBe(200);
+    expect(progressIndexSchema.parse(answer.body).progress).toEqual([
+      {
+        item: "a-1",
+        done: 1,
+        lastDoneAt: "2026-12-04T08:00:00.000Z",
+        resetAt: null,
+      },
+    ]);
+  });
+
   it("gives every answer the gate's headers: JSON, not cached, not sniffed", async () => {
     const { deps } = setup();
     for (const [method, path] of [
       ["GET", "/api/feed"],
       ["GET", "/api/items"],
       ["GET", "/api/topics"],
+      ["GET", "/api/progress"],
       ["GET", "/api/events"],
       ["GET", "/api/none"],
     ] as const) {
@@ -193,6 +215,8 @@ describe("the routes: other methods and other addresses", () => {
     ["/api/items", "OPTIONS", "GET"],
     ["/api/topics", "POST", "GET"],
     ["/api/topics", "DELETE", "GET"],
+    ["/api/progress", "POST", "GET"],
+    ["/api/progress", "PUT", "GET"],
   ])(
     "answers 405 for %s with %s, and says which method it takes",
     async (path, method, takes) => {
@@ -214,6 +238,7 @@ describe("the routes: other methods and other addresses", () => {
     "/api/items/a-1",
     "/api/topics/t-1",
     "/api/Topics",
+    "/api/progress/a-1",
     "/api/events/../login",
   ])("keeps the gate's 404 for %s", async (path) => {
     const { fake, deps } = setup();
@@ -397,6 +422,7 @@ describe("the routes when the store fails", () => {
     ["GET", "/api/feed", {}],
     ["GET", "/api/items", {}],
     ["GET", "/api/topics", {}],
+    ["GET", "/api/progress", {}],
   ])("answers a 503, not a 500, for %s %s", async (method, path, options) => {
     const { fake, deps, log } = setup();
     fake.failWith = down;
@@ -439,6 +465,9 @@ describe("the routes when the store fails", () => {
       ["GET", "/api/topics", {}, false],
       ["GET", "/api/topics", {}, true],
       ["POST", "/api/topics", { body: {} }, false],
+      ["GET", "/api/progress", {}, false],
+      ["GET", "/api/progress", {}, true],
+      ["POST", "/api/progress", { body: {} }, false],
       ["GET", "/api/none", {}, false],
     ] as const) {
       const { fake, deps } = setup();

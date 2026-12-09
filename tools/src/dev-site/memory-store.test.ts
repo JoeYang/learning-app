@@ -122,3 +122,49 @@ describe("MemoryStore: topics", () => {
     expect(await store.listTopics()).toEqual([]);
   });
 });
+
+describe("MemoryStore: progress", () => {
+  it("has none before an item is done", async () => {
+    const store = new MemoryStore();
+    await store.putEvent(
+      answer({ type: "rating", data: { rating: "too-easy" } }),
+    );
+    expect(await store.listProgress()).toEqual([]);
+  });
+
+  it("counts the done events of each item, with the server's time of the last", async () => {
+    const store = new MemoryStore();
+    await store.putEvent(answer());
+    await store.putEvent(
+      answer({
+        id: "8d6a3a8e-3f0e-4a47-9a53-0d6c1c2f1a02",
+        at: "2026-12-01T00:00:00.000Z",
+        received: "2026-12-07T10:00:00.000Z",
+      }),
+    );
+    await store.putEvent(
+      answer({ id: "8d6a3a8e-3f0e-4a47-9a53-0d6c1c2f1a03", item: "b-1" }),
+    );
+    expect(await store.listProgress()).toEqual([
+      {
+        item: "java-ll-1-object-pool",
+        done: 2,
+        lastDoneAt: "2026-12-07T10:00:00.000Z",
+        resetAt: null,
+      },
+      {
+        item: "b-1",
+        done: 1,
+        lastDoneAt: "2026-12-07T09:00:01.000Z",
+        resetAt: null,
+      },
+    ]);
+  });
+
+  it("counts a done stored again once", async () => {
+    const store = new MemoryStore();
+    await store.putEvent(answer());
+    await store.putEvent(answer({ received: "2026-12-07T11:00:00.000Z" }));
+    expect((await store.listProgress())[0]?.done).toBe(1);
+  });
+});
