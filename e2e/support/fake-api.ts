@@ -289,6 +289,15 @@ export function fakeApi(options: FakeApiOptions): Plugin {
       sendJson(res, 200, run.seed.index);
       return;
     }
+    // The fake site has no topics and no progress: every item is under Other.
+    if (path === "/api/topics") {
+      sendJson(res, 200, { topics: [] });
+      return;
+    }
+    if (path === "/api/progress") {
+      sendJson(res, 200, { progress: [] });
+      return;
+    }
     const [, , id, version, entry] = path.split("/");
     const item = run.seed.items.find(
       (i) =>

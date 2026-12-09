@@ -25,6 +25,10 @@ export interface ApiControl {
   itemsStatus: number;
   /** The status of `GET /api/topics`; 200 answers the catalog's topics. */
   topicsStatus: number;
+  /** Make a request for the topics fail as a network error (no answer at all). */
+  topicsAbort: boolean;
+  /** Answer the topics with this body (status 200) in place of the topics. */
+  topicsBody: string | null;
   /** The status of `GET /api/progress`; 200 answers the catalog's progress. */
   progressStatus: number;
   /**
@@ -62,6 +66,8 @@ export async function mockApi(
     feedBody: null,
     itemsStatus: 200,
     topicsStatus: 200,
+    topicsAbort: false,
+    topicsBody: null,
     progressStatus: 200,
     catalog,
     entryDelayMs: 0,
@@ -106,6 +112,14 @@ export async function mockApi(
         return;
       }
       if (path === "/api/topics") {
+        if (control.topicsAbort) {
+          await route.abort();
+          return;
+        }
+        if (control.topicsBody !== null) {
+          await route.fulfill({ status: 200, body: control.topicsBody });
+          return;
+        }
         await route.fulfill(
           control.topicsStatus === 200
             ? json(200, control.catalog.topics ?? { topics: [] })

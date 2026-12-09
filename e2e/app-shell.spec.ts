@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/api";
-import { expectFeed } from "./support/drive";
+import { expectHome } from "./support/drive";
 
 test("the home screen renders", async ({ page, context }) => {
   await mockApi(context);
@@ -8,13 +8,13 @@ test("the home screen renders", async ({ page, context }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Joe's Learning App",
   );
-  await expectFeed(page);
+  await expectHome(page);
 });
 
 test("an unknown hash shows the home screen", async ({ page, context }) => {
   await mockApi(context);
   await page.goto("/#/nowhere");
-  await expectFeed(page);
+  await expectHome(page);
 });
 
 const DAY_PAPER = "rgb(253, 253, 251)";
@@ -92,7 +92,7 @@ test.describe("the Night theme", () => {
       watch.observe(document, { childList: true, subtree: true });
     });
     await page.goto("/");
-    await expectFeed(page);
+    await expectHome(page);
     const seen = await page.evaluate(
       () =>
         (window as unknown as { __seen: { atFirstRender: string | null } })

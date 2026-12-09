@@ -91,3 +91,31 @@ export function topicCatalog(): Catalog {
     },
   };
 }
+
+/**
+ * `topicCatalog`, with the desktop topic `sandbox` in progress too: it lists the hostile page
+ * and `loose-quiz`, which is done on the server (1 of 2). So Home lists "Design patterns"
+ * (phone) and "The sandbox" (desktop), each folded on the other screen. No item is under Other.
+ */
+export function homeCatalog(): Catalog {
+  const catalog = topicCatalog();
+  const topics = (catalog.topics?.topics ?? []).map((entry) =>
+    entry.topic.id === "sandbox"
+      ? {
+          ...entry,
+          topic: {
+            ...entry.topic,
+            phases: [
+              { title: "Attack", items: ["hostile-page", "loose-quiz"] },
+            ],
+          },
+        }
+      : entry,
+  );
+  const progress = catalog.progress?.progress ?? [];
+  return {
+    ...catalog,
+    topics: { topics },
+    progress: { progress: [...progress, doneOnServer("loose-quiz")] },
+  };
+}

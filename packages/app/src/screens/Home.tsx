@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { FeedCard } from "../components/FeedCard";
+import { useEffect, useRef, useState } from "react";
+import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
 import { SyncStatus } from "../components/SyncStatus";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
-import { todayCards } from "../feed/today";
-import { useTodayData } from "../feed/useTodayData";
+import { useCatalog } from "../feed/useCatalog";
 import { clock } from "../listen/clock";
 import { libraryHash, sessionHash, settingsHash } from "../route";
 import { useServices } from "../services";
 import type { SessionState } from "../session/types";
+import { homeView, sessionCardOf } from "../topics/home";
+import { foldLabel, foldName } from "../topics/library";
+import { useScreen } from "../topics/useScreen";
+import type { HomeRow } from "../topics/views";
 
 type Current =
   | { readonly status: "loading" }
@@ -42,21 +45,64 @@ export function whereItStopped(state: SessionState): string {
   }
 }
 
-/** How many cards show at first. The rest are under "Later". */
-const SHOWN = 3;
+/** The session on its own (`sessionCardOf`): its title, where it stopped, and Resume. */
+function SessionCard({ state }: { state: SessionState }) {
+  return (
+    <section className="resume" aria-label="A session in progress">
+      <p className="pp-tag">In progress</p>
+      <h2 className="resume__title">{state.manifest.title}</h2>
+      <p className="resume__where">{whereItStopped(state)}</p>
+      <div className="notice__actions">
+        <a className="btn" href={sessionHash()}>
+          Resume
+        </a>
+      </div>
+    </section>
+  );
+}
 
 /**
- * The home screen, which is today's feed (Figure 1A). When a session was left in the middle, a
- * card offers to resume it (it opens at the step, the question, the slide or the listen
- * position where it stopped) or to discard it; it stays on top, and while it is there the
- * other cards cannot be started. When the saved session could not be read, a note says it was
- * dropped. Below come the first three cards of `todayCards`, and the rest under "Later". A
- * failure of the feed or the index shows Retry; the Resume card shows anyway.
+ * One topic in progress: its title, done of total, and Resume, to its Continue target. While a
+ * session of another topic is in progress, Resume is a disabled button.
+ */
+function TopicRow({ row }: { row: HomeRow }) {
+  const { id, title } = row.topic.topic;
+  const label = `Resume ${title}`;
+  return (
+    <li className="shelf__item" data-topic={id}>
+      <div className="shelf__text">
+        <p className="shelf__title">{title}</p>
+        <p className="shelf__meta">{row.count}</p>
+      </div>
+      <div className="shelf__actions">
+        {row.resume !== null &&
+          (row.resumeDisabled ? (
+            <button type="button" className="btn" disabled aria-label={label}>
+              Resume
+            </button>
+          ) : (
+            <a className="btn" href={row.resume.href} aria-label={label}>
+              Resume
+            </a>
+          ))}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Home: the topics in progress, from the catalog hook (`homeView`), each with its done of total
+ * and Resume; the other screen's topics folded under its name. While a session is in progress,
+ * Resume on another topic cannot be tapped, and a session that no listed topic resumes has a
+ * card of its own, which shows when a route failed too. When the saved session could not be
+ * read, a note says it was dropped. Loading, a failed route (with Retry), the copy on the phone
+ * and nothing in progress each say so.
  */
 export function Home() {
   const services = useServices();
   const [current, setCurrent] = useState<Current>({ status: "loading" });
-  const { data, retry } = useTodayData();
+  const { data, retry } = useCatalog();
+  const screen = useScreen();
 
   // The load is kept in a ref: a strict-mode dev build runs the effect twice, and a second read
   // would not see a record that the first one dropped, so the note would be lost.
@@ -86,18 +132,13 @@ export function Home() {
     };
   }, [services]);
 
-  const discard = useCallback(() => {
-    void (async () => {
-      await (await services.store).clearCurrent().catch(() => undefined);
-      setCurrent({ status: "ready", state: null, dropped: null });
-    })();
-  }, [services]);
-
-  const inProgress = current.status === "ready" && current.state !== null;
-  const cards =
-    data.status === "ready"
-      ? todayCards(data.feed, data.index, data.finished)
-      : [];
+  // Home waits for the session as well as the catalog: which topic holds it decides what shows.
+  const session = current.status === "ready" ? current.state : null;
+  const view =
+    current.status === "loading"
+      ? ({ status: "loading" } as const)
+      : homeView(data, screen, session);
+  const onItsOwn = sessionCardOf(view, session);
 
   return (
     <Screen
@@ -116,54 +157,43 @@ export function Home() {
           The saved session was dropped: {current.dropped}.
         </p>
       )}
-      {current.status === "ready" && current.state !== null && (
-        <section className="resume" aria-label="A session in progress">
-          <p className="pp-tag">In progress</p>
-          <h2 className="resume__title">{current.state.manifest.title}</h2>
-          <p className="resume__where">{whereItStopped(current.state)}</p>
-          <div className="notice__actions">
-            <a className="btn" href={sessionHash()}>
-              Resume
-            </a>
-            <button type="button" className="btn btn--ghost" onClick={discard}>
-              Discard
-            </button>
-          </div>
-        </section>
+      {onItsOwn !== null && <SessionCard state={onItsOwn} />}
+      {view.status === "loading" && <p className="notice">Loading…</p>}
+      {view.status === "failed" && (
+        <LoadError error={view.error} onRetry={retry} />
       )}
-      {data.status === "loading" && <p className="notice">Loading…</p>}
-      {data.status === "failed" && (
-        <LoadError error={data.error} onRetry={retry} />
-      )}
-      {data.status === "ready" && cards.length === 0 && (
-        <p className="notice">
-          Everything is done. <a href={libraryHash()}>Open the Library</a> to
-          start any item again.
-        </p>
-      )}
-      {cards.length > 0 && (
+      {view.status === "ready" && (
         <>
-          <ol className="cards" aria-label="Home">
-            {cards.slice(0, SHOWN).map((card) => (
-              <FeedCard
-                key={card.manifest.id}
-                card={card}
-                disabled={inProgress}
-              />
-            ))}
-          </ol>
-          {cards.length > SHOWN && (
-            <details className="later">
-              <summary>Later ({cards.length - SHOWN})</summary>
-              <ol className="cards">
-                {cards.slice(SHOWN).map((card) => (
-                  <FeedCard
-                    key={card.manifest.id}
-                    card={card}
-                    disabled={inProgress}
-                  />
+          <CopyNote fromCopy={view.fromCopy} />
+          {view.empty && (
+            <p className="notice">
+              Nothing in progress. <a href={libraryHash()}>Open the Library</a>{" "}
+              to start a topic.
+            </p>
+          )}
+          {view.topics.length > 0 && (
+            <ul className="shelf shelf--tiles" aria-label="Topics in progress">
+              {view.topics.map((row) => (
+                <TopicRow key={row.topic.topic.id} row={row} />
+              ))}
+            </ul>
+          )}
+          {view.folded.topics.length > 0 && (
+            <details className="later fold">
+              <summary>
+                {foldLabel({
+                  screen: view.folded.screen,
+                  topics: view.folded.topics.map((r) => r.topic),
+                })}
+              </summary>
+              <ul
+                className="shelf shelf--tiles"
+                aria-label={foldName(view.folded.screen)}
+              >
+                {view.folded.topics.map((row) => (
+                  <TopicRow key={row.topic.topic.id} row={row} />
                 ))}
-              </ol>
+              </ul>
             </details>
           )}
         </>
