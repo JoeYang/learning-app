@@ -1,8 +1,9 @@
 import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
-import { progressOf } from "../feed/progress";
-import { useTodayData } from "../feed/useTodayData";
+import { progressView, type ProgressSummary } from "../feed/progress";
+import { useCatalog } from "../feed/useCatalog";
+import { useFinished } from "../feed/useFinished";
 
 const RATING_LABEL = {
   "too-easy": "too easy",
@@ -13,44 +14,71 @@ const RATING_LABEL = {
 const STEP_LABEL = { main: "main", check: "check" } as const;
 
 /**
- * The progress screen: what this phone has finished. The sessions and minutes, the items done
- * of the live items for each track, and the scores of the last ten sessions. The history is
- * kept on this phone only, and the screen says so. A failure of the feed or the index shows
- * Retry; a failure of the history counts as an empty history.
+ * The progress screen, on the topic model. Each topic says how many of its items are done, as
+ * the server counts them (and the done events waiting in this phone's outbox), so every device
+ * agrees; the items in no topic are "Other". The sessions, minutes, scores and ratings are this
+ * phone's own finished sessions, without those from before the latest reset of their topic.
+ * A failed route shows the hook's error with Retry, and a catalog that is the last fetched copy
+ * says so.
  */
 export function Progress() {
-  const { data, retry } = useTodayData();
-  const progress =
-    data.status === "ready" ? progressOf(data.finished, data.index) : null;
+  const { data, retry } = useCatalog();
+  const finished = useFinished();
+  const view = progressView(data, finished);
   return (
     <Screen title="Progress" bottom={<TabBar current="progress" />}>
       <h1 className="pp-h pp-h--1">Progress</h1>
-      {data.status === "loading" && <p className="notice">Loading…</p>}
-      {data.status === "failed" && (
-        <LoadError error={data.error} onRetry={retry} />
+      {view.status === "loading" && <p className="notice">Loading…</p>}
+      {view.status === "failed" && (
+        <LoadError error={view.error} onRetry={retry} />
       )}
-      {progress !== null && progress.sessions === 0 && (
+      {view.status === "ready" && (
+        <>
+          {view.fromCopy && (
+            <p className="notice notice--warn" role="status">
+              Showing the last copy saved on this phone. The done counts may be
+              out of date.
+            </p>
+          )}
+          <Summary progress={view.progress} />
+          <p className="note-sync">
+            Done counts are from the server. Scores and ratings are from this
+            phone.
+          </p>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function Summary({ progress }: { progress: ProgressSummary }) {
+  return (
+    <>
+      {progress.topics.length === 0 ? (
+        <p className="notice">No topics yet.</p>
+      ) : (
+        <ul className="shelf" aria-label="Topics">
+          {progress.topics.map((t) => (
+            <li key={t.id ?? "other"} className="shelf__item">
+              <p className="shelf__title">{t.title}</p>
+              <p className="shelf__meta">
+                {t.done} of {t.total} done
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {progress.sessions === 0 ? (
         <p className="notice">
           Nothing yet. Finish a session and it shows here.
         </p>
-      )}
-      {progress !== null && progress.sessions > 0 && (
+      ) : (
         <>
           <p className="progress__total">
             {progress.sessions}{" "}
             {progress.sessions === 1 ? "session" : "sessions"} ·{" "}
             {progress.minutes} min
           </p>
-          <ul className="shelf" aria-label="Tracks">
-            {progress.tracks.map((t) => (
-              <li key={t.track} className="shelf__item">
-                <p className="shelf__title">{t.track}</p>
-                <p className="shelf__meta">
-                  {t.done} of {t.total} done
-                </p>
-              </li>
-            ))}
-          </ul>
           <h2 className="track__name">Recent</h2>
           <ol className="shelf" aria-label="Recent sessions">
             {progress.recent.map((r) => (
@@ -72,7 +100,6 @@ export function Progress() {
           </ol>
         </>
       )}
-      <p className="note-sync">on this phone</p>
-    </Screen>
+    </>
   );
 }
