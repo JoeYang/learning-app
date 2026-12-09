@@ -7,10 +7,12 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { topicSchema } from "@joes-learning-app/schema";
 import { chromium } from "playwright";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkItem } from "./check-item";
+import { listsItem, readTopics } from "./item-screen";
 
 const question = {
   id: "obs-3",
@@ -313,5 +315,77 @@ describe("checkItem, a topics folder that cannot be used", () => {
             `topic: could not read the topics folder ${join(root, "topics")}: EACCES.`,
           ],
     );
+  });
+});
+
+describe("readTopics", () => {
+  it("reads each .json file of the topics folder next to the item, in the order of the names", async () => {
+    const { folder } = await content(5, {
+      "b-topic.json": topic("desktop", ["item"], "b-topic"),
+      "a-topic.json": topic("phone", ["x"], "a-topic"),
+      "notes.txt": "not a topic",
+    });
+    const { files, problems } = await readTopics(folder);
+    expect(problems).toEqual([]);
+    expect(files.map((f) => basename(f.file))).toEqual([
+      "a-topic.json",
+      "b-topic.json",
+    ]);
+    expect(files.map((f) => f.read.topic?.screen)).toEqual([
+      "phone",
+      "desktop",
+    ]);
+  });
+
+  it("answers no files when there is no topics folder, or `topics` is a file", async () => {
+    const { root, folder } = await content(5);
+    await rm(join(root, "topics"), { recursive: true });
+    expect(await readTopics(folder)).toEqual({ files: [], problems: [] });
+    await writeFile(join(root, "topics"), "a file");
+    expect(await readTopics(folder)).toEqual({ files: [], problems: [] });
+  });
+
+  it("keeps a topic file that cannot be used, with its problems, and still reads the others", async () => {
+    const { folder } = await content(5, {
+      "a-topic.json": "{ not json",
+      "b-topic.json": topic("phone", ["item"], "b-topic"),
+    });
+    const { files } = await readTopics(folder);
+    expect(files.map((f) => f.read.topic?.id)).toEqual([undefined, "b-topic"]);
+    expect(files[0]?.read.problems[0]?.message).toMatch(/not valid JSON/);
+  });
+
+  it("answers a problem when the topics folder cannot be read", async () => {
+    const { root, folder } = await content(5);
+    await chmod(join(root, "topics"), 0o000);
+    const { files, problems } = await readTopics(folder);
+    // A process that runs as root can read a folder that has no permissions.
+    if (process.getuid?.() === 0) return;
+    expect(files).toEqual([]);
+    expect(problems).toEqual([
+      {
+        check: "topic",
+        message: `could not read the topics folder ${join(root, "topics")}: EACCES.`,
+      },
+    ]);
+  });
+});
+
+describe("listsItem", () => {
+  const topicOf = (...phases: string[][]) =>
+    topicSchema.parse({
+      ...topic("phone", []),
+      phases: phases.map((items, i) => ({
+        title: `Phase ${String(i + 1)}`,
+        items,
+      })),
+    });
+
+  it("is true when any phase lists the id, and false when none does", () => {
+    const t = topicOf(["a"], ["b", "item"]);
+    expect(listsItem(t, "item")).toBe(true);
+    expect(listsItem(t, "a")).toBe(true);
+    expect(listsItem(t, "ite")).toBe(false);
+    expect(listsItem(t, "")).toBe(false);
   });
 });
