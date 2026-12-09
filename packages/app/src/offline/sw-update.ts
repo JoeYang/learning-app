@@ -27,6 +27,31 @@ export interface StartUpdateDeps {
   };
   readonly setTimeout: (callback: () => void, ms: number) => unknown;
   readonly reload: () => void;
+  /**
+   * Called when the new worker takes over after all, once the start has timed out: a
+   * `SKIP_WAITING` that was sent cannot be taken back. The page then runs the old build under
+   * the new worker, and must reload on it when that is safe.
+   */
+  readonly onLateTakeOver?: () => void;
+}
+
+/**
+ * Reloads the page on a new version that has taken over it, but only on a screen where a
+ * reload breaks nothing (`mayApplyUpdate`: Home). On any other screen the reload waits for
+ * the next address that allows it.
+ */
+export interface ReloadWhenSafe {
+  /** A new version took over the page: reload now if the screen allows it, else later. */
+  needReload(): void;
+  /** The address changed: reload now if a reload waits and the new screen allows it. */
+  routeChanged(): void;
+}
+
+/** What `ReloadWhenSafe` uses of the page: given, so that a test can fake it. */
+export interface ReloadWhenSafeDeps {
+  /** The screen the page is on now. */
+  readonly route: () => Route;
+  readonly reload: () => void;
 }
 
 /**
