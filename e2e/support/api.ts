@@ -49,6 +49,14 @@ export interface ApiControl {
   resetDelayMs: number;
   /** The topic id of each reset that was asked for, in order. */
   resets: string[];
+  /**
+   * The status of `POST /api/events`, or null to leave it to the dev server (the default, so
+   * that the specs that read the outbox find what the app put there). At 200 each event is
+   * stored, and a `done` counts in `catalog.progress`, as on the site.
+   */
+  eventsStatus: number | null;
+  /** The type and item of each event that was stored, in order. */
+  stored: { type: string; item: string }[];
   /** Make the page wait this long for an entry. */
   entryDelayMs: number;
   /** Replace the body of an entry, by item id. */
@@ -87,6 +95,8 @@ export async function mockApi(
     resetAbort: false,
     resetDelayMs: 0,
     resets: [],
+    eventsStatus: null,
+    stored: [],
     entryDelayMs: 0,
     entryBody: new Map(),
   };
@@ -186,6 +196,40 @@ export async function mockApi(
       });
     },
   );
+  await context.route(/\/api\/events$/, async (route) => {
+    if (control.eventsStatus === null) {
+      await route.fallback();
+      return;
+    }
+    if (control.eventsStatus !== 200) {
+      await route.fulfill(json(control.eventsStatus, { error: "no" }));
+      return;
+    }
+    const { events } = route.request().postDataJSON() as {
+      events: { id: string; type: string; item: string }[];
+    };
+    const now = new Date().toISOString();
+    for (const { type, item } of events) {
+      control.stored.push({ type, item });
+      if (type !== "done") continue;
+      const progress = control.catalog.progress?.progress ?? [];
+      const entry = progress.find((p) => p.item === item);
+      control.catalog.progress = {
+        progress: [
+          ...progress.filter((p) => p.item !== item),
+          {
+            item,
+            done: (entry?.done ?? 0) + 1,
+            lastDoneAt: now,
+            resetAt: entry?.resetAt ?? null,
+          },
+        ],
+      };
+    }
+    await route.fulfill(
+      json(200, { stored: events.map((e) => e.id), refused: [] }),
+    );
+  });
   await context.route(/\/api\/topics\/reset$/, async (route) => {
     const request = route.request();
     control.seen.push({

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi, type ApiControl } from "./support/api";
-import { homeTopics, title } from "./support/drive";
-import { readSession } from "./support/idb";
+import { button, homeTopics, option, title } from "./support/drive";
+import { readOutbox, readSession } from "./support/idb";
 import { homeCatalog, topicCatalog } from "./support/topics";
 
 /**
@@ -208,6 +208,75 @@ test.describe("Discard", () => {
     await expect(question(page, "Design patterns")).toHaveCount(0);
     expect(api.resets).toEqual([]);
     await context.setOffline(false);
+  });
+});
+
+/**
+ * `topicCatalog`, with "A loose quiz" in "Design patterns" too: 1 of 3 done. The site stores
+ * events only when the test says so (`eventsStatus`).
+ */
+function withLooseQuiz() {
+  const catalog = topicCatalog();
+  const patterns = catalog.topics?.topics.find(
+    (t) => t.topic.id === "patterns",
+  );
+  patterns?.topic.phases.push({ title: "Loose", items: ["loose-quiz"] });
+  return catalog;
+}
+
+/** Finishes "A loose quiz" while the site refuses events, so its `done` waits in the outbox. */
+async function finishWithDoneWaiting(page: Page, api: ApiControl) {
+  api.eventsStatus = 503;
+  await page.goto("/#/start/loose-quiz");
+  await option(page, "The observers").click();
+  await button(page, /^Next/).click();
+  await option(page, "It deletes the subject").click();
+  await button(page, /^Finish/).click();
+  await expect(title(page)).toContainText("Done");
+  await button(page, "Home").click();
+  // The done waits, and counts on this phone: 2 of 3.
+  await expect(homeTopics(page)).toHaveText([/Design patterns.*2 of 3 done/]);
+  expect((await readOutbox(page)).some((e) => e.type === "done")).toBe(true);
+}
+
+test.describe("Discard, with a done still in the outbox", () => {
+  test("sends it first, so the reset leaves the topic at 0", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context, withLooseQuiz());
+    await finishWithDoneWaiting(page, api);
+    api.eventsStatus = 200;
+    await discardOf(page, "Design patterns").click();
+    await confirmIn(page, "Design patterns").click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Design patterns was discarded: it starts again from 0.",
+    );
+    await expect(homeTopics(page)).toHaveCount(0);
+    expect(api.stored).toContainEqual({ type: "done", item: "loose-quiz" });
+    await expect.poll(() => readOutbox(page)).toEqual([]);
+    await page.goto("/#/library");
+    await page.reload();
+    await expect(
+      page.getByRole("list", { name: "Topics" }).locator(".shelf__item"),
+    ).toContainText([/Design patterns.*0 of 3 done/]);
+  });
+
+  test("when it cannot be sent, still resets, and says it will count when it arrives", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context, withLooseQuiz());
+    await finishWithDoneWaiting(page, api);
+    await discardOf(page, "Design patterns").click();
+    await confirmIn(page, "Design patterns").click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Design patterns was discarded. Answers on this phone that are not sent yet will count when they arrive, so it may not show 0.",
+    );
+    expect(api.resets).toEqual(["patterns"]);
+    // Reset on the server; the done that waits still counts on this phone.
+    await expect(homeTopics(page)).toHaveText([/Design patterns.*1 of 3 done/]);
+    expect(api.stored).toEqual([]);
   });
 });
 

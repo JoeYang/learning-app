@@ -66,6 +66,29 @@ function failedNote(
   }
 }
 
+/** What it says when the topic was reset: what is left on this phone, if anything. */
+function discardedNote(
+  title: string,
+  outcome: Extract<DiscardOutcome, { kind: "discarded" }>,
+): DiscardNote {
+  const unsent =
+    outcome.unsent === true
+      ? " Answers on this phone that are not sent yet will count when they arrive, so it may not show 0."
+      : "";
+  if (outcome.session === "kept") {
+    return note(
+      `${title} was discarded, but its session in progress could not be cleared on this phone.${unsent}`,
+      { reload: true },
+    );
+  }
+  return unsent === ""
+    ? note(`${title} was discarded: it starts again from 0.`, {
+        ok: true,
+        reload: true,
+      })
+    : note(`${title} was discarded.${unsent}`, { reload: true });
+}
+
 /** What Home says about a Discard of the topic titled `title`. */
 export function discardNote(
   outcome: DiscardOutcome,
@@ -73,15 +96,7 @@ export function discardNote(
 ): DiscardNote {
   switch (outcome.kind) {
     case "discarded":
-      return outcome.session === "kept"
-        ? note(
-            `${title} was discarded, but its session in progress could not be cleared on this phone.`,
-            { reload: true },
-          )
-        : note(`${title} was discarded: it starts again from 0.`, {
-            ok: true,
-            reload: true,
-          });
+      return discardedNote(title, outcome);
     case "needs-signal":
       return note(
         "Discard needs signal. Nothing was changed: try again when the phone is online.",

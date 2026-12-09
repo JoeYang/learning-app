@@ -58,7 +58,7 @@ Every answer is an event in the `outbox` store, written in the same transaction 
 | 403                             | Marks the app signed out (the status line says `Signed out`), and keeps every event. The next trigger (open, `online`, return to the front) tries again, and a good answer clears the mark. |
 | 5xx, a network error, a timeout | Keeps every event. Tries again after 5 s, 15 s, 60 s, and then every 2 minutes, and only while the page is visible.                                                                         |
 
-The server stores an event by its id, so an event that is sent twice is stored once. A lock (`navigator.locks`) keeps two tabs from sending the same events together; without locks (an older browser) the id makes it harmless. `waitingDone()` names each item that has a `done` event still in the outbox; a `done` that was stored or refused has left it. The topic model counts those items as done until the progress of the server does ([app.md](app.md), "The topic model").
+Discard on Home asks the same sender to send at once (`sendOutbox` of the offline layer) before it resets a topic, so that a `done` that waits reaches the server before the reset (see app.md, "The topic reset"). The server stores an event by its id, so an event that is sent twice is stored once. A lock (`navigator.locks`) keeps two tabs from sending the same events together; without locks (an older browser) the id makes it harmless. `waitingDone()` names each item that has a `done` event still in the outbox; a `done` that was stored or refused has left it. The topic model counts those items as done until the progress of the server does ([app.md](app.md), "The topic model").
 
 ## The screen stays on
 

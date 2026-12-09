@@ -288,6 +288,9 @@ export function Home() {
     () =>
       createDiscarder({
         online: () => navigator.onLine,
+        // Without the offline layer (no outbox) nothing waits.
+        sendOutbox: () =>
+          services.offline?.sendOutbox() ?? Promise.resolve("empty"),
         reset: services.resetTopic,
         store: services.store,
       }),

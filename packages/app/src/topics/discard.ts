@@ -1,4 +1,5 @@
 import { RESET_ITEMS_MAX } from "@joes-learning-app/schema";
+import type { SendResult } from "../offline/outbox-sender";
 import type { SessionState } from "../session/types";
 import type { SessionStore } from "../store/types";
 import type { ResetFailure, ResetTopic } from "./reset";
@@ -8,6 +9,8 @@ import type { CatalogTopic } from "./types";
 export interface DiscardDeps {
   /** False when the phone knows it has no network (`navigator.onLine`). */
   readonly online: () => boolean;
+  /** Sends what waits in this phone's outbox (the outbox sender's `send`). */
+  readonly sendOutbox: () => Promise<SendResult>;
   readonly reset: ResetTopic;
   readonly store: Promise<Pick<SessionStore, "peekCurrent" | "clearCurrentIf">>;
 }
@@ -15,7 +18,9 @@ export interface DiscardDeps {
 /**
  * What a Discard came to. `discarded`: the server reset the topic; `session` says whether the
  * half-finished session of this phone was of it and was cleared (`cleared`), was of it and could
- * not be cleared (`kept`), or was not of it (`none`). `needs-signal`: the phone is offline, and
+ * not be cleared (`kept`), or was not of it (`none`); `unsent` says that the outbox could not
+ * be sent first, so a `done` still waiting will count when it arrives. `needs-signal`: the
+ * phone is offline, and
  * nothing was called. `too-many`: a 409 for a topic of more items than one reset holds.
  * `failed`: the reset did not work, for `reason`; nothing was cleared on this phone.
  */
@@ -23,6 +28,7 @@ export type DiscardOutcome =
   | {
       readonly kind: "discarded";
       readonly session: "cleared" | "kept" | "none";
+      readonly unsent?: true;
     }
   | { readonly kind: "needs-signal" }
   | { readonly kind: "too-many"; readonly count: number }
@@ -76,7 +82,9 @@ async function clearSessionOf(
 
 /**
  * Discards a topic: Discard on Home, once confirmed. Offline it calls nothing (`needs-signal`).
- * Otherwise it notes this phone's half-finished session, resets the topic on the server, and
+ * Otherwise it notes this phone's half-finished session, sends the outbox (so that a `done`
+ * that waits reaches the server before the reset, not after it; when that fails it still
+ * resets, and says so with `unsent`), resets the topic on the server, and
  * only when that worked does it clear that session, when its item is one the server reset and
  * it is still the current one (a session started while the reset waited stays). The answers already
  * sent stay, as history, and so does the outbox. A failure changes nothing on this phone. A 409
@@ -89,6 +97,11 @@ export async function discardTopic(
 ): Promise<DiscardOutcome> {
   if (!deps.online()) return { kind: "needs-signal" };
   const atConfirm = await sessionAtConfirm(deps.store);
+  // A done that waits in the outbox would reach the server after the reset and count again.
+  const sent = await deps.sendOutbox().then(
+    (result) => result === "empty" || result === "sent",
+    () => false,
+  );
   const result = await deps.reset(topic.topic.id);
   if (!result.ok) {
     const count = listed(topic);
@@ -99,10 +112,14 @@ export async function discardTopic(
       ? { kind: "failed", reason: result.kind }
       : { kind: "failed", reason: result.kind, status: result.status };
   }
-  return {
-    kind: "discarded",
-    session: await clearSessionOf(deps.store, atConfirm, result.answer.items),
-  };
+  const session = await clearSessionOf(
+    deps.store,
+    atConfirm,
+    result.answer.items,
+  );
+  return sent
+    ? { kind: "discarded", session }
+    : { kind: "discarded", session, unsent: true };
 }
 
 /**
