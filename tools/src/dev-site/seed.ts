@@ -21,8 +21,8 @@ export interface SeedOptions {
 /** A line that holds no control character, so that nothing in a file name or a manifest can drive the terminal. */
 export const tidy = (text: string): string => text.replace(/\p{Cc}/gu, "?");
 
-/** The first problem of a manifest that the schema refused, as `where: what`. */
-function firstIssue(error: {
+/** The first problem of a record that the schema refused, as `where: what`. */
+export function firstIssue(error: {
   readonly issues: readonly {
     readonly path: readonly PropertyKey[];
     readonly message: string;
