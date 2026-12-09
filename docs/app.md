@@ -178,18 +178,18 @@ The logic is in plain `.ts` modules, tested by Vitest in Node with no DOM librar
 
 `npm run dev` shows the app at http://127.0.0.1:5173 with the items in `content/`, so that you can watch the app while it is built. Nothing in it talks to AWS. Start a session at `#/start/<item>`. The app reads only paths on its own site, and on AWS CloudFront sends them to the Lambda and to S3 behind signed cookies; here `tools/src/dev-site/` answers them:
 
-| Address                                    | Answered by                                                                                                |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `GET /api/items`, `GET /api/feed`          | the Lambda's own routes (`createRoutes`), over a store in memory                                           |
-| `POST /api/events`                         | the same routes: the outbox's POST gets the real answers (a 200 with `stored` and `refused`, a 400, a 415) |
-| `GET`/`HEAD /items/<id>/<version>/<entry>` | `content/<id>/<entry>`, for a seeded item whose version and entry are the manifest's                       |
-| any other address                          | Vite: the app's page and its modules                                                                       |
+| Address                                              | Answered by                                                                                                |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET /api/items`, `GET /api/feed`, `GET /api/topics` | the Lambda's own routes (`createRoutes`), over a store in memory                                           |
+| `POST /api/events`                                   | the same routes: the outbox's POST gets the real answers (a 200 with `stored` and `refused`, a 400, a 415) |
+| `GET`/`HEAD /items/<id>/<version>/<entry>`           | `content/<id>/<entry>`, for a seeded item whose version and entry are the manifest's                       |
+| any other address                                    | Vite: the app's page and its modules                                                                       |
 
 **How it starts.** The root `dev` script runs `tools/src/dev-site/cli.ts` with tsx. It calls Vite's `createServer` on `packages/app` with one more plugin, `devSite()`. Vite still reads `packages/app/vite.config.ts` and puts the plugin after the ones in it. The plugin cannot go in that file: Vite bundles a config file itself, and it cannot read the TypeScript of the workspace packages (`e2e/support/serve-app.ts` is the same case). So the config and `npm run dev -w packages/app` do not change: the e2e dev server (port 5180) and `vite build` never load the plugin, and `e2e/dev-site.spec.ts` checks it. No environment variable is read and the command takes no option. It listens on 127.0.0.1 only, on port 5173; when the port is taken it stops and says so. Vite checks the `Host` of a request before the plugin sees it.
 
 **What is real.** The 404, 405, 400 and refused-event answers are the routes' own, so a change of a route reaches dev mode with no extra work. A POST must be JSON from the page's own origin, a JSON object, at most 64 KiB (the same `readRequest` as the Lambda's). Only GET and POST are taken under `/api/`. A fault of the store is the route's 503, and any other fault is the plain 500, with one line on the terminal.
 
-**What is in memory.** The events that the app sends (every answer, progress, done and rating) are kept until the server stops, and never reach AWS. The feed is never set (version 0, no entries), so Home shows the app's own order: with the five `java-ll-*` items, three cards and "Later (2)". The owner routes (`/api/owner/`) are not there: they are a 404.
+**What is in memory.** The events that the app sends (every answer, progress, done and rating) are kept until the server stops, and never reach AWS. The feed is never set (version 0, no entries), so Home shows the app's own order: with the five `java-ll-*` items, three cards and "Later (2)". No topic is published: `GET /api/topics` answers an empty list, because the dev site does not read `content/topics/` yet. The owner routes (`/api/owner/`) are not there: they are a 404.
 
 **The index.** Every `content/<id>/manifest.json` that parses with `manifestSchema` and whose `id` is the folder's name is an item, all published at the time the server started (so they keep the order of their ids). It is read again on each `GET /api/items`: reload the page after you add or change a manifest. A folder with no `manifest.json` (`content/src`, `content/test`) is skipped without a word. Any other folder that is left out costs one line on the terminal that names it as JSON and says why: a manifest that is not JSON or not valid, an id that is not the folder's name, a link, a named pipe. A `content/` that is missing or empty is an empty index, not a crash.
 

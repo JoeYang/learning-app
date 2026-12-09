@@ -114,3 +114,11 @@ describe("MemoryStore: items", () => {
     expect(await store.listItems()).toHaveLength(1);
   });
 });
+
+describe("MemoryStore: topics", () => {
+  it("lists no topic: the dev site does not read content/topics yet", async () => {
+    const store = new MemoryStore();
+    store.setItems([entry("a-1")]);
+    expect(await store.listTopics()).toEqual([]);
+  });
+});

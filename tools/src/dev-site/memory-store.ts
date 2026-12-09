@@ -4,7 +4,11 @@ import type {
   PutEventResult,
   StudyStore,
 } from "@joes-learning-app/api";
-import type { ItemsIndexEntry, StudyEvent } from "@joes-learning-app/schema";
+import type {
+  ItemsIndexEntry,
+  StudyEvent,
+  TopicsIndexEntry,
+} from "@joes-learning-app/schema";
 
 /** The event with no `received`: the same event sent twice has two times and one meaning. */
 function withoutReceived(event: StudyEvent): unknown {
@@ -54,6 +58,11 @@ export class MemoryStore implements StudyStore {
 
   listItems(): Promise<ItemsIndexEntry[]> {
     return Promise.resolve([...this.items]);
+  }
+
+  /** No topic: the dev site does not read `content/topics/` yet, so `GET /api/topics` is empty. */
+  listTopics(): Promise<TopicsIndexEntry[]> {
+    return Promise.resolve([]);
   }
 
   /** Replaces every item with `items`. */
