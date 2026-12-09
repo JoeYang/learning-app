@@ -56,15 +56,22 @@ export function sortedEvents(store: FakeStore): StudyEvent[] {
   });
 }
 
-/** An item as `GET /api/owner/items` shows it: the record, and the scores of its events. */
+/**
+ * An item as `GET /api/owner/items` shows it: the record, and the scores of its events since
+ * its latest reset (an event in the reset's own millisecond is before it), as the API counts.
+ */
 export function ownerItem(store: FakeStore, item: StoredItem): OwnerItem {
   const id = item.manifest.id;
   const all = sortedEvents(store).filter((event) => event.item === id);
   // A reset is the server's, not studying: it is counted apart, and has no studied time.
   const resets = all.filter((event) => event.type === "reset");
   const events = all.filter((event) => event.type !== "reset");
-  const answers = events.filter((event) => event.type === "answer");
-  const ratings = events.filter((event) => event.type === "rating");
+  const resetAt = resets.at(-1)?.received ?? null;
+  const counted = events.filter(
+    (event) => resetAt === null || event.received > resetAt,
+  );
+  const answers = counted.filter((event) => event.type === "answer");
+  const ratings = counted.filter((event) => event.type === "rating");
   const times = events.map((event) => event.received);
   return {
     id,
@@ -77,15 +84,15 @@ export function ownerItem(store: FakeStore, item: StoredItem): OwnerItem {
     retiredAt: item.retiredAt,
     firstStudiedAt: times[0] ?? null,
     lastStudiedAt: times.at(-1) ?? null,
-    resetAt: resets.at(-1)?.received ?? null,
+    resetAt,
     scores: {
       answers: answers.length,
       correct: answers.filter((event) => event.data.correct).length,
       firstTryCorrect: answers.filter(
         (event) => event.data.correct && event.data.firstTry,
       ).length,
-      sessions: new Set(events.map((event) => event.session)).size,
-      done: events.filter((event) => event.type === "done").length,
+      sessions: new Set(counted.map((event) => event.session)).size,
+      done: counted.filter((event) => event.type === "done").length,
       lastRating: ratings.at(-1)?.data.rating ?? null,
       resets: resets.length,
     },
