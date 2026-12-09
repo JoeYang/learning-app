@@ -14,10 +14,12 @@ import {
 import {
   manifestSchema,
   studyEventSchema,
+  topicSchema,
   utcTimestamp,
   type FeedEntry,
   type Manifest,
   type StudyEvent,
+  type Topic,
 } from "@joes-learning-app/schema";
 import {
   DynamoStore,
@@ -36,6 +38,7 @@ import type {
   PutLiveResult,
   RetireResult,
   SetFeedResult,
+  TopicRecord,
 } from "../store";
 
 /**
@@ -343,6 +346,47 @@ export class DynamoOwnerStore implements OwnerStore {
           TransactItems: [{ Update: mark }, { Put: rewrite(feed) }],
         }),
       );
+    }
+  }
+
+  /**
+   * Every TOPIC record, page by page, retired ones too. A record that is damaged is logged
+   * by id and left out.
+   */
+  async listAllTopics(): Promise<TopicRecord[]> {
+    const rows = await queryPartition(this.client, this.table, "TOPIC");
+    return rows.flatMap((row) => {
+      const topic = this.topicRecordOf(row);
+      return topic === undefined ? [] : [topic];
+    });
+  }
+
+  async readTopic(id: string): Promise<TopicRecord | undefined> {
+    const row = await this.read("TOPIC", id);
+    return row === undefined ? undefined : this.topicRecordOf(row);
+  }
+
+  /**
+   * One conditional put of the whole TOPIC record, as for an item: it is stored only if
+   * there is none or its `version` is lower, and it has no `retired`, so that a retired
+   * topic that gets a higher version is live again.
+   */
+  putLiveTopic(topic: Topic, at: string): Promise<PutLiveResult> {
+    return this.putLive("TOPIC", "topic", topic, at);
+  }
+
+  /** The topic record a row holds, or undefined when it is damaged. A damaged one is logged by id. */
+  private topicRecordOf(row: Row): TopicRecord | undefined {
+    const id = row.sk?.S ?? "";
+    try {
+      const topic = topicSchema.parse(JSON.parse(row.topic?.S ?? ""));
+      if (topic.id !== id) {
+        throw new Error("the topic is of another id");
+      }
+      return { topic, ...timesOf(row) };
+    } catch (error) {
+      this.log(`a topic is damaged and is left out: ${id}`, error);
+      return undefined;
     }
   }
 

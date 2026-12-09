@@ -3,6 +3,7 @@ import type {
   ItemsIndexEntry,
   Manifest,
   StudyEvent,
+  Topic,
 } from "@joes-learning-app/schema";
 
 /**
@@ -68,9 +69,17 @@ export interface ItemRecord {
   readonly retiredAt: string | null;
 }
 
+/** One TOPIC record, retired or not: the live version of the topic and its times. */
+export interface TopicRecord {
+  readonly topic: Topic;
+  readonly publishedAt: string;
+  /** When it was retired, or null while it is live. */
+  readonly retiredAt: string | null;
+}
+
 /**
- * What putting an item live came to. `live`: the record is stored. `conflict`: a record
- * of version `version` is there and it is not lower than the new one.
+ * What putting an item or a topic live came to. `live`: the record is stored. `conflict`:
+ * a record of version `version` is there and it is not lower than the new one.
  */
 export type PutLiveResult =
   | { readonly result: "live" }
@@ -125,4 +134,14 @@ export interface OwnerStore {
    * the same transaction. Retiring a retired item changes nothing and is `retired`.
    */
   retireItem(id: string, at: string): Promise<RetireResult>;
+  /** Every topic, retired ones too, in no particular order. A damaged record is logged and left out. */
+  listAllTopics(): Promise<TopicRecord[]>;
+  /** One topic, retired or not, or undefined when there is none. */
+  readTopic(id: string): Promise<TopicRecord | undefined>;
+  /**
+   * Makes this topic the live version of its id, at time `at`, but only if there is no
+   * record of it or its version is lower than this one. A retired topic that gets a higher
+   * version is live again. It checks nothing about the items the topic lists.
+   */
+  putLiveTopic(topic: Topic, at: string): Promise<PutLiveResult>;
 }

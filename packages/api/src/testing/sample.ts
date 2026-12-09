@@ -3,9 +3,11 @@ import {
   feedEntrySchema,
   manifestSchema,
   studyEventSchema,
+  topicSchema,
   type FeedEntry,
   type Manifest,
   type StudyEvent,
+  type Topic,
 } from "@joes-learning-app/schema";
 
 /** The server's time on every sample event. */
@@ -86,6 +88,22 @@ export function sampleListen(over: Record<string, unknown> = {}): Manifest {
     kind: "listen",
     minutes: 8,
     entry: "talk.mp3",
+    ...over,
+  });
+}
+
+/** A phone topic of two phases, checked against the schema. */
+export function sampleTopic(over: Record<string, unknown> = {}): Topic {
+  return topicSchema.parse({
+    id: "java-patterns",
+    version: 1,
+    title: "Java design patterns",
+    summary: "The patterns that show up in most Java code, one at a time.",
+    screen: "phone",
+    phases: [
+      { title: "Behaviour", items: ["java-observer-1"] },
+      { title: "A check", items: ["java-quiz-1"] },
+    ],
     ...over,
   });
 }
