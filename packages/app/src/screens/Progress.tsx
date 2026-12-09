@@ -1,3 +1,4 @@
+import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
@@ -34,12 +35,7 @@ export function Progress() {
       )}
       {view.status === "ready" && (
         <>
-          {view.fromCopy && (
-            <p className="notice notice--warn" role="status">
-              Showing the last copy saved on this phone. The done counts may be
-              out of date.
-            </p>
-          )}
+          <CopyNote fromCopy={view.fromCopy} />
           <Summary progress={view.progress} />
           <p className="note-sync">
             Done counts are from the server. Scores and ratings are from this
