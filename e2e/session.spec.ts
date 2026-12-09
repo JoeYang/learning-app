@@ -5,7 +5,7 @@ import { buildCatalog } from "./support/catalog";
 import {
   bar,
   button,
-  expectFeed,
+  expectHome,
   frame,
   option,
   playDeck,
@@ -322,7 +322,7 @@ test.describe("when something fails", () => {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("no-such-item");
     await alert.getByRole("link", { name: "Home" }).click();
-    await expectFeed(page);
+    await expectHome(page);
   });
 
   test("a feed that fails shows Retry, and Retry starts the session", async ({
@@ -608,7 +608,7 @@ test.describe("the done screen", () => {
     expect(await readSession(page)).not.toBeNull();
     await button(page, "Home").click();
     await expect(page).toHaveURL(/#\/$/);
-    await expectFeed(page);
+    await expectHome(page);
     expect(await readSession(page)).toBeNull();
     // The events stay in the outbox, for T-13 to send.
     expect((await readOutbox(page)).length).toBeGreaterThan(0);

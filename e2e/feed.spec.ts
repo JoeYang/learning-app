@@ -4,60 +4,51 @@ import { buildCatalog } from "./support/catalog";
 import { readSession } from "./support/idb";
 import {
   button,
-  feedCards,
+  expectHome,
   finishDeck,
   frame,
+  homeTopics,
   option,
   resumeCard,
   title,
 } from "./support/drive";
+import { homeCatalog, topicCatalog } from "./support/topics";
 
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Tabs" });
 
-test.describe("the feed on Home", () => {
-  test("puts the Resume card first, and disables the other Starts, while a session is in progress", async ({
+test.describe("Home, one session at a time", () => {
+  test("while a session is in progress, Resume on another topic is disabled, and its own topic resumes it", async ({
     page,
     context,
   }) => {
-    await mockApi(context);
-    await page.goto("/#/start/strategy-quiz");
-    await expect(title(page)).toHaveText("Strategy quiz");
+    await mockApi(context, homeCatalog());
+    await page.goto("/#/start/observer-deck");
+    await expect(title(page)).toHaveText("The Observer pattern");
     await page.goto("/#/");
-    await expect(resumeCard(page)).toBeVisible();
-    const resumeBox = await resumeCard(page).boundingBox();
-    const firstBox = await feedCards(page).first().boundingBox();
-    expect(resumeBox?.y).toBeLessThan(firstBox?.y ?? 0);
+    await page.locator("details.fold summary").click();
     await expect(
-      page.locator(".card").getByRole("link", { name: /^Start/ }),
-    ).toHaveCount(0);
-    const starts = feedCards(page).getByRole("button", { name: /^Start/ });
-    await expect(starts).toHaveCount(3);
-    for (let n = 0; n < 3; n += 1) {
-      await expect(starts.nth(n)).toBeDisabled();
-    }
-    await resumeCard(page).getByRole("button", { name: "Discard" }).click();
+      page.getByRole("link", { name: "Resume Design patterns" }),
+    ).toHaveAttribute("href", "#/session");
+    await expect(
+      page.getByRole("button", { name: "Resume The sandbox" }),
+    ).toBeDisabled();
     await expect(resumeCard(page)).toHaveCount(0);
-    await expect(
-      feedCards(page)
-        .first()
-        .getByRole("link", { name: /^Start/ }),
-    ).toBeVisible();
   });
 });
 
 test.describe("phone first", () => {
-  test("each Start and each tab is at least 44 px high and wide at iPhone size", async ({
+  test("each Resume and each tab is at least 44 px high and wide at iPhone size", async ({
     page,
     context,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await mockApi(context);
+    await mockApi(context, homeCatalog());
     await page.goto("/");
-    await page.locator("details.later summary").click();
-    const targets = page.locator(".card .btn, nav[aria-label='Tabs'] a");
-    // Four Starts and three tabs.
-    await expect(targets).toHaveCount(7);
-    for (let n = 0; n < 7; n += 1) {
+    await page.locator("details.fold summary").click();
+    const targets = page.locator(".shelf__item .btn, nav[aria-label='Tabs'] a");
+    // Two Resumes and three tabs.
+    await expect(targets).toHaveCount(5);
+    for (let n = 0; n < 5; n += 1) {
       const box = await targets.nth(n).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
       expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -69,9 +60,9 @@ test.describe("phone first", () => {
 });
 
 test.describe("when something fails", () => {
-  test("a 403 on the feed shows Sign in", async ({ page, context }) => {
-    const api = await mockApi(context);
-    api.feedStatus = 403;
+  test("a 403 on the topics shows Sign in", async ({ page, context }) => {
+    const api = await mockApi(context, topicCatalog());
+    api.topicsStatus = 403;
     await page.goto("/");
     const alert = page.getByRole("alert");
     await expect(alert.getByRole("link", { name: "Sign in" })).toHaveAttribute(
@@ -86,63 +77,61 @@ test.describe("when something fails", () => {
     () => (api: Awaited<ReturnType<typeof mockApi>>) => void,
   ][] = [
     [
-      "a 500",
+      "a 500 on the progress",
       (api) => {
-        api.feedStatus = 500;
+        api.progressStatus = 500;
       },
       () => (api) => {
-        api.feedStatus = 200;
+        api.progressStatus = 200;
       },
     ],
     [
-      "a network error",
+      "a network error on the topics",
       (api) => {
-        api.feedAbort = true;
+        api.topicsAbort = true;
       },
       () => (api) => {
-        api.feedAbort = false;
+        api.topicsAbort = false;
       },
     ],
     [
-      "a body that is not JSON",
+      "topics that are not JSON",
       (api) => {
-        api.feedBody = "this is not json";
+        api.topicsBody = "this is not json";
       },
       () => (api) => {
-        api.feedBody = null;
+        api.topicsBody = null;
       },
     ],
   ];
 
   for (const [name, fail, heal] of failures) {
-    test(`${name} shows Retry, and Retry loads the feed`, async ({
+    test(`${name} shows Retry, and Retry loads Home`, async ({
       page,
       context,
     }) => {
-      const api = await mockApi(context);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const api = await mockApi(context, topicCatalog());
       fail(api);
       await page.goto("/");
       const alert = page.getByRole("alert");
       await expect(alert).toBeVisible();
-      await expect(feedCards(page)).toHaveCount(0);
+      await expect(homeTopics(page)).toHaveCount(0);
       heal()(api);
       await alert.getByRole("button", { name: "Retry" }).click();
-      await expect(feedCards(page).first()).toContainText(
-        "The Observer pattern",
-      );
+      await expect(homeTopics(page).first()).toContainText("Design patterns");
       await expect(page.getByRole("alert")).toHaveCount(0);
     });
   }
 
-  test("the Resume card shows when the feed fails", async ({
+  test("the card of the session in progress shows when a route fails", async ({
     page,
     context,
   }) => {
-    const api = await mockApi(context);
-    await page.goto("/#/start/strategy-quiz");
-    await expect(title(page)).toHaveText("Strategy quiz");
-    await option(page, "The observers").click();
-    api.feedStatus = 500;
+    const api = await mockApi(context, topicCatalog());
+    await page.goto("/#/start/observer-deck");
+    await expect(title(page)).toHaveText("The Observer pattern");
+    api.progressStatus = 500;
     await page.goto("/#/");
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(resumeCard(page)).toBeVisible();
@@ -151,8 +140,9 @@ test.describe("when something fails", () => {
     ).toBeVisible();
   });
 
-  test("with no IndexedDB the feed still shows", async ({ page, context }) => {
-    await mockApi(context);
+  test("with no IndexedDB Home still shows", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockApi(context, topicCatalog());
     await page.addInitScript(() => {
       Object.defineProperty(window, "indexedDB", {
         value: undefined,
@@ -160,7 +150,7 @@ test.describe("when something fails", () => {
       });
     });
     await page.goto("/");
-    await expect(feedCards(page).first()).toContainText("The Observer pattern");
+    await expect(homeTopics(page).first()).toContainText("Design patterns");
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 });
@@ -192,7 +182,7 @@ test.describe("the done screen", () => {
     expect((saved?.state.manifest as { id: string }).id).toBe("median-voter");
   });
 
-  test("Home shows the feed without the finished card, and clears the current session", async ({
+  test("Home goes to Home, and clears the current session", async ({
     page,
     context,
   }) => {
@@ -202,9 +192,7 @@ test.describe("the done screen", () => {
     expect(await readSession(page)).not.toBeNull();
     await button(page, "Home").click();
     await expect(page).toHaveURL(/#\/$/);
-    await expect(feedCards(page).first()).toContainText("The median voter");
-    await expect(page.getByText("The Observer pattern")).toHaveCount(0);
-    await expect(resumeCard(page)).toHaveCount(0);
+    await expectHome(page);
     expect(await readSession(page)).toBeNull();
   });
 

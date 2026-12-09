@@ -31,7 +31,7 @@ Workbox, built by `vite-plugin-pwa` (`generateSW`, mode `prompt`). Only the file
 
 On each open with signal (and when the page returns to the front, at most once in 2 minutes), the sync round (`sync.ts`) reads the feed and the index from the network, keeps copies of them, and runs `saveRound`:
 
-1. `itemsToKeep` (`keep.ts`) picks what to keep: with auto-save on, the first 3 cards of the feed on Home (`KEEP_TOP`); with it off, only the items whose Save button was tapped. The item of the session in progress is always kept, at the version that session began with.
+1. `itemsToKeep` (`keep.ts`) picks what to keep: with auto-save on, the first 3 cards of the feed (`KEEP_TOP`); with it off, only the items whose Save button was tapped (`study.savedPicks`). The item of the session in progress is always kept, at the version that session began with.
 2. The entry file of each is downloaded and stored. A quiz has no entry file: the saved index is enough, because its questions are in the manifest.
 3. Saved files that are no longer kept are deleted, after the downloads. The old version of an item whose new version could not be saved stays.
 
@@ -39,13 +39,13 @@ On each open with signal (and when the page returns to the front, at most once i
 
 **A phone with no room** answers `QuotaExceededError`. That item is `Not saved: phone storage is full`, and the round goes on. Any other failure is `Not saved: the download failed`. Either way the session still plays from the network.
 
-**The setting.** Settings (`#/settings`, the gear on Home) has one switch: "Save the top 3 sessions each time the app opens". Off, nothing is saved by itself, and each card that is not saved shows a Save button. A tap keeps that item (`study.savedPicks`) and saves it.
+**The setting.** Settings (`#/settings`, the gear on Home) has one switch: "Save the top 3 sessions each time the app opens". Off, nothing is saved by itself. The Save button of a feed card kept an item (`study.savedPicks`) and saved it, but no screen shows the feed's cards since Home moved to the topics (#34): until #39 brings Download, there is no way to save an item by hand.
 
 **`navigator.storage.persist()`** is asked for after each round that saves, and its answer is shown on Settings with the usage and the quota from `estimate()`. A browser with none, or a refusal, is not an error.
 
 ## The cards and the status line
 
-Each card (`components/OfflineBadge.tsx`) says one of `Saved for offline`, `Saving…`, `Not saved: phone storage is full`, `Not saved: the download failed`. A card that is not saved while the phone has no network also says `needs signal`; a card that is saved never does. The line under the title of Home (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
+No screen shows the saved state of an item now (the feed's cards are gone from Home; #39 brings it back). A card (`components/OfflineBadge.tsx`) said one of `Saved for offline`, `Saving…`, `Not saved: phone storage is full`, `Not saved: the download failed`. A card that was not saved while the phone had no network also said `needs signal`; a card that was saved never did. The line under the title of Home (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
 
 ## The outbox
 

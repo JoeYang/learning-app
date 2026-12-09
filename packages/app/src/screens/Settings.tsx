@@ -29,7 +29,7 @@ function storageWords(info: StorageInfo): string {
 
 /**
  * The settings screen: the one switch of the offline layer. With auto-save on, each open with
- * signal saves the top 3 sessions; with it off, each card has a Save button instead. It also
+ * signal saves the top 3 sessions; with it off, nothing is saved by itself. It also
  * says whether the phone promised to keep the saved data.
  */
 export function Settings() {
@@ -69,7 +69,7 @@ export function Settings() {
         <p className="setting__help">
           {on
             ? "When the app opens with signal, it saves the next 3 sessions, so they play with no signal."
-            : "Nothing is saved by itself. Each card has a Save button."}
+            : "Nothing is saved by itself."}
         </p>
       </section>
       <section className="setting">

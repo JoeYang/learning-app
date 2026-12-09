@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
 import {
   button,
-  expectFeed,
+  expectHome,
   frame,
   option,
   resumeCard,
@@ -281,7 +281,7 @@ test.describe("a saved session that cannot be read", () => {
     await expect(note).toContainText("saved session");
     await expect(note).toContainText("damaged");
     await expect(resume(page)).toHaveCount(0);
-    await expectFeed(page);
+    await expectHome(page);
     // The record is dropped: the note is shown once.
     await page.reload();
     await expect(page.getByRole("status")).toHaveCount(0);
@@ -303,7 +303,7 @@ test.describe("a saved session that cannot be read", () => {
     await expect(resume(page)).toHaveCount(0);
   });
 
-  test("a session that was left on its done screen can be seen again, and discarded", async ({
+  test("a session that was left on its done screen can be seen again, and Home there clears it", async ({
     page,
     context,
   }) => {
@@ -316,9 +316,13 @@ test.describe("a saved session that cannot be read", () => {
     await expect(title(page)).toContainText("Done");
     await page.goto("/#/");
     await page.reload();
-    await expect(resume(page)).toBeVisible();
-    await page.getByRole("button", { name: "Discard" }).click();
-    await expectFeed(page);
+    await expect(
+      resumeCard(page).getByText("Done: see how it went"),
+    ).toBeVisible();
+    await resume(page).click();
+    await expect(title(page)).toContainText("Done");
+    await button(page, "Home").click();
+    await expectHome(page);
     expect(await readSession(page)).toBeNull();
   });
 });

@@ -45,18 +45,19 @@ export async function finishDeck(page: Page, answers: DeckAnswers) {
     .toBe("done");
 }
 
-/** The Resume card of the feed (the region "A session in progress"). */
+/** The card on Home of a session that no topic listed there resumes (the region "A session in progress"). */
 export const resumeCard = (page: Page) =>
   page.getByRole("region", { name: "A session in progress" });
 
-/** The cards of the feed, in order. The cards under "Later" count when that is open. */
-export const feedCards = (page: Page) => page.locator(".card");
+/** The topics in progress on Home (not those in the fold). */
+export const homeTopics = (page: Page) =>
+  page
+    .getByRole("list", { name: "Topics in progress" })
+    .locator(".shelf__item");
 
-/** The feed is on the screen, and no session is in progress: the first card is Claude's first. */
-export async function expectFeed(
-  page: Page,
-  firstTitle = "The Observer pattern",
-) {
-  await expect(feedCards(page).first()).toContainText(firstTitle);
+/** Home is on the screen and has loaded, and no session has a card of its own. */
+export async function expectHome(page: Page) {
+  await expect(title(page)).toHaveText("Home");
+  await expect(page.getByText("Loading…")).toHaveCount(0);
   await expect(resumeCard(page)).toHaveCount(0);
 }
