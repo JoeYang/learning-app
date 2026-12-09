@@ -144,6 +144,17 @@ The root `package.json` has a script for each command. They run through `tsx`, s
 
 A folder that does not exist is a refusal (1), with a `folder` problem, not a usage error.
 
+### `npm run check-topic <file>` (`src/cli/check-topic.ts`)
+
+`main(argv, io, check)` checks one topic file with `checkTopic` and answers the exit code. It works like `check-item`. `check` defaults to `checkTopic`, and a test can pass another one (to make it throw).
+
+- A pass prints `check-topic: <file>: passed` and exits **0**.
+- A refusal prints one line for each problem, `FAIL <check>: <message>` (`topic` or `items`), with the message folded to one line, and exits **1**.
+- A usage error exits **2**: no file, more than one file, or an option that does not exist. It prints the reason and the usage to stderr. `--help` prints the usage and exits 0.
+- An environment error exits **2**: the check threw. It prints `check-topic: error: <message>` to stderr.
+
+A file that does not exist is a refusal (1), with a `topic` problem, not a usage error.
+
 ### `npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>]` (`src/cli/new-item.ts`)
 
 `main(argv, io, options)` writes the files of a template (see above) into a new folder. The folder is `content/<id>` under the working folder, or `--dir`. A path that is not absolute starts at the working folder. `options` lets a test set that folder (`cwd`) and replace the function that writes a file (`write`), to make the disk fail.
