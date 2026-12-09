@@ -62,7 +62,7 @@ const build = (over: Partial<CatalogInput> = {}): Catalog =>
     items: items("a", "b", "c", "d"),
     topics: { topics: [topic("t-1", [["One", ["a", "b"]]])] },
     progress: { progress: [] },
-    finished: [],
+    waitingDone: [],
     current: null,
     ...over,
   });
@@ -189,7 +189,7 @@ describe("buildCatalog: ids that are not live items", () => {
   it("ignores the progress, the sessions and the current session of an item that is not live", () => {
     const catalog = build({
       progress: { progress: [progress("gone", 3)] },
-      finished: [session("gone", RESET)],
+      waitingDone: ["gone"],
       current: session("gone", null),
     });
     expect(catalog.topics[0]).toMatchObject({
@@ -266,46 +266,33 @@ describe("buildCatalog: the done rule", () => {
     expect(doneOf(catalog)).toEqual({ a: true, b: false });
   });
 
-  it("counts an item that was never reset done when this phone finished it, though the server has nothing yet (the outbox lags)", () => {
+  it("counts a done that still waits in this phone's outbox, though the server has nothing yet", () => {
+    const catalog = build({ waitingDone: ["a"] });
+    expect(doneOf(catalog)).toEqual({ a: true, b: false });
+  });
+
+  it("counts a done that waits in the outbox after a reset: the server will count it when it gets it", () => {
     const catalog = build({
-      finished: [session("a", "2026-12-06T09:00:00.000Z")],
+      progress: { progress: [progress("a", 0, RESET)] },
+      waitingDone: ["a"],
     });
     expect(doneOf(catalog)).toEqual({ a: true, b: false });
   });
 
-  it("counts a session this phone finished after the reset, though the server still says 0 (the outbox lags)", () => {
-    const catalog = build({
+  it("counts a done that was sent and stored only through the server's progress", () => {
+    expect(
+      doneOf(build({ progress: { progress: [progress("a", 1)] } })),
+    ).toEqual({ a: true, b: false });
+    const resetSince = build({
       progress: { progress: [progress("a", 0, RESET)] },
-      finished: [session("a", "2026-12-06T10:00:00.001Z")],
     });
-    expect(doneOf(catalog)).toEqual({ a: true, b: false });
+    expect(doneOf(resetSince)).toEqual({ a: false, b: false });
+    expect(resetSince.topics[0]?.state).toBe("new");
   });
 
-  it("ignores a session this phone finished before the reset, or in its millisecond", () => {
+  it("does not count the current session, nor a done waiting for another item", () => {
     const catalog = build({
-      progress: {
-        progress: [progress("a", 0, RESET), progress("b", 0, RESET)],
-      },
-      finished: [session("a", "2026-12-06T09:59:59.999Z"), session("b", RESET)],
-    });
-    expect(doneOf(catalog)).toEqual({ a: false, b: false });
-    expect(catalog.topics[0]?.state).toBe("new");
-  });
-
-  it("counts the item when one of its sessions is after the reset and another before it", () => {
-    const catalog = build({
-      progress: { progress: [progress("a", 0, RESET)] },
-      finished: [
-        session("a", "2026-12-05T09:00:00.000Z"),
-        session("a", "2026-12-06T11:00:00.000Z"),
-      ],
-    });
-    expect(doneOf(catalog).a).toBe(true);
-  });
-
-  it("does not count a session that is not finished, nor a finished session of another item", () => {
-    const catalog = build({
-      finished: [session("c", "2026-12-06T09:00:00.000Z")],
+      waitingDone: ["c"],
       current: session("a", null),
     });
     expect(doneOf(catalog)).toEqual({ a: false, b: false });

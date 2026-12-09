@@ -58,10 +58,15 @@ const sessions = (): Promise<SessionStore> =>
 /** Loads the catalog from `source` alone, as the app does without the offline layer. */
 const load = (
   source: ContentSource,
-  store: Promise<
-    Pick<SessionStore, "listFinished" | "peekCurrent">
-  > = sessions(),
-) => loadCatalog({ source, store, fromCopy: () => false });
+  store: Promise<Pick<SessionStore, "peekCurrent">> = sessions(),
+  waiting: readonly string[] = [],
+) =>
+  loadCatalog({
+    source,
+    store,
+    waitingDone: () => Promise.resolve(waiting),
+    fromCopy: () => false,
+  });
 
 /** Loads the catalog through the copies on the phone, as the page does. */
 function loadSaved(
@@ -76,6 +81,7 @@ function loadSaved(
   return loadCatalog({
     source: saved,
     store: sessions(),
+    waitingDone: () => Promise.resolve([]),
     fromCopy: () => saved.catalogFromCopy(),
   });
 }
@@ -83,17 +89,8 @@ function loadSaved(
 const allCopies = { items: true, topics: true, progress: true };
 
 describe("loadCatalog: the server answers", () => {
-  it("builds the catalog from the three routes and this phone's sessions, and it is fresh", async () => {
+  it("builds the catalog from the three routes, this phone's outbox and its current session, and it is fresh", async () => {
     const store = new MemoryStore();
-    await store.save(
-      sessionState({
-        id: "6f1c2b3a-4d5e-4f60-8a7b-000000000001",
-        manifest: b,
-        step: "done",
-        finishedAt: "2026-12-06T09:00:00.000Z",
-      }),
-      [],
-    );
     await store.save(
       sessionState({
         id: "6f1c2b3a-4d5e-4f60-8a7b-000000000002",
@@ -101,7 +98,7 @@ describe("loadCatalog: the server answers", () => {
       }),
       [],
     );
-    const data = await load(network(), Promise.resolve(store));
+    const data = await load(network(), Promise.resolve(store), ["b"]);
     expect(data.status).toBe("ready");
     if (data.status !== "ready") return;
     expect(data.fromCopy).toBe(false);
@@ -113,6 +110,54 @@ describe("loadCatalog: the server answers", () => {
     expect(
       data.catalog.other.map((i) => [i.manifest.id, i.halfFinished]),
     ).toEqual([["c", true]]);
+  });
+
+  it("does not count a session finished on this phone with no done waiting: Finish sends none, and a refused done has left the outbox", async () => {
+    const store = new MemoryStore();
+    await store.save(
+      sessionState({
+        id: "6f1c2b3a-4d5e-4f60-8a7b-000000000001",
+        manifest: b,
+        step: "done",
+        finishedAt: "2026-12-06T09:00:00.000Z",
+      }),
+      [],
+    );
+    const data = await load(network(), Promise.resolve(store), []);
+    expect(data.status === "ready" && data.catalog.topics[0]).toMatchObject({
+      done: 1,
+      state: "in-progress",
+    });
+  });
+
+  it("reads the outbox before it asks for the progress, so that a done sent in between is counted by one or the other", async () => {
+    const order: string[] = [];
+    const data = await loadCatalog({
+      source: network({
+        progress: () => {
+          order.push("progress");
+          return Promise.resolve(progress);
+        },
+      }),
+      store: sessions(),
+      waitingDone: () => {
+        order.push("outbox");
+        return Promise.resolve([]);
+      },
+      fromCopy: () => false,
+    });
+    expect(data.status).toBe("ready");
+    expect(order).toEqual(["outbox", "progress"]);
+  });
+
+  it("counts no waiting done, and is still ready, when the outbox cannot be read", async () => {
+    const data = await loadCatalog({
+      source: network({ progress: () => Promise.resolve({ progress: [] }) }),
+      store: sessions(),
+      waitingDone: () => Promise.reject(new Error("no IndexedDB")),
+      fromCopy: () => false,
+    });
+    expect(data.status === "ready" && data.catalog.topics[0]?.done).toBe(0);
   });
 
   it("is ready with the topic's missing ids when a topic lists an item the index does not have", async () => {
@@ -127,9 +172,8 @@ describe("loadCatalog: the server answers", () => {
     });
   });
 
-  it("is ready with no history when the sessions cannot be read", async () => {
-    const broken: Pick<SessionStore, "listFinished" | "peekCurrent"> = {
-      listFinished: () => Promise.reject(new Error("no IndexedDB")),
+  it("is ready with nothing half-finished when the current session cannot be read", async () => {
+    const broken: Pick<SessionStore, "peekCurrent"> = {
       peekCurrent: () => Promise.reject(new Error("no IndexedDB")),
     };
     const data = await load(network(), Promise.resolve(broken));

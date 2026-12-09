@@ -18,6 +18,7 @@ export function useCatalog(): { data: CatalogData; retry: () => void } {
     void loadCatalog({
       source: services.source,
       store: services.store,
+      waitingDone: () => services.offline?.waitingDone() ?? Promise.resolve([]),
       fromCopy: () => services.offline?.source.catalogFromCopy() ?? false,
     }).then((next) => {
       if (!gone.signal.aborted) setData(next);

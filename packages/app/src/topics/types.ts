@@ -13,7 +13,7 @@ import type { SessionState } from "../session/types";
  * made by pure functions, so that every rule can be tested without a page.
  */
 
-/** What the model is made from: the three answers of the server, and this phone's own sessions. */
+/** What the model is made from: the three answers of the server, and this phone's outbox and session. */
 export interface CatalogInput {
   /** The live items (`GET /api/items`). An id that is not here (retired, or unknown) is left out. */
   readonly items: ItemsIndex;
@@ -21,8 +21,8 @@ export interface CatalogInput {
   readonly topics: TopicsIndex;
   /** Each item's progress since its latest reset (`GET /api/progress`). An item with none has no entry. */
   readonly progress: ProgressIndex;
-  /** The sessions finished on this phone, in any order. */
-  readonly finished: readonly SessionState[];
+  /** The items that have a `done` event waiting in this phone's outbox (`waitingDone`). */
+  readonly waitingDone: readonly string[];
   /** The current session on this phone, or null. It is half-finished while `finishedAt` is null. */
   readonly current: SessionState | null;
 }
@@ -32,8 +32,8 @@ export interface CatalogItem {
   readonly manifest: Manifest;
   readonly publishedAt: string;
   /**
-   * The done rule: the server counts a done of it since its latest reset, or a session of it
-   * finished on this phone after that reset (any finished session, when it was never reset).
+   * The done rule: the server counts a done of it since its latest reset, or a `done` event of it
+   * still waits in this phone's outbox.
    */
   readonly done: boolean;
   /** The current session on this phone is of this item, and is not finished. */

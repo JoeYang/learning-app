@@ -1,5 +1,4 @@
 import { ContentError, type ContentSource } from "../content/source";
-import type { SessionState } from "../session/types";
 import type { SessionStore } from "../store/types";
 import { buildCatalog } from "../topics/model";
 import type { Catalog } from "../topics/types";
@@ -31,8 +30,10 @@ export type CatalogData =
 export interface CatalogDeps {
   /** The content source: with the copies in front of the network on the page. */
   readonly source: Pick<ContentSource, CatalogRoute>;
-  /** This phone's sessions: the finished ones and the current one. */
-  readonly store: Promise<Pick<SessionStore, "listFinished" | "peekCurrent">>;
+  /** This phone's session store: the current session. */
+  readonly store: Promise<Pick<SessionStore, "peekCurrent">>;
+  /** The items whose `done` waits in this phone's outbox (`OutboxStore.waitingDone`). */
+  readonly waitingDone: () => Promise<readonly string[]>;
   /** Whether the last answers came from the copy (`catalogFromCopy`); false with no offline layer. */
   readonly fromCopy: () => boolean;
 }
@@ -86,36 +87,42 @@ const failed = ({
 });
 
 /**
- * Loads the catalog: the three routes and this phone's sessions, all at once, then the topic
- * model. A route that fails (after the copy, when the source has one) makes it `failed`, naming
- * the first of items, topics and progress that failed. The sessions are not an error: when they
- * cannot be read, the history is empty and nothing is half-finished. It never rejects.
+ * Loads the catalog: the three routes, this phone's outbox (before the progress) and its current
+ * session, then the topic model. A route that fails (after the copy, when the source has one) makes it `failed`, naming
+ * the first of items, topics and progress that failed. The outbox and the session are not an
+ * error: when they cannot be read, no done is waiting and nothing is half-finished. It never
+ * rejects.
  */
 export async function loadCatalog(
   deps: CatalogDeps,
 ): Promise<Exclude<CatalogData, { status: "loading" }>> {
   const { source, store } = deps;
-  const [items, topics, progress, finished, current] = await Promise.all([
-    get("items", () => source.items()),
-    get("topics", () => source.topics()),
-    get("progress", () => source.progress()),
-    store
-      .then((s) => s.listFinished())
-      .catch((): readonly SessionState[] => []),
-    store.then((s) => s.peekCurrent()).catch(() => null),
+  const items = get("items", () => source.items());
+  const topics = get("topics", () => source.topics());
+  const current = store.then((s) => s.peekCurrent()).catch(() => null);
+  // The outbox is read before the progress is asked for: a done that the sender settles in
+  // between is then in the outbox or in the progress, never in neither.
+  const waitingDone = await deps
+    .waitingDone()
+    .catch((): readonly string[] => []);
+  const progress = await get("progress", () => source.progress());
+  const [itemsGot, topicsGot, currentGot] = await Promise.all([
+    items,
+    topics,
+    current,
   ]);
   // In the order of the routes, so that the first that failed is named.
-  if (!items.ok) return failed(items);
-  if (!topics.ok) return failed(topics);
+  if (!itemsGot.ok) return failed(itemsGot);
+  if (!topicsGot.ok) return failed(topicsGot);
   if (!progress.ok) return failed(progress);
   return {
     status: "ready",
     catalog: buildCatalog({
-      items: items.value,
-      topics: topics.value,
+      items: itemsGot.value,
+      topics: topicsGot.value,
       progress: progress.value,
-      finished,
-      current,
+      waitingDone,
+      current: currentGot,
     }),
     fromCopy: deps.fromCopy(),
   };

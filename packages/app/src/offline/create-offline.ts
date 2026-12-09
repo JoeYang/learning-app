@@ -34,6 +34,8 @@ export interface Offline {
   /** Keeps the setting, and runs the round that saves or deletes by it. */
   setAutoSave(on: boolean): Promise<void>;
   storage(): Promise<StorageInfo>;
+  /** The items whose `done` waits in the outbox (`OutboxStore.waitingDone`). */
+  waitingDone(): Promise<readonly string[]>;
 }
 
 /** The stores, opened on IndexedDB, or in memory when the session store is in memory. */
@@ -146,6 +148,7 @@ export function createOffline(
   return {
     source,
     sync,
+    waitingDone: () => outbox.waitingDone(),
     setAutoSave(on) {
       writeAutoSave(on, storage);
       return sync.settingsChanged();
