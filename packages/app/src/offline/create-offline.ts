@@ -68,6 +68,10 @@ function lazyStores(
       putFeed: (feed) => saved.then((s) => s.putFeed(feed)),
       getIndex: () => saved.then((s) => s.getIndex()),
       putIndex: (index) => saved.then((s) => s.putIndex(index)),
+      getTopics: () => saved.then((s) => s.getTopics()),
+      putTopics: (topics) => saved.then((s) => s.putTopics(topics)),
+      getProgress: () => saved.then((s) => s.getProgress()),
+      putProgress: (progress) => saved.then((s) => s.putProgress(progress)),
       getEntry: (id, version) => saved.then((s) => s.getEntry(id, version)),
       putEntry: (id, version, blob) =>
         saved.then((s) => s.putEntry(id, version, blob)),

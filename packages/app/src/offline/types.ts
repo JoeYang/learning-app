@@ -1,7 +1,9 @@
 import type {
   Feed,
   ItemsIndex,
+  ProgressIndex,
   StudyEventInput,
+  TopicsIndex,
 } from "@joes-learning-app/schema";
 
 /**
@@ -34,8 +36,9 @@ export interface SyncState {
 export const NEVER_SYNCED: SyncState = { lastSyncedAt: null, signedOut: false };
 
 /**
- * What is kept on the phone so that the app opens with no network: a copy of the feed and of
- * the items index, and the entry file of each saved item (by id and version). Every method
+ * What is kept on the phone so that the app opens with no network: a copy of the feed, of the
+ * items index, of the topics and of the progress, and the entry file of each saved item (by id
+ * and version). Every method
  * rejects with a `StoreError`, and `putEntry` with a `StorageFullError` when the phone is full.
  */
 export interface SavedStore {
@@ -43,6 +46,10 @@ export interface SavedStore {
   putFeed(feed: Feed): Promise<void>;
   getIndex(): Promise<ItemsIndex | null>;
   putIndex(index: ItemsIndex): Promise<void>;
+  getTopics(): Promise<TopicsIndex | null>;
+  putTopics(topics: TopicsIndex): Promise<void>;
+  getProgress(): Promise<ProgressIndex | null>;
+  putProgress(progress: ProgressIndex): Promise<void>;
   /** The saved file of that version of the item, or null. */
   getEntry(id: string, version: number): Promise<Blob | null>;
   /** Keeps the file. A saved file of the same item and version is replaced. */

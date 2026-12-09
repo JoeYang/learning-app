@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { StoreError } from "../store/types";
 import { quizManifest } from "../testing/fixtures";
 import { rawAll, rawPut } from "../testing/idb";
-import { blobOf, events, feedOf, indexOf, textOf } from "../testing/offline";
+import {
+  blobOf,
+  events,
+  feedOf,
+  indexOf,
+  progressOf,
+  textOf,
+  topicsOf,
+} from "../testing/offline";
 import { openIdbOffline } from "./idb-offline";
 import { StorageFullError } from "./types";
 
@@ -45,6 +53,26 @@ describe("the saved store", () => {
     const { saved, factory } = await fresh();
     await rawPut(factory, "sync", { version: "x" }, "feed");
     expect(await saved.getFeed()).toBeNull();
+  });
+
+  it("keeps the topics and the progress, and reads them back", async () => {
+    const { saved } = await fresh();
+    expect(await saved.getTopics()).toBeNull();
+    expect(await saved.getProgress()).toBeNull();
+    const topics = topicsOf([["patterns", ["strategy-quiz"]]]);
+    const progress = progressOf(["strategy-quiz"]);
+    await saved.putTopics(topics);
+    await saved.putProgress(progress);
+    expect(await saved.getTopics()).toEqual(topics);
+    expect(await saved.getProgress()).toEqual(progress);
+  });
+
+  it("gives null for a copy of the topics or the progress that no longer fits the schema", async () => {
+    const { saved, factory } = await fresh();
+    await rawPut(factory, "sync", { topics: "x" }, "topics");
+    await rawPut(factory, "sync", { progress: [{ item: "a" }] }, "progress");
+    expect(await saved.getTopics()).toBeNull();
+    expect(await saved.getProgress()).toBeNull();
   });
 
   it("keeps an entry file by id and version, and lists and deletes it", async () => {

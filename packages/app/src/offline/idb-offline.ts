@@ -1,9 +1,13 @@
 import {
   feedSchema,
   itemsIndexSchema,
+  progressIndexSchema,
+  topicsIndexSchema,
   type Feed,
   type ItemsIndex,
+  type ProgressIndex,
   type StudyEventInput,
+  type TopicsIndex,
 } from "@joes-learning-app/schema";
 import {
   OUTBOX,
@@ -29,6 +33,8 @@ import {
 /** The keys of the `sync` store. */
 const FEED = "feed";
 const INDEX = "index";
+const TOPICS = "topics";
+const PROGRESS = "progress";
 const STATE = "state";
 
 /** A saved entry file, as it is kept in `saved`. */
@@ -148,6 +154,16 @@ export async function openIdbOffline(
       return parsed.success ? parsed.data : null;
     },
     putIndex: (index) => syncPut(INDEX, index),
+    async getTopics(): Promise<TopicsIndex | null> {
+      const parsed = topicsIndexSchema.safeParse(await syncGet(TOPICS));
+      return parsed.success ? parsed.data : null;
+    },
+    putTopics: (topics) => syncPut(TOPICS, topics),
+    async getProgress(): Promise<ProgressIndex | null> {
+      const parsed = progressIndexSchema.safeParse(await syncGet(PROGRESS));
+      return parsed.success ? parsed.data : null;
+    },
+    putProgress: (progress) => syncPut(PROGRESS, progress),
 
     async getEntry(id, version) {
       const record = await inTransaction(
