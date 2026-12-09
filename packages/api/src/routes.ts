@@ -4,6 +4,7 @@ import { getItems } from "./items";
 import { isOwnerPath } from "./owner/router";
 import { say } from "./respond";
 import type { StudyStore } from "./store";
+import { getTopics } from "./topics";
 import type { Answer, Request, Routes } from "./types";
 import type { Log } from "./unavailable";
 
@@ -43,6 +44,7 @@ function only(
  * | /api/events    | POST   | store a batch of events, each once                      |
  * | /api/feed      | GET    | the feed with its version; records the time of the fetch |
  * | /api/items     | GET    | the index of published items                            |
+ * | /api/topics    | GET    | the live topics                                         |
  *
  * Another method on one of them is a 405. Any other address is a 404. Every address under
  * /api/owner/ goes to `owner`, the owner routes (owner/router.ts), which check the owner
@@ -66,6 +68,8 @@ export function createRoutes({ store, now, log, owner }: RoutesDeps): Routes {
         );
       case "/api/items":
         return only("GET", request, () => getItems({ store, log: write }));
+      case "/api/topics":
+        return only("GET", request, () => getTopics({ store, log: write }));
       default:
         return Promise.resolve(say(404, "no such address"));
     }

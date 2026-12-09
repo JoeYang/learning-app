@@ -13,8 +13,10 @@ import {
 import {
   feedSchema,
   itemsIndexEntrySchema,
+  topicsIndexEntrySchema,
   type ItemsIndexEntry,
   type StudyEvent,
+  type TopicsIndexEntry,
 } from "@joes-learning-app/schema";
 import {
   StoreError,
@@ -123,6 +125,7 @@ function sameEvent(text: string | undefined, event: StudyEvent): boolean {
  * writes it. `FEED fetched` holds `fetchedAt`, the latest time a phone fetched the feed.
  * It is a different item, so a phone's fetch can never race with the owner setting the feed.
  * `ITEM <id>` holds `manifest` (JSON), `publishedAt`, and `retired` (true once retired).
+ * `TOPIC <id>` holds `topic` (JSON), `publishedAt`, and `retired` in the same way.
  *
  * Every read is consistent, because a resend must see the write that came just before.
  * A fault of the table is a StoreError. A stored feed or item that is damaged is not: a
@@ -270,6 +273,36 @@ export class DynamoStore implements StudyStore {
       const item = this.itemOf(row);
       return item === undefined ? [] : [item];
     });
+  }
+
+  async listTopics(): Promise<TopicsIndexEntry[]> {
+    const rows = await queryPartition(this.client, this.table, "TOPIC");
+    return rows.flatMap((row) => {
+      const topic = this.topicOf(row);
+      return topic === undefined ? [] : [topic];
+    });
+  }
+
+  /** The topic a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */
+  private topicOf(row: Row): TopicsIndexEntry | undefined {
+    if (row.retired?.BOOL === true) {
+      return undefined;
+    }
+    const id = row.sk?.S ?? "";
+    try {
+      const topic: unknown = JSON.parse(row.topic?.S ?? "");
+      const entry = topicsIndexEntrySchema.parse({
+        topic,
+        publishedAt: row.publishedAt?.S,
+      });
+      if (entry.topic.id !== id) {
+        throw new Error("the topic is of another id");
+      }
+      return entry;
+    } catch (error) {
+      this.log(`a topic is damaged and is left out of the list: ${id}`, error);
+      return undefined;
+    }
   }
 
   /** The item a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */

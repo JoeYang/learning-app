@@ -1,6 +1,6 @@
 # The API routes
 
-Three routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed and the index of items. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items, and make speech. They are [further down](#the-owner-routes).
+Four routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items and the live topics. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items, and make speech. They are [further down](#the-owner-routes).
 
 ```
 phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /api/login ──► the gate
@@ -8,7 +8,8 @@ phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /
                                                    ▼
                                            createRoutes() ── POST /api/events ─► events.ts ─┐
                                                           ── GET  /api/feed   ─► feed.ts   ─┼─► StudyStore ─► DynamoDB
-                                                          ── GET  /api/items  ─► items.ts  ─┘   (dynamo-store.ts)
+                                                          ── GET  /api/items  ─► items.ts  ─┤   (dynamo-store.ts)
+                                                          ── GET  /api/topics ─► topics.ts ─┘
 ```
 
 ## The routes
@@ -18,6 +19,7 @@ phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /
 | `/api/events` | POST   | Stores a batch of events, each once, by its id. Adds the server's time to each. |
 | `/api/feed`   | GET    | Answers the feed with its version, and records the time of the fetch.           |
 | `/api/items`  | GET    | Answers the published items that are not retired.                               |
+| `/api/topics` | GET    | Answers the published topics that are not retired.                              |
 
 Another method on one of these is a 405. Any other address is a 404 (`{"error": "no such address"}`). Every answer is JSON, is not cached and has no CORS header: the gate sets that for all of them (see gate.md).
 
@@ -106,6 +108,21 @@ No body.
 The 200 body is an `ItemsIndex` (`itemsIndexSchema`): every published item that is not retired, each as its manifest and the time it was published, the earliest first and then by id. Times are compared as moments. The list is empty before anything is published.
 
 A stored item that is damaged (its manifest is not valid JSON or fails `manifestSchema`, its manifest id is not its key, or its `publishedAt` is not a UTC time) is left out and logged by its id. One bad record does not take the index down. The index is one answer, so it must stay under the Lambda's 6 MB response limit: a manifest is a few KB, so that is room for hundreds of items.
+
+## `GET /api/topics`
+
+No body.
+
+| Status | When                                                  | Body                                                                            |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 200    | always, when the store works                          | `{"topics": [{"topic": {...}, "publishedAt": "<time>"}, ...]}`                  |
+| 405    | the method is not GET                                 | `{"error": "this address takes GET only"}`                                      |
+| 500    | a fault inside                                        | `{"error": "something went wrong here; try again in a moment"}`                 |
+| 503    | the store cannot be reached; or the site is not ready | `{"error": "the study data cannot be reached just now; try again in a moment"}` |
+
+The 200 body is a `TopicsIndex` (`topicsIndexSchema`): every published topic that is not retired, each whole (its phases and their item ids in order) with the time its live version was published, the earliest first and then by id. Times are compared as moments. The list is empty before a topic is published. A topic only names items: the app reads them from `GET /api/items`, and an id there that is not a live item (a retired one) is for the app to leave out.
+
+A stored topic that is damaged (its JSON is not valid or fails `topicSchema`, its id is not its key, or its `publishedAt` is not a UTC time) is left out and logged by its id, as a damaged item is. The list is one answer, so it must stay under the Lambda's 6 MB response limit: a usual topic is a few KB, and even the largest the schema allows is under 100 KB, so that is room for hundreds of usual topics.
 
 ## The owner routes
 
@@ -251,15 +268,15 @@ Anything else (a bug, a damaged stored feed) is a plain 500 that shows nothing, 
 
 One DynamoDB table with string keys `pk` and `sk`, the same table as the gate's counts (gate.md). The code is `dynamo-store.ts`.
 
-| `pk`    | `sk`               | Attributes                                                                                                                                   | Written by                                      | Read by                                        |
-| ------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------- |
-| `EVENT` | `<received>#<id>`  | `event` (S): the stored event as JSON, with `received`                                                                                       | `POST /api/events`                              | `GET /api/owner/results` and `/items`          |
-| `ID`    | `<id>`             | `ref` (S): the `sk` of the EVENT item                                                                                                        | `POST /api/events`, in the same transaction     | `POST /api/events`, when a write is cancelled  |
-| `FEED`  | `current`          | `version` (N), `entries` (S): the list of feed entries as JSON, `updatedAt` (S)                                                              | the owner API: set feed, retire                 | `GET /api/feed`, the owner API                 |
-| `FEED`  | `fetched`          | `fetchedAt` (S): the latest fetch, as `2026-12-04T09:30:00.123Z`                                                                             | `GET /api/feed`                                 | `GET /api/owner/feed`, to tell Claude          |
-| `ITEM`  | `<id>`             | `manifest` (S): the manifest as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired | the owner API: confirm, retire                  | `GET /api/items`, the owner API                |
-| `TOPIC` | `<id>`             | `topic` (S): the topic as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired       | the owner store (`putLiveTopic`, `retireTopic`) | the owner store (`readTopic`, `listAllTopics`) |
-| `TRY`   | `<scope>#<window>` | the gate's counts (gate.md)                                                                                                                  | the gate                                        | the gate                                       |
+| `pk`    | `sk`               | Attributes                                                                                                                                   | Written by                                      | Read by                                                           |
+| ------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
+| `EVENT` | `<received>#<id>`  | `event` (S): the stored event as JSON, with `received`                                                                                       | `POST /api/events`                              | `GET /api/owner/results` and `/items`                             |
+| `ID`    | `<id>`             | `ref` (S): the `sk` of the EVENT item                                                                                                        | `POST /api/events`, in the same transaction     | `POST /api/events`, when a write is cancelled                     |
+| `FEED`  | `current`          | `version` (N), `entries` (S): the list of feed entries as JSON, `updatedAt` (S)                                                              | the owner API: set feed, retire                 | `GET /api/feed`, the owner API                                    |
+| `FEED`  | `fetched`          | `fetchedAt` (S): the latest fetch, as `2026-12-04T09:30:00.123Z`                                                                             | `GET /api/feed`                                 | `GET /api/owner/feed`, to tell Claude                             |
+| `ITEM`  | `<id>`             | `manifest` (S): the manifest as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired | the owner API: confirm, retire                  | `GET /api/items`, the owner API                                   |
+| `TOPIC` | `<id>`             | `topic` (S): the topic as JSON, `publishedAt` (S), `version` (N), `retired` (BOOL) and `retiredAt` (S), the last two only once retired       | the owner store (`putLiveTopic`, `retireTopic`) | `GET /api/topics`, the owner store (`readTopic`, `listAllTopics`) |
+| `TRY`   | `<scope>#<window>` | the gate's counts (gate.md)                                                                                                                  | the gate                                        | the gate                                                          |
 
 Notes on the layout:
 
@@ -328,7 +345,7 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `events.test.ts`                                                          | one batch, the same batch twice and at once, `at` and `received`, a reused id, bad events by index, bad batches, the store down at the start and midway                 |
 | `dynamo-store.test.ts`, `dynamo-store-feed.test.ts`                       | the table layout, an event stored once (30 at once), a conflict, a cancel with no marker, paging, damaged items, every fault                                            |
-| `feed.test.ts`, `items.test.ts`                                           | version 0, a set feed, the fetch time, sorting, retired and damaged items, the store down                                                                               |
+| `feed.test.ts`, `items.test.ts`, `topics.test.ts`                         | version 0, a set feed, the fetch time, sorting, retired and damaged items and topics, the store down                                                                    |
 | `routes.test.ts`                                                          | each route through the gate, 405 and 404, the POST rules on `/api/events`, a 64 KiB body, 503 and not 500                                                               |
 | `respond.test.ts`                                                         | the sweep that shows no answer is a 403: the phone's routes, and every owner route with every refusal and fault it has                                                  |
 | `owner/token.test.ts`                                                     | the owner token: right, missing, wrong, none stored; 30 wrong at once count 5; a right token never locked out; no log line holds a token                                |

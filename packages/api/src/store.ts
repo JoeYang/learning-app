@@ -4,6 +4,7 @@ import type {
   Manifest,
   StudyEvent,
   Topic,
+  TopicsIndexEntry,
 } from "@joes-learning-app/schema";
 
 /**
@@ -40,6 +41,8 @@ export interface StudyStore {
   recordFetch(at: string): Promise<void>;
   /** Every published item that is not retired, in no particular order. */
   listItems(): Promise<ItemsIndexEntry[]>;
+  /** Every published topic that is not retired, in no particular order. */
+  listTopics(): Promise<TopicsIndexEntry[]>;
 }
 
 /** The feed with the time a phone last fetched it, or null when none has. */

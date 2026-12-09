@@ -4,6 +4,7 @@ import {
   eventBatchAnswerSchema,
   feedSchema,
   itemsIndexSchema,
+  topicsIndexSchema,
 } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import { DynamoStore } from "./dynamo-store";
@@ -12,7 +13,12 @@ import { createRoutes } from "./routes";
 import { FakeDynamo } from "./testing/fake-dynamo";
 import { MemoryTries } from "./testing/memory-tries";
 import { quickHash } from "./testing/quick-hash";
-import { answerInput, sampleEntry, sampleManifest } from "./testing/sample";
+import {
+  answerInput,
+  sampleEntry,
+  sampleManifest,
+  sampleTopic,
+} from "./testing/sample";
 import { statuses, type Request, type Settings } from "./types";
 
 const table = "study-site";
@@ -143,11 +149,25 @@ describe("the routes, end to end through the gate", () => {
     expect(itemsIndexSchema.parse(answer.body).items).toHaveLength(1);
   });
 
+  it("GET /api/topics answers the live topics", async () => {
+    const { fake, deps } = setup();
+    fake.rows.set("TOPIC|t-1", {
+      pk: { S: "TOPIC" },
+      sk: { S: "t-1" },
+      topic: { S: JSON.stringify(sampleTopic({ id: "t-1" })) },
+      publishedAt: { S: "2026-12-04T08:00:00.000Z" },
+    });
+    const answer = await send(deps, "GET", "/api/topics");
+    expect(answer.status).toBe(200);
+    expect(topicsIndexSchema.parse(answer.body).topics).toHaveLength(1);
+  });
+
   it("gives every answer the gate's headers: JSON, not cached, not sniffed", async () => {
     const { deps } = setup();
     for (const [method, path] of [
       ["GET", "/api/feed"],
       ["GET", "/api/items"],
+      ["GET", "/api/topics"],
       ["GET", "/api/events"],
       ["GET", "/api/none"],
     ] as const) {
@@ -171,6 +191,8 @@ describe("the routes: other methods and other addresses", () => {
     ["/api/items", "PUT", "GET"],
     ["/api/items", "HEAD", "GET"],
     ["/api/items", "OPTIONS", "GET"],
+    ["/api/topics", "POST", "GET"],
+    ["/api/topics", "DELETE", "GET"],
   ])(
     "answers 405 for %s with %s, and says which method it takes",
     async (path, method, takes) => {
@@ -190,6 +212,8 @@ describe("the routes: other methods and other addresses", () => {
     "/api/Events",
     "/api/feed/1",
     "/api/items/a-1",
+    "/api/topics/t-1",
+    "/api/Topics",
     "/api/events/../login",
   ])("keeps the gate's 404 for %s", async (path) => {
     const { fake, deps } = setup();
@@ -372,6 +396,7 @@ describe("the routes when the store fails", () => {
     ["POST", "/api/events", { body: { events: [answerInput()] } }],
     ["GET", "/api/feed", {}],
     ["GET", "/api/items", {}],
+    ["GET", "/api/topics", {}],
   ])("answers a 503, not a 500, for %s %s", async (method, path, options) => {
     const { fake, deps, log } = setup();
     fake.failWith = down;
@@ -411,6 +436,9 @@ describe("the routes when the store fails", () => {
       ["GET", "/api/items", {}, false],
       ["GET", "/api/items", {}, true],
       ["DELETE", "/api/items", {}, false],
+      ["GET", "/api/topics", {}, false],
+      ["GET", "/api/topics", {}, true],
+      ["POST", "/api/topics", { body: {} }, false],
       ["GET", "/api/none", {}, false],
     ] as const) {
       const { fake, deps } = setup();
