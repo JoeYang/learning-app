@@ -57,15 +57,24 @@ function storeOf(
       fails === "peek"
         ? Promise.reject(new Error("the store is down"))
         : Promise.resolve(store.current),
-    clearCurrent: () => {
+    clearCurrentIf: (id: string) => {
       if (fails === "clear") return Promise.reject(new Error("disk full"));
+      if (store.current?.id !== id) return Promise.resolve(false);
       store.clears += 1;
       store.current = null;
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
   };
   return store;
 }
+
+/** A half-finished session of `item` with its own id: one started after another. */
+const newerSession = (item: string) =>
+  sessionState({
+    id: "bbbbbbbb-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+    manifest: deckManifest({ id: item }),
+    finishedAt: null,
+  });
 
 /** The deps of a Discard, with a reset that answers `result` and records each call. */
 function depsOf(
@@ -160,6 +169,37 @@ describe("discardTopic: the reset works", () => {
   });
 });
 
+describe("discardTopic: a session started while the reset waits", () => {
+  it("is kept, even of that topic: only the session at confirm is cleared", async () => {
+    const store = storeOf(null);
+    const { deps } = depsOf(() => {
+      // The person starts an item of the topic while the reset waits.
+      store.current = newerSession("a");
+      return Promise.resolve(resetOk("patterns", ["a", "b"]));
+    }, store);
+    expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
+      kind: "discarded",
+      session: "none",
+    });
+    expect(store.clears).toBe(0);
+    expect(store.current?.manifest.id).toBe("a");
+  });
+
+  it("is kept when it took the place of the session at confirm", async () => {
+    const store = storeOf(halfFinished("a"));
+    const { deps } = depsOf(() => {
+      store.current = newerSession("b");
+      return Promise.resolve(resetOk("patterns", ["a", "b"]));
+    }, store);
+    expect(await discardTopic(deps, topicNamed("patterns"))).toEqual({
+      kind: "discarded",
+      session: "none",
+    });
+    expect(store.clears).toBe(0);
+    expect(store.current?.id).toBe("bbbbbbbb-4d5e-4f60-8a7b-9c0d1e2f3a4b");
+  });
+});
+
 describe("discardTopic: offline and failures change nothing", () => {
   it("needs signal: offline, it calls nothing and clears nothing", async () => {
     const store = storeOf(halfFinished("a"));
@@ -232,7 +272,8 @@ describe("createDiscarder: one Discard at a time", () => {
     const first = discarder.discard(topicNamed("patterns"));
     const second = discarder.discard(topicNamed("patterns"));
     expect(await second).toBeNull();
-    await Promise.resolve();
+    // The reset is asked for once the session at confirm is read.
+    await expect.poll(() => calls.length).toBe(1);
     answer(resetOk("patterns", ["a", "b"]));
     expect(await first).toEqual({ kind: "discarded", session: "none" });
     expect(calls).toEqual(["patterns"]);
