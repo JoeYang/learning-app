@@ -59,6 +59,12 @@ export interface StudyStore {
   listTopics(): Promise<TopicsIndexEntry[]>;
   /** The progress of every item that has a progress row, in no particular order. */
   listProgress(): Promise<ProgressEntry[]>;
+  /**
+   * One try at resetting the live topic `id` at the server time `at`: a stored `reset` event
+   * for each of its items, and their progress rows starting again, all in one write. Events
+   * already stored stay, as history.
+   */
+  resetTopic(id: string, at: string): Promise<ResetTopicResult>;
 }
 
 /** The feed with the time a phone last fetched it, or null when none has. */

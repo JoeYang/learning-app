@@ -161,6 +161,13 @@ describe("MemoryStore: progress", () => {
     ]);
   });
 
+  it("has no topic to reset, and changes nothing", async () => {
+    const store = new MemoryStore();
+    await store.putEvent(answer());
+    expect(await store.resetTopic()).toEqual({ result: "not-found" });
+    expect((await store.listProgress())[0]?.done).toBe(1);
+  });
+
   it("counts a done stored again once", async () => {
     const store = new MemoryStore();
     await store.putEvent(answer());
