@@ -36,10 +36,14 @@ describe("discardNote: the words on Home", () => {
     });
   });
 
-  it("says plainly that a topic has too many items to reset", () => {
-    expect(note({ kind: "too-many", count: 40 }).text).toBe(
-      "Design patterns has 40 items, and Discard can reset at most 33. Nothing was changed.",
-    );
+  it("says plainly that a topic has too many items to reset, and loads the topics again", () => {
+    expect(note({ kind: "too-many", count: 40 })).toEqual({
+      ok: false,
+      text: "Design patterns has 40 items, and Discard can reset at most 33. Nothing was changed.",
+      // The topic may have grown past 33 on the server: the phone's copy shows it then.
+      reload: true,
+      signIn: false,
+    });
   });
 
   it.each([
@@ -51,7 +55,8 @@ describe("discardNote: the words on Home", () => {
     [
       { kind: "failed", reason: "conflict", status: 409 },
       "Design patterns was changing while Discard ran. Nothing was changed: try again.",
-      false,
+      // A 409 may be a topic that grew past 33 items: loaded again, the next try says so.
+      true,
     ],
     [
       { kind: "failed", reason: "unavailable", status: 503 },

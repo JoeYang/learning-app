@@ -34,6 +34,8 @@ function failedNote(
     case "conflict":
       return note(
         `${title} was changing while Discard ran. Nothing was changed: try again.`,
+        // It may have grown past the limit: loaded again, the next try says so.
+        { reload: true },
       );
     case "unavailable":
       return note(
@@ -87,6 +89,7 @@ export function discardNote(
     case "too-many":
       return note(
         `${title} has ${String(outcome.count)} items, and Discard can reset at most ${String(RESET_ITEMS_MAX)}. Nothing was changed.`,
+        { reload: true },
       );
     case "failed":
       return failedNote(title, outcome.reason, outcome.status);
