@@ -37,6 +37,7 @@ import type {
   OwnerStore,
   PutLiveResult,
   RetireResult,
+  RetireTopicResult,
   SetFeedResult,
   TopicRecord,
 } from "../store";
@@ -373,6 +374,32 @@ export class DynamoOwnerStore implements OwnerStore {
    */
   putLiveTopic(topic: Topic, at: string): Promise<PutLiveResult> {
     return this.putLive("TOPIC", "topic", topic, at);
+  }
+
+  /**
+   * Marks the topic retired. One read, then one update only if it is not retired yet, so
+   * that a topic retired again keeps the time it was first retired. No feed or item changes:
+   * a topic is not in the feed, and its items stay as they are.
+   */
+  async retireTopic(id: string, at: string): Promise<RetireTopicResult> {
+    const row = await this.read("TOPIC", id);
+    if (row === undefined) {
+      return "not-found";
+    }
+    if (row.retired?.BOOL === true) {
+      return "retired";
+    }
+    try {
+      await this.client.send(
+        new UpdateItemCommand(this.retiredMark("TOPIC", id, at)),
+      );
+    } catch (error) {
+      if (conditionFailed(error)) {
+        return "not-found";
+      }
+      throw fault(error);
+    }
+    return "retired";
   }
 
   /** The topic record a row holds, or undefined when it is damaged. A damaged one is logged by id. */

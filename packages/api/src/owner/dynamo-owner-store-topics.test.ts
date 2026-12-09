@@ -236,3 +236,66 @@ describe("DynamoOwnerStore.listAllTopics", () => {
     await expect(store.listAllTopics()).rejects.toBeInstanceOf(StoreError);
   });
 });
+
+describe("DynamoOwnerStore.retireTopic", () => {
+  it("marks a live topic retired at the time given, and keeps the topic", async () => {
+    const { store, fake } = setup();
+    await store.putLiveTopic(topic("t-1", 2), at);
+    expect(await store.retireTopic("t-1", later)).toBe("retired");
+    const row = fake.rows.get("TOPIC|t-1");
+    expect(row?.retired?.BOOL).toBe(true);
+    expect(row?.retiredAt?.S).toBe(later);
+    expect(await store.readTopic("t-1")).toEqual({
+      topic: topic("t-1", 2),
+      publishedAt: at,
+      retiredAt: later,
+    });
+  });
+
+  it("changes nothing for a topic that is already retired, and keeps the first time", async () => {
+    const { store, fake } = setup();
+    await store.putLiveTopic(topic("t-1"), at);
+    await store.retireTopic("t-1", later);
+    const before = structuredClone(fake.rows.get("TOPIC|t-1"));
+    fake.sent.length = 0;
+    expect(await store.retireTopic("t-1", "2026-12-07T00:00:00.000Z")).toBe(
+      "retired",
+    );
+    expect(fake.rows.get("TOPIC|t-1")).toEqual(before);
+    expect(fake.sent).toEqual(["GetItemCommand"]);
+  });
+
+  it("is not-found for a topic that is not there, and writes no row", async () => {
+    const { store, fake } = setup();
+    await store.putLiveItem(sampleManifest({ id: "t-1" }), at);
+    expect(await store.retireTopic("t-1", later)).toBe("not-found");
+    expect(fake.rows.has("TOPIC|t-1")).toBe(false);
+    expect((await store.readItem("t-1"))?.retiredAt).toBeNull();
+  });
+
+  it("touches no item that the topic lists", async () => {
+    const { store, fake } = setup();
+    await store.putLiveItem(sampleManifest({ id: "java-observer-1" }), at);
+    const item = structuredClone(fake.rows.get("ITEM|java-observer-1"));
+    await store.putLiveTopic(topic("t-1"), at);
+    await store.retireTopic("t-1", later);
+    expect(fake.rows.get("ITEM|java-observer-1")).toEqual(item);
+  });
+
+  it("is a StoreError when the table is down, at the read or at the write, and changes nothing", async () => {
+    const { store, fake } = setup();
+    await store.putLiveTopic(topic("t-1"), at);
+    const before = structuredClone(fake.rows.get("TOPIC|t-1"));
+    fake.failWith = new Error("down");
+    await expect(store.retireTopic("t-1", later)).rejects.toBeInstanceOf(
+      StoreError,
+    );
+    fake.failWith = undefined;
+    fake.failAfter = 1;
+    await expect(store.retireTopic("t-1", later)).rejects.toBeInstanceOf(
+      StoreError,
+    );
+    fake.failAfter = undefined;
+    expect(fake.rows.get("TOPIC|t-1")).toEqual(before);
+  });
+});

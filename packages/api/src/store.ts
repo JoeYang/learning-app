@@ -91,6 +91,9 @@ export type PutLiveResult =
  */
 export type RetireResult = "retired" | "not-found" | "conflict";
 
+/** What retiring a topic came to. `retired`: it is retired now, or already was. `not-found`: no such topic. */
+export type RetireTopicResult = "retired" | "not-found";
+
 /**
  * What the owner routes keep and read, apart from what a phone uses (`StudyStore`).
  * A fault of the store is a StoreError.
@@ -144,4 +147,10 @@ export interface OwnerStore {
    * version is live again. It checks nothing about the items the topic lists.
    */
   putLiveTopic(topic: Topic, at: string): Promise<PutLiveResult>;
+  /**
+   * Retires the topic at time `at`: it leaves the topics list, and its items are free to be
+   * in another topic. The items themselves do not change. Retiring a retired topic changes
+   * nothing and is `retired`; a topic that is not there is `not-found`.
+   */
+  retireTopic(id: string, at: string): Promise<RetireTopicResult>;
 }
