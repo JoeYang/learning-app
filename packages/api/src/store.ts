@@ -96,9 +96,11 @@ export type PutTopicResult = PutLiveResult | { readonly result: "stale" };
 
 /**
  * What retiring came to. `retired`: it is retired now, or already was. `not-found`: no
- * such item. `conflict`: the feed kept changing under the write, three times in a row.
+ * such item. `conflict`: the feed or the topics kept changing under the write, three times
+ * in a row. `heldBy`: live topics list the item, so it is not retired.
  */
-export type RetireResult = "retired" | "not-found" | "conflict";
+export type RetireResult =
+  "retired" | "not-found" | "conflict" | { readonly heldBy: readonly string[] };
 
 /** What retiring a topic came to. `retired`: it is retired now, or already was. `not-found`: no such topic. */
 export type RetireTopicResult = "retired" | "not-found";
@@ -143,7 +145,9 @@ export interface OwnerStore {
   /**
    * Retires the item at time `at`, and when the feed names it (an entry of it, or a
    * warm-up question from it), writes the feed without them at the next version, in
-   * the same transaction. Retiring a retired item changes nothing and is `retired`.
+   * the same transaction. Retiring a retired item changes nothing and is `retired`. An item
+   * that a live topic lists is not retired (`heldBy`); the topics are checked at the topics
+   * revision, which the write moves on.
    */
   retireItem(id: string, at: string): Promise<RetireResult>;
   /** Every topic, retired ones too, in no particular order. A damaged record is logged and left out. */

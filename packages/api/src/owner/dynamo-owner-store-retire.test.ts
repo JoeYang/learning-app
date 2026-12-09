@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { DynamoStore } from "../dynamo-store";
 import { StoreError } from "../store";
 import { FakeDynamo } from "../testing/fake-dynamo";
-import { answerEvent, sampleManifest } from "../testing/sample";
+import { putTopic } from "../testing/owner-world";
+import { answerEvent, sampleManifest, sampleTopic } from "../testing/sample";
 import { DynamoOwnerStore } from "./dynamo-owner-store";
 
 const table = "study-site";
@@ -23,6 +24,9 @@ function card(
     warmup: warmup.map(([from, q]) => ({ item: from, q })),
   });
 }
+
+/** One phase that lists the item. */
+const phase = (item: string) => [{ title: "One", items: [item] }];
 
 function setup() {
   const fake = new FakeDynamo(table);
@@ -127,10 +131,10 @@ describe("DynamoOwnerStore.retireItem", () => {
   it("leaves the feed alone, at its version, when it does not name the item", async () => {
     const { store, study, fake } = setup();
     await seed(store, [card("a-1", 1), card("b-1", 2)]);
-    fake.sent.length = 0;
+    const feed = structuredClone(fake.rows.get("FEED|current"));
     await store.retireItem("c-1", at);
     expect((await study.readFeed()).version).toBe(1);
-    expect(fake.sent).not.toContain("TransactWriteItemsCommand");
+    expect(fake.rows.get("FEED|current")).toEqual(feed);
   });
 
   it("empties the feed when its only entry is retired", async () => {
@@ -214,8 +218,9 @@ describe("DynamoOwnerStore.retireItem", () => {
       StoreError,
     );
     fake.failWith = undefined;
-    // Two reads work, and the transaction fails.
-    fake.failAfter = 2;
+    // Four reads work (the topics revision, the item, the topics, the feed), and the
+    // transaction fails.
+    fake.failAfter = 4;
     await expect(store.retireItem("a-1", at)).rejects.toBeInstanceOf(
       StoreError,
     );
@@ -229,7 +234,7 @@ describe("DynamoOwnerStore.retireItem", () => {
   it("is a StoreError when the write of an item that no feed names fails", async () => {
     const { store, fake } = setup();
     await seed(store);
-    fake.failAfter = 2;
+    fake.failAfter = 4;
     await expect(store.retireItem("a-1", at)).rejects.toBeInstanceOf(
       StoreError,
     );
@@ -249,6 +254,57 @@ describe("DynamoOwnerStore.retireItem", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(StoreError);
     expect(fake.rows.get("ITEM|a-1")?.retired).toBeUndefined();
+  });
+});
+
+describe("DynamoOwnerStore.retireItem, and the topics", () => {
+  it("is held by the live topics that list the item, and changes nothing", async () => {
+    const { store, fake } = setup();
+    await seed(store, [card("a-1", 1)]);
+    await putTopic(store, sampleTopic({ id: "t-1", phases: phase("a-1") }), at);
+    await putTopic(store, sampleTopic({ id: "t-2", phases: phase("b-1") }), at);
+    await putTopic(store, sampleTopic({ id: "old", phases: phase("c-1") }), at);
+    await store.retireTopic("old", at);
+    const before = structuredClone([...fake.rows]);
+    expect(await store.retireItem("a-1", at)).toEqual({ heldBy: ["t-1"] });
+    expect([...fake.rows]).toEqual(before);
+    expect(await store.retireItem("c-1", at)).toBe("retired");
+  });
+
+  it("moves the topics revision on in the same write", async () => {
+    const { store, fake } = setup();
+    await seed(store, [card("a-1", 1)]);
+    expect(await store.topicsRevision()).toBe(0);
+    fake.sent.length = 0;
+    await store.retireItem("a-1", at);
+    expect(await store.topicsRevision()).toBe(1);
+    expect(
+      fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(1);
+  });
+
+  it("sees a topic that took the item between its check and its write, and retires nothing", async () => {
+    const fake = new FakeDynamo(table);
+    const writer = new DynamoOwnerStore(fake, table, vi.fn());
+    await seed(writer, [card("a-1", 1)]);
+    const hooks = [
+      () =>
+        putTopic(writer, sampleTopic({ id: "t-1", phases: phase("a-1") }), at),
+    ];
+    const client = {
+      async send(command: { constructor: { name: string } }) {
+        if (command.constructor.name === "TransactWriteItemsCommand") {
+          await hooks.shift()?.();
+        }
+        return (fake as unknown as { send(c: unknown): Promise<unknown> }).send(
+          command,
+        );
+      },
+    };
+    const store = new DynamoOwnerStore(client as never, table, vi.fn());
+    expect(await store.retireItem("a-1", at)).toEqual({ heldBy: ["t-1"] });
+    expect(fake.rows.get("ITEM|a-1")?.retired).toBeUndefined();
+    expect(hooks).toHaveLength(0);
   });
 });
 

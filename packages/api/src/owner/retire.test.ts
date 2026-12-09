@@ -196,8 +196,8 @@ describe("POST /api/owner/retire", () => {
 
   it("is a 503, with the item still live and in the feed, when the write fails", async () => {
     const w = await seeded();
-    // The topics, the item and the feed are read; the write is the fourth call.
-    w.fake.failAfter = 3;
+    // The topics revision, the item, the topics and the feed are read; the write is the fifth call.
+    w.fake.failAfter = 4;
     expect((await retire(w, { id: "a-1" })).status).toBe(503);
     w.fake.failAfter = undefined;
     expect((await w.study.listItems()).map((i) => i.manifest.id)).toContain(

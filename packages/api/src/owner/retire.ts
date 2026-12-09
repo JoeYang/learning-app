@@ -13,14 +13,15 @@ import { orOwnerUnavailable } from "./unavailable";
  * and keeps its results. The item's mark and the feed without the item's cards and
  * warm-up questions are written in one transaction, so that no phone is offered a card
  * that opens nothing. Retiring an item that is already retired is a 200 and changes
- * nothing. An item that does not exist is a 404. When the feed keeps changing under the
- * write, three tries in a row, it is a 409 with nothing changed: ask again. A fault of the
+ * nothing. An item that does not exist is a 404. When the feed or the topics keep changing
+ * under the write, three tries in a row, it is a 409 with nothing changed: ask again. A fault of the
  * store is a 503. A version published later makes a retired item live again.
  *
  * An item that a live topic lists is not retired: it is a 409 that names the topics, in
  * `topics`, and nothing is changed, so that no live topic lists an item the app cannot open.
- * Retire the topic, or publish a version of it without the item, first. The topics are read
- * before the write, not in it, as the topic publish reads the items.
+ * Retire the topic, or publish a version of it without the item, first. The topics are
+ * checked at the topics revision, and the write moves it on only if it is still that one, so
+ * a topic published at the same moment is seen (dynamo-owner-store.ts).
  */
 export function postRetire(
   request: Request,
@@ -32,14 +33,18 @@ export function postRetire(
       return say(400, `send {"id": <item>}; ${reasonOf(input.error)}`);
     }
     const { id } = input.data;
-    const topics = (await store.listAllTopics())
-      .filter(
-        ({ topic, retiredAt }) =>
-          retiredAt === null &&
-          topic.phases.some((phase) => phase.items.includes(id)),
-      )
-      .map(({ topic }) => topic.id);
-    if (topics.length > 0) {
+    const result = await store.retireItem(id, now().toISOString());
+    if (result === "not-found") {
+      return say(404, `there is no item ${id}`);
+    }
+    if (result === "conflict") {
+      return say(
+        409,
+        `the feed or the topics kept changing while ${id} was being retired, and nothing was changed; try again`,
+      );
+    }
+    if (result !== "retired") {
+      const topics = [...result.heldBy];
       const named = topics.map((topic) => `"${topic}"`).join(", ");
       return {
         status: 409,
@@ -48,16 +53,6 @@ export function postRetire(
           topics,
         },
       };
-    }
-    const result = await store.retireItem(id, now().toISOString());
-    if (result === "not-found") {
-      return say(404, `there is no item ${id}`);
-    }
-    if (result === "conflict") {
-      return say(
-        409,
-        `the feed kept changing while ${id} was being retired, and nothing was changed; try again`,
-      );
     }
     const body: RetireAnswer = { id, retired: true };
     return { status: 200, body };
