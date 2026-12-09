@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import { LIMITS, type Topic } from "@joes-learning-app/schema";
+import { format, resolveConfig } from "prettier";
 import { readTopicFile } from "../check/topic-file";
 
 /** An item added to a topic: the topic as it will be, and the title of the phase it goes in. */
@@ -78,6 +79,20 @@ export async function planAdd(
     i === last ? { ...p, items: [...p.items, itemId] } : p,
   );
   return { plan: { next: { ...topic, phases }, phase: phase.title } };
+}
+
+/**
+ * The text of a topic file, laid out by prettier with the config that applies to `file`, so that
+ * a file in the repository still passes `prettier --check` (`npm run lint`) after `new-item`
+ * wrote it. Prettier puts the ids of a phase on one line when they fit in 80 columns, and
+ * `JSON.stringify` never does. It throws when the config cannot be read.
+ */
+export async function formatTopic(topic: Topic, file: string): Promise<string> {
+  const config = await resolveConfig(file);
+  return format(JSON.stringify(topic, null, 2), {
+    ...config,
+    parser: "json",
+  });
 }
 
 function errorCode(error: unknown): string | undefined {

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { topicSchema } from "@joes-learning-app/schema";
+import { check, format } from "prettier";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkTopic } from "../check/check-topic";
 import { main, type Options } from "./new-item";
@@ -115,13 +116,6 @@ describe("new-item --topic, the item is added", () => {
     expect(await exists(join(cwd, "content", "java-bridge-1"))).toBe(true);
   });
 
-  it("writes the topic as JSON with two spaces and a newline at the end", async () => {
-    const { cwd, file } = await workspace();
-    await cli(add("java-bridge-1"), cwd);
-    const text = await readFile(file, "utf8");
-    expect(text).toBe(`${JSON.stringify(JSON.parse(text), null, 2)}\n`);
-  });
-
   it("leaves a topic that check-topic passes, and no other file", async () => {
     const { cwd, file } = await workspace();
     await cli(add("java-bridge-1"), cwd);
@@ -166,6 +160,74 @@ describe("new-item --topic, the item is added", () => {
     const before = await readFile(file, "utf8");
     await cli(["--kind", "quiz", "--id", "java-bridge-1"], cwd);
     expect(await readFile(file, "utf8")).toBe(before);
+  });
+});
+
+describe("new-item --topic, the layout of the topic file", () => {
+  /** A topic as prettier lays it out, which is what `npm run lint` wants of a file in the repo. */
+  const clean = (value: unknown) =>
+    format(JSON.stringify(value, null, 2), { parser: "json" });
+
+  it("keeps a prettier-clean topic prettier-clean", async () => {
+    const { cwd, file } = await workspace(await clean(topic));
+    expect((await cli(add("java-bridge-1"), cwd)).code).toBe(0);
+    const text = await readFile(file, "utf8");
+    expect(await check(text, { parser: "json" })).toBe(true);
+    expect(text.endsWith("}\n")).toBe(true);
+  });
+
+  it("puts the ids of a phase on one line when they fit, as prettier does", async () => {
+    const { cwd, file } = await workspace(await clean(topic));
+    await cli(add("java-bridge-1"), cwd);
+    expect(await readFile(file, "utf8")).toContain(
+      '"items": ["java-decorator-1", "java-bridge-1"]',
+    );
+  });
+
+  it("puts one id on a line when they do not fit in 80 columns, and is still clean", async () => {
+    const ids = Array.from(
+      { length: 4 },
+      (_, i) => `a-long-item-id-${String(i)}`,
+    );
+    const long = { ...topic, phases: [{ title: "Long", items: ids }] };
+    const { cwd, file } = await workspace(await clean(long));
+    await cli(add("a-long-item-id-4"), cwd);
+    const text = await readFile(file, "utf8");
+    expect(text).toContain('"items": [\n');
+    expect(await check(text, { parser: "json" })).toBe(true);
+  });
+
+  it("makes a file clean even when it was not clean before", async () => {
+    const { cwd, file } = await workspace(JSON.stringify(topic));
+    await cli(add("java-bridge-1"), cwd);
+    expect(await check(await readFile(file, "utf8"), { parser: "json" })).toBe(
+      true,
+    );
+  });
+
+  it("uses the prettier config of the folder", async () => {
+    const { cwd, file } = await workspace(await clean(topic));
+    await writeFile(join(cwd, ".prettierrc.json"), '{ "tabWidth": 4 }');
+    await cli(add("java-bridge-1"), cwd);
+    expect((await readFile(file, "utf8")).split("\n")[1]).toBe(
+      '    "id": "java-design-patterns",',
+    );
+  });
+
+  it("refuses, and writes nothing, when the prettier config cannot be read", async () => {
+    const { cwd, file } = await workspace(await clean(topic));
+    await writeFile(join(cwd, ".prettierrc.json"), "{");
+    const before = await readFile(file, "utf8");
+    const { code, out, err } = await cli(add("java-bridge-1"), cwd);
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(err).toEqual([
+      expect.stringMatching(
+        /^new-item: could not lay out .*java-design-patterns\.json with prettier: .+ Nothing was written\.$/,
+      ),
+    ]);
+    expect(await readFile(file, "utf8")).toBe(before);
+    expect(await exists(join(cwd, "content", "java-bridge-1"))).toBe(false);
   });
 });
 

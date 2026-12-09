@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@joes-learning-app/schema": "*",
-    "playwright": "1.65.1"
+    "playwright": "1.65.1",
+    "prettier": "3.10.1"
   }
 }
