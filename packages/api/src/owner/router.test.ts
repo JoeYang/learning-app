@@ -10,6 +10,7 @@ import {
   retireAnswerSchema,
   setFeedAnswerSchema,
   publishTopicAnswerSchema,
+  resetTopicAnswerSchema,
   speechAnswerSchema,
   topicsIndexSchema,
 } from "@joes-learning-app/schema";
@@ -29,6 +30,7 @@ import {
   sampleTopic,
 } from "../testing/sample";
 import { respond } from "../respond";
+import { OWNER_RESET_TOPIC_PATH, RESET_TOPIC_PATH } from "../reset";
 import { PUBLISH_BODY_MAX } from "./publish";
 import { isOwnerPath } from "./router";
 import {
@@ -140,6 +142,27 @@ describe("the owner routes, end to end through the gate", () => {
     });
     const after = await owner(s, "GET", "/api/topics", { token: null });
     expect(after.body).toEqual({ topics: [] });
+  });
+
+  it("resets a topic at the owner's address with the token, and at the phone's without one, by the same rules", async () => {
+    const s = ownerSite();
+    await s.store.putLiveItem(sampleManifest(), "2026-12-04T08:00:00.000Z");
+    await s.store.putLiveItem(sampleQuiz(), "2026-12-04T08:00:00.000Z");
+    await putTopic(s.store, sampleTopic(), "2026-12-04T08:00:00.000Z");
+    const items = sampleTopic().phases.flatMap((phase) => phase.items);
+    const owners = await owner(s, "POST", OWNER_RESET_TOPIC_PATH, {
+      body: { id: "java-patterns" },
+    });
+    expect(resetTopicAnswerSchema.parse(owners.body).items).toEqual(items);
+    const phones = await owner(s, "POST", RESET_TOPIC_PATH, {
+      body: { id: "java-patterns" },
+      token: null,
+    });
+    expect(resetTopicAnswerSchema.parse(phones.body).items).toEqual(items);
+    const unknown = await owner(s, "POST", OWNER_RESET_TOPIC_PATH, {
+      body: { id: "no-such-topic" },
+    });
+    expect(unknown.status).toBe(404);
   });
 
   it("answers with the headers of every answer: JSON, not cached, not sniffed", async () => {
@@ -352,6 +375,7 @@ describe("the owner token, on the topic routes", () => {
     ["GET", "/api/owner/topics", undefined],
     ["POST", PUBLISH_TOPIC_PATH, { topic: sampleTopic({ version: 2 }) }],
     ["POST", RETIRE_TOPIC_PATH, { id: "java-patterns" }],
+    ["POST", OWNER_RESET_TOPIC_PATH, { id: "java-patterns" }],
   ];
 
   /** A site with the sample topic live, and the items it lists. */
@@ -406,6 +430,7 @@ describe("the rules of the gate for a POST, on each owner route that takes one",
     ["/api/owner/speech", { text: "Ciao" }],
     [PUBLISH_TOPIC_PATH, { topic: sampleTopic() }],
     [RETIRE_TOPIC_PATH, { id: "java-patterns" }],
+    [OWNER_RESET_TOPIC_PATH, { id: "java-patterns" }],
   ];
 
   it.each(posts)(

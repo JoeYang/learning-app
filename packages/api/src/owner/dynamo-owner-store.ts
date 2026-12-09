@@ -39,6 +39,7 @@ import type {
   OwnerStore,
   PutLiveResult,
   PutTopicResult,
+  ResetTopicResult,
   RetireResult,
   RetireTopicResult,
   SetFeedResult,
@@ -400,6 +401,11 @@ export class DynamoOwnerStore implements OwnerStore {
   async readTopic(id: string): Promise<TopicRecord | undefined> {
     const row = await this.read("TOPIC", id);
     return row === undefined ? undefined : this.topicRecordOf(row);
+  }
+
+  /** A topic reset, as the phone's own route makes it (`DynamoStore.resetTopic`). */
+  resetTopic(id: string, at: string): Promise<ResetTopicResult> {
+    return this.study.resetTopic(id, at);
   }
 
   /** The topics revision, as the study store reads it (`DynamoStore.topicsRevision`). */
