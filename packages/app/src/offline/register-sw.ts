@@ -1,8 +1,26 @@
 import { parseHash } from "../route";
-import { applyWaitingAtStart, mayApplyUpdate } from "./sw-update";
+import {
+  applyWaitingAtStart,
+  mayApplyUpdate,
+  reloadWhenSafe,
+} from "./sw-update";
 
-/** The take-over at the start of this page did not happen in time: the update waits for the next open. */
+/**
+ * The take-over at the start of this page did not happen in time. The page does not reload for
+ * a waiting version again (no loop); a take-over that still comes is `reloadOnNewVersion`'s.
+ */
 let tookTooLong = false;
+
+/**
+ * Reloads the page on a new version that took it over, but only on Home: a late take-over
+ * from the start of the page, or one that another tab made. A session is never reloaded.
+ */
+const reloadOnNewVersion = reloadWhenSafe({
+  route: () => parseHash(window.location.hash),
+  reload: () => {
+    window.location.reload();
+  },
+});
 
 /**
  * Before the app starts: on Home, a waiting version takes over and the page reloads on it
@@ -17,6 +35,9 @@ export async function applyUpdateBeforeStart(): Promise<boolean> {
     setTimeout: (callback, ms) => window.setTimeout(callback, ms),
     reload: () => {
       window.location.reload();
+    },
+    onLateTakeOver: () => {
+      reloadOnNewVersion.needReload();
     },
   });
   tookTooLong = result === "timed-out";
@@ -34,8 +55,10 @@ export async function applyUpdateBeforeStart(): Promise<boolean> {
  *   a session is never reloaded under them. The check is made again whenever the address
  *   changes. To apply it, the page reloads, and `applyUpdateBeforeStart` lets the new worker
  *   take over before the app starts: the app's own requests would hold the take-over up. When
- *   that took too long on this page, the update waits for the next open, so the page never
- *   reloads in a loop.
+ *   that took too long on this page, the page does not reload for it again (no loop).
+ * - A new version that takes over this page anyway (the take-over asked for at the start, come
+ *   late, or one made by another tab) reloads the page only on Home (`reloadWhenSafe`), never
+ *   in a session. `onNeedReload` stops the plugin's own reload, which would come on any screen.
  */
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
@@ -46,6 +69,9 @@ export function registerServiceWorker(): void {
       onNeedRefresh() {
         waiting = true;
         applyIfSafe();
+      },
+      onNeedReload() {
+        reloadOnNewVersion.needReload();
       },
       onRegisterError() {
         // No worker: the app still runs from the network.
@@ -73,7 +99,10 @@ export function registerServiceWorker(): void {
         .catch(() => undefined);
     }
 
-    window.addEventListener("hashchange", applyIfSafe);
+    window.addEventListener("hashchange", () => {
+      applyIfSafe();
+      reloadOnNewVersion.routeChanged();
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") check();
     });

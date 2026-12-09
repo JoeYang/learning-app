@@ -126,6 +126,44 @@ test("a new version that arrives in a session waits, and is applied back on Home
   ).toBeVisible();
 });
 
+test("a new version that takes over during a session does not reload it, and is applied back on Home", async ({
+  page,
+  run,
+}) => {
+  await page.goto("/");
+  await waitForShell(page);
+  // Opened again under the worker, as every open after the first: the page registers it as
+  // an update, and the plugin of the worker reloads on a take-over unless told otherwise.
+  await page.reload();
+  await waitForShell(page);
+  await page.goto("/#/start/strategy-quiz");
+  await expect(page.locator(".question")).toBeVisible();
+  await run.useBuild("b");
+  await checkForUpdate(page);
+  await expect.poll(() => waitingWorker(page), { timeout: 30_000 }).toBe(true);
+  // The page has heard that a version waits. Then it takes over in the middle of the session,
+  // as a take-over asked for at the start and come late does, or one made by another tab.
+  await page.waitForTimeout(500);
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    registration?.waiting?.postMessage({ type: "SKIP_WAITING" });
+  });
+  await expect.poll(() => waitingWorker(page), { timeout: 30_000 }).toBe(false);
+  // The session is not reloaded under the person: it goes on, on the old build.
+  await page.waitForTimeout(1500);
+  expect(await appVersion(page)).toBe("e2e-a");
+  expect(page.url()).toContain("#/session");
+  await expect(page.locator(".question")).toBeVisible();
+  // Back on Home, the page reloads on the new version, and the session is kept.
+  await page.evaluate(() => {
+    window.location.hash = "#/";
+  });
+  await expect.poll(() => appVersion(page), { timeout: 30_000 }).toBe("e2e-b");
+  await expect(
+    page.getByRole("region", { name: "A session in progress" }),
+  ).toBeVisible();
+});
+
 test("a new version whose files fail leaves the old one working offline", async ({
   page,
   context,
