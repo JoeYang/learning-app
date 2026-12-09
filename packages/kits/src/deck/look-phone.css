@@ -81,7 +81,9 @@ html[data-look="phone"] .slide .pp-choice__letter {
 
 /* Printed, a slide is a page of 400 x 720. That page is a phone held upright, so deck.css lays
    the slides out as it does for the phone, and here the deck stops being a box that scrolls, so
-   that its slides can be cut into pages. */
+   that its slides can be cut into pages. A browser that ignores the size of the page prints on
+   wider paper, where the rules for the page of a phone apply: the stage then keeps no height and
+   no negative margin, so that the first slide starts at the top left of the paper. */
 @media print {
   @page {
     size: 400px 720px;
@@ -91,6 +93,8 @@ html[data-look="phone"] .slide .pp-choice__letter {
   }
   html[data-look="phone"] .stage {
     display: block;
+    height: auto;
     min-height: 0;
+    margin: 0;
   }
 }
