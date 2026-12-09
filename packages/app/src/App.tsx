@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TodayAside } from "./components/TodayAside";
+import { HomeAside } from "./components/HomeAside";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
 import { LookAgain } from "./screens/LookAgain";
@@ -11,13 +11,13 @@ import { TopicPage } from "./screens/TopicPage";
 import { useRoute } from "./useRoute";
 
 /**
- * The two-pane layout (Figure 2): from 720 px wide, today's list sits beside the session and
+ * The two-pane layout (Figure 2): from 720 px wide, Home's list sits beside the session and
  * look screens. Below that the aside is hidden and the screens stand alone.
  */
 function TwoPane({ children }: { children: ReactNode }) {
   return (
     <div className="twopane">
-      <TodayAside />
+      <HomeAside />
       <div className="twopane__main">{children}</div>
     </div>
   );

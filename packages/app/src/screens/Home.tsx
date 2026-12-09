@@ -101,13 +101,13 @@ export function Home() {
 
   return (
     <Screen
-      title="Today"
+      title="Home"
       right={
         <a className="icon-btn" href={settingsHash()} aria-label="Settings">
           <span aria-hidden="true">⚙</span>
         </a>
       }
-      bottom={<TabBar current="today" />}
+      bottom={<TabBar current="home" />}
     >
       <h1 className="pp-h pp-h--1">Joe's Learning App</h1>
       <SyncStatus />
@@ -143,7 +143,7 @@ export function Home() {
       )}
       {cards.length > 0 && (
         <>
-          <ol className="cards" aria-label="Today">
+          <ol className="cards" aria-label="Home">
             {cards.slice(0, SHOWN).map((card) => (
               <FeedCard
                 key={card.manifest.id}

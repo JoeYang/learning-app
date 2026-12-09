@@ -8,6 +8,7 @@ import {
   sessionHash,
   startHash,
   settingsHash,
+  TABS,
   topicHash,
 } from "./route";
 
@@ -176,5 +177,24 @@ describe("the hash builders", () => {
     expect(sessionHash()).toBe("#/session");
     expect(startHash("obs-1")).toBe("#/start/obs-1");
     expect(lookHash("obs-1", 7)).toBe("#/look/obs-1/7");
+  });
+});
+
+describe("the tabs", () => {
+  it("are Home, Library and Progress, each with its id and its address", () => {
+    expect(
+      TABS.map(({ tab, label, href }) => ({ tab, label, href: href() })),
+    ).toEqual([
+      { tab: "home", label: "Home", href: "#/" },
+      { tab: "library", label: "Library", href: "#/library" },
+      { tab: "progress", label: "Progress", href: "#/progress" },
+    ]);
+  });
+
+  it("leave no tab named Today, by its id or its label", () => {
+    for (const { tab, label } of TABS) {
+      expect(tab).not.toMatch(/today/i);
+      expect(label).not.toMatch(/today/i);
+    }
   });
 });

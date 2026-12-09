@@ -28,6 +28,20 @@ export const startHash = (item: string) =>
 export const lookHash = (item: string, slide: number) =>
   `#/look/${encodeURIComponent(item)}/${String(slide)}`;
 
+/** A tab of the tab bar: the three screens that are not a session. */
+export type Tab = "home" | "library" | "progress";
+
+/** The tabs, in their order on the tab bar: each with its id, its words and its address. */
+export const TABS: readonly {
+  readonly tab: Tab;
+  readonly label: string;
+  readonly href: () => string;
+}[] = [
+  { tab: "home", label: "Home", href: homeHash },
+  { tab: "library", label: "Library", href: libraryHash },
+  { tab: "progress", label: "Progress", href: progressHash },
+];
+
 /** A segment of the hash, decoded, or null when it is not valid percent-encoding. */
 function decode(segment: string): string | null {
   try {

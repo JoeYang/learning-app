@@ -14,7 +14,7 @@ import {
 
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Tabs" });
 
-test.describe("today's feed", () => {
+test.describe("the feed on Home", () => {
   test("shows Claude's cards in rank order, each with its why, track, kind, strip and minutes", async ({
     page,
     context,
@@ -103,7 +103,7 @@ test.describe("today's feed", () => {
       .click();
     await expect(page).toHaveURL(/#\/session$/);
     await finishDeck(page, { deck: 0, check: [0, 0, 0] });
-    await button(page, "Today").click();
+    await button(page, "Home").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(feedCards(page)).toHaveCount(3);
     await expect(feedCards(page).nth(0).getByRole("heading")).toHaveText(
@@ -161,7 +161,7 @@ test.describe("phone first", () => {
       expect(box?.width).toBeGreaterThanOrEqual(44);
     }
     await expect(
-      tabs(page).getByRole("link", { name: "Today" }),
+      tabs(page).getByRole("link", { name: "Home" }),
     ).toHaveAttribute("aria-current", "page");
   });
 });
@@ -264,14 +264,14 @@ test.describe("when something fails", () => {
 });
 
 test.describe("the done screen", () => {
-  test("offers Today and Start next, with the title of the next card", async ({
+  test("offers Home and Start next, with the title of the next card", async ({
     page,
     context,
   }) => {
     await mockApi(context);
     await page.goto("/#/start/observer-deck");
     await finishDeck(page, { deck: 0, check: [0, 0, 0] });
-    await expect(button(page, "Today")).toBeVisible();
+    await expect(button(page, "Home")).toBeVisible();
     await expect(button(page, /^Start next/)).toContainText("The median voter");
   });
 
@@ -290,7 +290,7 @@ test.describe("the done screen", () => {
     expect((saved?.state.manifest as { id: string }).id).toBe("median-voter");
   });
 
-  test("Today shows the feed without the finished card, and clears the current session", async ({
+  test("Home shows the feed without the finished card, and clears the current session", async ({
     page,
     context,
   }) => {
@@ -298,7 +298,7 @@ test.describe("the done screen", () => {
     await page.goto("/#/start/observer-deck");
     await finishDeck(page, { deck: 0, check: [0, 0, 0] });
     expect(await readSession(page)).not.toBeNull();
-    await button(page, "Today").click();
+    await button(page, "Home").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(feedCards(page).first()).toContainText("The median voter");
     await expect(page.getByText("The Observer pattern")).toHaveCount(0);
@@ -306,7 +306,7 @@ test.describe("the done screen", () => {
     expect(await readSession(page)).toBeNull();
   });
 
-  test("shows only Today when there is nothing next", async ({
+  test("shows only Home when there is nothing next", async ({
     page,
     context,
   }) => {
@@ -325,12 +325,12 @@ test.describe("the done screen", () => {
     await option(page, "It asks the subject for the new state").click();
     await button(page, /^Finish/).click();
     await expect(title(page)).toContainText("Done");
-    await expect(button(page, "Today")).toBeVisible();
+    await expect(button(page, "Home")).toBeVisible();
     await expect(button(page, /^Start next/)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
-  test("shows only Today, and no alert, when the feed fails", async ({
+  test("shows only Home, and no alert, when the feed fails", async ({
     page,
     context,
   }) => {
@@ -342,7 +342,7 @@ test.describe("the done screen", () => {
     api.feedStatus = 500;
     await button(page, /^Finish/).click();
     await expect(title(page)).toContainText("Done");
-    await expect(button(page, "Today")).toBeVisible();
+    await expect(button(page, "Home")).toBeVisible();
     await expect(button(page, /^Start next/)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
@@ -350,9 +350,9 @@ test.describe("the done screen", () => {
 
 test.describe("the two-pane layout", () => {
   const aside = (page: Page) =>
-    page.getByRole("complementary", { name: "Today" });
+    page.getByRole("complementary", { name: "Home" });
 
-  test("shows today's list beside the item frame at tablet size, with the current item marked playing", async ({
+  test("shows Home's list beside the item frame at tablet size, with the current item marked playing", async ({
     page,
     context,
   }) => {
@@ -447,7 +447,7 @@ test.describe("the desktop layout", () => {
     await page.goto("/#/start/observer-deck");
     await expect(frame(page).locator("h1")).toBeVisible();
     await expect(
-      page.getByRole("complementary", { name: "Today" }),
+      page.getByRole("complementary", { name: "Home" }),
     ).toBeHidden();
     const item = await page.locator("iframe.item-frame").boundingBox();
     const bottom = await page.locator(".bottombar").boundingBox();

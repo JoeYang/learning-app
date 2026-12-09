@@ -66,10 +66,10 @@ function MissItem({ miss }: { miss: Miss }) {
 /**
  * The done screen: the score of each step, each miss with its why (a miss of a deck or an html
  * item links to its slide), and the rating. A rating takes one tap and can change; each change
- * is one event. The bottom bar has Today and, when the feed has a card after this session,
+ * is one event. The bottom bar has Home and, when the feed has a card after this session,
  * Start next with its title. The feed, the index and the history load here; while they load,
- * or when they fail, only Today shows, with no alert. Both buttons forget the session first
- * (its events stay in the outbox), then go to the feed or to the next item.
+ * or when they fail, only Home shows, with no alert. Both buttons forget the session first
+ * (its events stay in the outbox), then go Home or to the next item.
  */
 export function DoneScreen({
   state,
@@ -113,7 +113,7 @@ export function DoneScreen({
               goTo(homeHash());
             }}
           >
-            Today
+            Home
           </button>
           {next !== undefined && (
             <button

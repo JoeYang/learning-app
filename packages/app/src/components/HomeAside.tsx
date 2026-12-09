@@ -4,13 +4,13 @@ import { useTodayData } from "../feed/useTodayData";
 import { useServices } from "../services";
 
 /**
- * Today's list, beside the session and look screens on a wide screen (Figure 2). It is for
+ * Home's list, beside the session and look screens on a wide screen (Figure 2). It is for
  * looking: it holds no button, no link, no step strip and no alert, so it never takes a tap
  * from the session, and it renders nothing when anything fails to load. The feed, the index
  * and the history load once, when it appears. The item that is playing is marked: `item` when
  * the screen names one, else the item of the current session.
  */
-export function TodayAside({ item }: { item?: string }) {
+export function HomeAside({ item }: { item?: string }) {
   const services = useServices();
   const { data } = useTodayData();
   const [playing, setPlaying] = useState<string | null>(item ?? null);
@@ -37,8 +37,8 @@ export function TodayAside({ item }: { item?: string }) {
   const cards = todayCards(data.feed, data.index, data.finished);
   const current = item ?? playing;
   return (
-    <aside className="aside" aria-label="Today">
-      <p className="pp-tag">Today</p>
+    <aside className="aside" aria-label="Home">
+      <p className="pp-tag">Home</p>
       <ol className="aside__list">
         {cards.map((card) => (
           <li
