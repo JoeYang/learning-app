@@ -24,6 +24,7 @@ import {
 import { installOwnerRoutes } from "./fake-owner";
 import { installPublishRoutes } from "./fake-publish";
 import { FakeStore } from "./fake-store";
+import { installTopicRoutes } from "./fake-topics";
 import { FakeUploads } from "./fake-upload";
 
 /*
@@ -73,7 +74,7 @@ export class FakeApi {
   readonly now: () => Date;
   readonly pageSize: number;
   readonly edgeStatus: 200 | 403;
-  /** The owner routes, added by `fake-owner.ts` and `fake-publish.ts`: the first that answers wins. */
+  /** The owner routes, added by `fake-owner.ts`, `fake-publish.ts` and `fake-topics.ts`: the first that answers wins. */
   readonly routes: ((request: RecordedRequest) => Answer | undefined)[] = [];
 
   private readonly rules: Rule[] = [];
@@ -92,6 +93,7 @@ export class FakeApi {
     const fake = new FakeApi(options);
     installOwnerRoutes(fake);
     installPublishRoutes(fake);
+    installTopicRoutes(fake);
     await fake.listen(0);
     if (options.uploads === true) {
       await fake.uploads.start();

@@ -3,12 +3,20 @@ import type {
   Manifest,
   OwnerItem,
   StudyEvent,
+  Topic,
 } from "@joes-learning-app/schema";
 
 /** What the fake site keeps, in memory: the table of the real one. */
 
 export interface StoredItem {
   manifest: Manifest;
+  publishedAt: string;
+  retiredAt: string | null;
+}
+
+/** A topic: its live version, when that went live, and when it was retired, or null. */
+export interface StoredTopic {
+  topic: Topic;
   publishedAt: string;
   retiredAt: string | null;
 }
@@ -32,6 +40,7 @@ export class FakeStore {
   /** When a phone last fetched the feed. */
   fetchedAt: string | null = null;
   readonly items = new Map<string, StoredItem>();
+  readonly topics = new Map<string, StoredTopic>();
   /** Published and not yet confirmed, by `<id>/<version>`. */
   readonly pending = new Map<string, PendingVersion>();
 }
