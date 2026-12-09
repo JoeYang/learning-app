@@ -381,6 +381,9 @@ describe("the rules of the gate for a POST, on each owner route that takes one",
     "%s: a body hash that matches is taken",
     async (path, body) => {
       const s = ownerSite();
+      // The items that the sample topic lists, so that its publish is not refused for them.
+      await s.store.putLiveItem(sampleManifest(), "2026-12-04T08:00:00.000Z");
+      await s.store.putLiveItem(sampleQuiz(), "2026-12-04T08:00:00.000Z");
       const text = JSON.stringify(body);
       const out = await owner(s, "POST", path, {
         text,

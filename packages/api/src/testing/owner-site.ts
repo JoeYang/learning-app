@@ -11,7 +11,7 @@ import { FakePolly } from "./fake-polly";
 import { MemoryTries } from "./memory-tries";
 import { publishWorld } from "./owner-world";
 import { quickHash } from "./quick-hash";
-import { sampleEntry, sampleManifest, sampleTopic } from "./sample";
+import { sampleEntry, sampleManifest, sampleQuiz, sampleTopic } from "./sample";
 
 export const siteOrigin = "https://d111.cloudfront.net";
 
@@ -252,9 +252,17 @@ export async function sweepOwnerRoutes(): Promise<
     PUBLISH_TOPIC_PATH,
     { body: { topic: sampleTopic() } },
     async (site) => {
-      await site.store.putLiveTopic(sampleTopic(), "2026-12-01T00:00:00.000Z");
+      const at = "2026-12-01T00:00:00.000Z";
+      await site.store.putLiveItem(sampleManifest(), at);
+      await site.store.putLiveItem(sampleQuiz(), at);
+      await site.store.putLiveTopic(sampleTopic(), at);
     },
   );
+  await run("a topic that names a ghost", "POST", PUBLISH_TOPIC_PATH, {
+    body: {
+      topic: sampleTopic({ phases: [{ title: "Gone", items: ["ghost-1"] }] }),
+    },
+  });
   await run("an item that does not exist", "POST", "/api/owner/retire", {
     body: { id: "ghost-1" },
   });
