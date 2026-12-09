@@ -142,7 +142,7 @@ describe("new-item --topic, the item is added", () => {
     const { cwd } = await workspace();
     await mkdir(join(cwd, "other", "topics"), { recursive: true });
     const file = join(cwd, "other", "topics", "t.json");
-    await writeFile(file, JSON.stringify(topic));
+    await writeFile(file, JSON.stringify({ ...topic, id: "t" }));
     const dir = join(cwd, "other", "item-1");
     const { code } = await cli(
       ["--kind", "quiz", "--id", "item-1", `--dir=${dir}`, "--topic=t"],

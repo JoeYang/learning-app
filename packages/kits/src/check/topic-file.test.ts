@@ -1,4 +1,11 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -34,7 +41,7 @@ async function topicsFolder(): Promise<string> {
 
 /** A topic file with this content: an object is written as JSON, a string as it is. */
 async function topicFile(value: unknown): Promise<string> {
-  const file = join(await topicsFolder(), "t.json");
+  const file = join(await topicsFolder(), "java-design-patterns.json");
   await writeFile(
     file,
     typeof value === "string" ? value : JSON.stringify(value),
@@ -60,6 +67,48 @@ describe("readTopicFile, for a topic that passes", () => {
       await topicFile({ ...topic, screen: "desktop" }),
     );
     expect(read.topic?.screen).toBe("desktop");
+  });
+});
+
+describe("readTopicFile, the name of the file", () => {
+  /** A topic file with this name in a `topics` folder. */
+  async function named(name: string, value: unknown = topic): Promise<string> {
+    const file = join(await topicsFolder(), name);
+    await writeFile(file, JSON.stringify(value));
+    return file;
+  }
+
+  it("refuses a file that is not named after the id of the topic, and says both names", async () => {
+    const file = await named("other.json");
+    expect(await problems(file)).toEqual([
+      `topic: ${file}: id: the id is "java-design-patterns", so the file must be named java-design-patterns.json, not other.json. Rename the file, or change the id.`,
+    ]);
+  });
+
+  it.each([
+    ["java-design-patterns"],
+    ["java-design-patterns.JSON"],
+    ["java-design-patterns.json.bak"],
+    ["java-design-patterns-2.json"],
+    [".json"],
+  ])("refuses the file name %j", async (name) => {
+    const found = await problems(await named(name));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(`not ${name}. Rename the file`);
+  });
+
+  it("takes the id from the content, so a link with another name is refused too", async () => {
+    const file = await named("java-design-patterns.json");
+    const link = join(file, "..", "alias.json");
+    await symlink(file, link);
+    expect(await problems(link)).toHaveLength(1);
+  });
+
+  it("does not report the name while the schema fails", async () => {
+    const file = await named("other.json", { ...topic, screen: "tablet" });
+    const found = await problems(file);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("screen:");
   });
 });
 
@@ -114,7 +163,7 @@ describe("readTopicFile, for a file that cannot be used", () => {
     "Give the path of a topic file, such as content/topics/java-design-patterns.json.";
 
   it("says that a file does not exist", async () => {
-    const file = join(await topicsFolder(), "t.json");
+    const file = join(await topicsFolder(), "java-design-patterns.json");
     expect(await problems(file)).toEqual([
       `topic: ${file} does not exist. ${hint}`,
     ]);
@@ -152,7 +201,7 @@ describe("readTopicFile, for a file that cannot be used", () => {
   it("says what went wrong when a folder above it is a file", async () => {
     const folder = await topicsFolder();
     await writeFile(join(folder, "plain"), "x");
-    const file = join(folder, "plain", "t.json");
+    const file = join(folder, "plain", "java-design-patterns.json");
     expect(await problems(file)).toEqual([
       `topic: could not read ${file}: ENOTDIR.`,
     ]);

@@ -69,7 +69,7 @@ The checker words a missing or wrong key and a missing or blank `why` for an aut
 
 ## Topics
 
-A topic puts items in order. It is its own record, not a file in an item folder, and it is published on its own: an item does not change when a topic does. The app does not show one yet, and no command publishes one yet. A topic is a file, `content/topics/<id>.json`, next to the item folders it lists. Make an item in it with `npm run new-item -- --kind <kind> --id <item> --topic <id>`, which adds the item to the last phase. Check the file with `npm run check-topic content/topics/<id>.json` (see [The output of the check of a topic](#the-output-of-the-check-of-a-topic)).
+A topic puts items in order. It is its own record, not a file in an item folder, and it is published on its own: an item does not change when a topic does. The app does not show one yet, and no command publishes one yet. A topic is a file, `content/topics/<id>.json`, next to the item folders it lists. The file is named after the `id` inside it, and a file with another name is refused. Make an item in it with `npm run new-item -- --kind <kind> --id <item> --topic <id>`, which adds the item to the last phase. Check the file with `npm run check-topic content/topics/<id>.json` (see [The output of the check of a topic](#the-output-of-the-check-of-a-topic)).
 
 A topic is one JSON object. `topicSchema` checks it, and every limit is in [schema.md](schema.md).
 
@@ -215,7 +215,7 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 
 ### `topic`
 
-`<file> does not exist`, `<file> is not a file`, `<file> is not valid JSON`, `<file> is N bytes. The most allowed is 262144 bytes.`, or `<file>: <field>: <reason>` for each field that the schema refuses. The field is named, for example `screen` or `phases.1.items.0`. `(whole file)` means the file is not an object. Fix the file or the field. `npm run check-item` reads the topic files too, to find the screen of an item, and reports a bad one with this name. It reports every fault of the schema, and it does not look for the item folders until the schema passes.
+`<file> does not exist`, `<file> is not a file`, `<file> is not valid JSON`, `<file> is N bytes. The most allowed is 262144 bytes.`, or `<file>: <field>: <reason>` for each field that the schema refuses. The field is named, for example `screen` or `phases.1.items.0`. `(whole file)` means the file is not an object. `<file>: id: the id is "x", so the file must be named x.json, not y.json`: a topic file is named after the `id` inside it, so rename the file or change the id. Fix the file or the field. `npm run check-item` reads the topic files too, to find the screen of an item, and reports a bad one with this name. It reports every fault of the schema, and it does not look for the item folders until the schema passes.
 
 ### `items`
 
