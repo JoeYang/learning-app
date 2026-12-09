@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockApi } from "./support/api";
+import { mockApi, type ApiControl } from "./support/api";
 import { homeTopics, title } from "./support/drive";
 import { readSession } from "./support/idb";
 import { homeCatalog, topicCatalog } from "./support/topics";
@@ -128,5 +128,96 @@ test.describe("Discard", () => {
     await expect(question(page, "Design patterns")).toHaveCount(0);
     expect(api.resets).toEqual([]);
     await context.setOffline(false);
+  });
+});
+
+test.describe("Discard, when the reset fails, changes nothing and says why", () => {
+  const failures: [string, (api: ApiControl) => void, string][] = [
+    [
+      "a 503",
+      (api) => {
+        api.resetStatus = 503;
+      },
+      "Discard did not work: the server could not be reached just now (503). Nothing was changed: try again in a moment.",
+    ],
+    [
+      "a network error",
+      (api) => {
+        api.resetAbort = true;
+      },
+      "Discard did not work: there is no connection. Nothing was changed on this phone: try again when it has signal.",
+    ],
+    [
+      "a 409 for too many items",
+      (api) => {
+        const patterns = api.catalog.topics?.topics.find(
+          (t) => t.topic.id === "patterns",
+        );
+        const retired = Array.from(
+          { length: 32 },
+          (_, n) => `retired-${String(n)}`,
+        );
+        patterns?.topic.phases.push({ title: "Retired", items: retired });
+      },
+      "Design patterns has 35 items, and Discard can reset at most 33. Nothing was changed.",
+    ],
+  ];
+
+  for (const [name, fail, words] of failures) {
+    test(`${name}: the topic and the session in progress stay`, async ({
+      page,
+      context,
+    }) => {
+      const api = await mockApi(context, topicCatalog());
+      // Before Home loads: the phone counts the items of the topic as the server does.
+      fail(api);
+      await openDeckThenHome(page);
+      await discardOf(page, "Design patterns").click();
+      await confirmIn(page, "Design patterns").click();
+      await expect(page.getByRole("alert")).toHaveText(words);
+      await expect(homeTopics(page)).toHaveText([
+        /Design patterns.*1 of 2 done/,
+      ]);
+      await expect(
+        page.getByRole("link", { name: "Resume Design patterns" }),
+      ).toHaveAttribute("href", "#/session");
+      expect(await readSession(page)).not.toBeNull();
+      expect(api.resets).toEqual(["patterns"]);
+    });
+  }
+
+  test("a 404: the topic is gone, says so, and leaves Home", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context, topicCatalog());
+    await page.goto("/");
+    await expect(homeTopics(page).first()).toContainText("Design patterns");
+    // The topic is retired on the server after Home loaded.
+    const topics = api.catalog.topics?.topics ?? [];
+    api.catalog.topics = {
+      topics: topics.filter((t) => t.topic.id !== "patterns"),
+    };
+    await discardOf(page, "Design patterns").click();
+    await confirmIn(page, "Design patterns").click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Design patterns is no longer in the Library, so there was nothing to discard.",
+    );
+    await expect(homeTopics(page)).toHaveCount(0);
+  });
+
+  test("a 403 asks to sign in", async ({ page, context }) => {
+    const api = await mockApi(context, topicCatalog());
+    api.resetStatus = 403;
+    await page.goto("/");
+    await discardOf(page, "Design patterns").click();
+    await confirmIn(page, "Design patterns").click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("you are signed out");
+    await expect(alert.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login.html",
+    );
+    await expect(homeTopics(page)).toHaveText([/Design patterns.*1 of 2 done/]);
   });
 });
