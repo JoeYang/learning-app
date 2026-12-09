@@ -261,9 +261,15 @@ export class DynamoStore implements StudyStore {
    *
    * A `done` also counts on its item's progress row, in the same transaction, so that the
    * row never counts an event that is not stored, or misses one that is. The row's condition
-   * (see `progressCount`) refuses it when the row holds a later server time than this done:
-   * then the row is read, and the event is written again with the count that fits, up to 3
-   * times in all. Nothing else is read, and the EVENT partition never is.
+   * (see `progressCount`) refuses it when the row already holds a later server time than this
+   * done: then the row is read, and the event is written again with the count that fits, up
+   * to 3 times in all. Nothing else is read, and the EVENT partition never is.
+   *
+   * That refusal is ordinary concurrency, not a rare fault: `received` is stamped once for a
+   * whole batch (events.ts) before its events are written one by one, so a reset or a done of
+   * another request, stamped later, is often written first, even when every clock is right
+   * (two Lambdas' clocks also differ a little). Without the read and the second write, such a
+   * done would be a 503 every time it lost that race.
    */
   async putEvent(event: StudyEvent): Promise<PutEventResult> {
     let count: Count = event.type === "done" ? "latest" : "none";
@@ -285,7 +291,8 @@ export class DynamoStore implements StudyStore {
         if (count === "none" || !onlyProgressRefused(error)) {
           return this.compareWithStored(event, error);
         }
-        // The id is free, and the row has a later time than this done: count it as the row says.
+        // The id is free, and a write stamped later than this done got to the row first:
+        // count it as the row says.
         count = countFor(await this.read("PROGRESS", event.item), event);
       }
     }
@@ -496,8 +503,10 @@ export class DynamoStore implements StudyStore {
    * marker, and the progress row set to 0 with `resetAt`; and the topics revision moved on,
    * only if it is still the one read before the topic, so that a topic retired or given new
    * items in between cancels it. A row's own condition cancels it too when the row holds a
-   * later server time (a Lambda whose clock is ahead). A cancel that lost a race is `stale`,
-   * with nothing written; any other is a StoreError.
+   * later server time: a done stamped after `at` but written first, as requests that run at
+   * once do (a batch is stamped before its events are written, and the reset reads before it
+   * writes). A cancel that lost a race is `stale`, with nothing written, and the route tries
+   * again at a fresh time; any other is a StoreError.
    */
   async resetTopic(id: string, at: string): Promise<ResetTopicResult> {
     const revision = await this.topicsRevision();

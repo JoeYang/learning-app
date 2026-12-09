@@ -214,7 +214,7 @@ describe("POST /api/topics/reset when something changes under it", () => {
     expect(fake.rows).toEqual(before);
   });
 
-  it("resets once a Lambda's clock has passed a later done on a row", async () => {
+  it("resets at a fresh time when a done stamped after its first time was written first", async () => {
     const { fake, store, clock, post } = setup();
     setTopic(fake, "t-1", ["a-1"]);
     const ahead = new Date(now.getTime() + 2);
