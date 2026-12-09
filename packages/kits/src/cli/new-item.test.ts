@@ -165,6 +165,42 @@ describe("new-item, what it refuses", () => {
     }
   });
 
+  it("refuses topics as an id, because that folder holds the topic files", async () => {
+    const cwd = await temp();
+    await refused(
+      ["--kind", "quiz", "--id", "topics"],
+      cwd,
+      /^new-item: "topics" is the folder of the topic files, so an item cannot be named or made there\. Nothing was written\. Choose another --id or --dir\.$/,
+    );
+  });
+
+  it("refuses a --dir that ends in topics, whatever the id", async () => {
+    const cwd = await temp();
+    await refused(
+      [
+        "--kind",
+        "quiz",
+        "--id",
+        "x-1",
+        "--dir",
+        join(cwd, "content", "topics"),
+      ],
+      cwd,
+      /^new-item: "topics" is the folder of the topic files/,
+    );
+  });
+
+  it("takes an id or a folder that only holds the word topics", async () => {
+    const cwd = await temp();
+    for (const id of ["topics-1", "my-topics", "topic"]) {
+      expect((await cli(["--kind", "quiz", "--id", id], cwd)).code).toBe(0);
+    }
+    const dir = join(cwd, "topics-2");
+    expect(
+      (await cli(["--kind", "quiz", "--id", "x-1", "--dir", dir], cwd)).code,
+    ).toBe(0);
+  });
+
   it("says what is wrong with the id", async () => {
     const cwd = await temp();
     const { err } = await cli(["--kind", "quiz", "--id", "Bad_Id"], cwd);

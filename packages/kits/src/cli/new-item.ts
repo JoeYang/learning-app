@@ -1,5 +1,5 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { slugId } from "@joes-learning-app/schema";
 import { templateFiles } from "../templates";
@@ -13,6 +13,9 @@ java-observer-1. The folder is content/<id>, or --dir. It must not exist yet.
 With --topic, it also adds the item to the last phase of that topic: the file <topic>.json in
 the topics folder next to the item folder (content/topics/<topic>.json). The topic must exist.
 Exit code 0: the folder was written. 2: a usage error or a refusal, and nothing was written.`;
+
+/** The folder next to the item folders where the topic files are. It is not an item. */
+const TOPICS_FOLDER = "topics";
 
 /** What a test can change: the folder that relative paths start from, and how a file is written. */
 export interface Options {
@@ -103,6 +106,13 @@ export async function main(
 
   const shown = values.dir ?? join("content", id.data);
   const dir = resolve(options.cwd ?? process.cwd(), shown);
+  // `check-item` reads the json files of a folder named `topics` next to an item as topics.
+  if (id.data === TOPICS_FOLDER || basename(dir) === TOPICS_FOLDER) {
+    io.err(
+      `new-item: ${JSON.stringify(TOPICS_FOLDER)} is the folder of the topic files, so an item cannot be named or made there. Nothing was written. Choose another --id or --dir.`,
+    );
+    return 2;
+  }
   let topic:
     | {
         id: string;
