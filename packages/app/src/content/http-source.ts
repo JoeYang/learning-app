@@ -2,8 +2,12 @@ import {
   ITEM_MAX_BYTES,
   feedSchema,
   itemsIndexSchema,
+  progressIndexSchema,
+  topicsIndexSchema,
   type Feed,
   type ItemsIndex,
+  type ProgressIndex,
+  type TopicsIndex,
 } from "@joes-learning-app/schema";
 import type { z } from "zod";
 import { ContentError, type ContentSource, type EntryManifest } from "./source";
@@ -157,6 +161,10 @@ export function createHttpSource(
     feed: (): Promise<Feed> => json("/api/feed", "The feed", feedSchema),
     items: (): Promise<ItemsIndex> =>
       json("/api/items", "The list of items", itemsIndexSchema),
+    topics: (): Promise<TopicsIndex> =>
+      json("/api/topics", "The list of topics", topicsIndexSchema),
+    progress: (): Promise<ProgressIndex> =>
+      json("/api/progress", "The progress", progressIndexSchema),
     async entry(manifest: EntryManifest): Promise<Blob> {
       const what = `The file of "${manifest.title}"`;
       const url = `/items/${encodeURIComponent(manifest.id)}/${String(manifest.version)}/${encodeURIComponent(manifest.entry)}`;

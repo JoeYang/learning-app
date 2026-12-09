@@ -93,6 +93,8 @@ function setup(
         ? Promise.resolve(feed)
         : Promise.reject(options.feedError),
     items: () => Promise.resolve(index),
+    topics: () => Promise.reject(new Error("unused")),
+    progress: () => Promise.reject(new Error("unused")),
     entry: () => Promise.reject(new Error("unused")),
     servedFromCopy: () => flags.copy,
   };
@@ -186,6 +188,8 @@ describe("a round with signal", () => {
       source: {
         feed: () => Promise.resolve(quizFirst),
         items: () => Promise.resolve(index),
+        topics: () => Promise.reject(new Error("unused")),
+        progress: () => Promise.reject(new Error("unused")),
         entry: () => Promise.reject(new Error("unused")),
         servedFromCopy: () => false,
       },
@@ -264,6 +268,8 @@ describe("a round with signal", () => {
         source: {
           feed: () => Promise.resolve(feed),
           items: () => Promise.resolve(index),
+          topics: () => Promise.reject(new Error("unused")),
+          progress: () => Promise.reject(new Error("unused")),
           entry: () => Promise.reject(new Error("unused")),
           servedFromCopy: () => false,
         },

@@ -41,6 +41,32 @@ const index = {
   ],
 };
 
+const topics = {
+  topics: [
+    {
+      topic: {
+        id: "patterns",
+        version: 2,
+        title: "Design patterns",
+        summary: "The classic ones.",
+        screen: "phone",
+        phases: [{ title: "Behaviour", items: ["observer-1"] }],
+      },
+      publishedAt: "2026-12-04T09:00:00.000Z",
+    },
+  ],
+};
+const progress = {
+  progress: [
+    {
+      item: "observer-1",
+      done: 2,
+      lastDoneAt: "2026-12-06T09:00:00.000Z",
+      resetAt: "2026-12-05T09:00:00.000Z",
+    },
+  ],
+};
+
 const deck = deckManifest() as EntryManifest;
 const listen = listenManifest({ version: 4 }) as EntryManifest;
 
@@ -60,6 +86,34 @@ describe("the requests", () => {
     expect(await createHttpSource(fetchFn).items()).toEqual(index);
     expect(calls[0]?.url).toBe("/api/items");
     expect(calls[0]?.init.credentials).toBe("same-origin");
+  });
+
+  it("asks GET /api/topics and parses the topics with the schema", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json(topics));
+    expect(await createHttpSource(fetchFn).topics()).toEqual(topics);
+    expect(calls[0]?.url).toBe("/api/topics");
+    expect(calls[0]?.init.credentials).toBe("same-origin");
+    expect(calls[0]?.init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("asks GET /api/progress and parses the progress with the schema", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json(progress));
+    expect(await createHttpSource(fetchFn).progress()).toEqual(progress);
+    expect(calls[0]?.url).toBe("/api/progress");
+    expect(calls[0]?.init.credentials).toBe("same-origin");
+    expect(calls[0]?.init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("refuses progress whose done time is before its reset, as the schema does", async () => {
+    const before = {
+      progress: [
+        { ...progress.progress[0], lastDoneAt: "2026-12-04T09:00:00.000Z" },
+      ],
+    };
+    const { fetchFn } = fakeFetch(() => json(before));
+    await expect(createHttpSource(fetchFn).progress()).rejects.toMatchObject({
+      kind: "invalid",
+    });
   });
 
   it("asks for the entry at /items/<id>/<version>/<entry>, as a Blob", async () => {
@@ -157,10 +211,15 @@ describe("the size of an entry", () => {
   });
 });
 
-/** The three calls, so that each failure is shown for each of them. */
-const calls = [
+/** The calls that read JSON, then the entry, so that each failure is shown for each of them. */
+const jsonCalls = [
   ["feed", (s: ReturnType<typeof createHttpSource>) => s.feed()],
   ["items", (s: ReturnType<typeof createHttpSource>) => s.items()],
+  ["topics", (s: ReturnType<typeof createHttpSource>) => s.topics()],
+  ["progress", (s: ReturnType<typeof createHttpSource>) => s.progress()],
+] as const;
+const calls = [
+  ...jsonCalls,
   ["entry", (s: ReturnType<typeof createHttpSource>) => s.entry(deck)],
 ] as const;
 
@@ -249,7 +308,7 @@ describe.each(calls)("a failure of %s", (_name, call) => {
   });
 });
 
-describe.each(calls.slice(0, 2))(
+describe.each(jsonCalls)(
   "an answer to %s that is not what the schema says",
   (_name, call) => {
     const fails = (handler: Handler) =>
@@ -279,7 +338,7 @@ describe.each(calls.slice(0, 2))(
     );
 
     it("is invalid when a record has an extra key", async () => {
-      const extra = { ...feed, ...index, extra: true };
+      const extra = { ...feed, ...index, ...topics, ...progress, extra: true };
       await expect(fails(() => json(extra))).rejects.toMatchObject({
         kind: "invalid",
       });

@@ -1,4 +1,9 @@
-import type { Feed, ItemsIndex } from "@joes-learning-app/schema";
+import type {
+  Feed,
+  ItemsIndex,
+  ProgressIndex,
+  TopicsIndex,
+} from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import { deckManifest, quizManifest } from "../testing/fixtures";
 import {
@@ -15,16 +20,20 @@ const NOW = new Date("2026-12-05T08:12:00.000Z");
 const feed = feedOf(2, ["observer-1"]);
 const index = indexOf([deckManifest(), quizManifest()]);
 const deck = deckManifest() as EntryManifest;
+const topics: TopicsIndex = { topics: [] };
+const progress: ProgressIndex = { progress: [] };
 
 /** A source whose answers a test sets. A function is called each time; a value is the answer. */
 function fakeSource(
   over: Partial<{
     feed: () => Promise<Feed>;
     items: () => Promise<ItemsIndex>;
+    topics: () => Promise<TopicsIndex>;
+    progress: () => Promise<ProgressIndex>;
     entry: () => Promise<Blob>;
   }> = {},
 ) {
-  const calls = { feed: 0, items: 0, entry: 0 };
+  const calls = { feed: 0, items: 0, topics: 0, progress: 0, entry: 0 };
   const source: ContentSource = {
     feed: () => {
       calls.feed += 1;
@@ -33,6 +42,14 @@ function fakeSource(
     items: () => {
       calls.items += 1;
       return (over.items ?? (() => Promise.resolve(index)))();
+    },
+    topics: () => {
+      calls.topics += 1;
+      return (over.topics ?? (() => Promise.resolve(topics)))();
+    },
+    progress: () => {
+      calls.progress += 1;
+      return (over.progress ?? (() => Promise.resolve(progress)))();
     },
     entry: () => {
       calls.entry += 1;
@@ -44,6 +61,16 @@ function fakeSource(
 
 const fail = (kind: ConstructorParameters<typeof ContentError>[0]) => () =>
   Promise.reject(new ContentError(kind, `failed: ${kind}`));
+
+describe("the topics and the progress", () => {
+  it("come from the network", async () => {
+    const { source, calls } = fakeSource();
+    const saved = withSaved(source, memorySaved(), () => NOW);
+    expect(await saved.topics()).toEqual(topics);
+    expect(await saved.progress()).toEqual(progress);
+    expect(calls).toMatchObject({ topics: 1, progress: 1 });
+  });
+});
 
 describe("the feed and the items", () => {
   it("come from the network, and the answer is kept as the copy with the time of the sync", async () => {
