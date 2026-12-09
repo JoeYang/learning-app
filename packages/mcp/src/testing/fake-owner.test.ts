@@ -255,7 +255,9 @@ describe("GET /api/owner/items", () => {
       sessions: 1,
       done: 1,
       lastRating: "too-hard",
+      resets: 0,
     });
+    expect(list.items[0]?.resetAt).toBeNull();
     expect(list.items[0]?.firstStudiedAt).toBe(minutesPast9(1));
     expect(list.items[0]?.lastStudiedAt).toBe(minutesPast9(5));
     expect(list.items[1]?.scores.answers).toBe(0);

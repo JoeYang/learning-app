@@ -59,7 +59,10 @@ export function sortedEvents(store: FakeStore): StudyEvent[] {
 /** An item as `GET /api/owner/items` shows it: the record, and the scores of its events. */
 export function ownerItem(store: FakeStore, item: StoredItem): OwnerItem {
   const id = item.manifest.id;
-  const events = sortedEvents(store).filter((event) => event.item === id);
+  const all = sortedEvents(store).filter((event) => event.item === id);
+  // A reset is the server's, not studying: it is counted apart, and has no studied time.
+  const resets = all.filter((event) => event.type === "reset");
+  const events = all.filter((event) => event.type !== "reset");
   const answers = events.filter((event) => event.type === "answer");
   const ratings = events.filter((event) => event.type === "rating");
   const times = events.map((event) => event.received);
@@ -74,6 +77,7 @@ export function ownerItem(store: FakeStore, item: StoredItem): OwnerItem {
     retiredAt: item.retiredAt,
     firstStudiedAt: times[0] ?? null,
     lastStudiedAt: times.at(-1) ?? null,
+    resetAt: resets.at(-1)?.received ?? null,
     scores: {
       answers: answers.length,
       correct: answers.filter((event) => event.data.correct).length,
@@ -83,6 +87,7 @@ export function ownerItem(store: FakeStore, item: StoredItem): OwnerItem {
       sessions: new Set(events.map((event) => event.session)).size,
       done: events.filter((event) => event.type === "done").length,
       lastRating: ratings.at(-1)?.data.rating ?? null,
+      resets: resets.length,
     },
   };
 }

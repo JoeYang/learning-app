@@ -75,6 +75,7 @@ const scores = (over: object = {}) => ({
   sessions: 3,
   done: 2,
   lastRating: "about-right",
+  resets: 0,
   ...over,
 });
 const ownerItem = (over: object = {}) => ({
@@ -88,6 +89,7 @@ const ownerItem = (over: object = {}) => ({
   retiredAt: null,
   firstStudiedAt: "2026-12-04T09:30:00.123Z",
   lastStudiedAt: "2026-12-05T09:30:00.123Z",
+  resetAt: null,
   scores: scores(),
   ...over,
 });
@@ -313,6 +315,49 @@ describe("ownerItemSchema and ownerItemsSchema", () => {
         }),
       ).success,
     ).toBe(true);
+  });
+
+  it("takes an item that was reset: the time of its latest reset and how many there were", () => {
+    const item = ownerItemSchema.parse(
+      ownerItem({
+        resetAt: "2026-12-05T08:00:00.000Z",
+        scores: scores({ resets: 2 }),
+      }),
+    );
+    expect([item.resetAt, item.scores.resets]).toEqual([
+      "2026-12-05T08:00:00.000Z",
+      2,
+    ]);
+  });
+
+  it("refuses resets with no reset time, and a reset time with no resets", () => {
+    expect(
+      refusedAt(ownerItemSchema, ownerItem({ scores: scores({ resets: 1 }) })),
+    ).toEqual(["resetAt"]);
+    expect(
+      refusedAt(
+        ownerItemSchema,
+        ownerItem({ resetAt: "2026-12-05T08:00:00.000Z" }),
+      ),
+    ).toEqual(["resetAt"]);
+  });
+
+  it.each([-1, 1.5, "1", null])("refuses the resets count %j", (resets) => {
+    expect(
+      refusedAt(ownerItemSchema, ownerItem({ scores: scores({ resets }) })),
+    ).toContain("scores.resets");
+  });
+
+  it("refuses a reset time that is not a UTC time, and an item with no reset time", () => {
+    expect(
+      refusedAt(
+        ownerItemSchema,
+        ownerItem({ resetAt: "today", scores: scores({ resets: 1 }) }),
+      ),
+    ).toEqual(["resetAt"]);
+    expect(
+      refusedAt(ownerItemSchema, ownerItem({ resetAt: undefined })),
+    ).toContain("resetAt");
   });
 
   it("marks a retired item, and its time", () => {
