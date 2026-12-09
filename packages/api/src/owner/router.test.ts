@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   MANIFEST_MAX_BYTES,
+  TOPIC_MAX_BYTES,
   confirmAnswerSchema,
   feedSchema,
   ownerItemsSchema,
@@ -8,7 +9,9 @@ import {
   resultsPageSchema,
   retireAnswerSchema,
   setFeedAnswerSchema,
+  publishTopicAnswerSchema,
   speechAnswerSchema,
+  topicsIndexSchema,
 } from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { now, uploadTo } from "../testing/owner-world";
@@ -18,10 +21,17 @@ import {
   sendToSite,
   siteEvent,
 } from "../testing/owner-site";
-import { answerEvent, sampleEntry, sampleManifest } from "../testing/sample";
+import {
+  answerEvent,
+  sampleEntry,
+  sampleManifest,
+  sampleQuiz,
+  sampleTopic,
+} from "../testing/sample";
 import { respond } from "../respond";
 import { PUBLISH_BODY_MAX } from "./publish";
 import { isOwnerPath } from "./router";
+import { PUBLISH_TOPIC_BODY_MAX, PUBLISH_TOPIC_PATH } from "./topics";
 
 type Site = ReturnType<typeof ownerSite>;
 
@@ -100,6 +110,20 @@ describe("the owner routes, end to end through the gate", () => {
     expect((await s.study.readFeed()).entries).toEqual([]);
   });
 
+  it("publishes a topic, which the phone's list then shows", async () => {
+    const s = ownerSite();
+    await s.store.putLiveItem(sampleManifest(), "2026-12-04T08:00:00.000Z");
+    await s.store.putLiveItem(sampleQuiz(), "2026-12-04T08:00:00.000Z");
+    const topic = sampleTopic();
+    const out = await owner(s, "POST", PUBLISH_TOPIC_PATH, { body: { topic } });
+    expect(publishTopicAnswerSchema.parse(out.body)).toMatchObject({
+      id: topic.id,
+      version: 1,
+    });
+    const list = await owner(s, "GET", "/api/topics", { token: null });
+    expect(topicsIndexSchema.parse(list.body).topics[0]?.topic).toEqual(topic);
+  });
+
   it("answers with the headers of every answer: JSON, not cached, not sniffed", async () => {
     const s = ownerSite();
     const out = await owner(s, "GET", "/api/owner/feed");
@@ -112,7 +136,7 @@ describe("the owner routes, end to end through the gate", () => {
 
   it("does not touch the phone's routes: they need no token", async () => {
     const s = ownerSite();
-    for (const path of ["/api/feed", "/api/items"]) {
+    for (const path of ["/api/feed", "/api/items", "/api/topics"]) {
       const out = await owner(s, "GET", path, { token: null });
       expect(out.status).toBe(200);
     }
@@ -312,6 +336,7 @@ describe("the rules of the gate for a POST, on each owner route that takes one",
     ["/api/owner/publish/confirm", { id: "a-1", version: 1 }],
     ["/api/owner/retire", { id: "a-1" }],
     ["/api/owner/speech", { text: "Ciao" }],
+    [PUBLISH_TOPIC_PATH, { topic: sampleTopic() }],
   ];
 
   it.each(posts)(
@@ -369,7 +394,8 @@ describe("the rules of the gate for a POST, on each owner route that takes one",
     },
   );
 
-  it.each(posts.filter(([path]) => path !== "/api/owner/publish"))(
+  const bigger = ["/api/owner/publish", PUBLISH_TOPIC_PATH];
+  it.each(posts.filter(([path]) => !bigger.includes(path)))(
     "%s: a body over 64 KiB is a 400, with no token needed to be told",
     async (path) => {
       const s = ownerSite();
@@ -401,6 +427,23 @@ describe("the rules of the gate for a POST, on each owner route that takes one",
     });
     expect(over.body).toEqual({ error: "the request is too large" });
     expect(PUBLISH_BODY_MAX).toBeGreaterThan(MANIFEST_MAX_BYTES);
+  });
+
+  it("/api/owner/topics/publish: takes a body over 64 KiB, up to the topic cap and its envelope, and refuses one byte more", async () => {
+    const s = ownerSite();
+    const fill = (size: number) =>
+      `{"a":"${"x".repeat(size - '{"a":""}'.length)}"}`;
+    const ok = await owner(s, "POST", PUBLISH_TOPIC_PATH, {
+      text: fill(PUBLISH_TOPIC_BODY_MAX),
+    });
+    expect(ok.status).toBe(400);
+    expect(ok.body.error).not.toBe("the request is too large");
+    const over = await owner(s, "POST", PUBLISH_TOPIC_PATH, {
+      text: fill(PUBLISH_TOPIC_BODY_MAX + 1),
+    });
+    expect(over.body).toEqual({ error: "the request is too large" });
+    expect(PUBLISH_TOPIC_BODY_MAX).toBeGreaterThan(TOPIC_MAX_BYTES);
+    expect(PUBLISH_TOPIC_BODY_MAX).toBeLessThan(PUBLISH_BODY_MAX);
   });
 
   it.each(posts)(

@@ -12,6 +12,7 @@ import { getResults } from "./results";
 import { postRetire } from "./retire";
 import { postSpeech, type SpeechDeps } from "./speech";
 import { checkOwner } from "./token";
+import { PUBLISH_TOPIC_PATH, postPublishTopic } from "./topics";
 
 /** The address that every owner route is under. */
 export const OWNER_PREFIX = "/api/owner/";
@@ -47,6 +48,7 @@ export function isOwnerPath(path: string): boolean {
  * | /api/owner/publish/confirm    | POST   | make an uploaded version live                  |
  * | /api/owner/retire             | POST   | hide an item, keep its results                 |
  * | /api/owner/speech             | POST   | text to an MP3 with Amazon Polly               |
+ * | /api/owner/topics/publish     | POST   | make a version of a topic live                 |
  *
  * Another method on one of them is a 405, and any other address a 404. A POST has been
  * through the gate's rules for every POST (JSON, the site's own origin, the body hash and
@@ -65,6 +67,7 @@ export function createOwnerRoutes(deps: OwnerRoutesDeps): Routes {
     [`${PUBLISH_PATH}/confirm`]: { POST: (r) => postConfirm(r, deps) },
     "/api/owner/retire": { POST: (r) => postRetire(r, deps) },
     "/api/owner/speech": { POST: (r) => postSpeech(r, deps) },
+    [PUBLISH_TOPIC_PATH]: { POST: (r) => postPublishTopic(r, deps) },
   };
   return async (request) => {
     const refused = await checkOwner(request, { settings, tries, now, log });

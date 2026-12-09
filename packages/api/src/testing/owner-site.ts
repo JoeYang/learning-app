@@ -3,6 +3,7 @@ import { OWNER_TOKEN_HEADER } from "@joes-learning-app/schema";
 import { PollySpeech } from "../owner/polly";
 import { PUBLISH_BODY_MAX, PUBLISH_PATH } from "../owner/publish";
 import { createOwnerRoutes } from "../owner/router";
+import { PUBLISH_TOPIC_BODY_MAX, PUBLISH_TOPIC_PATH } from "../owner/topics";
 import { respond, type Deps } from "../respond";
 import { createRoutes } from "../routes";
 import type { Settings } from "../types";
@@ -10,7 +11,7 @@ import { FakePolly } from "./fake-polly";
 import { MemoryTries } from "./memory-tries";
 import { publishWorld } from "./owner-world";
 import { quickHash } from "./quick-hash";
-import { sampleEntry, sampleManifest } from "./sample";
+import { sampleEntry, sampleManifest, sampleTopic } from "./sample";
 
 export const siteOrigin = "https://d111.cloudfront.net";
 
@@ -54,7 +55,10 @@ export function ownerSite(options: { ownerTokenHash?: string | null } = {}) {
       log: world.log,
       owner,
     }),
-    bodyCaps: { [PUBLISH_PATH]: PUBLISH_BODY_MAX },
+    bodyCaps: {
+      [PUBLISH_PATH]: PUBLISH_BODY_MAX,
+      [PUBLISH_TOPIC_PATH]: PUBLISH_TOPIC_BODY_MAX,
+    },
     now: world.deps.now,
     log: world.log,
   };
@@ -145,6 +149,7 @@ export async function sweepOwnerRoutes(): Promise<
     ["/api/owner/publish/confirm", { id: "a-1", version: 1 }],
     ["/api/owner/retire", { id: "a-1" }],
     ["/api/owner/speech", { text: "Ciao" }],
+    [PUBLISH_TOPIC_PATH, { topic: sampleTopic() }],
   ];
   const everything: [string, string, Record<string, unknown> | undefined][] = [
     ["GET", "/api/owner/results", undefined],
@@ -239,6 +244,15 @@ export async function sweepOwnerRoutes(): Promise<
         sampleManifest({ id: "a-1", version: 1 }),
         "2026-12-01T00:00:00.000Z",
       );
+    },
+  );
+  await run(
+    "a topic version that is not above the stored one",
+    "POST",
+    PUBLISH_TOPIC_PATH,
+    { body: { topic: sampleTopic() } },
+    async (site) => {
+      await site.store.putLiveTopic(sampleTopic(), "2026-12-01T00:00:00.000Z");
     },
   );
   await run("an item that does not exist", "POST", "/api/owner/retire", {

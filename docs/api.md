@@ -1,6 +1,6 @@
 # The API routes
 
-Four routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items and the live topics. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items, and make speech. They are [further down](#the-owner-routes).
+Four routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items and the live topics. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items, publish topics, and make speech. They are [further down](#the-owner-routes).
 
 ```
 phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /api/login ──► the gate
@@ -126,7 +126,7 @@ A stored topic that is damaged (its JSON is not valid or fails `topicSchema`, it
 
 ## The owner routes
 
-Claude's side (the MCP server, see [mcp.md](mcp.md)) reads results, sets the feed and publishes content through the routes under `/api/owner/` (design 5.4). It signs in once with the passcode, as the phone does, so every request passes the cookie gate; and each request also carries the owner token, which the Lambda checks. With the token, Claude needs no AWS keys and no MFA code day to day, and the token can do nothing to the infrastructure.
+Claude's side (the MCP server, see [mcp.md](mcp.md)) reads results, sets the feed, and publishes content and topics through the routes under `/api/owner/` (design 5.4). It signs in once with the passcode, as the phone does, so every request passes the cookie gate; and each request also carries the owner token, which the Lambda checks. With the token, Claude needs no AWS keys and no MFA code day to day, and the token can do nothing to the infrastructure.
 
 ```
 Claude's MCP ──► CloudFront (signed cookies) ──► Lambda: respond() ── POST rules (gate.md)
@@ -134,29 +134,30 @@ Claude's MCP ──► CloudFront (signed cookies) ──► Lambda: respond() �
                                                          ▼
                                        owner/router.ts: checkOwner() ── 401, 429 or 503 ── stop
                                                          │ token is right
-         ┌──────────┬──────────┬──────────┬──────────┬───┴──────┬───────────┐
-         ▼          ▼          ▼          ▼          ▼          ▼           ▼
-     results.ts  feed.ts    items.ts   publish.ts  retire.ts  speech.ts  (404 / 405)
-         │          │          │       │      │       │          │
-         └──────────┴──────────┴───────┤      │       │          └─► Polly (polly.ts)
-                       OwnerStore ◄────┴──────┘───────┘
-                (dynamo-owner-store.ts)       Uploads (s3-uploads.ts) ─► S3 items/<id>/<version>/
+         ┌──────────┬──────────┬──────────┬──────────┬───┴──────┬───────────┬───────────┐
+         ▼          ▼          ▼          ▼          ▼          ▼           ▼           ▼
+     results.ts  feed.ts    items.ts   publish.ts  retire.ts  topics.ts   speech.ts  (404 / 405)
+         │          │          │       │      │       │          │           │
+         └──────────┴──────────┴───────┤      │       │          │           └─► Polly (polly.ts)
+                       OwnerStore ◄────┴──────┼───────┴──────────┘
+                (dynamo-owner-store.ts)       └─► Uploads (s3-uploads.ts) ─► S3 items/<id>/<version>/
                            │
                         DynamoDB
 ```
 
 Every request needs the header `x-owner-token`, and every POST needs `x-amz-content-sha256` and the other rules of the gate ([gate.md](gate.md)). The token is checked first, before the address or the method, so a request that has no right token cannot find out what exists. **No answer is a 403**: a wrong or missing token is a 401. See [gate.md](gate.md#the-owner-token) for the token, its limits and its log lines.
 
-| Route                        | Method | What it does                                                                        | Schemas (docs/schema.md)                    |
-| ---------------------------- | ------ | ----------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/api/owner/results`         | GET    | The events received since a time, in pages of at most 500.                          | `resultsQuerySchema`, `resultsPageSchema`   |
-| `/api/owner/feed`            | GET    | The feed as the phone gets it, and when a phone last fetched it. Records no fetch.  | `feedSchema`                                |
-| `/api/owner/feed`            | POST   | Sets the feed, at the version that was read.                                        | `setFeedInputSchema`, `setFeedAnswerSchema` |
-| `/api/owner/items`           | GET    | Every item, retired ones too, with four times and the scores. `?track=` filters.    | `ownerItemsQuerySchema`, `ownerItemsSchema` |
-| `/api/owner/publish`         | POST   | Checks a manifest, writes it to S3 and hands out an upload form for the entry file. | `publishInputSchema`, `publishAnswerSchema` |
-| `/api/owner/publish/confirm` | POST   | Makes an uploaded version live. The only call that changes what is live.            | `confirmInputSchema`, `confirmAnswerSchema` |
-| `/api/owner/retire`          | POST   | Hides an item from the index and the feed, and keeps its results.                   | `retireInputSchema`, `retireAnswerSchema`   |
-| `/api/owner/speech`          | POST   | Text to an MP3 with Amazon Polly.                                                   | `speechInputSchema`, `speechAnswerSchema`   |
+| Route                        | Method | What it does                                                                        | Schemas (docs/schema.md)                              |
+| ---------------------------- | ------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `/api/owner/results`         | GET    | The events received since a time, in pages of at most 500.                          | `resultsQuerySchema`, `resultsPageSchema`             |
+| `/api/owner/feed`            | GET    | The feed as the phone gets it, and when a phone last fetched it. Records no fetch.  | `feedSchema`                                          |
+| `/api/owner/feed`            | POST   | Sets the feed, at the version that was read.                                        | `setFeedInputSchema`, `setFeedAnswerSchema`           |
+| `/api/owner/items`           | GET    | Every item, retired ones too, with four times and the scores. `?track=` filters.    | `ownerItemsQuerySchema`, `ownerItemsSchema`           |
+| `/api/owner/publish`         | POST   | Checks a manifest, writes it to S3 and hands out an upload form for the entry file. | `publishInputSchema`, `publishAnswerSchema`           |
+| `/api/owner/publish/confirm` | POST   | Makes an uploaded version live. The only call that changes what is live.            | `confirmInputSchema`, `confirmAnswerSchema`           |
+| `/api/owner/retire`          | POST   | Hides an item from the index and the feed, and keeps its results.                   | `retireInputSchema`, `retireAnswerSchema`             |
+| `/api/owner/topics/publish`  | POST   | Makes a version of a topic live.                                                    | `publishTopicInputSchema`, `publishTopicAnswerSchema` |
+| `/api/owner/speech`          | POST   | Text to an MP3 with Amazon Polly.                                                   | `speechInputSchema`, `speechAnswerSchema`             |
 
 Another method on one of these is a 405 (`this address takes GET or POST only` for the feed), and any other address under `/api/owner/` a 404 (with the right token; without it, the 401 comes first). The statuses of every route are 200, 400 (the request is not what the route takes: the answer says where and never repeats the value), 401, 404, 405, 409 (the stored state refuses the write), 415 and 429 (the gate's and the token's), 500 and 503 (below).
 
@@ -208,7 +209,7 @@ Publishing is two calls, so that **a failed or half-done upload leaves the old v
    │◄────── {id, version, publishedAt} ──│                                                      │
 ```
 
-**Publish.** The body is `{"manifest": {...}}` and may be up to `MANIFEST_MAX_BYTES` plus 1 KiB: this is the one route with a body cap over 64 KiB (the gate's `bodyCaps`). The manifest is checked against `manifestSchema` (400). The version must be above the item's version, whether it is live or retired (409, with `version`). `manifest.json` is written to `items/<id>/<version>/`. The answer is `{"upload": {"url", "fields"} | null, "expiresAt"}`. The form is for **exactly** `items/<id>/<version>/<entry>`: its policy holds that key, the size range 1 byte to `ITEM_MAX_BYTES` (25 MiB), the `Content-Type` that the extension fixes (`.html` is `text/html; charset=utf-8`, `.mp3` is `audio/mpeg`, `.m4a` is `audio/mp4`) and an expiry 10 minutes ahead, which is `expiresAt`. Post the fields in the answer, then the file as the last field, `multipart/form-data`, to `url`. A quiz has no entry file, so its `upload` is null (and its `expiresAt` is 10 minutes ahead, which only says how long Claude has to confirm; a confirm has no deadline). Publishing the same version again before it is confirmed is allowed and starts over.
+**Publish.** The body is `{"manifest": {...}}` and may be up to `MANIFEST_MAX_BYTES` plus 1 KiB: this is one of the two routes with a body cap over 64 KiB (the gate's `bodyCaps`; the other is the topic publish). The manifest is checked against `manifestSchema` (400). The version must be above the item's version, whether it is live or retired (409, with `version`). `manifest.json` is written to `items/<id>/<version>/`. The answer is `{"upload": {"url", "fields"} | null, "expiresAt"}`. The form is for **exactly** `items/<id>/<version>/<entry>`: its policy holds that key, the size range 1 byte to `ITEM_MAX_BYTES` (25 MiB), the `Content-Type` that the extension fixes (`.html` is `text/html; charset=utf-8`, `.mp3` is `audio/mpeg`, `.m4a` is `audio/mp4`) and an expiry 10 minutes ahead, which is `expiresAt`. Post the fields in the answer, then the file as the last field, `multipart/form-data`, to `url`. A quiz has no entry file, so its `upload` is null (and its `expiresAt` is 10 minutes ahead, which only says how long Claude has to confirm; a confirm has no deadline). Publishing the same version again before it is confirmed is allowed and starts over.
 
 **Confirm.** The body is `{"id", "version"}`. The Lambda reads `manifest.json` back and checks it again against the schema and against the id and version asked for; for an item with an entry file it checks that the file is there, from 1 byte to the cap, with the type its extension fixes; then one conditional write makes the version live, only if there is no record or its version is lower. A retired item that gets a higher version is live again. The answer is `{"id", "version", "publishedAt"}`.
 
@@ -234,6 +235,19 @@ In every case that is not a 200, **the old version is still the live one**, in `
 | 503    | the table cannot be reached                                                                                             |
 
 A version published later makes the item live again; the feed is Claude's to set again.
+
+### `POST /api/owner/topics/publish`
+
+`{"topic": {...}}` makes that version of the topic live, in one call: a topic has no file, so there is nothing to upload and no confirm. The body may be up to `TOPIC_MAX_BYTES` plus 1 KiB (the gate's `bodyCaps`), because the largest topic the schema accepts is over 64 KiB. The topic is checked against `topicSchema` (400, which says where, and nothing is read). Then one conditional write puts the whole TOPIC record, only if there is none or its version, live or retired, is lower: the same or a lower version is a 409 with the stored `version`, and of two publishes of one version, exactly one wins. A retired topic that gets a higher version is live again. The answer is `{"id", "version", "publishedAt"}`; `publishedAt` is the time of the request, and it is what `GET /api/topics` shows.
+
+| Status | When                                                                     |
+| ------ | ------------------------------------------------------------------------ |
+| 200    | `{"id", "version", "publishedAt"}`: the version is live.                 |
+| 400    | the body is not `{"topic": <topic>}` (the first problem and where it is) |
+| 409    | `{"error", "version"}`: the version is not above the stored one          |
+| 503    | the table cannot be reached; nothing is written                          |
+
+A topic does not change its items, and publishing one does not change the feed.
 
 ### `POST /api/owner/speech`
 
@@ -353,4 +367,5 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | `owner/results.test.ts`, `feed.test.ts`, `items.test.ts`, `stats.test.ts` | the owner's results, feed and item list, every refusal, the store down                                                                                                  |
 | `owner/s3-uploads.test.ts`, `publish*.test.ts`                            | the form's policy decoded, and each way a publish can go wrong, with the old version still live                                                                         |
 | `owner/retire.test.ts`, `speech.test.ts`, `polly.test.ts`                 | retire (feed, index, results), speech (cap, voices, Polly throttled, down, slow)                                                                                        |
+| `owner/topics-publish.test.ts`                                            | a topic published, replaced at a higher version, refused at the same or a lower one, brought back from retired, a bad body, the store down                              |
 | `owner/router.test.ts`, `lambda.test.ts`                                  | each owner route end to end through the gate, the token on a GET and a POST route, the rules for a POST on each, the whole Lambda                                       |

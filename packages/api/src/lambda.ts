@@ -8,6 +8,7 @@ import { DynamoOwnerStore, type OwnerClient } from "./owner/dynamo-owner-store";
 import { PollySpeech, type PollyClient } from "./owner/polly";
 import { PUBLISH_BODY_MAX, PUBLISH_PATH } from "./owner/publish";
 import { createOwnerRoutes } from "./owner/router";
+import { PUBLISH_TOPIC_BODY_MAX, PUBLISH_TOPIC_PATH } from "./owner/topics";
 import {
   S3Uploads,
   presignWith,
@@ -150,8 +151,12 @@ export function createHandler(
       settings,
       tries: world.tries,
       routes: options.routes ?? world.routes,
-      // The publish route takes a manifest that may be over 64 KiB; every other POST keeps that cap.
-      bodyCaps: { [PUBLISH_PATH]: PUBLISH_BODY_MAX },
+      // The publish routes take a manifest or a topic that may be over 64 KiB; every other
+      // POST keeps that cap.
+      bodyCaps: {
+        [PUBLISH_PATH]: PUBLISH_BODY_MAX,
+        [PUBLISH_TOPIC_PATH]: PUBLISH_TOPIC_BODY_MAX,
+      },
       now: options.now,
       log: options.log,
     });
