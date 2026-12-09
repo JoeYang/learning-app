@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { slugId } from "@joes-learning-app/schema";
 import { templateFiles } from "../templates";
 import { consoleIo, isMain, type Io } from "./io";
-import { planAdd, type TopicPlan } from "./topic-add";
+import { formatTopic, planAdd } from "./topic-add";
 
 export const USAGE = `Usage: npm run new-item -- --kind deck|quiz|listen|html --id <id> [--dir <folder>] [--topic <id>]
 
@@ -104,7 +104,15 @@ export async function main(
   const shown = values.dir ?? join("content", id.data);
   const dir = resolve(options.cwd ?? process.cwd(), shown);
   let topic:
-    | { id: string; file: string; shownFile: string; plan: TopicPlan }
+    | {
+        id: string;
+        file: string;
+        shownFile: string;
+        /** The title of the last phase, where the item goes. */
+        phase: string;
+        /** The new text of the topic file. */
+        text: string;
+      }
     | undefined;
   if (topicId !== undefined) {
     // The topics folder is next to the item folder, where `check-item` and `check-topic` look.
@@ -116,7 +124,17 @@ export async function main(
       for (const line of planned.refusal) io.err(`new-item: ${line}`);
       return 2;
     }
-    topic = { id: topicId, file, shownFile, plan: planned.plan };
+    let text: string;
+    try {
+      text = await formatTopic(planned.plan.next, file);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      io.err(
+        `new-item: could not lay out ${shownFile} with prettier: ${why.replace(/\s+/g, " ").trim()} Nothing was written.`,
+      );
+      return 2;
+    }
+    topic = { id: topicId, file, shownFile, phase: planned.plan.phase, text };
   }
   try {
     await mkdir(dirname(dir), { recursive: true });
@@ -152,7 +170,7 @@ export async function main(
   if (topic !== undefined) {
     const copy = `${topic.file}.${String(process.pid)}.tmp`;
     try {
-      await write(copy, `${JSON.stringify(topic.plan.next, null, 2)}\n`);
+      await write(copy, topic.text);
       await rename(copy, topic.file);
     } catch (error) {
       await rm(copy, { force: true });
@@ -169,7 +187,7 @@ export async function main(
   );
   if (topic !== undefined) {
     io.out(
-      `new-item: added ${id.data} to the last phase (${JSON.stringify(topic.plan.phase)}) of the topic ${topic.id} (${topic.shownFile})`,
+      `new-item: added ${id.data} to the last phase (${JSON.stringify(topic.phase)}) of the topic ${topic.id} (${topic.shownFile})`,
     );
   }
   io.out(`Next: edit the files, then run: npm run check-item ${shown}`);
