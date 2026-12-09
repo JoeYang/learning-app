@@ -81,14 +81,16 @@ describe("publishTopic refuses before it sends anything", () => {
     await world.repo.addTopic(sampleTopic());
     const error = await failureOf(publishTopic(deps(), id));
     expect(error.kind).toBe(kind);
-    expect(error.message).toContain("Nothing was sent.");
+    expect(error.message.split("Nothing was sent.")).toHaveLength(2);
     expect(world.fake.requests).toEqual([]);
   });
 
   it("when there is no content/topics folder", async () => {
     const error = await failureOf(publishTopic(deps(), "java-patterns"));
     expect(error.kind).toBe("not-found");
-    expect(error.message).toContain("content/topics");
+    expect(error.message).toBe(
+      "there is no folder content/topics. Nothing was sent.",
+    );
     expect(world.fake.requests).toEqual([]);
   });
 
@@ -150,6 +152,9 @@ describe("publishTopic refuses before it sends anything", () => {
       await symlink(elsewhere, join(world.repo.paths.contentDir, "topics"));
       const error = await failureOf(publishTopic(deps(), "java-patterns"));
       expect(error.kind).toBe("rejected");
+      expect(error.message).toBe(
+        "content/topics must be a folder directly inside content/, not a link that leads out of it. Nothing was sent.",
+      );
       expect(error.message).not.toContain(elsewhere);
       expect(world.fake.requests).toEqual([]);
     } finally {

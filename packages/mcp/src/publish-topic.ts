@@ -25,9 +25,15 @@ const UNKNOWN =
 const conflictBody = z.object({ version: z.int() });
 const problemsBody = z.object({ problems: z.array(z.string()) });
 
-/** The same error with a note at the end of its message, keeping its kind, status and body. */
+/**
+ * The same error with a note at the end of its message, keeping its kind, status and body. A
+ * message that already ends with the note keeps it once.
+ */
 function withNote(error: StudyError, note: string): StudyError {
-  return new StudyError(error.kind, `${error.message} ${note}`, {
+  const message = error.message.endsWith(note)
+    ? error.message
+    : `${error.message} ${note}`;
+  return new StudyError(error.kind, message, {
     ...(error.status === undefined ? {} : { status: error.status }),
     body: error.body,
   });
@@ -44,6 +50,7 @@ async function readTopic(paths: Paths, id: string): Promise<Topic> {
   const folder = await resolveItemFolder(
     paths,
     relative(paths.repoRoot, join(paths.contentDir, "topics")),
+    "content/topics must be a folder directly inside content/, not a link that leads out of it.",
   );
   const { bytes } = await readRegularFile({
     file: join(folder, `${id}.json`),
