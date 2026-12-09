@@ -16,6 +16,9 @@ import { orUnavailable } from "../unavailable";
 import type { OwnerDeps } from "./deps";
 import { problemsAnswer } from "./problems";
 
+/** How many times a topic publish reads and checks again when the topics change under it. */
+const publishTries = 3;
+
 /** The path of the owner's list of topics. */
 export const TOPICS_PATH = "/api/owner/topics";
 
@@ -100,7 +103,8 @@ function problemsWith(
  * A topic can list up to 1,000 items, more than one DynamoDB transaction holds, so the items
  * are not in the write. The topics revision stands for them instead: it is read before the
  * checks, and the write is made only if it has not moved, and moves it on. Another topic
- * write in between moves it: then nothing is written, and it is a 409 that says to try again.
+ * write in between moves it, so the publish reads and checks again, up to 3 times, and then
+ * it is a 409 that says to try again, with nothing changed.
  */
 export function postPublishTopic(
   request: Request,
@@ -113,37 +117,40 @@ export function postPublishTopic(
     }
     const { topic } = input.data;
     const publishedAt = now().toISOString();
-    // The revision first: a write that comes after this read moves it, and the put fails.
-    const revision = await store.topicsRevision();
-    const problems = problemsWith(
-      topic,
-      await store.listAllItems(),
-      await store.listAllTopics(),
-    );
-    if (problems.length > 0) {
-      return problemsAnswer("the topic", problems);
-    }
-    const result = await store.putLiveTopic(topic, publishedAt, revision);
-    if (result.result === "conflict") {
-      return {
-        status: 409,
-        body: {
-          error: `version ${String(topic.version)} of ${topic.id} is not above ${String(result.version)}, the version that is stored; publish a higher version`,
-          version: result.version,
-        },
-      };
-    }
-    if (result.result === "live") {
-      const body: PublishTopicAnswer = {
-        id: topic.id,
-        version: topic.version,
-        publishedAt,
-      };
-      return { status: 200, body };
+    for (let attempt = 0; attempt < publishTries; attempt++) {
+      // The revision first: a write that comes after this read moves it, and the put fails.
+      const revision = await store.topicsRevision();
+      const problems = problemsWith(
+        topic,
+        await store.listAllItems(),
+        await store.listAllTopics(),
+      );
+      if (problems.length > 0) {
+        return problemsAnswer("the topic", problems);
+      }
+      const result = await store.putLiveTopic(topic, publishedAt, revision);
+      if (result.result === "conflict") {
+        return {
+          status: 409,
+          body: {
+            error: `version ${String(topic.version)} of ${topic.id} is not above ${String(result.version)}, the version that is stored; publish a higher version`,
+            version: result.version,
+          },
+        };
+      }
+      if (result.result === "live") {
+        const body: PublishTopicAnswer = {
+          id: topic.id,
+          version: topic.version,
+          publishedAt,
+        };
+        return { status: 200, body };
+      }
+      // Stale: a topic or an item changed after the checks. Read and check again.
     }
     return say(
       409,
-      `the topics changed while ${topic.id} was being published, and nothing was changed; try again`,
+      `the topics kept changing while ${topic.id} was being published, and nothing was changed; try again`,
     );
   }, log);
 }
