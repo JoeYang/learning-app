@@ -11,7 +11,12 @@ export type { Deps } from "./respond";
 export { createRoutes } from "./routes";
 export type { RoutesDeps } from "./routes";
 export { StoreError } from "./store";
-export type { FeedSnapshot, PutEventResult, StudyStore } from "./store";
+export type {
+  FeedSnapshot,
+  PutEventResult,
+  ResetTopicResult,
+  StudyStore,
+} from "./store";
 export { TriesError, statuses } from "./types";
 export type {
   Answer,

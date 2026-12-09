@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   GetItemCommand,
@@ -11,6 +12,7 @@ import {
   type TransactWriteItemsCommandOutput,
 } from "@aws-sdk/client-dynamodb";
 import {
+  RESET_ITEMS_MAX,
   feedSchema,
   itemsIndexEntrySchema,
   progressEntrySchema,
@@ -24,6 +26,7 @@ import {
   StoreError,
   type FeedSnapshot,
   type PutEventResult,
+  type ResetTopicResult,
   type StudyStore,
 } from "./store";
 
@@ -174,6 +177,22 @@ function onlyProgressRefused(error: unknown): boolean {
     marker === "None" &&
     progress === "ConditionalCheckFailed"
   );
+}
+
+/**
+ * The `reset` event the server stores for one item: a new id, and a new session, since no
+ * phone session made it. The server's time is both its `at` and its `received`.
+ */
+function resetEvent(item: string, at: string): StudyEvent {
+  return {
+    id: randomUUID(),
+    type: "reset",
+    item,
+    session: randomUUID(),
+    at,
+    data: {},
+    received: at,
+  };
 }
 
 /** An event without the server's time: what two copies of one event share. */
@@ -469,6 +488,63 @@ export class DynamoStore implements StudyStore {
       }
       return [entry.data];
     });
+  }
+
+  /**
+   * One try at a reset of the live topic `id` at `at`, in one transaction: for each of its
+   * items, a stored `reset` event (a fresh id and session, `at` as both its times) with its ID
+   * marker, and the progress row set to 0 with `resetAt`; and the topics revision moved on,
+   * only if it is still the one read before the topic, so that a topic retired or given new
+   * items in between cancels it. A row's own condition cancels it too when the row holds a
+   * later server time (a Lambda whose clock is ahead). A cancel that lost a race is `stale`,
+   * with nothing written; any other is a StoreError.
+   */
+  async resetTopic(id: string, at: string): Promise<ResetTopicResult> {
+    const revision = await this.topicsRevision();
+    const row = await this.read("TOPIC", id);
+    const live = row === undefined ? undefined : this.topicOf(row);
+    if (live === undefined) {
+      return { result: "not-found" };
+    }
+    const items = live.topic.phases.flatMap((phase) => phase.items);
+    if (items.length > RESET_ITEMS_MAX) {
+      return { result: "too-many", items: items.length };
+    }
+    try {
+      await this.client.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            ...items.flatMap((item) => [
+              ...this.eventPuts(resetEvent(item, at)),
+              { Update: this.progressReset(item, at) },
+            ]),
+            { Put: revisionMove(this.table, revision, at) },
+          ],
+        }),
+      );
+      return { result: "reset", items };
+    } catch (error) {
+      if (!lostRace(error)) {
+        throw fault(error);
+      }
+      return { result: "stale" };
+    }
+  }
+
+  /**
+   * The update that starts an item's progress again at the server time `at`: no done, and
+   * `resetAt`. Only if no later reset or done is there, so that the row's times only move on.
+   */
+  private progressReset(item: string, at: string) {
+    return {
+      TableName: this.table,
+      Key: { pk: { S: "PROGRESS" }, sk: { S: item } },
+      UpdateExpression:
+        "SET doneCount = :zero, resetAt = :at REMOVE lastDoneAt",
+      ConditionExpression:
+        "(attribute_not_exists(resetAt) OR resetAt <= :at) AND (attribute_not_exists(lastDoneAt) OR lastDoneAt <= :at)",
+      ExpressionAttributeValues: { ":at": { S: at }, ":zero": { N: "0" } },
+    };
   }
 
   /** The topic a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */

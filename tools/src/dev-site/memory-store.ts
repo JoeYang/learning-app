@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type {
   FeedSnapshot,
   PutEventResult,
+  ResetTopicResult,
   StudyStore,
 } from "@joes-learning-app/api";
 import type {
@@ -87,6 +88,11 @@ export class MemoryStore implements StudyStore {
       });
     }
     return Promise.resolve([...progress.values()]);
+  }
+
+  /** No topic is published on the dev site, so there is none to reset. */
+  resetTopic(): Promise<ResetTopicResult> {
+    return Promise.resolve({ result: "not-found" });
   }
 
   /** Replaces every item with `items`. */
