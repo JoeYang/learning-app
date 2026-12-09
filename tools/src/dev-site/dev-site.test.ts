@@ -338,6 +338,24 @@ describe("createDevSite: a topic reset", () => {
     expect(store.events()).toHaveLength(1);
   });
 
+  it("reads content/ for a reset only once the gate's rules and the body have passed", async () => {
+    const site = await withDone();
+    await topic("bad-1", "a-1", "gone-1");
+    lines.length = 0;
+    expect(
+      (await site.reset({ id: "t-1" }, "http://evil.example")).status,
+    ).toBe(400);
+    expect((await site.reset({ nope: 1 })).status).toBe(400);
+    const notJson = await site.post("/api/topics/reset", "x", {
+      origin: site.origin,
+      "content-type": "text/plain",
+    });
+    expect(notJson.status).toBe(415);
+    expect(lines).toEqual([]);
+    expect((await site.reset({ id: "t-1" })).status).toBe(200);
+    expect(lines.some((l) => l.includes('"bad-1.json"'))).toBe(true);
+  });
+
   it("gives the route's own 503 when the store fails, and writes nothing", async () => {
     const site = await withDone();
     vi.spyOn(store, "resetTopic").mockRejectedValueOnce(new StoreError("down"));

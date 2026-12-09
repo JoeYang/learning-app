@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRoutes } from "@joes-learning-app/api";
+import { resetTopicInputSchema } from "@joes-learning-app/schema";
 import { handleApi, send } from "./api-route";
 import { itemFile } from "./item-file";
 import { MemoryStore } from "./memory-store";
@@ -48,9 +49,9 @@ function pathOf(url: string): string {
 /**
  * The part of the site that the dev server stands in for: what CloudFront sends to the Lambda
  * (`/api/*`) and to S3 (`/items/*`). The API is `createRoutes` over a `MemoryStore`, seeded from
- * `content/` and `content/topics/`; the files are `content/<id>/<entry>`. `GET /api/items`,
- * `GET /api/topics` and `POST /api/topics/reset` read them again, so that a new or changed item
- * or topic shows after a reload, and can be reset.
+ * `content/` and `content/topics/`; the files are `content/<id>/<entry>`. `GET /api/items` and
+ * `GET /api/topics` read them again, so that a new or changed item or topic shows after a reload,
+ * and so does `POST /api/topics/reset`, once the gate's rules and its body have passed.
  */
 export function createDevSite(options: DevSiteOptions): DevSite {
   const { contentDir, log } = options;
@@ -79,12 +80,11 @@ export function createDevSite(options: DevSiteOptions): DevSite {
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
-    // The files are read again for each request that shows or resets them, so that a change
-    // shows after a reload, and a reset resets the topic as its file is now.
+    // The files are read again for each request that shows them, so that a change shows after
+    // a reload.
     if (
-      (req.method === "GET" &&
-        (path === "/api/items" || path === "/api/topics")) ||
-      (req.method === "POST" && path === "/api/topics/reset")
+      req.method === "GET" &&
+      (path === "/api/items" || path === "/api/topics")
     ) {
       await seed();
     }
@@ -95,6 +95,16 @@ export function createDevSite(options: DevSiteOptions): DevSite {
       routes,
       origin: `http://${host}`,
       log: fault,
+      // A reset resets the topic as its file is now, but content/ is read only for a request
+      // that the gate's rules let through, with a body that names a topic.
+      prepare: async (request) => {
+        if (
+          request.path === "/api/topics/reset" &&
+          resetTopicInputSchema.safeParse(request.body ?? {}).success
+        ) {
+          await seed();
+        }
+      },
     });
   }
 

@@ -1,5 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { maxBody, readRequest, type Routes } from "@joes-learning-app/api";
+import {
+  maxBody,
+  readRequest,
+  type Request,
+  type Routes,
+} from "@joes-learning-app/api";
 
 export interface ApiDeps {
   /** The study routes: `createRoutes` over the dev site's store. */
@@ -8,6 +13,11 @@ export interface ApiDeps {
   readonly origin: string;
   /** Where a fault is written. It is never sent to the caller. */
   readonly log: (message: string, error: unknown) => void;
+  /**
+   * Runs once the request has passed the gate's rules, before the routes answer it: what the
+   * site reads from disk for this request is read here, and not for a request that is refused.
+   */
+  readonly prepare?: ((request: Request) => Promise<void>) | undefined;
 }
 
 /**
@@ -74,7 +84,7 @@ function bodyOf(
 async function answer(
   req: IncomingMessage,
   res: ServerResponse,
-  { routes, origin }: ApiDeps,
+  { routes, origin, prepare }: ApiDeps,
 ): Promise<void> {
   const method = req.method ?? "";
   if (method !== "GET" && method !== "POST") {
@@ -134,6 +144,7 @@ async function answer(
     send(res, read.refusal.status, read.refusal.body);
     return;
   }
+  await prepare?.(read.request);
   const reply = await routes(read.request);
   send(res, reply.status, reply.body);
 }
