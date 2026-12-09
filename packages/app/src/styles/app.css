@@ -967,7 +967,8 @@ body {
     flex: 0 1 var(--measure);
   }
 
-  /* Home's cards and the Library's items are tiles, as many in a row as fit. */
+  /* The topics of Home and of the Library, and the Library's items, are tiles, as many in a row
+     as fit. (`.cards` is the feed's, which no screen shows now.) */
   .cards,
   .shelf--tiles {
     display: grid;
