@@ -31,7 +31,11 @@ import {
 import { respond } from "../respond";
 import { PUBLISH_BODY_MAX } from "./publish";
 import { isOwnerPath } from "./router";
-import { PUBLISH_TOPIC_BODY_MAX, PUBLISH_TOPIC_PATH } from "./topics";
+import {
+  PUBLISH_TOPIC_BODY_MAX,
+  PUBLISH_TOPIC_PATH,
+  RETIRE_TOPIC_PATH,
+} from "./topics";
 
 type Site = ReturnType<typeof ownerSite>;
 
@@ -110,7 +114,7 @@ describe("the owner routes, end to end through the gate", () => {
     expect((await s.study.readFeed()).entries).toEqual([]);
   });
 
-  it("publishes a topic, which the phone's list then shows", async () => {
+  it("publishes a topic, which the phone's list then shows, and retires it", async () => {
     const s = ownerSite();
     await s.store.putLiveItem(sampleManifest(), "2026-12-04T08:00:00.000Z");
     await s.store.putLiveItem(sampleQuiz(), "2026-12-04T08:00:00.000Z");
@@ -122,6 +126,16 @@ describe("the owner routes, end to end through the gate", () => {
     });
     const list = await owner(s, "GET", "/api/topics", { token: null });
     expect(topicsIndexSchema.parse(list.body).topics[0]?.topic).toEqual(topic);
+
+    const retired = await owner(s, "POST", RETIRE_TOPIC_PATH, {
+      body: { id: topic.id },
+    });
+    expect(retireAnswerSchema.parse(retired.body)).toEqual({
+      id: topic.id,
+      retired: true,
+    });
+    const after = await owner(s, "GET", "/api/topics", { token: null });
+    expect(after.body).toEqual({ topics: [] });
   });
 
   it("answers with the headers of every answer: JSON, not cached, not sniffed", async () => {
@@ -337,6 +351,7 @@ describe("the rules of the gate for a POST, on each owner route that takes one",
     ["/api/owner/retire", { id: "a-1" }],
     ["/api/owner/speech", { text: "Ciao" }],
     [PUBLISH_TOPIC_PATH, { topic: sampleTopic() }],
+    [RETIRE_TOPIC_PATH, { id: "java-patterns" }],
   ];
 
   it.each(posts)(
