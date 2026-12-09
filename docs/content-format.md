@@ -67,7 +67,7 @@ The checker words a missing or wrong key and a missing or blank `why` for an aut
 
 ## Topics
 
-A topic puts items in order. It is its own record, not a file in an item folder, and it is published on its own: an item does not change when a topic does. No command checks or publishes a topic yet, and the app does not show one yet. For now the schema in `packages/schema` is the format.
+A topic puts items in order. It is its own record, not a file in an item folder, and it is published on its own: an item does not change when a topic does. The app does not show one yet, and no command publishes one yet. A topic is a file, `content/topics/<id>.json`, next to the item folders it lists. Check it with `npm run check-topic content/topics/<id>.json` (see [The output of the check of a topic](#the-output-of-the-check-of-a-topic)).
 
 A topic is one JSON object. `topicSchema` checks it, and every limit is in [schema.md](schema.md).
 
@@ -203,7 +203,7 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 
 ## The output of the check of a topic
 
-The check of a topic file (see [Topics](#topics)) also prints one line for each problem, `FAIL <check>: <message>`. It has two check names of its own.
+`npm run check-topic <file>` checks a topic file (see [Topics](#topics)). It prints one line for each problem, `FAIL <check>: <message>`, or `check-topic: <file>: passed`. The exit code is **0** for a pass, **1** when the topic is refused, and **2** for a usage or environment error (no file given). It has two check names of its own.
 
 ### `topic`
 

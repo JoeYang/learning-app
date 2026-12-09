@@ -19,6 +19,7 @@
     "e2e:all": "E2E_ALL=1 playwright test",
     "audit": "npm audit",
     "check-item": "tsx packages/kits/src/cli/check-item.ts",
+    "check-topic": "tsx packages/kits/src/cli/check-topic.ts",
     "new-item": "tsx packages/kits/src/cli/new-item.ts",
     "build-item": "tsx packages/kits/src/cli/build-item.ts",
     "study-login": "tsx packages/mcp/src/cli/login.ts",
