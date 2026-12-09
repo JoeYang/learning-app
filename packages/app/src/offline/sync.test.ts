@@ -110,7 +110,12 @@ function setup(
     session: () =>
       Promise.resolve({
         listFinished: () => Promise.resolve(options.finished ?? []),
-        peekCurrent: () => Promise.resolve(options.current ?? null),
+        peekCurrent: () =>
+          Promise.resolve(
+            options.current === undefined || options.current === null
+              ? null
+              : sessionState({ manifest: options.current }),
+          ),
       }),
     settings: {
       autoSave: () => autoSave.value,

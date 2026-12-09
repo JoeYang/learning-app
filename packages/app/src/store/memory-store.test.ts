@@ -96,12 +96,12 @@ describe("asOutbox", () => {
 });
 
 describe("peekCurrent", () => {
-  it("gives the manifest of the current session, or null", async () => {
+  it("gives the current session, or null", async () => {
     const store = new MemoryStore();
     expect(await store.peekCurrent()).toBeNull();
     const state = sessionState();
     await store.save(state, []);
-    expect(await store.peekCurrent()).toEqual(state.manifest);
+    expect(await store.peekCurrent()).toEqual(state);
     await store.clearCurrent();
     expect(await store.peekCurrent()).toBeNull();
   });

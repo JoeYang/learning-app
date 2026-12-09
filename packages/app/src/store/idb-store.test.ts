@@ -134,12 +134,12 @@ describe("the outbox", () => {
 });
 
 describe("peekCurrent", () => {
-  it("gives the manifest of the current session, and changes nothing", async () => {
+  it("gives the current session, and changes nothing", async () => {
     const { factory, store } = await fresh();
     expect(await store.peekCurrent()).toBeNull();
     const state = sessionState();
     await store.save(state, []);
-    expect(await store.peekCurrent()).toEqual(state.manifest);
+    expect(await store.peekCurrent()).toEqual(state);
     expect((await rawAll(factory, "sessions")).keys).toEqual([state.id]);
   });
 
