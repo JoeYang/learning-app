@@ -10,9 +10,7 @@ import { say } from "../respond";
 import type { Answer, Request } from "../types";
 import { orUnavailable } from "../unavailable";
 import type { OwnerDeps } from "./deps";
-
-/** The most problems a 400 lists. The rest are counted. */
-const mostProblems = 20;
+import { problemsAnswer } from "./problems";
 
 /**
  * GET /api/owner/feed: the feed as the phone gets it, with its version (0 and no
@@ -85,21 +83,7 @@ export function setOwnerFeed(
     );
     const problems = problemsWith(entries, live);
     if (problems.length > 0) {
-      const count = problems.length;
-      const shown =
-        count > mostProblems
-          ? [
-              ...problems.slice(0, mostProblems),
-              `and ${String(count - mostProblems)} more`,
-            ]
-          : problems;
-      return {
-        status: 400,
-        body: {
-          error: `the feed has ${String(count)} ${count === 1 ? "problem" : "problems"}; the first is ${problems[0] ?? ""}`,
-          problems: shown,
-        },
-      };
+      return problemsAnswer("the feed", problems);
     }
     const result = await store.setFeed(version, entries, now().toISOString());
     if (result.result === "conflict") {
