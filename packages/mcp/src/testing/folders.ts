@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Manifest } from "@joes-learning-app/schema";
+import type { Manifest, Topic } from "@joes-learning-app/schema";
 import type { Paths } from "../types";
 
 /** A repo on disk for the tests: a root with a `content/` folder, and the paths that point into it. */
@@ -13,6 +13,11 @@ export interface TestRepo {
     manifest: Manifest,
     files?: Readonly<Record<string, string>>,
   ): Promise<string>;
+  /**
+   * Writes `content/topics/<name>.json`: the topic as JSON with two-space indents, or the text
+   * given. `name` is the topic's id by default. Answers the file.
+   */
+  addTopic(topic: Topic | string, name?: string): Promise<string>;
   remove(): Promise<void>;
 }
 
@@ -39,6 +44,19 @@ export async function makeRepo(): Promise<TestRepo> {
         await writeFile(join(folder, name), text);
       }
       return folder;
+    },
+    async addTopic(topic, name) {
+      const folder = join(paths.contentDir, "topics");
+      await mkdir(folder, { recursive: true });
+      const file = join(
+        folder,
+        `${name ?? (typeof topic === "string" ? "topic" : topic.id)}.json`,
+      );
+      await writeFile(
+        file,
+        typeof topic === "string" ? topic : JSON.stringify(topic, null, 2),
+      );
+      return file;
     },
     async remove() {
       await rm(root, { recursive: true, force: true });
