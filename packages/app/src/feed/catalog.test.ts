@@ -1,0 +1,275 @@
+import type {
+  ItemsIndex,
+  ProgressIndex,
+  TopicsIndex,
+} from "@joes-learning-app/schema";
+import { describe, expect, it } from "vitest";
+import { withSaved } from "../content/saved-source";
+import { ContentError, type ContentSource } from "../content/source";
+import { MemoryStore } from "../store/memory-store";
+import type { SessionStore } from "../store/types";
+import { deckManifest, quizManifest, sessionState } from "../testing/fixtures";
+import {
+  feedOf,
+  indexOf,
+  memorySaved,
+  progressOf,
+  topicsOf,
+} from "../testing/offline";
+import { loadCatalog, type CatalogRoute } from "./catalog";
+
+const NOW = new Date("2026-12-07T09:00:00.000Z");
+const a = deckManifest({ id: "a", title: "Item a" });
+const b = quizManifest({ id: "b", title: "Item b" });
+const c = deckManifest({ id: "c", title: "Item c" });
+const items = indexOf([a, b, c]);
+const topics = topicsOf([["t-1", ["a", "b"]]]);
+const progress = progressOf(["a"]);
+
+interface Answers {
+  items: () => Promise<ItemsIndex>;
+  topics: () => Promise<TopicsIndex>;
+  progress: () => Promise<ProgressIndex>;
+}
+
+/** The network: each route answers, unless `over` says otherwise. */
+function network(over: Partial<Answers> = {}): ContentSource {
+  return {
+    feed: () => Promise.resolve(feedOf(1, [])),
+    items: over.items ?? (() => Promise.resolve(items)),
+    topics: over.topics ?? (() => Promise.resolve(topics)),
+    progress: over.progress ?? (() => Promise.resolve(progress)),
+    entry: () => Promise.reject(new Error("not used")),
+  };
+}
+
+const fail =
+  (kind: ConstructorParameters<typeof ContentError>[0], status?: number) =>
+  () =>
+    Promise.reject(
+      new ContentError(kind, `failed: ${kind}`, {
+        ...(status === undefined ? {} : { status }),
+      }),
+    );
+
+const sessions = (): Promise<SessionStore> =>
+  Promise.resolve(new MemoryStore());
+
+/** Loads the catalog from `source` alone, as the app does without the offline layer. */
+const load = (
+  source: ContentSource,
+  store: Promise<
+    Pick<SessionStore, "listFinished" | "peekCurrent">
+  > = sessions(),
+) => loadCatalog({ source, store, fromCopy: () => false });
+
+/** Loads the catalog through the copies on the phone, as the page does. */
+function loadSaved(
+  source: ContentSource,
+  copies: { items?: boolean; topics?: boolean; progress?: boolean } = {},
+) {
+  const store = memorySaved();
+  if (copies.items === true) store.state.index = indexOf([a, b]);
+  if (copies.topics === true) store.state.topics = topicsOf([["old", ["a"]]]);
+  if (copies.progress === true) store.state.progress = progressOf(["b"]);
+  const saved = withSaved(source, store, () => NOW);
+  return loadCatalog({
+    source: saved,
+    store: sessions(),
+    fromCopy: () => saved.catalogFromCopy(),
+  });
+}
+
+const allCopies = { items: true, topics: true, progress: true };
+
+describe("loadCatalog: the server answers", () => {
+  it("builds the catalog from the three routes and this phone's sessions, and it is fresh", async () => {
+    const store = new MemoryStore();
+    await store.save(
+      sessionState({
+        id: "6f1c2b3a-4d5e-4f60-8a7b-000000000001",
+        manifest: b,
+        step: "done",
+        finishedAt: "2026-12-06T09:00:00.000Z",
+      }),
+      [],
+    );
+    await store.save(
+      sessionState({
+        id: "6f1c2b3a-4d5e-4f60-8a7b-000000000002",
+        manifest: c,
+      }),
+      [],
+    );
+    const data = await load(network(), Promise.resolve(store));
+    expect(data.status).toBe("ready");
+    if (data.status !== "ready") return;
+    expect(data.fromCopy).toBe(false);
+    expect(data.catalog.topics[0]).toMatchObject({
+      done: 2,
+      total: 2,
+      state: "finished",
+    });
+    expect(
+      data.catalog.other.map((i) => [i.manifest.id, i.halfFinished]),
+    ).toEqual([["c", true]]);
+  });
+
+  it("is ready with the topic's missing ids when a topic lists an item the index does not have", async () => {
+    const data = await load(
+      network({
+        topics: () => Promise.resolve(topicsOf([["t-1", ["a", "gone"]]])),
+      }),
+    );
+    expect(data.status === "ready" && data.catalog.topics[0]).toMatchObject({
+      missing: ["gone"],
+      total: 1,
+    });
+  });
+
+  it("is ready with no history when the sessions cannot be read", async () => {
+    const broken: Pick<SessionStore, "listFinished" | "peekCurrent"> = {
+      listFinished: () => Promise.reject(new Error("no IndexedDB")),
+      peekCurrent: () => Promise.reject(new Error("no IndexedDB")),
+    };
+    const data = await load(network(), Promise.resolve(broken));
+    expect(data.status === "ready" && data.catalog.topics[0]?.done).toBe(1);
+    const unopened = await load(network(), Promise.reject(new Error("closed")));
+    expect(unopened.status).toBe("ready");
+  });
+});
+
+const routes: readonly CatalogRoute[] = ["items", "topics", "progress"];
+
+describe.each(routes)("loadCatalog: %s fails alone", (route) => {
+  it("is failed, naming the route, for a 503 of the server", async () => {
+    const data = await load(network({ [route]: fail("status", 503) }));
+    expect(data).toMatchObject({
+      status: "failed",
+      route,
+      error: { kind: "status", status: 503 },
+    });
+  });
+
+  it("is failed, naming the route, for an answer that is not JSON or not the schema", async () => {
+    const data = await load(network({ [route]: fail("invalid") }));
+    expect(data).toMatchObject({
+      status: "failed",
+      route,
+      error: { kind: "invalid" },
+    });
+  });
+
+  it("is failed, naming the route, when the server is too slow and there is no copy", async () => {
+    const data = await loadSaved(network({ [route]: fail("timeout") }));
+    expect(data).toMatchObject({
+      status: "failed",
+      route,
+      error: { kind: "timeout" },
+    });
+  });
+
+  it("is failed with a status error, in words, for an error that is not a ContentError", async () => {
+    const data = await load(
+      network({ [route]: () => Promise.reject(new RangeError("odd")) }),
+    );
+    expect(data).toMatchObject({
+      status: "failed",
+      route,
+      error: { kind: "status" },
+    });
+    expect(data.status === "failed" && data.error.message).toMatch(
+      /could not be loaded/,
+    );
+  });
+
+  it("does not show the copy for a 503: a fault of the server is not hidden behind old data", async () => {
+    const data = await loadSaved(
+      network({ [route]: fail("status", 503) }),
+      allCopies,
+    );
+    expect(data).toMatchObject({ status: "failed", route });
+  });
+});
+
+describe("loadCatalog: more than one route fails", () => {
+  it("names the first of items, topics and progress", async () => {
+    const data = await load(
+      network({ topics: fail("status", 500), progress: fail("invalid") }),
+    );
+    expect(data).toMatchObject({ status: "failed", route: "topics" });
+  });
+});
+
+describe("loadCatalog: offline", () => {
+  it("shows the last fetched copy, marked as the copy, when there is no signal", async () => {
+    const offline = network({
+      items: fail("offline"),
+      topics: fail("offline"),
+      progress: fail("offline"),
+    });
+    const data = await loadSaved(offline, allCopies);
+    expect(data.status).toBe("ready");
+    if (data.status !== "ready") return;
+    expect(data.fromCopy).toBe(true);
+    expect(data.catalog.topics.map((t) => t.topic.id)).toEqual(["old"]);
+    expect(data.catalog.other.map((i) => [i.manifest.id, i.done])).toEqual([
+      ["b", true],
+    ]);
+  });
+
+  it.each(routes)(
+    "marks the catalog as the copy when only %s came from the copy",
+    async (route) => {
+      const data = await loadSaved(
+        network({ [route]: fail("timeout") }),
+        allCopies,
+      );
+      expect(data).toMatchObject({ status: "ready", fromCopy: true });
+    },
+  );
+
+  it("is not marked as the copy when every route answered", async () => {
+    const data = await loadSaved(network(), allCopies);
+    expect(data).toMatchObject({ status: "ready", fromCopy: false });
+  });
+
+  it("is failed, naming the route, when there is no signal and no copy at all", async () => {
+    const offline = network({
+      items: fail("offline"),
+      topics: fail("offline"),
+      progress: fail("offline"),
+    });
+    expect(await loadSaved(offline)).toMatchObject({
+      status: "failed",
+      route: "items",
+      error: { kind: "offline" },
+    });
+  });
+
+  it.each(routes)(
+    "is failed, naming %s, when that route has no copy and the others do",
+    async (route) => {
+      const offline = network({
+        items: fail("offline"),
+        topics: fail("offline"),
+        progress: fail("offline"),
+      });
+      const data = await loadSaved(offline, { ...allCopies, [route]: false });
+      expect(data).toMatchObject({
+        status: "failed",
+        route,
+        error: { kind: "offline" },
+      });
+    },
+  );
+
+  it("is failed as signed out when the login ran out and there is no copy", async () => {
+    const data = await loadSaved(network({ progress: fail("signed-out") }));
+    expect(data).toMatchObject({
+      status: "failed",
+      route: "progress",
+      error: { kind: "signed-out" },
+    });
+  });
+});
