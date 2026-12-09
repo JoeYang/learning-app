@@ -1,4 +1,4 @@
-import type { Question } from "@joes-learning-app/schema";
+import type { Question, Screen } from "@joes-learning-app/schema";
 import type { CheckOptions, CheckResult } from "./check/types";
 
 /**
@@ -16,6 +16,14 @@ export interface Speaker {
  * `edge-tts` tool. A source with no engine uses `polly`.
  */
 export type SpeechEngine = "polly" | "edge-tts";
+
+/**
+ * The look of a deck, which is the screen of the topic that lists it: `phone` is built for a
+ * phone held upright, with short slides and large text, and `desktop` is built for a 16:9
+ * page, with room for figures. A deck that no topic lists has no look, and is built as it
+ * always was.
+ */
+export type DeckLook = Screen;
 
 /** The voices that the `edge-tts` engine takes: male British voices for the trial content. */
 export const EDGE_TTS_VOICES = [

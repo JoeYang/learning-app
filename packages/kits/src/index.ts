@@ -17,6 +17,7 @@ export type {
   ChapterSource,
   ChoiceLayout,
   ContentSlideSource,
+  DeckLook,
   DeckSource,
   ItemSource,
   ListenSource,
