@@ -1,3 +1,4 @@
+import { OWNER_RESET_TOPIC_PATH, postResetTopic } from "../reset";
 import { say } from "../respond";
 import type { Answer, Request, Routes, Settings, Tries } from "../types";
 import { getOwnerFeed, setOwnerFeed } from "./feed";
@@ -58,6 +59,7 @@ export function isOwnerPath(path: string): boolean {
  * | /api/owner/topics             | GET    | the live topics, as the app gets them          |
  * | /api/owner/topics/publish     | POST   | make a version of a topic live                 |
  * | /api/owner/topics/retire      | POST   | take a topic out of the list, free its items   |
+ * | /api/owner/topics/reset       | POST   | start a topic's progress again (as the phone)  |
  *
  * Another method on one of them is a 405, and any other address a 404. A POST has been
  * through the gate's rules for every POST (JSON, the site's own origin, the body hash and
@@ -79,6 +81,7 @@ export function createOwnerRoutes(deps: OwnerRoutesDeps): Routes {
     [TOPICS_PATH]: { GET: () => getOwnerTopics(deps) },
     [PUBLISH_TOPIC_PATH]: { POST: (r) => postPublishTopic(r, deps) },
     [RETIRE_TOPIC_PATH]: { POST: (r) => postRetireTopic(r, deps) },
+    [OWNER_RESET_TOPIC_PATH]: { POST: (r) => postResetTopic(r, deps) },
   };
   return async (request) => {
     const refused = await checkOwner(request, { settings, tries, now, log });

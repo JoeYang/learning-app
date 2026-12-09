@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { OWNER_TOKEN_HEADER } from "@joes-learning-app/schema";
+import { OWNER_TOKEN_HEADER, RESET_ITEMS_MAX } from "@joes-learning-app/schema";
 import { PollySpeech } from "../owner/polly";
 import { PUBLISH_BODY_MAX, PUBLISH_PATH } from "../owner/publish";
 import { createOwnerRoutes } from "../owner/router";
@@ -8,6 +8,7 @@ import {
   PUBLISH_TOPIC_PATH,
   RETIRE_TOPIC_PATH,
 } from "../owner/topics";
+import { OWNER_RESET_TOPIC_PATH } from "../reset";
 import { respond, type Deps } from "../respond";
 import { createRoutes } from "../routes";
 import type { Settings } from "../types";
@@ -155,6 +156,7 @@ export async function sweepOwnerRoutes(): Promise<
     ["/api/owner/speech", { text: "Ciao" }],
     [PUBLISH_TOPIC_PATH, { topic: sampleTopic() }],
     [RETIRE_TOPIC_PATH, { id: "java-patterns" }],
+    [OWNER_RESET_TOPIC_PATH, { id: "java-patterns" }],
   ];
   const everything: [string, string, Record<string, unknown> | undefined][] = [
     ["GET", "/api/owner/results", undefined],
@@ -278,6 +280,32 @@ export async function sweepOwnerRoutes(): Promise<
   await run("a topic that does not exist", "POST", RETIRE_TOPIC_PATH, {
     body: { id: "ghost-1" },
   });
+  await run(
+    "a reset of a topic that does not exist",
+    "POST",
+    OWNER_RESET_TOPIC_PATH,
+    {
+      body: { id: "ghost-1" },
+    },
+  );
+  await run(
+    "a reset of a topic too large for one transaction",
+    "POST",
+    OWNER_RESET_TOPIC_PATH,
+    { body: { id: "big" } },
+    async (site) => {
+      const at = "2026-12-01T00:00:00.000Z";
+      const items = Array.from(
+        { length: RESET_ITEMS_MAX + 1 },
+        (_, i) => `item-${String(i)}`,
+      );
+      await putTopic(
+        site.store,
+        sampleTopic({ id: "big", phases: [{ title: "All", items }] }),
+        at,
+      );
+    },
+  );
   await run("a topic that names a ghost", "POST", PUBLISH_TOPIC_PATH, {
     body: {
       topic: sampleTopic({ phases: [{ title: "Gone", items: ["ghost-1"] }] }),

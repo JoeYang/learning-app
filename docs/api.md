@@ -1,6 +1,6 @@
 # The API routes
 
-Six routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, reads the feed, the index of items, the live topics and the progress of each item, and resets a topic. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, and make speech. They are [further down](#the-owner-routes).
+Six routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, reads the feed, the index of items, the live topics and the progress of each item, and resets a topic. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, reset a topic, and make speech. They are [further down](#the-owner-routes).
 
 ```
 phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /api/login ──► the gate
@@ -199,6 +199,7 @@ Every request needs the header `x-owner-token`, and every POST needs `x-amz-cont
 | `/api/owner/topics`          | GET    | The live topics, as the app gets them from `GET /api/topics`.                              | `topicsIndexSchema`                                   |
 | `/api/owner/topics/publish`  | POST   | Makes a version of a topic live, if each item it lists is live and in no other live topic. | `publishTopicInputSchema`, `publishTopicAnswerSchema` |
 | `/api/owner/topics/retire`   | POST   | Takes a topic out of the app's list and frees its items. The items stay.                   | `retireInputSchema`, `retireAnswerSchema`             |
+| `/api/owner/topics/reset`    | POST   | The phone's `POST /api/topics/reset`, behind the owner token.                              | `resetTopicInputSchema`, `resetTopicAnswerSchema`     |
 | `/api/owner/speech`          | POST   | Text to an MP3 with Amazon Polly.                                                          | `speechInputSchema`, `speechAnswerSchema`             |
 
 Another method on one of these is a 405 (`this address takes GET or POST only` for the feed), and any other address under `/api/owner/` a 404 (with the right token; without it, the 401 comes first). The statuses of every route are 200, 400 (the request is not what the route takes: the answer says where and never repeats the value), 401, 404, 405, 409 (the stored state refuses the write), 415 and 429 (the gate's and the token's), 500 and 503 (below).
@@ -314,6 +315,10 @@ An item retire moves the revision on too (below), so an item that is retired bet
 | 503    | the table cannot be reached; the topic stays as it was                                                                  |
 
 A version published later makes the topic live again, if its items pass the rules of the publish.
+
+### `POST /api/owner/topics/reset`
+
+The same route as the phone's [`POST /api/topics/reset`](#post-apitopicsreset): the same body, answers and rules, one handler (`reset.ts`). It is here because Claude's side calls only the owner routes, so the owner can reset a topic too; there is no MCP tool for it yet. Without the right token it is a 401 before anything is read, and nothing is written.
 
 ### `POST /api/owner/speech`
 
@@ -448,4 +453,4 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | `owner/topics-list.test.ts`                                               | the owner's list is the app's list: live topics in order, retired ones left out, the store down                                                                                                                                                                                                                                                                                                                                                 |
 | `owner/topics-retire.test.ts`                                             | a topic retired (out of the list, items kept and freed), retired twice, not there, the topics changing under it (409), a bad body, the store down at the read and at the write                                                                                                                                                                                                                                                                  |
 | `owner/topics-publish*.test.ts`                                           | a topic published, replaced at a higher version, refused at the same or a lower one, brought back from retired, a bad body, the store down; an unknown, a retired and a taken item, each by its place, items freed by a retire or a new version; two publishes of one item at once, and the topics moving under a publish once and three times                                                                                                  |
-| `owner/router.test.ts`, `lambda.test.ts`                                  | each owner route end to end through the gate, the token on a GET and a POST route, the rules for a POST on each, the whole Lambda                                                                                                                                                                                                                                                                                                               |
+| `owner/router.test.ts`, `lambda.test.ts`                                  | each owner route end to end through the gate, the reset at the owner's address and the phone's, the token on a GET and a POST route, the rules for a POST on each, the whole Lambda                                                                                                                                                                                                                                                             |

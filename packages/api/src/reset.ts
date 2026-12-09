@@ -12,6 +12,9 @@ import { orUnavailable, type Log } from "./unavailable";
 /** The phone's address of the reset, behind the login gate. */
 export const RESET_TOPIC_PATH = "/api/topics/reset";
 
+/** The owner's address of the same reset, behind the owner token: Claude's side calls only those. */
+export const OWNER_RESET_TOPIC_PATH = "/api/owner/topics/reset";
+
 /** How many times a reset tries when the topics or a progress row change under it. */
 const resetTries = 3;
 
@@ -24,8 +27,10 @@ export interface ResetDeps {
 }
 
 /**
- * POST /api/topics/reset {id}: starts the progress of every item of the live topic again, on
- * the server, so that every device shows it from 0 (Discard).
+ * POST /api/topics/reset and POST /api/owner/topics/reset, {id}: starts the progress of every
+ * item of the live topic again, on the server, so that every device shows it from 0 (Discard).
+ * The two addresses are one route: the phone's behind the login gate, the owner's behind the
+ * owner token too.
  * The events already stored stay, as history. One transaction writes it all, or nothing:
  *
  * - 200 `{id, items, resetAt}`: the items, in the topic's order, and the server's time.

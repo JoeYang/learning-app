@@ -203,4 +203,6 @@ export interface OwnerStore {
    * topics revision on; when the topics keep changing under it, it is a `conflict`.
    */
   retireTopic(id: string, at: string): Promise<RetireTopicResult>;
+  /** One try at resetting a topic, as `StudyStore.resetTopic` does it: the owner may reset too. */
+  resetTopic(id: string, at: string): Promise<ResetTopicResult>;
 }
