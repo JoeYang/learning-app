@@ -1,5 +1,6 @@
 import { constants } from "node:fs";
 import { open, stat } from "node:fs/promises";
+import { basename } from "node:path";
 import { topicSchema, type Topic } from "@joes-learning-app/schema";
 import type { CheckProblem } from "./types";
 
@@ -69,7 +70,17 @@ export async function readTopicFile(
     return fail(`${file} is not valid JSON: ${errorText(error)}`);
   }
   const parsed = topicSchema.safeParse(raw);
-  if (parsed.success) return { problems: [], topic: parsed.data };
+  if (parsed.success) {
+    // A topic file is `<id>.json`: `new-item --topic <id>` finds it by the id, and so a file
+    // with another name would be one that the commands do not agree on.
+    const wanted = `${parsed.data.id}.json`;
+    if (basename(file) !== wanted) {
+      return fail(
+        `${file}: id: the id is ${JSON.stringify(parsed.data.id)}, so the file must be named ${wanted}, not ${basename(file)}. Rename the file, or change the id.`,
+      );
+    }
+    return { problems: [], topic: parsed.data };
+  }
   return {
     problems: parsed.error.issues.map((issue) => ({
       check: "topic",

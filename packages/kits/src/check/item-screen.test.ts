@@ -28,8 +28,8 @@ const quiz = (id: string, minutes: number) => ({
   minutes,
   questions: [question],
 });
-const topic = (screen: string, ids: string[]) => ({
-  id: "some-topic",
+const topic = (screen: string, ids: string[], id = `${screen}-topic`) => ({
+  id,
   version: 1,
   title: "Some topic",
   summary: "A topic for the tests.",
@@ -80,22 +80,24 @@ const fix =
 describe("checkItem, an item in a phone topic", () => {
   it("passes an item of exactly 10 minutes", async () => {
     const { folder } = await content(10, {
-      "p.json": topic("phone", ["item"]),
+      "phone-topic.json": topic("phone", ["item"]),
     });
     expect(await problems(folder)).toEqual([]);
   });
 
   it("passes a short item", async () => {
-    const { folder } = await content(1, { "p.json": topic("phone", ["item"]) });
+    const { folder } = await content(1, {
+      "phone-topic.json": topic("phone", ["item"]),
+    });
     expect(await problems(folder)).toEqual([]);
   });
 
   it("refuses an item of 11 minutes, and names the limit and the topic", async () => {
     const { root, folder } = await content(11, {
-      "p.json": topic("phone", ["item"]),
+      "phone-topic.json": topic("phone", ["item"]),
     });
     expect(await problems(folder)).toEqual([
-      `screen: the item takes 11 minutes, but the topic some-topic (${join(root, "topics", "p.json")}) is for a phone, and an item in it takes at most 10 minutes. ${fix}`,
+      `screen: the item takes 11 minutes, but the topic phone-topic (${join(root, "topics", "phone-topic.json")}) is for a phone, and an item in it takes at most 10 minutes. ${fix}`,
     ]);
   });
 });
@@ -103,7 +105,7 @@ describe("checkItem, an item in a phone topic", () => {
 describe("checkItem, an item in a desktop topic", () => {
   it("passes an item of exactly 45 minutes", async () => {
     const { folder } = await content(45, {
-      "d.json": topic("desktop", ["item"]),
+      "desktop-topic.json": topic("desktop", ["item"]),
     });
     expect(await problems(folder)).toEqual([]);
   });
@@ -112,10 +114,10 @@ describe("checkItem, an item in a desktop topic", () => {
     "refuses an item of %i minutes, and names the limit",
     async (minutes) => {
       const { root, folder } = await content(minutes, {
-        "d.json": topic("desktop", ["item"]),
+        "desktop-topic.json": topic("desktop", ["item"]),
       });
       expect(await problems(folder)).toEqual([
-        `screen: the item takes ${String(minutes)} minutes, but the topic some-topic (${join(root, "topics", "d.json")}) is for a desktop, and an item in it takes at most 45 minutes. ${fix}`,
+        `screen: the item takes ${String(minutes)} minutes, but the topic desktop-topic (${join(root, "topics", "desktop-topic.json")}) is for a desktop, and an item in it takes at most 45 minutes. ${fix}`,
       ]);
     },
   );
@@ -135,8 +137,8 @@ describe("checkItem, an item that no topic lists", () => {
 
   it("has no screen limit when only other items are in the topics", async () => {
     const { folder } = await content(60, {
-      "p.json": topic("phone", ["other-item"]),
-      "d.json": topic("desktop", ["another-item"]),
+      "phone-topic.json": topic("phone", ["other-item"]),
+      "desktop-topic.json": topic("desktop", ["another-item"]),
     });
     expect(await problems(folder)).toEqual([]);
   });
@@ -160,8 +162,8 @@ describe("checkItem, an item that no topic lists", () => {
 describe("checkItem, an item in more than one topic", () => {
   it("must meet the limit of every topic, so the shortest limit decides", async () => {
     const both = {
-      "d.json": topic("desktop", ["item"]),
-      "p.json": topic("phone", ["item"]),
+      "desktop-topic.json": topic("desktop", ["item"]),
+      "phone-topic.json": topic("phone", ["item"]),
     };
     expect(await problems((await content(10, both)).folder)).toEqual([]);
     expect(await problems((await content(30, both)).folder)).toEqual([
@@ -173,8 +175,8 @@ describe("checkItem, an item in more than one topic", () => {
 
   it("names each topic that refuses it, in the order of the file names", async () => {
     const { folder } = await content(50, {
-      "z.json": topic("phone", ["item"]),
-      "a.json": topic("desktop", ["item"]),
+      "z-topic.json": topic("phone", ["item"], "z-topic"),
+      "a-topic.json": topic("desktop", ["item"], "a-topic"),
     });
     const found = await problems(folder);
     expect(found).toHaveLength(2);
@@ -185,7 +187,9 @@ describe("checkItem, an item in more than one topic", () => {
 
 describe("checkItem, the screen limit and the rest of the check", () => {
   it("finds the item by the id in its manifest, not by the name of its folder", async () => {
-    const { root } = await content(11, { "p.json": topic("phone", ["item"]) });
+    const { root } = await content(11, {
+      "phone-topic.json": topic("phone", ["item"]),
+    });
     await mkdir(join(root, "other-name"));
     await writeFile(
       join(root, "other-name", "manifest.json"),
@@ -196,7 +200,7 @@ describe("checkItem, the screen limit and the rest of the check", () => {
 
   it("lists the screen problem with the other problems of the item", async () => {
     const { folder } = await content(11, {
-      "p.json": topic("phone", ["item"]),
+      "phone-topic.json": topic("phone", ["item"]),
     });
     await writeFile(join(folder, "notes.txt"), "x");
     const found = await problems(folder);
@@ -207,7 +211,9 @@ describe("checkItem, the screen limit and the rest of the check", () => {
 
   it("does not start a browser for an item that is too long", async () => {
     const launch = vi.spyOn(chromium, "launch");
-    const { root } = await content(11, { "p.json": topic("phone", ["item"]) });
+    const { root } = await content(11, {
+      "phone-topic.json": topic("phone", ["item"]),
+    });
     const folder = join(root, "page");
     await mkdir(folder);
     await writeFile(
@@ -225,7 +231,7 @@ describe("checkItem, the screen limit and the rest of the check", () => {
 
   it("does not read the topics when the manifest is not valid", async () => {
     const { root, folder } = await content(11, {
-      "p.json": topic("phone", ["item"]),
+      "phone-topic.json": topic("phone", ["item"]),
       "bad.json": "{",
     });
     await writeFile(join(folder, "manifest.json"), "{");
@@ -240,7 +246,7 @@ describe("checkItem, a topics folder that cannot be used", () => {
   it("reports a topic file that is not valid, and still applies the others", async () => {
     const { root, folder } = await content(11, {
       "bad.json": "{",
-      "p.json": topic("phone", ["item"]),
+      "phone-topic.json": topic("phone", ["item"]),
     });
     const found = await problems(folder);
     expect(found).toHaveLength(2);
@@ -254,10 +260,10 @@ describe("checkItem, a topics folder that cannot be used", () => {
 
   it("reports a topic file that fails the schema, with the field", async () => {
     const { root, folder } = await content(5, {
-      "p.json": { ...topic("tablet", ["item"]) },
+      "phone-topic.json": { ...topic("tablet", ["item"]) },
     });
     expect(await problems(folder)).toEqual([
-      `topic: ${join(root, "topics", "p.json")}: screen: Invalid option: expected one of "phone"|"desktop"`,
+      `topic: ${join(root, "topics", "phone-topic.json")}: screen: Invalid option: expected one of "phone"|"desktop"`,
     ]);
   });
 
@@ -275,13 +281,27 @@ describe("checkItem, a topics folder that cannot be used", () => {
       join(root, "real.json"),
       JSON.stringify(topic("phone", ["item"])),
     );
-    await symlink(join(root, "real.json"), join(root, "topics", "link.json"));
-    expect(await problems(folder)).toHaveLength(1);
+    await symlink(
+      join(root, "real.json"),
+      join(root, "topics", "phone-topic.json"),
+    );
+    const found = await problems(folder);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^screen: /);
+  });
+
+  it("reports a topic file that is not named after the id of its topic", async () => {
+    const { root, folder } = await content(5, {
+      "other-name.json": topic("phone", ["item"]),
+    });
+    expect(await problems(folder)).toEqual([
+      `topic: ${join(root, "topics", "other-name.json")}: id: the id is "phone-topic", so the file must be named phone-topic.json, not other-name.json. Rename the file, or change the id.`,
+    ]);
   });
 
   it("says what went wrong when the topics folder cannot be read", async () => {
     const { root, folder } = await content(5, {
-      "p.json": topic("phone", ["item"]),
+      "phone-topic.json": topic("phone", ["item"]),
     });
     await chmod(join(root, "topics"), 0o000);
     // A process that runs as root can read a folder that has no permissions.

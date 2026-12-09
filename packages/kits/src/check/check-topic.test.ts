@@ -25,7 +25,7 @@ afterEach(async () => {
 });
 
 /**
- * A content folder in a temp folder, with a folder for each id in `ids` and `topics/t.json`
+ * A content folder in a temp folder, with a folder for each id in `ids` and `topics/java-design-patterns.json`
  * with this topic. Answers the content folder and the topic file.
  */
 async function content(value: unknown, ids: string[] = itemIds) {
@@ -33,7 +33,7 @@ async function content(value: unknown, ids: string[] = itemIds) {
   roots.push(root);
   await mkdir(join(root, "topics"));
   for (const id of ids) await mkdir(join(root, id));
-  const file = join(root, "topics", "t.json");
+  const file = join(root, "topics", "java-design-patterns.json");
   await writeFile(file, JSON.stringify(value));
   return { root, file };
 }
@@ -80,6 +80,15 @@ describe("checkTopic, for a file that fails", () => {
   it("does not look for the item folders when the schema fails", async () => {
     const { file } = await content({ ...topic, screen: "tablet" }, []);
     expect(await problems(file)).toHaveLength(1);
+  });
+
+  it("answers a file that is not named after the id of its topic, and does not look for the folders", async () => {
+    const { root } = await content(topic, []);
+    const file = join(root, "topics", "other.json");
+    await writeFile(file, JSON.stringify(topic));
+    expect(await problems(file)).toEqual([
+      `topic: ${file}: id: the id is "java-design-patterns", so the file must be named java-design-patterns.json, not other.json. Rename the file, or change the id.`,
+    ]);
   });
 
   it("answers a file that does not exist", async () => {

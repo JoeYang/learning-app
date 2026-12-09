@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { planAdd } from "./topic-add";
 
 const topic = {
-  id: "java-design-patterns",
+  id: "t",
   version: 1,
   title: "Java design patterns",
   summary: "The patterns that show up in most Java code, one at a time.",
@@ -160,6 +160,17 @@ describe("planAdd, for an item that is refused", () => {
     expect(await plan(file)).toEqual({
       refusal: [
         `could not read ${file}: EACCES.`,
+        `the topic file is not good. Nothing was written. Run npm run check-topic ${shown} and fix it.`,
+      ],
+    });
+  });
+
+  it("refuses a topic file that is not named after its id", async () => {
+    const file = join(await topicFile(topic), "..", "other.json");
+    await writeFile(file, JSON.stringify(topic));
+    expect(await planAdd(file, shown, "other", "java-bridge-1")).toEqual({
+      refusal: [
+        `${file}: id: the id is "t", so the file must be named t.json, not other.json. Rename the file, or change the id.`,
         `the topic file is not good. Nothing was written. Run npm run check-topic ${shown} and fix it.`,
       ],
     });
