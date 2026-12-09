@@ -41,14 +41,14 @@ function only(
  * behind the gate, so CloudFront has checked the cookies and the gate has checked the
  * rules for a POST before any of them runs.
  *
- * | Address        | Method | What                                                    |
- * | -------------- | ------ | ------------------------------------------------------- |
- * | /api/events    | POST   | store a batch of events, each once                      |
- * | /api/feed      | GET    | the feed with its version; records the time of the fetch |
- * | /api/items     | GET    | the index of published items                            |
- * | /api/topics    | GET    | the live topics                                         |
- * | /api/progress  | GET    | the progress of each item, since its latest reset       |
- * | /api/topics/reset | POST | start the progress of a topic's items again          |
+ * | Address           | Method | What                                                     |
+ * | ----------------- | ------ | -------------------------------------------------------- |
+ * | /api/events       | POST   | store a batch of events, each once                       |
+ * | /api/feed         | GET    | the feed with its version; records the time of the fetch |
+ * | /api/items        | GET    | the index of published items                             |
+ * | /api/topics       | GET    | the live topics                                          |
+ * | /api/progress     | GET    | the progress of each item, since its latest reset        |
+ * | /api/topics/reset | POST   | start the progress of a topic's items again              |
  *
  * Another method on one of them is a 405. Any other address is a 404. Every address under
  * /api/owner/ goes to `owner`, the owner routes (owner/router.ts), which check the owner
