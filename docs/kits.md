@@ -59,6 +59,14 @@ The reader goes through the text once, with no backtracking. It handles quoted v
 - A question needs a key and a `why`. The key is `answer`: the index, from 0, of the right option. The schema words a missing one as a type error. The checker words it for an author and names the question by its place and its id: `question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.` These are `questions` problems. They are made for a missing or null value, a value of the wrong type, a blank `why`, and a key that is not a whole number from 0 or is past the last option. The same fault is not reported a second time from the schema. A `why` that is too long is left to the schema.
 - The question check reads the raw JSON, so it still runs when another part of the manifest is wrong.
 
+## The topic file (`src/check/topic-file.ts`)
+
+A topic is a JSON file, `content/topics/<id>.json`. Its format is in [content-format.md](content-format.md#topics), and the schema, `topicSchema`, is in `packages/schema`. `readTopicFile(file, maxBytes)` reads one and answers `{ problems, topic }`. `topic` is set only when there is no problem. Every problem is a `topic` problem that names the file.
+
+- The file must exist and be a regular file, so a folder or a named pipe is refused and never opened. Its size is read first, from the folder entry, and read again from the open file, so a file that grew in between is refused too. A file over `maxBytes` (default `TOPIC_MAX_BYTES`, 256 KiB) is not parsed: `<file> is 262145 bytes. The most allowed is 262144 bytes.` The schema allows about 70 KB at the most. The limit is exact: a file of exactly 262144 bytes passes.
+- A file that cannot be read gives `could not read <file>: <code>.`, for example `EACCES`. A file that does not exist says so and names a topic file as an example. A file that is not JSON says so, with the reason of the parser.
+- The schema decides what is valid, and every issue becomes a problem: `<file>: <path>: <message>`. The path is the field (`screen`, `phases.1.items.0`), or `(whole file)`. Every issue is listed, not only the first.
+
 ## The static check (`src/check/static.ts`)
 
 `checkStatic(folder, options)` runs the checks that do not run the item. It answers `{ problems, manifest, entryHtml }`. `entryHtml` is the text of an `.html` entry that was read. The headless run uses that same text, so the file is read once. It lists every fault it finds, in this order, and it checks no more after a fault that makes the next check meaningless:
