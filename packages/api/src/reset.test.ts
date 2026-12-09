@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DynamoStore, type StoreClient } from "./dynamo-store";
 import { postResetTopic } from "./reset";
 import { FakeDynamo } from "./testing/fake-dynamo";
+import { anotherTopicWrite, writeBetween } from "./testing/interleave";
 import { doneEvent, sampleTopic } from "./testing/sample";
 import type { Request } from "./types";
 
@@ -152,6 +153,41 @@ describe("POST /api/topics/reset", () => {
 });
 
 describe("POST /api/topics/reset when something changes under it", () => {
+  it("reads again and resets when another topic write moved the revision between its read and its write", async () => {
+    const { fake, store, post } = setup((shared) =>
+      writeBetween(shared, anotherTopicWrite(shared, table, at), 1),
+    );
+    setTopic(fake, "t-1", ["a-1"]);
+    const answer = await post({ id: "t-1" });
+    expect(answer.status).toBe(200);
+    expect(answer.body.items).toEqual(["a-1"]);
+    expect((await store.listProgress())[0]).toMatchObject({
+      item: "a-1",
+      resetAt: at,
+    });
+    // The other topic's write, then the reset's: the revision moved on twice.
+    expect(fake.rows.has("TOPIC|other-1")).toBe(true);
+    expect(fake.rows.get("TOPICS|revision")?.version?.N).toBe("2");
+  });
+
+  it("is a 409 after 3 tries when another topic write moves the revision before each of its writes, and writes nothing of its own", async () => {
+    const { fake, post } = setup((shared) =>
+      writeBetween(shared, anotherTopicWrite(shared, table, at)),
+    );
+    setTopic(fake, "t-1", ["a-1"]);
+    const answer = await post({ id: "t-1" });
+    expect(answer.status).toBe(409);
+    expect(String(answer.body.error)).toContain("kept changing");
+    // Three other topics landed, one before each try; the reset wrote no event and no row.
+    expect(fake.rows.has("TOPIC|other-3")).toBe(true);
+    expect(fake.rows.has("TOPIC|other-4")).toBe(false);
+    expect(fake.rows.get("TOPICS|revision")?.version?.N).toBe("3");
+    expect(
+      [...fake.rows.keys()].filter((key) => key.startsWith("EVENT|")),
+    ).toEqual([]);
+    expect(fake.rows.has("PROGRESS|a-1")).toBe(false);
+  });
+
   it("tries again with a fresh time when it lost a race, and answers that time", async () => {
     const { fake, clock, post } = setup(losing(1));
     setTopic(fake, "t-1", ["a-1"]);
