@@ -29,6 +29,9 @@ describe("@joes-learning-app/schema", () => {
       "topicsIndexEntrySchema",
       "topicsIndexSchema",
       "progressEntrySchema",
+      "progressIndexSchema",
+      "resetTopicInputSchema",
+      "resetTopicAnswerSchema",
       "resultsCursorSchema",
       "resultsQuerySchema",
       "resultsPageSchema",
@@ -68,6 +71,7 @@ describe("@joes-learning-app/schema", () => {
     expect(schema.MAX_BATCH_EVENTS).toBe(100);
     expect(schema.REFUSED_ID_MAX).toBe(64);
     expect(schema.REFUSED_REASON_MAX).toBe(200);
+    expect(schema.RESET_ITEMS_MAX).toBe(33);
     expect(schema.OWNER_TOKEN_HEADER).toBe("x-owner-token");
     expect(schema.RESULTS_PAGE_MAX).toBe(500);
     expect(schema.SPEECH_MAX_CHARS).toBe(3000);
