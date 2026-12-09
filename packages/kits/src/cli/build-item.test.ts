@@ -1,4 +1,11 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -116,6 +123,51 @@ describe("build-item: a good build exits 0", () => {
     const r = await cli(["--help"]);
     expect(r.code).toBe(0);
     expect(r.out).toEqual([USAGE]);
+  });
+});
+
+describe("build-item: the look of a deck", () => {
+  const phoneTopic = {
+    id: "phone-topic",
+    version: 1,
+    title: "A topic",
+    summary: "A topic for the tests.",
+    screen: "phone",
+    phases: [{ title: "Only phase", items: ["small-deck"] }],
+  };
+
+  it("builds a deck that a topic lists in the look of its screen, with the topics next to --out", async () => {
+    await mkdir(join(root, "c", "topics"), { recursive: true });
+    await writeFile(
+      join(root, "c", "topics", "phone-topic.json"),
+      JSON.stringify(phoneTopic),
+    );
+    const r = await cli([
+      give("deck.ts", smallDeck()),
+      "--cache",
+      "cache",
+      "--out",
+      "c/small-deck",
+    ]);
+    expect(r.code).toBe(0);
+    expect(
+      await readFile(join(root, "c", "small-deck", "index.html"), "utf8"),
+    ).toContain('data-look="phone"');
+  });
+
+  it("builds a deck that no topic lists with no look, and prints the same line", async () => {
+    const r = await cli([
+      give("deck.ts", smallDeck()),
+      "--cache",
+      "cache",
+      "--out",
+      "c/small-deck",
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out).toHaveLength(1);
+    expect(
+      await readFile(join(root, "c", "small-deck", "index.html"), "utf8"),
+    ).not.toContain("data-look");
   });
 });
 

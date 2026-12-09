@@ -17,6 +17,7 @@ import type {
   ListenSource,
 } from "../types";
 import { DECK_ENTRY } from "../deck/manifest";
+import { deckLook } from "./deck-look";
 
 /** What a source is, by its shape: a deck has slides, and a listen has chapters. */
 export function sourceKind(source: unknown): "deck" | "listen" | undefined {
@@ -42,7 +43,8 @@ interface Made {
  * order, and each step stops at its first fault:
  *
  * 1. It validates, narrates and renders, as a deck or a listen by the shape of the source. A
- *    problem in the source stops it before any speech call.
+ *    problem in the source stops it before any speech call. A deck is rendered in the look of
+ *    the topic that lists it (`deckLook`), or in no look when no topic does.
  * 2. An entry over the size limit (`ITEM_MAX_BYTES`) is refused before anything is written.
  * 3. It writes `manifest.json` and the entry into a new folder beside `outDir`.
  * 4. It runs the checker (`checkItem`) on that folder. The item must pass it.
@@ -155,6 +157,7 @@ async function make(source: ItemSource, options: BuildOptions): Promise<Made> {
       options.silent === true
         ? "silent"
         : { engine: deck.engine ?? "polly", voice: narration.voice },
+      await deckLook(options.outDir, deck.id),
     );
     return {
       manifest: rendered.manifest,
