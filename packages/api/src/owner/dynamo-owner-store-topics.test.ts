@@ -265,6 +265,18 @@ describe("DynamoOwnerStore.retireTopic", () => {
     expect(fake.sent).toEqual(["GetItemCommand"]);
   });
 
+  it("keeps the first time when two retires arrive at once: the later write is refused, and both say retired", async () => {
+    const { store, fake } = setup();
+    await store.putLiveTopic(topic("t-1"), at);
+    // Both read the topic live before either writes; the first write wins.
+    const answers = await Promise.all([
+      store.retireTopic("t-1", later),
+      store.retireTopic("t-1", "2026-12-07T00:00:00.000Z"),
+    ]);
+    expect(answers).toEqual(["retired", "retired"]);
+    expect(fake.rows.get("TOPIC|t-1")?.retiredAt?.S).toBe(later);
+  });
+
   it("is not-found for a topic that is not there, and writes no row", async () => {
     const { store, fake } = setup();
     await store.putLiveItem(sampleManifest({ id: "t-1" }), at);

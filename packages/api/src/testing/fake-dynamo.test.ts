@@ -246,12 +246,17 @@ const putIf = (
       Object.entries(values).map(([name, n]) => [name, { N: String(n) }]),
     ),
   });
-const retire = (pk: string, sk: string, at = "2026-12-05T00:00:00.000Z") =>
+const retire = (
+  pk: string,
+  sk: string,
+  at = "2026-12-05T00:00:00.000Z",
+  condition = "attribute_exists(pk)",
+) =>
   new UpdateItemCommand({
     TableName: "t",
     Key: key(pk, sk),
     UpdateExpression: "SET retired = :retired, retiredAt = :at",
-    ConditionExpression: "attribute_exists(pk)",
+    ConditionExpression: condition,
     ExpressionAttributeValues: { ":retired": { BOOL: true }, ":at": { S: at } },
   });
 
@@ -311,6 +316,22 @@ describe("FakeDynamo: the conditions of the owner store", () => {
       ConditionalCheckFailedException,
     );
     expect((await table.send(get("ITEM", "b"))).Item).toBeUndefined();
+  });
+
+  it("retires a topic once: a second retire is refused and the first time stays", async () => {
+    const once = "attribute_exists(pk) AND attribute_not_exists(retired)";
+    const table = new FakeDynamo();
+    await table.send(put("TOPIC", "t", { topic: "{}" }));
+    await table.send(retire("TOPIC", "t", "2026-12-05T00:00:00.000Z", once));
+    await expect(
+      table.send(retire("TOPIC", "t", "2026-12-06T00:00:00.000Z", once)),
+    ).rejects.toBeInstanceOf(ConditionalCheckFailedException);
+    expect((await table.send(get("TOPIC", "t"))).Item?.retiredAt?.S).toBe(
+      "2026-12-05T00:00:00.000Z",
+    );
+    await expect(
+      table.send(retire("TOPIC", "none", undefined, once)),
+    ).rejects.toBeInstanceOf(ConditionalCheckFailedException);
   });
 });
 

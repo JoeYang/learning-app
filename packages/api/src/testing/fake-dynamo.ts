@@ -35,6 +35,8 @@ const fetchCondition = "attribute_not_exists(fetchedAt) OR fetchedAt < :at";
 const feedCondition = "version = :expected";
 const itemCondition = "attribute_not_exists(pk) OR version < :version";
 const existsCondition = "attribute_exists(pk)";
+// A topic is retired once: the second of two retires at once keeps the first one's time.
+const onceCondition = "attribute_exists(pk) AND attribute_not_exists(retired)";
 const retireExpression = "SET retired = :retired, retiredAt = :at";
 const queryConditions = [
   "pk = :pk",
@@ -350,6 +352,10 @@ export class FakeDynamo implements DynamoClient {
       }
     } else if (condition === existsCondition) {
       if (current === undefined) {
+        throw refusal();
+      }
+    } else if (condition === onceCondition) {
+      if (current === undefined || current.retired !== undefined) {
         throw refusal();
       }
     } else if (condition === feedCondition) {

@@ -391,13 +391,16 @@ export class DynamoOwnerStore implements OwnerStore {
     }
     try {
       await this.client.send(
-        new UpdateItemCommand(this.retiredMark("TOPIC", id, at)),
+        new UpdateItemCommand(this.retiredMark("TOPIC", id, at, true)),
       );
     } catch (error) {
-      if (conditionFailed(error)) {
-        return "not-found";
+      if (!conditionFailed(error)) {
+        throw fault(error);
       }
-      throw fault(error);
+      // Another retire came first, and its time stays; or the topic is gone.
+      return (await this.read("TOPIC", id)) === undefined
+        ? "not-found"
+        : "retired";
     }
     return "retired";
   }
@@ -417,13 +420,18 @@ export class DynamoOwnerStore implements OwnerStore {
     }
   }
 
-  /** The update that marks a record retired at `at`, only if the record is there. */
-  private retiredMark(pk: string, id: string, at: string) {
+  /**
+   * The update that marks a record retired at `at`, only if the record is there; with `once`,
+   * only if it is not retired yet, so that a retire that lost a race keeps the first time.
+   */
+  private retiredMark(pk: string, id: string, at: string, once = false) {
     return {
       TableName: this.table,
       Key: { pk: { S: pk }, sk: { S: id } },
       UpdateExpression: "SET retired = :retired, retiredAt = :at",
-      ConditionExpression: "attribute_exists(pk)",
+      ConditionExpression: once
+        ? "attribute_exists(pk) AND attribute_not_exists(retired)"
+        : "attribute_exists(pk)",
       ExpressionAttributeValues: {
         ":retired": { BOOL: true },
         ":at": { S: at },
