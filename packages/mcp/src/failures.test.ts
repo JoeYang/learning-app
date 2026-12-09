@@ -7,13 +7,15 @@ import { answerEvent, idN, minutesPast9 } from "./testing/events";
 import type { Reaction } from "./testing/fake-http";
 import { quizManifest } from "./testing/items";
 import { call, useServer } from "./testing/mcp";
+import { sampleTopic } from "./testing/topics";
 import { useWorld } from "./testing/world";
 
 /*
- * The failure matrix: each of the six tools, called through an MCP client as Claude Code calls
+ * The failure matrix: each of the tools, called through an MCP client as Claude Code calls
  * them, against each way that the site, the token or the session can fail. Every call must be an
  * error answer whose message names the cause and holds no secret, and nothing may change: not the
- * results file, not the session file, not the live items or the feed, and nothing is uploaded.
+ * results file, not the session file, not the live items, the topics or the feed, and nothing is
+ * uploaded.
  */
 
 const world = useWorld();
@@ -45,6 +47,9 @@ const TOOLS: [string, Record<string, unknown>][] = [
   ["list_items", {}],
   ["publish_item", { folder: "content/java-observer-2" }],
   ["retire_item", { id: "java-observer-1" }],
+  ["list_topics", {}],
+  ["publish_topic", { id: "java-patterns" }],
+  ["retire_topic", { id: "java-old" }],
 ];
 
 async function prepare(setup: Setup): Promise<NodeJS.ProcessEnv> {
@@ -55,6 +60,17 @@ async function prepare(setup: Setup): Promise<NodeJS.ProcessEnv> {
     retiredAt: null,
   });
   await repo.addItem(quizManifest({ id: "java-observer-2" }));
+  fake.store.topics.set("java-old", {
+    topic: sampleTopic({
+      id: "java-old",
+      phases: [{ title: "Old", items: ["java-observer-3"] }],
+    }),
+    publishedAt: minutesPast9(0),
+    retiredAt: null,
+  });
+  await repo.addTopic(
+    sampleTopic({ phases: [{ title: "One", items: ["java-observer-1"] }] }),
+  );
   await mkdir(join(repo.root, "results"), { recursive: true });
   await writeFile(
     resultsFile(),
@@ -235,9 +251,32 @@ describe.each(TOOLS)("%s", (tool, args) => {
       ).toBeNull();
       expect(world.fake.store.items.size).toBe(1);
       expect(world.fake.store.pending.size).toBe(0);
+      expect([...world.fake.store.topics.keys()]).toEqual(["java-old"]);
+      expect(world.fake.store.topics.get("java-old")?.retiredAt).toBeNull();
       if (!fault.sendsRequest) {
         expect(world.fake.requests.length).toBe(requests);
       }
+    },
+  );
+});
+
+describe("the topic tools, with no fault", () => {
+  it.each(
+    TOOLS.filter(([tool]) => tool.endsWith("_topic") || tool === "list_topics"),
+  )(
+    "%s works with the same call, so that the matrix shows the fault and not the call",
+    async (tool, args) => {
+      const env = await prepare({});
+      const client = await connect({
+        context: makeContext({
+          env,
+          repoRoot: world.repo.root,
+          timeoutMs: 300,
+          log: () => undefined,
+        }),
+      });
+      const result = await call(client, tool, args);
+      expect(result.isError).toBe(false);
     },
   );
 });
