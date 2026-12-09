@@ -62,8 +62,10 @@ async function read(
 }
 
 /**
- * The names of the `.json` files of `content/topics`, in order. A folder that is missing is
- * none and no line; one that is a link, not a folder, or cannot be read is none, with one line.
+ * The names of the `.json` files of `content/topics`, in the order of the ids they are named
+ * after, which is the order the topics are listed in (they are all published at one time). A
+ * folder that is missing is none and no line; one that is a link, not a folder, or cannot be read
+ * is none, with one line.
  */
 async function topicFiles(
   folder: string,
@@ -78,9 +80,10 @@ async function topicFiles(
     if (info.isSymbolicLink()) return none("is a link, which is not followed");
     if (!info.isDirectory()) return none("is not a folder");
     const names = await readdir(folder);
+    const idOf = (name: string) => name.slice(0, -".json".length);
     return names
       .filter((name) => name.endsWith(".json"))
-      .sort((a, b) => (a < b ? -1 : 1));
+      .sort((a, b) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : 0));
   } catch (error) {
     const code = codeOf(error);
     // No content/topics, or no content/: no topic has been written yet.
@@ -90,9 +93,9 @@ async function topicFiles(
 
 /**
  * The topics of `content/topics`, for the dev site's `GET /api/topics`: every `.json` file, in
- * the order of the names, that holds a topic the schema accepts, whose `id` is the name of the
+ * the order of the ids, that holds a topic the schema accepts, whose `id` is the name of the
  * file, and that the API would publish: each item it lists is a seeded item (`items`), and none
- * is in a topic that an earlier file holds. The files are read again on every call. A name that
+ * is in a topic listed before it. The files are read again on every call. A name that
  * does not end in `.json` is left out without a word; any other file that is left out gets one
  * line in `log`, which names it (as JSON) and says why. A file is read as a manifest is: never
  * through a link, never waiting on a pipe, at most `TOPIC_MAX_BYTES`. A missing folder is no

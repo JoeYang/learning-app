@@ -125,6 +125,19 @@ describe("seedTopics: a file that is left out says why", () => {
     ]);
   });
 
+  it("keeps a shared item in the topic listed first, by id, not in the first file by name", async () => {
+    // By name "a-1.json" comes before "a.json" ("-" sorts before "."); by id "a" comes first.
+    await file(
+      "a-1.json",
+      topic("a-1", { phases: [{ title: "P", items: ["c-1", "b-1"] }] }),
+    );
+    await file("a.json", topic("a"));
+    expect(idsOf(await seed())).toEqual(["a"]);
+    expect(lines).toEqual([
+      'skipped the topic file "a-1.json": it lists the item "b-1", which the topic "a" lists already.',
+    ]);
+  });
+
   it("leaves out a topic that lists an item an earlier file has, as an item is in one live topic at most", async () => {
     await file("t-1.json", topic("t-1"));
     await file(
