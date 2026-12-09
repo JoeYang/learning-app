@@ -82,6 +82,7 @@ A topic is a JSON file, `content/topics/<id>.json`. Its format is in [content-fo
 - **Which topics.** The topics are the `.json` files in the `topics` folder next to the item's folder: for `content/x` it is `content/topics`. They are read in the order of their names. The item is the `id` of its manifest, not the name of its folder. A topic lists the item when the id is in any of its phases.
 - **An item in no topic has no screen limit.** So has an item when there is no `topics` folder, or `topics` is a file (`ENOENT` and `ENOTDIR`).
 - **An item in more than one topic** must meet the limit of each, so the shortest decides. Each topic that refuses it is one `screen` problem, and the message names the topic, its file and the limit: `the item takes 11 minutes, but the topic java-design-patterns (content/topics/java-design-patterns.json) is for a phone, and an item in it takes at most 10 minutes. Make the item shorter and lower minutes in manifest.json, or take it out of the topic.`
+- **A topic file that cannot be used** (not JSON, fails the schema, is not a file, is too big) is a `topic` problem, as in `readTopicFile`, because the item might be in it and its limit would go unchecked. A `topics` folder that cannot be read (`could not read the topics folder <path>: EACCES.`) is a `topic` problem too.
 - The headless run does not start while there is a `screen` problem.
 
 ## The static check (`src/check/static.ts`)

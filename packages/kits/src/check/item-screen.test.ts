@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -34,7 +41,10 @@ const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(
-    roots.splice(0).map((f) => rm(f, { recursive: true, force: true })),
+    roots.splice(0).map(async (f) => {
+      await chmod(join(f, "topics"), 0o700).catch(() => undefined);
+      await rm(f, { recursive: true, force: true });
+    }),
   );
 });
 
@@ -211,5 +221,77 @@ describe("checkItem, the screen limit and the rest of the check", () => {
     await writeFile(join(folder, "index.html"), "<!doctype html><p>x</p>");
     expect(await problems(folder)).toHaveLength(1);
     expect(launch).not.toHaveBeenCalled();
+  });
+
+  it("does not read the topics when the manifest is not valid", async () => {
+    const { root, folder } = await content(11, {
+      "p.json": topic("phone", ["item"]),
+      "bad.json": "{",
+    });
+    await writeFile(join(folder, "manifest.json"), "{");
+    const found = await problems(folder);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^manifest: manifest\.json is not valid JSON/);
+    expect(found[0]).not.toContain(root);
+  });
+});
+
+describe("checkItem, a topics folder that cannot be used", () => {
+  it("reports a topic file that is not valid, and still applies the others", async () => {
+    const { root, folder } = await content(11, {
+      "bad.json": "{",
+      "p.json": topic("phone", ["item"]),
+    });
+    const found = await problems(folder);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatch(
+      new RegExp(
+        `^topic: ${join(root, "topics", "bad.json")} is not valid JSON`,
+      ),
+    );
+    expect(found[1]).toMatch(/^screen: /);
+  });
+
+  it("reports a topic file that fails the schema, with the field", async () => {
+    const { root, folder } = await content(5, {
+      "p.json": { ...topic("tablet", ["item"]) },
+    });
+    expect(await problems(folder)).toEqual([
+      `topic: ${join(root, "topics", "p.json")}: screen: Invalid option: expected one of "phone"|"desktop"`,
+    ]);
+  });
+
+  it("reports a topic file that is a folder, and does not open it", async () => {
+    const { root, folder } = await content(5);
+    await mkdir(join(root, "topics", "dir.json"));
+    expect(await problems(folder)).toEqual([
+      expect.stringMatching(/^topic: .*dir\.json is not a file\./),
+    ]);
+  });
+
+  it("follows a link to a topic file", async () => {
+    const { root, folder } = await content(11);
+    await writeFile(
+      join(root, "real.json"),
+      JSON.stringify(topic("phone", ["item"])),
+    );
+    await symlink(join(root, "real.json"), join(root, "topics", "link.json"));
+    expect(await problems(folder)).toHaveLength(1);
+  });
+
+  it("says what went wrong when the topics folder cannot be read", async () => {
+    const { root, folder } = await content(5, {
+      "p.json": topic("phone", ["item"]),
+    });
+    await chmod(join(root, "topics"), 0o000);
+    // A process that runs as root can read a folder that has no permissions.
+    const asRoot = process.getuid?.() === 0;
+    expect(await problems(folder)).toEqual(
+      asRoot
+        ? []
+        : [
+            `topic: could not read the topics folder ${join(root, "topics")}: EACCES.`,
+          ],
+    );
   });
 });
