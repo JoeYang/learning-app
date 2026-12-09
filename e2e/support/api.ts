@@ -1,3 +1,4 @@
+import { RESET_ITEMS_MAX } from "@joes-learning-app/schema";
 import type { BrowserContext } from "@playwright/test";
 import { buildCatalog, type Catalog } from "./catalog";
 
@@ -36,6 +37,18 @@ export interface ApiControl {
    * test may replace them.
    */
   catalog: Catalog;
+  /**
+   * The status of `POST /api/topics/reset` when it is not 200. At 200 the reset is done as the
+   * site does it: a 404 for a topic that is not in `catalog`, a 409 for one of more than
+   * `RESET_ITEMS_MAX` ids, else every item of the topic starts again from 0 in `catalog.progress`.
+   */
+  resetStatus: number;
+  /** Make a reset fail as a network error (no answer at all). */
+  resetAbort: boolean;
+  /** Make the page wait this long for the answer of a reset. */
+  resetDelayMs: number;
+  /** The topic id of each reset that was asked for, in order. */
+  resets: string[];
   /** Make the page wait this long for an entry. */
   entryDelayMs: number;
   /** Replace the body of an entry, by item id. */
@@ -49,8 +62,8 @@ const json = (status: number, body: unknown) => ({
 });
 
 /**
- * Stands in for the site: `GET /api/feed`, `GET /api/items`, `GET /api/topics`, `GET /api/progress`
- * and `GET /items/<id>/<version>/<entry>`.
+ * Stands in for the site: `GET /api/feed`, `GET /api/items`, `GET /api/topics`, `GET /api/progress`,
+ * `POST /api/topics/reset` and `GET /items/<id>/<version>/<entry>`.
  * Everything else is left to the dev server. Dropped at the end of the test with the context.
  */
 export async function mockApi(
@@ -70,6 +83,10 @@ export async function mockApi(
     topicsBody: null,
     progressStatus: 200,
     catalog,
+    resetStatus: 200,
+    resetAbort: false,
+    resetDelayMs: 0,
+    resets: [],
     entryDelayMs: 0,
     entryBody: new Map(),
   };
@@ -169,5 +186,47 @@ export async function mockApi(
       });
     },
   );
+  await context.route(/\/api\/topics\/reset$/, async (route) => {
+    const request = route.request();
+    control.seen.push({
+      method: request.method(),
+      path: new URL(request.url()).pathname,
+      headers: request.headers(),
+    });
+    const { id } = request.postDataJSON() as { id: string };
+    control.resets.push(id);
+    if (control.resetDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, control.resetDelayMs));
+    }
+    if (control.resetAbort) {
+      await route.abort();
+      return;
+    }
+    if (control.resetStatus !== 200) {
+      await route.fulfill(json(control.resetStatus, { error: "no" }));
+      return;
+    }
+    const entry = control.catalog.topics?.topics.find((t) => t.topic.id === id);
+    if (entry === undefined) {
+      await route.fulfill(json(404, { error: `there is no live topic ${id}` }));
+      return;
+    }
+    const items = entry.topic.phases.flatMap((phase) => phase.items);
+    if (items.length > RESET_ITEMS_MAX) {
+      await route.fulfill(json(409, { error: "too many items" }));
+      return;
+    }
+    const resetAt = new Date().toISOString();
+    const kept = (control.catalog.progress?.progress ?? []).filter(
+      (p) => !items.includes(p.item),
+    );
+    control.catalog.progress = {
+      progress: [
+        ...kept,
+        ...items.map((item) => ({ item, done: 0, lastDoneAt: null, resetAt })),
+      ],
+    };
+    await route.fulfill(json(200, { id, items, resetAt }));
+  });
   return control;
 }
