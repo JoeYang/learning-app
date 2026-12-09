@@ -2,6 +2,10 @@ import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { StoreError } from "@joes-learning-app/api";
+import {
+  progressIndexSchema,
+  topicsIndexSchema,
+} from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ask, startServer, type TestServer } from "../testing/http";
 import { createDevSite } from "./dev-site";
@@ -140,6 +144,111 @@ describe("createDevSite: the index", () => {
       version: 0,
       entries: [],
     });
+  });
+});
+
+/** Writes `content/topics/<id>.json`: a phone topic of one phase that lists `items`. */
+async function topic(id: string, ...items: string[]) {
+  await mkdir(join(content, "topics"), { recursive: true });
+  await writeFile(
+    join(content, "topics", `${id}.json`),
+    JSON.stringify({
+      id,
+      version: 1,
+      title: `The topic ${id}`,
+      summary: "What it is about.",
+      screen: "phone",
+      phases: [{ title: "First", items }],
+    }),
+  );
+}
+
+const topicIdsOf = (reply: { json(): unknown }) =>
+  (reply.json() as { topics: { topic: { id: string } }[] }).topics.map(
+    (t) => t.topic.id,
+  );
+
+describe("createDevSite: the topics and the progress", () => {
+  it("answers GET /api/topics from content/topics, and GET /api/progress with nothing done", async () => {
+    await item("a-1");
+    await item("b-1");
+    await topic("t-1", "a-1", "b-1");
+    const site = await start();
+    const topics = await site.get("/api/topics");
+    expect(topics.status).toBe(200);
+    expect(topicsIndexSchema.parse(topics.json()).topics).toEqual([
+      {
+        topic: expect.objectContaining({
+          id: "t-1",
+          phases: [{ title: "First", items: ["a-1", "b-1"] }],
+        }) as unknown,
+        publishedAt: expect.any(String) as unknown,
+      },
+    ]);
+    const progress = await site.get("/api/progress");
+    expect(progress.status).toBe(200);
+    expect(progressIndexSchema.parse(progress.json())).toEqual({
+      progress: [],
+    });
+  });
+
+  it("counts a done sent to the dev site in GET /api/progress", async () => {
+    await item("a-1");
+    const site = await start();
+    await site.post(
+      "/api/events",
+      { events: [event(1)] },
+      { origin: site.origin },
+    );
+    const progress = progressIndexSchema.parse(
+      (await site.get("/api/progress")).json(),
+    );
+    expect(progress.progress).toMatchObject([
+      { item: "a-1", done: 1, resetAt: null },
+    ]);
+  });
+
+  it("reads content/topics again on each GET /api/topics, so that a new or changed topic shows after a reload", async () => {
+    await item("a-1");
+    await item("b-1");
+    const site = await start();
+    expect(topicIdsOf(await site.get("/api/topics"))).toEqual([]);
+    await topic("t-1", "a-1");
+    await topic("t-2", "b-1");
+    expect(topicIdsOf(await site.get("/api/topics"))).toEqual(["t-1", "t-2"]);
+    await rm(join(content, "topics", "t-1.json"));
+    expect(topicIdsOf(await site.get("/api/topics"))).toEqual(["t-2"]);
+  });
+
+  it("reads the items again with the topics, so that a topic of a new item shows", async () => {
+    const site = await start();
+    await item("a-1");
+    await topic("t-1", "a-1");
+    expect(topicIdsOf(await site.get("/api/topics"))).toEqual(["t-1"]);
+  });
+
+  it("leaves out a topic that lists an item content/ does not have, with a line at each read that says why", async () => {
+    await item("a-1");
+    await topic("t-1", "a-1", "gone-1");
+    const site = await start();
+    expect(topicIdsOf(await site.get("/api/topics"))).toEqual([]);
+    expect(lines).toHaveLength(2);
+    expect(new Set(lines)).toEqual(
+      new Set([
+        'skipped the topic file "t-1.json": it lists the item "gone-1", which is not an item of content/.',
+      ]),
+    );
+  });
+
+  it("gives the route's own 503 when the store cannot list the topics or the progress", async () => {
+    const site = await start();
+    vi.spyOn(store, "listTopics").mockRejectedValueOnce(new StoreError("down"));
+    vi.spyOn(store, "listProgress").mockRejectedValueOnce(
+      new StoreError("down"),
+    );
+    expect((await site.get("/api/topics")).status).toBe(503);
+    expect((await site.get("/api/progress")).status).toBe(503);
+    expect((await site.get("/api/topics")).status).toBe(200);
   });
 });
 

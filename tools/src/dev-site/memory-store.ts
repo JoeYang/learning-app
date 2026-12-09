@@ -29,6 +29,7 @@ function withoutReceived(event: StudyEvent): unknown {
 export class MemoryStore implements StudyStore {
   private readonly stored = new Map<string, StudyEvent>();
   private items: readonly ItemsIndexEntry[] = [];
+  private topics: readonly TopicsIndexEntry[] = [];
   private fetchedAt: string | null = null;
 
   putEvent(event: StudyEvent): Promise<PutEventResult> {
@@ -62,9 +63,8 @@ export class MemoryStore implements StudyStore {
     return Promise.resolve([...this.items]);
   }
 
-  /** No topic: the dev site does not read `content/topics/` yet, so `GET /api/topics` is empty. */
   listTopics(): Promise<TopicsIndexEntry[]> {
-    return Promise.resolve([]);
+    return Promise.resolve([...this.topics]);
   }
 
   /**
@@ -98,6 +98,11 @@ export class MemoryStore implements StudyStore {
   /** Replaces every item with `items`. */
   setItems(items: readonly ItemsIndexEntry[]): void {
     this.items = [...items];
+  }
+
+  /** Replaces every topic with `topics`: the live topics, as the seed read them from `content/topics/`. */
+  setTopics(topics: readonly TopicsIndexEntry[]): void {
+    this.topics = [...topics];
   }
 
   /** The events stored so far, in the order they were stored. */
