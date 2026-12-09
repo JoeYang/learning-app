@@ -1,26 +1,25 @@
 import { useEffect, useState } from "react";
 import { useServices } from "../services";
 import type { SessionState } from "../session/types";
+import { loadFinished } from "./finished";
 
 /**
- * This phone's finished sessions, newest first: null while they are read. A store that cannot
- * list them gives an empty history and no error, as `useTodayData` does.
+ * This phone's finished sessions, newest first: null while they are read. The rules (an empty
+ * history when the store cannot list them) are `loadFinished`, tested in Vitest.
  */
 export function useFinished(): readonly SessionState[] | null {
-  const services = useServices();
+  const { store } = useServices();
   const [finished, setFinished] = useState<readonly SessionState[] | null>(
     null,
   );
   useEffect(() => {
     let heard = true;
-    void (async () => (await services.store).listFinished())()
-      .catch((): readonly SessionState[] => [])
-      .then((list) => {
-        if (heard) setFinished(list);
-      });
+    void loadFinished(store).then((list) => {
+      if (heard) setFinished(list);
+    });
     return () => {
       heard = false;
     };
-  }, [services]);
+  }, [store]);
   return finished;
 }
