@@ -1,4 +1,4 @@
-/** The part of the checker that found a problem. */
+/** The part of the checker that found a problem. `topic` and `items` are for a topic file. */
 export type CheckName =
   | "folder"
   | "manifest"
@@ -10,7 +10,9 @@ export type CheckName =
   | "bridge"
   | "done"
   | "runtime"
-  | "browser";
+  | "browser"
+  | "topic"
+  | "items";
 
 /** One reason an item is refused. `message` says what is wrong and how to fix it. */
 export interface CheckProblem {
