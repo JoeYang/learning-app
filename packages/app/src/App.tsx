@@ -7,6 +7,7 @@ import { Progress } from "./screens/Progress";
 import { Session } from "./screens/Session";
 import { Settings } from "./screens/Settings";
 import { Start } from "./screens/Start";
+import { TopicPage } from "./screens/TopicPage";
 import { useRoute } from "./useRoute";
 
 /**
@@ -45,6 +46,8 @@ export function App() {
       );
     case "library":
       return <Library />;
+    case "topic":
+      return <TopicPage id={route.topic} />;
     case "progress":
       return <Progress />;
     case "settings":

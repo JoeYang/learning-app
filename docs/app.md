@@ -34,13 +34,14 @@ CloudFront has no single-page fallback: an unknown path is a 403 that shows the 
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `#/` (or none)          | The feed, today's cards (`screens/Home.tsx`; T-13's plan calls it `Feed.tsx`), with the Resume card on top when a session was left in the middle. See "The feed".                                  |
 | `#/library`             | The Library: every live item by track. See "Library".                                                                                                                                              |
+| `#/topic/<topic>`       | A topic of the Library: its summary, Continue, and its phases and items. `<topic>` must be a slug. See "The topic page".                                                                           |
 | `#/settings`            | Settings (`screens/Settings.tsx`): the auto-save switch, the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                                         |
 | `#/progress`            | Progress: done counts from the server, scores from this phone. See "Progress".                                                                                                                     |
 | `#/start/<item>`        | Builds a session on the item from the index, saves it with the feed version, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
 | `#/session`             | The current session, at the step where it is.                                                                                                                                                      |
 | `#/look/<item>/<slide>` | Look again: the item opens at that slide, and what it posts is ignored. `<slide>` is a whole number, 1 or more, with no sign and no leading zero.                                                  |
 
-Any other hash (`#/library/x` too), a bad item id and a bad slide go Home. Start shows "Starting…", then the session. A failure shows its words with Retry (or a link to `/login.html` when the gate said no). An unknown item says so, with a way home.
+Any other hash (`#/library/x` too), a bad item or topic id and a bad slide go Home. Start shows "Starting…", then the session. A failure shows its words with Retry (or a link to `/login.html` when the gate said no). An unknown item says so, with a way home.
 
 ## The session
 
@@ -90,6 +91,16 @@ On the done screen (`screens/DoneScreen.tsx`) the bottom bar has **Today** and, 
 ## Library
 
 `#/library` (`screens/Library.tsx`) lists every live item, grouped by track, oldest published first. Each says "done" (finished on this phone) or "new", and has a Start link to `#/start/<item>`. It shows `LoadError` when the feed or the index fails.
+
+## The topic page
+
+`#/topic/<topic>` (`screens/TopicPage.tsx`) shows one topic from the catalog hook. What it shows is `topicPageView` (`topics/topic-page.ts`, tested in Vitest), so the screen only draws it and works out no count and no Continue of its own:
+
+- **The topic.** Its title (also in the top bar), its summary, and how many of its live items are done ("1 of 3 done"). The tab bar has Library current.
+- **Continue.** A button to the model's `continueTarget`: the half-finished item, else the first item that is not done, in phase order. When there is none, the page says why in its place: "Every item is done." for a finished topic, or "This topic has no items to study now." for a topic with no live item. So there is never a button that leads nowhere.
+- **The phases.** In order, each with its title, "n of m done" and a tick when every item of it is done, and its items in the topic's order. Each item has a tick when it is done, its kind and minutes, a tag (new, done or in progress), and a link: Start (`#/start/<item>`, a done item too), or Resume (`#/session`) for the half-finished item, because a new start would replace the session in progress. Continue opens its item the same way.
+- **Missing items.** The ids the topic lists that are not live items are counted: "1 of its items is not in the Library now."
+- **The other states.** "Loading…" while the catalog loads. A failed route shows `LoadError` with Retry, and no part of the topic. A topic id that the catalog has not got says so, with a link to the Library. A topic made for the other screen opens like any other.
 
 ## Progress
 
@@ -198,12 +209,12 @@ preprint.css is made for a page of text: it colours and underlines every link (`
 | `src/services.ts`                                                | What the screens use from outside: the content source, the store, the clock, the id maker                                                                                        |
 | `src/session/`                                                   | `types`, `plan`, `machine`, `summary`, `events`, `saved`, `start`, `useSession`                                                                                                  |
 | `src/feed/`                                                      | `fallback` and `types` (the rules a person may rewrite), `today`, `history`, `card`, `progress`, `useTodayData`; `catalog`, `catalog-loader` and `useCatalog` (the catalog hook) |
-| `src/topics/`                                                    | `types` and `model`: the topic model; `screen` and `useScreen`: the screen and folding                                                                                           |
+| `src/topics/`                                                    | `types` and `model`: the topic model; `screen` and `useScreen`: the screen and folding; `views` and `topic-page`: what the topic page shows                                      |
 | `src/store/`                                                     | `types`, `idb-store`, `memory-store`, `open-store`                                                                                                                               |
 | `src/content/`                                                   | `source` (the interface and its errors), `http-source`                                                                                                                           |
 | `src/item/`                                                      | `bridge-host` (the message rules), `ItemFrame` (the sandboxed frame), `useEntry` (fetch and retry)                                                                               |
 | `src/listen/`                                                    | `ListenPlayer`, `media-session`, `clock`                                                                                                                                         |
-| `src/screens/`, `src/components/`                                | Home (the feed), Library, Progress, Start, Session, QuestionStep, MainStep, DoneScreen, LookAgain; TopBar, Screen, StepStrip, BottomBar, TabBar, FeedCard, TodayAside, LoadError |
+| `src/screens/`, `src/components/`                                | Home, Library, TopicPage, Progress, Start, Session, QuestionStep, MainStep, DoneScreen, LookAgain; TopBar, Screen, StepStrip, BottomBar, TabBar, FeedCard, TodayAside, LoadError |
 | `src/theme.ts`, `src/themeEnv.ts`                                | Day and Night                                                                                                                                                                    |
 | `src/testing/`                                                   | Fixtures and helpers for the unit tests (not shipped)                                                                                                                            |
 
@@ -244,4 +255,4 @@ npx playwright test e2e/session.spec.ts --project=chromium-iphone   # one file, 
 E2E_ALL=1 npx playwright test e2e/session.spec.ts --project=webkit-iphone   # one file in WebKit
 ```
 
-The e2e tests start the Vite dev server on port 5180. They serve the site with `context.route` (`e2e/support/api.ts`: the feed, the items index and the entry files) and build their items from T-5's templates (`e2e/support/catalog.ts`): a quiz, a deck with three manifest questions, a listen with one, and the hostile item. `e2e/support/idb.ts` reads the saved session and the outbox from inside the page, and parses each event with `studyEventInput`. `e2e/support/drive.ts` holds the locators and the deck player that the session specs share. The specs: `app-shell` (home, Night), `feed` (the cards, Later, Resume, the phone targets, the failures, the done screen and the two-pane layout), `library-progress`, `fallback` (three quizzes in two tracks: the app's cards and warm-ups), `session` (a deck, a quiz and a listen from start to done; the failures; 44 px targets; the done screen and Look again), `item-sandbox` (the hostile item) and `resume` (close the page and open it again). The dev build runs React in strict mode, so an effect runs twice: a test that makes a request fail does it for every request, not for one.
+The e2e tests start the Vite dev server on port 5180. They serve the site with `context.route` (`e2e/support/api.ts`: the feed, the items index, the topics, the progress and the entry files) and build their items from T-5's templates (`e2e/support/catalog.ts`): a quiz, a deck with three manifest questions, a listen with one, and the hostile item. `e2e/support/idb.ts` reads the saved session and the outbox from inside the page, and parses each event with `studyEventInput`. `e2e/support/drive.ts` holds the locators and the deck player that the session specs share. The specs: `app-shell` (home, Night), `feed` (the cards, Later, Resume, the phone targets, the failures, the done screen and the two-pane layout), `library-progress`, `topic-page` (the topics of `e2e/support/topics.ts`: Continue, Resume, the ticks, a finished topic, one with no live item, an unknown one, and a failed route with Retry), `fallback` (three quizzes in two tracks: the app's cards and warm-ups), `session` (a deck, a quiz and a listen from start to done; the failures; 44 px targets; the done screen and Look again), `item-sandbox` (the hostile item) and `resume` (close the page and open it again). The dev build runs React in strict mode, so an effect runs twice: a test that makes a request fail does it for every request, not for one.

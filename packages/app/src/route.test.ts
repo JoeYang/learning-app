@@ -8,6 +8,7 @@ import {
   sessionHash,
   startHash,
   settingsHash,
+  topicHash,
 } from "./route";
 
 describe("parseHash", () => {
@@ -46,6 +47,30 @@ describe("parseHash", () => {
       item: "java-observer-1",
       slide: 4,
     });
+  });
+
+  it("reads #/topic/<topic>", () => {
+    expect(parseHash("#/topic/java-patterns")).toEqual({
+      kind: "topic",
+      topic: "java-patterns",
+    });
+    expect(parseHash(topicHash("java-patterns"))).toEqual({
+      kind: "topic",
+      topic: "java-patterns",
+    });
+    expect(topicHash("java-patterns")).toBe("#/topic/java-patterns");
+  });
+
+  it.each([
+    "#/topic",
+    "#/topic/",
+    "#/topic/a/b",
+    "#/topic/Bad_Id",
+    "#/topic/a%2Fb",
+    "#/topic/%zz",
+    `#/topic/${"a".repeat(65)}`,
+  ])("a topic address that is not one slug (%j) goes home", (hash) => {
+    expect(parseHash(hash)).toEqual({ kind: "home" });
   });
 
   it("decodes an id that is written with percent codes", () => {
