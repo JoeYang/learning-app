@@ -130,6 +130,9 @@ function ConfirmDiscard({
       role="group"
       aria-label={`Discard ${title}?`}
       tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !working) onKeep();
+      }}
     >
       <p>
         Discard {title}? Its progress starts again from 0 on every device.
@@ -265,6 +268,12 @@ export function Home() {
 
   const [discarding, setDiscarding] = useState<Discarding>(null);
   const [note, setNote] = useState<DiscardNote | null>(null);
+  // When a Discard answers, its question is gone (and its topic too, when it worked): the focus
+  // goes to what it says, not to the page.
+  const noteBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (note !== null) noteBox.current?.focus();
+  }, [note]);
   // Keep gives the focus back to the topic's Discard button, once it is drawn again.
   const refocus = useRef<string | null>(null);
   useEffect(() => {
@@ -347,8 +356,10 @@ export function Home() {
       )}
       {note !== null && (
         <div
+          ref={noteBox}
           className={note.ok ? "notice" : "notice notice--warn"}
           role={note.ok ? "status" : "alert"}
+          tabIndex={-1}
         >
           <p>{note.text}</p>
           {note.signIn && (

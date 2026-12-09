@@ -64,6 +64,25 @@ test.describe("Discard", () => {
     expect(overlaps).toBe(false);
   });
 
+  test("Escape closes the question as Keep does, and the focus goes to what a failed Discard says", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context, topicCatalog());
+    api.resetStatus = 503;
+    await page.goto("/");
+    await discardOf(page, "Design patterns").click();
+    await expect(question(page, "Design patterns")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(question(page, "Design patterns")).toHaveCount(0);
+    await expect(discardOf(page, "Design patterns")).toBeFocused();
+    expect(api.resets).toEqual([]);
+    await discardOf(page, "Design patterns").click();
+    await confirmIn(page, "Design patterns").click();
+    await expect(page.getByRole("alert")).toContainText("(503)");
+    await expect(page.getByRole("alert")).toBeFocused();
+  });
+
   test("asks first; Keep changes nothing and gives the focus back to Discard", async ({
     page,
     context,
@@ -97,6 +116,8 @@ test.describe("Discard", () => {
     );
     await expect(homeTopics(page)).toHaveCount(0);
     await expect(page.getByText("Nothing in progress.")).toBeVisible();
+    // The question is gone with its row: the focus is on what Discard says.
+    await expect(page.getByRole("status")).toBeFocused();
     expect(api.resets).toEqual(["patterns"]);
     const post = api.seen.find((r) => r.path === "/api/topics/reset");
     expect(post?.method).toBe("POST");
