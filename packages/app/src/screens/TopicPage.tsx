@@ -83,12 +83,21 @@ function TopicBody({ page }: { page: Page }) {
  * summary, Continue (the half-finished item, else the first not done, in phase order), and its
  * phases with their ticks and items in order, each of which can be opened. Loading, a failed
  * route (with Retry), the copy on the phone and a topic the catalog does not have each say so.
+ * A link at the top goes back to the Library in every state.
  */
 export function TopicPage({ id }: { id: string }) {
   const { data, retry } = useCatalog();
   const view = topicPageView(data, id);
   return (
     <Screen title={pageTitle(view)} bottom={<TabBar current="library" />}>
+      {/* The Home Screen app on the iPhone has no back button of its own. */}
+      <a
+        className="back-link"
+        href={libraryHash()}
+        aria-label="Back to the Library"
+      >
+        <span aria-hidden="true">‹ </span>Library
+      </a>
       <h1 className="pp-h pp-h--1">{pageTitle(view)}</h1>
       {view.status === "loading" && <p className="notice">Loading…</p>}
       {view.status === "failed" && (

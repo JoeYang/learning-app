@@ -15,6 +15,8 @@ const rows = (page: Page, name: string) =>
   phase(page, name).locator(".shelf__item");
 const continueLink = (page: Page) =>
   page.getByRole("link", { name: /^Continue/ });
+const backLink = (page: Page) =>
+  page.getByRole("link", { name: "Back to the Library" });
 
 /** Plays the quiz of the template to its done screen. */
 async function playQuiz(page: Page, id: string) {
@@ -68,6 +70,23 @@ test.describe("the topic page", () => {
         .getByRole("navigation", { name: "Tabs" })
         .getByRole("link", { name: "Library" }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  test("a link at the top goes back to the Library, with no browser back button needed", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/topic/patterns");
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("Design patterns");
+    const back = await backLink(page).boundingBox();
+    const top = await heading.boundingBox();
+    expect(back?.y ?? Infinity).toBeLessThan(top?.y ?? 0);
+    expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await backLink(page).click();
+    await expect(page).toHaveURL(/#\/library$/);
+    await expect(heading).toHaveText("Library");
   });
 
   test("Continue starts the next item", async ({ page, context }) => {
@@ -190,6 +209,7 @@ test.describe("the topic page", () => {
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("no-such-topic");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Topic");
+    await expect(backLink(page)).toBeVisible();
     await alert.getByRole("link", { name: "Library" }).click();
     await expect(page).toHaveURL(/#\/library$/);
   });
