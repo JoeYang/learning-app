@@ -196,7 +196,7 @@ It prints `new-item: wrote <folder> (a deck item, 2 files)` and `Next: edit the 
 
 ### `npm run build-item <source.ts> [-- --out <folder>] [--cache <folder>] [--silent]` (`src/cli/build-item.ts`)
 
-`main(argv, io, deps)` builds a narrated deck or a listen from a TypeScript source and answers the exit code. It parses its arguments with `parseArgs` from `node:util`. `deps` lets a test set the environment (`env`), the working folder (`cwd`), `fetch` and `sleep` for the owner API, `load` (the function that imports the source) and `check` (the checker). The source is a module whose default export is a deck (it has `slides`) or a listen (it has `chapters`), such as `content/src/<id>.ts`; the folder is `content/<id>`, or `--out`.
+`main(argv, io, deps)` builds a narrated deck or a listen from a TypeScript source and answers the exit code. It parses its arguments with `parseArgs` from `node:util`. `deps` lets a test set the environment (`env`), the working folder (`cwd`), `fetch` and `sleep` for the owner API, `load` (the function that imports the source) and `check` (the checker). The source is a module whose default export is a deck (it has `slides`) or a listen (it has `chapters`), such as `content/src/<id>.ts`; the folder is `content/<id>`, or `--out`. A deck is built in the look of the topic that lists it, found in the `topics` folder next to that folder (`content/topics`, or the one next to `--out`).
 
 The order is: parse the arguments; load the source; validate it (`validateDeck` or `validateListen`), which needs no site, so an author sees every content problem first; make the speaker; then `buildItem`. On success it prints one line, `build-item: <folder>  <size> MB  <n> slides  <n> min  (<n> spoken, <n> from the cache)`, and exits **0**.
 
@@ -385,7 +385,7 @@ A listen is one MP3 with chapters, made from a `ListenSource`: `{ id, version, t
 
 It works in this order, and stops at the first fault:
 
-1. **Validate, narrate and render**, as a deck (`validateDeck`, `narrate` with `slide N` as the place of a fault, `renderDeck`) or as a listen (`buildListen`). A content problem stops it before any speech call.
+1. **Validate, narrate and render**, as a deck (`validateDeck`, `narrate` with `slide N` as the place of a fault, `renderDeck`) or as a listen (`buildListen`). A content problem stops it before any speech call. A deck is rendered in the look of the topic that lists it: `deckLook(outDir, id)` (`src/builder/deck-look.ts`) reads the topic files with `readTopics`, the ones that `checkItem` reads for the same folder (the `topics` folder next to `outDir`), and answers the `screen` of the topic that lists the id. A deck in more than one topic gets `phone`, the screen with the shorter limit, as the check holds it to the shortest limit. A deck in no topic gets no look. A topic file that cannot be used, or a topics folder that cannot be read, gives no look, and the check in step 4 then refuses the item with its `check topic` problem, so nothing is written.
 2. **The size.** An entry over `ITEM_MAX_BYTES` (or `maxBytes`) is refused before anything is written.
 3. **Write** `manifest.json` and the entry (`index.html` or `listen.mp3`) into a new folder beside `outDir`, named `<name>.tmp-<id>`.
 4. **Check** that folder with `checkItem`. A refusal is a `BuildError` whose problems are `check urls`, `check bridge` and so on.
