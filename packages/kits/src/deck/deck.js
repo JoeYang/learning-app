@@ -4,8 +4,9 @@
    each tap on a choice, and done on Finish. The app's start message (study.onStart) says the
    slide to open and the theme; in a frame the deck posts nothing before it. No storage call
    may throw: the frame may block it.
-   Two layouts: a fixed 800 x 500 page scaled to the screen, and on a phone held upright the
-   slide laid out at the width of the screen (deck.css, the same media query as UPRIGHT). */
+   Two layouts: a page of fixed size scaled to the screen (800 x 500, or the page of the look of
+   the deck: look-*.css), and on a phone held upright the slide laid out at the width of the
+   screen (deck.css, the same media query as UPRIGHT). */
 (function () {
   "use strict";
   var UPRIGHT = "(max-width: 600px) and (orientation: portrait)";
