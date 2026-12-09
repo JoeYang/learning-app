@@ -66,13 +66,21 @@ export interface TopicPage {
   /** The catalog is the last fetched copy on the phone: the screen says so. */
   readonly fromCopy: boolean;
   readonly topic: CatalogTopic;
+  /**
+   * How much is done ("1 of 3 done"), or null for a topic with no live item, whose `instead`
+   * says it once.
+   */
+  readonly count: string | null;
   /** Where Continue goes (the topic's `continueTarget`), or null when there is none. */
   readonly next: ItemLink | null;
   /** What shows in place of Continue when there is none: why. Null when there is a Continue. */
   readonly instead: string | null;
   /** The phases with a live item, in order, each with its items in order. */
   readonly phases: readonly TopicPhase[];
-  /** Says how many items the topic lists that are not in the Library now; null when none. */
+  /**
+   * Says how many items the topic lists that are not in the Library now; null when none, and
+   * for a topic with no live item (`instead` says that).
+   */
   readonly missing: string | null;
 }
 
