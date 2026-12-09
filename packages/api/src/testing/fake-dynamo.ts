@@ -372,6 +372,18 @@ export class FakeDynamo implements DynamoClient {
       }
       return [];
     });
+    // DynamoDB takes at most 100 actions in one transaction, each on an item of its own.
+    if (
+      entries.length > 100 ||
+      new Set(entries.map((entry) => entry.key)).size < entries.length
+    ) {
+      throw Object.assign(
+        new Error(
+          "a transaction holds at most 100 actions, each on an item of its own",
+        ),
+        { name: "ValidationException" },
+      );
+    }
     if (this.cancelTransactions !== undefined) {
       throw this.cancelled(this.cancelTransactions);
     }
