@@ -29,6 +29,12 @@ export const ITEM_MAX_BYTES = 25 * 1024 * 1024;
 /** The most bytes in `manifest.json`. A checker reads its size before it reads the file. */
 export const MANIFEST_MAX_BYTES = 256 * 1024;
 
+/**
+ * The most bytes in a topic file, `content/topics/<id>.json`, and so in the body that publishes
+ * it. The largest topic the schema accepts is under 100 KB, even with two-space indents.
+ */
+export const TOPIC_MAX_BYTES = 128 * 1024;
+
 /** An id that is safe in a URL and in an S3 key: `java-observer-1`. */
 export const slugId = z
   .string()

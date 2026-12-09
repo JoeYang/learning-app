@@ -12,6 +12,8 @@ import {
   ownerItemsSchema,
   publishAnswerSchema,
   publishInputSchema,
+  publishTopicAnswerSchema,
+  publishTopicInputSchema,
   resultsCursorSchema,
   resultsPageSchema,
   resultsQuerySchema,
@@ -23,6 +25,8 @@ import {
   speechInputSchema,
   type OwnerItem,
   type PublishAnswer,
+  type PublishTopicAnswer,
+  type PublishTopicInput,
   type ResultsPage,
   type SetFeedInput,
   type SpeechInput,
@@ -36,6 +40,15 @@ const manifest = (over: object = {}) => ({
   kind: "deck",
   minutes: 10,
   entry: "index.html",
+  ...over,
+});
+const topic = (over: object = {}) => ({
+  id: "java-design-patterns",
+  version: 2,
+  title: "Java design patterns",
+  summary: "The patterns that show up in most Java code, one at a time.",
+  screen: "phone",
+  phases: [{ title: "Behaviour", items: ["java-observer-1"] }],
   ...over,
 });
 const event = (over: object = {}) => ({
@@ -493,6 +506,59 @@ describe("retireInputSchema and retireAnswerSchema", () => {
     expect(
       refusedAt(retireAnswerSchema, { id: "a-1", retired: false }),
     ).toEqual(["retired"]);
+  });
+});
+
+describe("publishTopicInputSchema and publishTopicAnswerSchema", () => {
+  it("takes a topic", () => {
+    const input: PublishTopicInput = publishTopicInputSchema.parse({
+      topic: topic(),
+    });
+    expect(input.topic.phases[0]?.items).toEqual(["java-observer-1"]);
+  });
+
+  it("refuses a bad topic, with the issue inside it, a missing topic and an unknown key", () => {
+    expect(
+      refusedAt(publishTopicInputSchema, { topic: topic({ version: 0 }) }),
+    ).toEqual(["topic.version"]);
+    expect(
+      refusedAt(publishTopicInputSchema, {
+        topic: topic({ phases: [{ title: "Twice", items: ["a-1", "a-1"] }] }),
+      }),
+    ).toEqual(["topic.phases.0.items.1"]);
+    expect(refusedAt(publishTopicInputSchema, {})).toEqual(["topic"]);
+    expect(
+      refusedAt(publishTopicInputSchema, { topic: topic(), force: true }),
+    ).toEqual([""]);
+  });
+
+  it("answers the live topic and when it went live", () => {
+    const answer: PublishTopicAnswer = publishTopicAnswerSchema.parse({
+      id: "java-design-patterns",
+      version: 2,
+      publishedAt: "2026-12-04T09:31:00.000Z",
+    });
+    expect(answer.version).toBe(2);
+  });
+
+  it("refuses an answer with a bad id, a version below 1 or a time with an offset", () => {
+    const good = {
+      id: "java-design-patterns",
+      version: 2,
+      publishedAt: "2026-12-04T09:31:00.000Z",
+    };
+    expect(refusedAt(publishTopicAnswerSchema, { ...good, id: "A b" })).toEqual(
+      ["id"],
+    );
+    expect(
+      refusedAt(publishTopicAnswerSchema, { ...good, version: 0 }),
+    ).toEqual(["version"]);
+    expect(
+      refusedAt(publishTopicAnswerSchema, {
+        ...good,
+        publishedAt: "2026-12-04T09:31:00+10:00",
+      }),
+    ).toEqual(["publishedAt"]);
   });
 });
 

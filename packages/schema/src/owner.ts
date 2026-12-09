@@ -3,6 +3,7 @@ import { LIMITS, boundedText, slugId, utcTimestamp } from "./common";
 import { ITEM_KINDS, manifestSchema } from "./manifest";
 import { RATINGS, studyEventSchema } from "./event";
 import { feedSchema } from "./feed";
+import { topicSchema } from "./topic";
 
 /**
  * The header that carries the owner token on every `/api/owner/*` request. The token is
@@ -164,6 +165,16 @@ export const retireAnswerSchema = z.strictObject({
   retired: z.literal(true),
 });
 
+/** What Claude POSTs to publish a topic: the whole topic, at its new version. */
+export const publishTopicInputSchema = z.strictObject({ topic: topicSchema });
+
+/** The answer to a topic publish: the version that is live now, and when it went live. */
+export const publishTopicAnswerSchema = z.strictObject({
+  id: slugId,
+  version: z.int().min(1),
+  publishedAt: utcTimestamp,
+});
+
 /** What Claude POSTs to turn text into speech: the text, and the voice (default: the first of the list). */
 export const speechInputSchema = z.strictObject({
   text: z
@@ -189,6 +200,8 @@ export type PublishInput = z.infer<typeof publishInputSchema>;
 export type PublishAnswer = z.infer<typeof publishAnswerSchema>;
 export type ConfirmInput = z.infer<typeof confirmInputSchema>;
 export type ConfirmAnswer = z.infer<typeof confirmAnswerSchema>;
+export type PublishTopicInput = z.infer<typeof publishTopicInputSchema>;
+export type PublishTopicAnswer = z.infer<typeof publishTopicAnswerSchema>;
 export type RetireInput = z.infer<typeof retireInputSchema>;
 export type RetireAnswer = z.infer<typeof retireAnswerSchema>;
 export type SpeechInput = z.infer<typeof speechInputSchema>;

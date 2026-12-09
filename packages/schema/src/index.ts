@@ -2,6 +2,7 @@ export {
   ITEM_MAX_BYTES,
   LIMITS,
   MANIFEST_MAX_BYTES,
+  TOPIC_MAX_BYTES,
   slugId,
   utcTimestamp,
   uuid,
@@ -55,6 +56,7 @@ export {
   progressEntrySchema,
   refusedEventSchema,
   topicsIndexEntrySchema,
+  topicsIndexSchema,
 } from "./api";
 export type {
   EventBatch,
@@ -63,6 +65,7 @@ export type {
   ItemsIndexEntry,
   ProgressEntry,
   RefusedEvent,
+  TopicsIndex,
   TopicsIndexEntry,
 } from "./api";
 export {
@@ -77,6 +80,8 @@ export {
   ownerItemsSchema,
   publishAnswerSchema,
   publishInputSchema,
+  publishTopicAnswerSchema,
+  publishTopicInputSchema,
   resultsCursorSchema,
   resultsPageSchema,
   resultsQuerySchema,
@@ -94,6 +99,8 @@ export type {
   OwnerItems,
   PublishAnswer,
   PublishInput,
+  PublishTopicAnswer,
+  PublishTopicInput,
   ResultsPage,
   ResultsQuery,
   RetireAnswer,

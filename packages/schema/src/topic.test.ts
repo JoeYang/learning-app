@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { LIMITS } from "./common";
+import { LIMITS, TOPIC_MAX_BYTES } from "./common";
 import {
   SCREENS,
   phaseSchema,
@@ -275,6 +275,28 @@ describe("topicSchema: phases", () => {
     });
     expect(refusedAt(biggest)).toEqual([]);
     expect(JSON.stringify(biggest).length).toBeLessThan(100_000);
+  });
+});
+
+describe("TOPIC_MAX_BYTES", () => {
+  it("holds the largest topic there can be, written with two-space indents", () => {
+    // Every text at its longest, of a character that JSON writes as six bytes (\u0001),
+    // and every id at its longest: the most bytes a topic that passes can take.
+    const wide = (n: number) => "\u0001".repeat(n);
+    const id = (p: number, i: number) =>
+      `p${String(p)}-i${String(i)}-`.padEnd(LIMITS.slug, "x");
+    const biggest = topic({
+      title: wide(LIMITS.title),
+      summary: wide(LIMITS.summary),
+      phases: Array.from({ length: LIMITS.phasesMax }, (_, p) => ({
+        title: wide(LIMITS.title),
+        items: Array.from({ length: LIMITS.phaseItemsMax }, (_, i) => id(p, i)),
+      })),
+    });
+    expect(refusedAt(biggest)).toEqual([]);
+    const bytes = Buffer.byteLength(JSON.stringify(biggest, null, 2));
+    expect(bytes).toBeGreaterThan(64 * 1024);
+    expect(bytes).toBeLessThan(TOPIC_MAX_BYTES);
   });
 });
 

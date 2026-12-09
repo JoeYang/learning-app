@@ -11,12 +11,14 @@ import {
   itemsIndexSchema,
   progressEntrySchema,
   topicsIndexEntrySchema,
+  topicsIndexSchema,
   type EventBatch,
   type EventBatchAnswer,
   type ItemsIndex,
   type ItemsIndexEntry,
   type ProgressEntry,
   type RefusedEvent,
+  type TopicsIndex,
   type TopicsIndexEntry,
 } from "./api";
 
@@ -394,6 +396,48 @@ describe("topicsIndexEntrySchema", () => {
       expect(topicsIndexEntrySchema.safeParse(input).success).toBe(false);
     },
   );
+});
+
+describe("topicsIndexSchema", () => {
+  it("accepts a list of live topics, and an empty one", () => {
+    const two = {
+      topics: [
+        topicEntry(),
+        topicEntry({ topic: topic({ id: "italian", screen: "desktop" }) }),
+      ],
+    };
+    expect(topicsIndexSchema.parse(two)).toEqual(two);
+    expect(topicsIndexSchema.parse({ topics: [] })).toEqual({ topics: [] });
+  });
+
+  it("types the list", () => {
+    const parsed: TopicsIndex = topicsIndexSchema.parse({
+      topics: [topicEntry()],
+    });
+    const first: TopicsIndexEntry | undefined = parsed.topics[0];
+    expect(first?.topic.id).toBe("java-design-patterns");
+  });
+
+  it("names the bad entry by its place in the list", () => {
+    expect(
+      refusedAt(topicsIndexSchema, {
+        topics: [topicEntry(), topicEntry({ publishedAt: "yesterday" })],
+      }),
+    ).toEqual(["topics.1.publishedAt"]);
+  });
+
+  it.each([
+    ["no topics key", {}],
+    ["topics that is not a list", { topics: {} }],
+  ])("refuses a list with %s", (_name, input) => {
+    expect(refusedAt(topicsIndexSchema, input)).toEqual(["topics"]);
+  });
+
+  it("refuses an unknown key", () => {
+    expect(refusedAt(topicsIndexSchema, { topics: [], total: 0 })).toEqual([
+      "",
+    ]);
+  });
 });
 
 describe("progressEntrySchema", () => {
