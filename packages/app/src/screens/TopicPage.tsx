@@ -4,6 +4,7 @@ import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
 import { useCatalog } from "../feed/useCatalog";
 import { libraryHash } from "../route";
+import { itemTag } from "../topics/item-link";
 import { countOf } from "../topics/library";
 import { topicPageView } from "../topics/topic-page";
 import type { ItemLink, TopicPage as Page } from "../topics/views";
@@ -19,7 +20,7 @@ function Tick({ done }: { done: boolean }) {
 
 /** One item of a phase: its tick, title, kind, minutes and state, and how to open it. */
 function ItemRow({ link }: { link: ItemLink }) {
-  const { manifest, done, halfFinished } = link.item;
+  const { manifest, done } = link.item;
   return (
     <li className="shelf__item" data-item={manifest.id}>
       <Tick done={done} />
@@ -27,9 +28,7 @@ function ItemRow({ link }: { link: ItemLink }) {
         <p className="shelf__title">{manifest.title}</p>
         <p className="shelf__meta">
           {manifest.kind} · {manifest.minutes} min ·{" "}
-          <span className="pp-tag">
-            {halfFinished ? "in progress" : done ? "done" : "new"}
-          </span>
+          <span className="pp-tag">{itemTag(link.item)}</span>
         </p>
       </div>
       <a
