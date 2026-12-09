@@ -5,7 +5,13 @@ import { TabBar } from "../components/TabBar";
 import { useCatalog } from "../feed/useCatalog";
 import { topicHash } from "../route";
 import { itemTag } from "../topics/item-link";
-import { countOf, foldLabel, libraryView, tagOf } from "../topics/library";
+import {
+  countOf,
+  foldLabel,
+  foldName,
+  libraryView,
+  tagOf,
+} from "../topics/library";
 import type { CatalogTopic } from "../topics/types";
 import type { ItemLink } from "../topics/views";
 import { useScreen } from "../topics/useScreen";
@@ -97,7 +103,10 @@ export function Library() {
           {view.folded.topics.length > 0 && (
             <details className="later fold">
               <summary>{foldLabel(view.folded)}</summary>
-              <ul className="shelf shelf--tiles">
+              <ul
+                className="shelf shelf--tiles"
+                aria-label={foldName(view.folded.screen)}
+              >
                 {view.folded.topics.map((t) => (
                   <TopicCard key={t.topic.id} topic={t} />
                 ))}

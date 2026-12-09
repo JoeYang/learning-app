@@ -8,7 +8,7 @@ import {
   readyCatalog,
   topicOf,
 } from "../testing/topics";
-import { countOf, foldLabel, libraryView, tagOf } from "./library";
+import { countOf, foldLabel, foldName, libraryView, tagOf } from "./library";
 import type { LibraryShelves, LibraryView } from "./views";
 
 /** The view of a catalog that loaded; it fails the test when it is not `ready`. */
@@ -254,5 +254,10 @@ describe("Library: the words", () => {
       "Desktop topics (1)",
     );
     expect(foldLabel({ screen: "phone", topics: [] })).toBe("Phone topics (0)");
+  });
+
+  it("names the list inside the fold by its screen", () => {
+    expect(foldName("desktop")).toBe("Desktop topics");
+    expect(foldName("phone")).toBe("Phone topics");
   });
 });
