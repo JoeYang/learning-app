@@ -4,7 +4,7 @@ import type {
 } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { deckManifest, sessionState } from "../testing/fixtures";
-import { buildCatalog } from "./model";
+import { buildCatalog, continueTarget } from "./model";
 import type { Catalog, CatalogInput, CatalogTopic } from "./types";
 
 const PUBLISHED = "2026-12-01T00:00:00.000Z";
@@ -310,5 +310,70 @@ describe("buildCatalog: the done rule", () => {
     });
     expect(doneOf(catalog)).toEqual({ a: false, b: false });
     expect(catalog.other.map((i) => i.done)).toEqual([true, false]);
+  });
+});
+
+describe("continueTarget", () => {
+  const twoPhases = {
+    topics: [
+      topic("t-1", [
+        ["One", ["b", "a"]],
+        ["Two", ["d", "c"]],
+      ]),
+    ],
+  };
+  const allDone = {
+    progress: { progress: ["a", "b", "c", "d"].map((id) => progress(id, 1)) },
+  };
+  const target = (over: Partial<CatalogInput>) => {
+    const first = build({ topics: twoPhases, ...over }).topics[0];
+    return first === undefined ? undefined : continueTarget(first);
+  };
+
+  it("is the half-finished item on this phone, even when an earlier item is not done", () => {
+    expect(target({ current: session("c", null) })?.manifest.id).toBe("c");
+  });
+
+  it("is the first item that is not done, in phase order, when no item is half-finished", () => {
+    expect(target({})?.manifest.id).toBe("b");
+    const someDone = {
+      progress: { progress: [progress("b", 1), progress("a", 1)] },
+    };
+    expect(target(someDone)?.manifest.id).toBe("d");
+  });
+
+  it("is the first item not done when the current session is finished and waits on the done screen", () => {
+    const current = session("c", "2026-12-06T09:00:00.000Z");
+    expect(target({ current })?.manifest.id).toBe("b");
+  });
+
+  it("is the first item not done when the half-finished item is in another topic", () => {
+    const catalog = build({
+      topics: {
+        topics: [
+          topic("t-1", [["P", ["a", "b"]]]),
+          topic("t-2", [["P", ["c"]]]),
+        ],
+      },
+      current: session("c", null),
+    });
+    const first = catalog.topics[0];
+    expect(first && continueTarget(first)?.manifest.id).toBe("a");
+  });
+
+  it("is none for a finished topic", () => {
+    expect(target(allDone)).toBeNull();
+  });
+
+  it("is the half-finished item of a finished topic: a done item started again", () => {
+    expect(
+      target({ ...allDone, current: session("a", null) })?.manifest.id,
+    ).toBe("a");
+  });
+
+  it("is none for a topic with no live item", () => {
+    const first = build({ topics: { topics: [topic("t-1", [["P", ["x"]]])] } })
+      .topics[0];
+    expect(first && continueTarget(first)).toBeNull();
   });
 });

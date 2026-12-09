@@ -112,3 +112,16 @@ export function buildCatalog(input: CatalogInput): Catalog {
     .map(itemOf);
   return { topics, other };
 }
+
+/**
+ * The Continue target of a topic: its half-finished item, else its first item that is not done,
+ * in phase order; none for a topic with every item done (or with no live item). Nothing is based
+ * on dates. A half-finished item wins even when it is done (a done item studied again), so that
+ * Continue goes back to the session in progress.
+ */
+export function continueTarget(topic: CatalogTopic): CatalogItem | null {
+  const items = topic.phases.flatMap((p) => p.items);
+  return (
+    items.find((i) => i.halfFinished) ?? items.find((i) => !i.done) ?? null
+  );
+}
