@@ -12,6 +12,9 @@ interface Tally {
   sessions: Set<string>;
   /** The latest rating event: its server time and id (which orders two at the same time), and its value. */
   rating: { key: string; value: OwnerItem["scores"]["lastRating"] } | null;
+  resets: number;
+  /** The server's time of the latest reset. */
+  resetAt: string | null;
 }
 
 function emptyTally(): Tally {
@@ -24,6 +27,8 @@ function emptyTally(): Tally {
     done: 0,
     sessions: new Set(),
     rating: null,
+    resets: 0,
+    resetAt: null,
   };
 }
 
@@ -48,6 +53,14 @@ export function itemStats(
       continue;
     }
     // Times are 24-character UTC texts, so that text order is time order.
+    if (event.type === "reset") {
+      // A reset is the server's, not studying: it has no session of a phone, and no studied time.
+      tally.resets += 1;
+      if (tally.resetAt === null || event.received > tally.resetAt) {
+        tally.resetAt = event.received;
+      }
+      continue;
+    }
     if (tally.first === null || event.received < tally.first) {
       tally.first = event.received;
     }
@@ -92,6 +105,7 @@ export function itemStats(
       retiredAt,
       firstStudiedAt: tally.first,
       lastStudiedAt: tally.last,
+      resetAt: tally.resetAt,
       scores: {
         answers: tally.answers,
         correct: tally.correct,
@@ -99,6 +113,7 @@ export function itemStats(
         sessions: tally.sessions.size,
         done: tally.done,
         lastRating: tally.rating?.value ?? null,
+        resets: tally.resets,
       },
     };
   });

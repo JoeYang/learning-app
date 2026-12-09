@@ -93,6 +93,7 @@ describe("itemStats", () => {
       retiredAt: null,
       firstStudiedAt: null,
       lastStudiedAt: null,
+      resetAt: null,
       scores: {
         answers: 0,
         correct: 0,
@@ -100,6 +101,7 @@ describe("itemStats", () => {
         sessions: 0,
         done: 0,
         lastRating: null,
+        resets: 0,
       },
     });
   });

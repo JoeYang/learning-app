@@ -72,7 +72,10 @@ export const setFeedAnswerSchema = z.strictObject({
   version: z.int().min(1),
 });
 
-/** What the answers of one item add up to. Counts of events, never of people. */
+/**
+ * What the answers of one item add up to since its latest reset. Counts of events, never of
+ * people. `resets` counts every reset of the item, before the latest too.
+ */
 const scoresSchema = z
   .strictObject({
     answers: z.int().min(0),
@@ -81,6 +84,7 @@ const scoresSchema = z
     sessions: z.int().min(0),
     done: z.int().min(0),
     lastRating: z.enum(RATINGS).nullable(),
+    resets: z.int().min(0),
   })
   .refine((s) => s.correct <= s.answers, {
     error: "must not be greater than answers",
@@ -93,8 +97,9 @@ const scoresSchema = z
 
 /**
  * One item as the owner sees it: what is published (the live version, retired or not),
- * four times and the scores. `publishedAt` is when the live version went live. The two
- * studied times are the server's time of the first and the last event of any version.
+ * its times and the scores. `publishedAt` is when the live version went live. The two
+ * studied times are the server's time of the first and the last event of any version, but a
+ * reset. `resetAt` is the server's time of the latest reset, or null when it was never reset.
  */
 export const ownerItemSchema = z
   .strictObject({
@@ -108,11 +113,17 @@ export const ownerItemSchema = z
     retiredAt: utcTimestamp.nullable(),
     firstStudiedAt: utcTimestamp.nullable(),
     lastStudiedAt: utcTimestamp.nullable(),
+    resetAt: utcTimestamp.nullable(),
     scores: scoresSchema,
   })
   .refine((item) => item.retired === (item.retiredAt !== null), {
     error: "a retired item has a retiredAt, and a live one has none",
     path: ["retiredAt"],
+  })
+  .refine((item) => (item.scores.resets === 0) === (item.resetAt === null), {
+    error:
+      "an item that was reset has a resetAt, and one that never was has none",
+    path: ["resetAt"],
   });
 
 /** What `GET /api/owner/items` takes in its query string: a track, to list only its items. */
