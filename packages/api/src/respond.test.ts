@@ -667,6 +667,28 @@ describe("the API never answers 403, because the edge would swallow it", () => {
     ["a PUT on the items", event("PUT", "/api/items"), study()],
     ["the feed", event("GET", "/api/feed"), study()],
     ["the items", event("GET", "/api/items"), study()],
+    ["the progress", event("GET", "/api/progress"), study()],
+    [
+      "a reset of a topic that is not there",
+      event("POST", "/api/topics/reset", { body: { id: "t-1" } }),
+      study(),
+    ],
+    [
+      "a reset with no id",
+      event("POST", "/api/topics/reset", { body: {} }),
+      study(),
+    ],
+    ["a GET on the reset", event("GET", "/api/topics/reset"), study()],
+    [
+      "a reset when the store is down",
+      event("POST", "/api/topics/reset", { body: { id: "t-1" } }),
+      study(down),
+    ],
+    [
+      "the progress when the store is down",
+      event("GET", "/api/progress"),
+      study(down),
+    ],
     [
       "a batch when the store is down",
       event("POST", "/api/events", batch(answerInput())),

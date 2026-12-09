@@ -1,27 +1,29 @@
 # The API routes
 
-Five routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, and reads the feed, the index of items, the live topics and the progress of each item. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, and make speech. They are [further down](#the-owner-routes).
+Six routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, reads the feed, the index of items, the live topics and the progress of each item, and resets a topic. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, and make speech. They are [further down](#the-owner-routes).
 
 ```
 phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /api/login ──► the gate
                                                    │ every other address
                                                    ▼
-                                           createRoutes() ── POST /api/events   ─► events.ts   ─┐
-                                                          ── GET  /api/feed     ─► feed.ts     ─┤
-                                                          ── GET  /api/items    ─► items.ts    ─┼─► StudyStore ─► DynamoDB
-                                                          ── GET  /api/topics   ─► topics.ts   ─┤   (dynamo-store.ts)
-                                                          ── GET  /api/progress ─► progress.ts ─┘
+                                           createRoutes() ── POST /api/events       ─► events.ts   ─┐
+                                                          ── GET  /api/feed         ─► feed.ts     ─┤
+                                                          ── GET  /api/items        ─► items.ts    ─┤
+                                                          ── GET  /api/topics       ─► topics.ts   ─┼─► StudyStore ─► DynamoDB
+                                                          ── GET  /api/progress     ─► progress.ts ─┤   (dynamo-store.ts)
+                                                          ── POST /api/topics/reset ─► reset.ts    ─┘
 ```
 
 ## The routes
 
-| Route           | Method | What it does                                                                    |
-| --------------- | ------ | ------------------------------------------------------------------------------- |
-| `/api/events`   | POST   | Stores a batch of events, each once, by its id. Adds the server's time to each. |
-| `/api/feed`     | GET    | Answers the feed with its version, and records the time of the fetch.           |
-| `/api/items`    | GET    | Answers the published items that are not retired.                               |
-| `/api/topics`   | GET    | Answers the published topics that are not retired.                              |
-| `/api/progress` | GET    | Answers the progress of each item since its latest reset.                       |
+| Route               | Method | What it does                                                                                |
+| ------------------- | ------ | ------------------------------------------------------------------------------------------- |
+| `/api/events`       | POST   | Stores a batch of events, each once, by its id. Adds the server's time to each.             |
+| `/api/feed`         | GET    | Answers the feed with its version, and records the time of the fetch.                       |
+| `/api/items`        | GET    | Answers the published items that are not retired.                                           |
+| `/api/topics`       | GET    | Answers the published topics that are not retired.                                          |
+| `/api/progress`     | GET    | Answers the progress of each item since its latest reset.                                   |
+| `/api/topics/reset` | POST   | Starts the progress of every item of a live topic again (Discard). Events stay, as history. |
 
 Another method on one of these is a 405. Any other address is a 404 (`{"error": "no such address"}`). Every answer is JSON, is not cached and has no CORS header: the gate sets that for all of them (see gate.md).
 
@@ -29,7 +31,7 @@ An error answer is always `{"error": "<text>"}`. The text is for a person to rea
 
 ### The rules of the gate that apply
 
-`POST /api/events` is a POST, so the gate's rules for every POST are applied before the batch is read (gate.md, "Every POST"). A POST that fails one of them stores nothing:
+`POST /api/events` and `POST /api/topics/reset` are POSTs, so the gate's rules for every POST are applied before the body is read (gate.md, "Every POST"). A POST that fails one of them stores nothing:
 
 | Rule                                                  | Answer |
 | ----------------------------------------------------- | ------ |
@@ -140,6 +142,27 @@ No body. It reads the PROGRESS rows ([the table](#the-table)), never the events.
 The 200 body is a `ProgressIndex` (`progressIndexSchema`, [schema.md](schema.md)): one entry for each item that has a progress row, by item id. `done` counts the `done` events the server got after the item's latest reset, `lastDoneAt` is the server's time of the last of them (null when `done` is 0), and `resetAt` is the server's time of the latest reset (null when there was none). **An item with no `done` and no reset has no entry**: the app takes it as not done. A retired item keeps its entry; the app leaves out what is not a live item. Every device reads the same list, so they agree on what is done. The times are the server's `received`, never the phone's `at`: a `done` sent late from a tunnel, with an `at` before a reset, counts when the server got it after the reset.
 
 A row that is damaged (a count that is not a whole number, a time that is not a UTC time, a done time with a count of 0 or before the reset) is left out and logged by its item. The list is one answer: an entry is under 150 bytes, so the 6 MB limit is room for tens of thousands of items.
+
+## `POST /api/topics/reset`
+
+`{"id": "<topic>"}` starts the progress of every item of that live topic again, on the server, so that every device shows the topic from 0: this is what Discard on Home calls. **The answers already sent stay**, as history: a reset only adds. It is login-gated, like every route here.
+
+| Status | When                                                                                                      | Body                                                                                                                               |
+| ------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 200    | the topic is reset                                                                                        | `{"id", "items": [...], "resetAt"}` (`resetTopicAnswerSchema`): the items in the topic's order, and the server's time of the reset |
+| 400    | the body is not `{"id": <slug>}`, or has another key; or a gate rule failed. Nothing is read.             | `{"error": "send {\"id\": <topic>}; <where>: <what>"}` or the gate's text                                                          |
+| 404    | no live topic has that id (never published, or retired). Nothing is written.                              | `{"error": "there is no live topic <id>; nothing was changed"}`                                                                    |
+| 405    | the method is not POST                                                                                    | `{"error": "this address takes POST only"}`                                                                                        |
+| 409    | the topic has more items than one reset holds (`RESET_ITEMS_MAX`, 33). Nothing is written.                | `{"error": "the topic <id> has <n> items, and one reset can hold at most 33; nothing was changed"}`                                |
+| 409    | the topics or a progress row changed under the write three times in a row. Nothing is written: ask again. | `{"error": "the topics or the progress kept changing while <id> was being reset, and nothing was changed; try again"}`             |
+| 415    | the content type is not `application/json`                                                                | `{"error": "send the request as application/json"}`                                                                                |
+| 503    | the store cannot be reached; or the site is not ready. Nothing is written.                                | `{"error": "the study data cannot be reached just now; try again in a moment"}`                                                    |
+
+It reads the topics revision and the topic, then writes **one transaction** (see [the table](#the-table)): for each item a stored `reset` event, with a new `id` and a new `session` (no phone session made it) and the server's time as both its `at` and its `received`, with its ID marker; each item's PROGRESS row back to `doneCount` 0 with `resetAt`; and the topics revision moved on. So the topic is reset whole or not at all, and a fault leaves nothing half written. A topic retired, or published again with other items, between the read and the write moves the revision, and the reset reads again.
+
+**Order is the server's time.** A `done` counts after the reset only when the server got it after `resetAt`, whatever its `at`; one in the same millisecond is taken as before it, so a reset and a done at the same moment give one answer, whichever is written first. A row that holds a later server time (from a Lambda whose clock is a little ahead) refuses the write; so does a clash with another write. Then the reset reads again and tries again with a fresh time, up to 3 times, and then it is a 409. A done sent again after the reset is the same event, so it changes nothing. Two resets of one topic at once both answer 200.
+
+A topic of more than 33 items cannot be reset: one DynamoDB transaction holds 100 actions, and a reset needs 3 for each item and 1 for the revision (`RESET_ITEMS_MAX` in [schema.md](schema.md)). It is a 409, and nothing is written.
 
 ## The owner routes
 
@@ -414,7 +437,8 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | `dynamo-store-reset.test.ts`                                              | a reset: one `reset` event per item with a fresh id and session, the rows at 0, the revision moved, one transaction; progress before and after it, and a late done after it; history kept; 33 items and not 34; an unknown, retired or damaged topic; the revision moved, a later row, a clash (stale); a reset and a done in one millisecond, in either order and at once; the table down at each step, a throttled cancel, a damaged revision |
 | `feed.test.ts`, `items.test.ts`, `topics.test.ts`                         | version 0, a set feed, the fetch time, sorting, retired and damaged items and topics, the store down                                                                                                                                                                                                                                                                                                                                            |
 | `progress.test.ts`                                                        | the progress list: empty, made by done events, a reset item at 0, no entry for an item with no done, by item id across pages, damaged rows left out and logged, the store down at any page                                                                                                                                                                                                                                                      |
-| `routes.test.ts`                                                          | each route through the gate, 405 and 404, the POST rules on `/api/events`, a 64 KiB body, 503 and not 500                                                                                                                                                                                                                                                                                                                                       |
+| `reset.test.ts`                                                           | a reset answered in the topic's order with its time, a bad body (400, nothing read), an unknown or retired topic (404), more than 33 items (409), a lost race tried again at a fresh time, 3 lost races (409), a row with a later time passed by the clock, two resets at once, the store down at each step (503, nothing written)                                                                                                              |
+| `routes.test.ts`                                                          | each route through the gate, 405 and 404, the POST rules on `/api/events` and `/api/topics/reset`, a 64 KiB body, 503 and not 500                                                                                                                                                                                                                                                                                                               |
 | `respond.test.ts`                                                         | the sweep that shows no answer is a 403: the phone's routes, and every owner route with every refusal and fault it has                                                                                                                                                                                                                                                                                                                          |
 | `owner/token.test.ts`                                                     | the owner token: right, missing, wrong, none stored; 30 wrong at once count 5; a right token never locked out; no log line holds a token                                                                                                                                                                                                                                                                                                        |
 | `owner/dynamo-owner-store*.test.ts`                                       | results in pages with no event lost, the feed set at a version (exactly one of two wins), items and topics put live at a higher version, retire in a transaction, races                                                                                                                                                                                                                                                                         |
