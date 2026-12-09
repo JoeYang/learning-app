@@ -1,7 +1,9 @@
 import type { ItemsIndex } from "@joes-learning-app/schema";
+import type { ContentError } from "../content/source";
 import { summarize, type StepScore } from "../session/summary";
 import type { Rating, SessionState } from "../session/types";
 import type { Catalog } from "../topics/types";
+import type { CatalogData, CatalogRoute } from "./catalog";
 
 /** How many sessions the progress screen lists. */
 export const RECENT_MAX = 10;
@@ -169,5 +171,42 @@ export function summarizeProgress(
       scores: summarize(s).scores.filter((score) => score.asked > 0),
       rating: s.rating,
     })),
+  };
+}
+
+/** What the screen draws: the hook's own states, and the summary when both have loaded. */
+export type ProgressView =
+  | { readonly status: "loading" }
+  | {
+      readonly status: "failed";
+      readonly route: CatalogRoute;
+      readonly error: ContentError;
+    }
+  | {
+      readonly status: "ready";
+      /** The catalog is the last fetched copy: the screen must say so. */
+      readonly fromCopy: boolean;
+      readonly progress: ProgressSummary;
+    };
+
+/**
+ * The state of the screen from the catalog hook and this phone's finished sessions (null while
+ * they load). A route that failed is shown as the hook says it, whatever the sessions are;
+ * otherwise it is loading until both have loaded.
+ */
+export function progressView(
+  data: CatalogData,
+  finished: readonly SessionState[] | null,
+): ProgressView {
+  if (data.status === "failed") {
+    return { status: "failed", route: data.route, error: data.error };
+  }
+  if (data.status === "loading" || finished === null) {
+    return { status: "loading" };
+  }
+  return {
+    status: "ready",
+    fromCopy: data.fromCopy,
+    progress: summarizeProgress(finished, data.catalog),
   };
 }
