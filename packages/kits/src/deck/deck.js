@@ -8,8 +8,6 @@
    slide laid out at the width of the screen (deck.css, the same media query as UPRIGHT). */
 (function () {
   "use strict";
-  var W = 800;
-  var H = 500;
   var UPRIGHT = "(max-width: 600px) and (orientation: portrait)";
   var data = JSON.parse(document.getElementById("deck-data").textContent);
   var slides = [].slice.call(document.querySelectorAll(".slide"));
@@ -81,13 +79,19 @@
     });
   }
 
-  // The page layout is scaled to the room it has. The upright phone layout is not scaled.
+  // The page layout is scaled to the room it has: the size of the page is the size that the
+  // style gives the stage (800 x 500, or the page of a look). The upright phone layout is not scaled.
   function fit() {
     if (upright && upright.matches) {
       stage.style.transform = "";
       return;
     }
-    var s = Math.min(deck.clientWidth / W, deck.clientHeight / H) * 0.97;
+    var w = stage.offsetWidth;
+    var h = stage.offsetHeight;
+    var s =
+      w > 0 && h > 0
+        ? Math.min(deck.clientWidth / w, deck.clientHeight / h) * 0.97
+        : 1;
     stage.style.transform = "scale(" + (s > 0 ? s : 1) + ")";
   }
 

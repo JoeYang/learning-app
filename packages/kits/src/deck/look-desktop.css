@@ -1,0 +1,31 @@
+/* The desktop look: a 16:9 page, 960 x 540, for a deck in a desktop topic. It is the page of
+   deck.css made wider and a little taller, so that a figure has room beside the text. deck.js
+   scales the stage to the room it has, as it does for the 800 x 500 page. On a phone held
+   upright the page is not used (the same query as UPRIGHT in deck.js), and the layout of deck.css
+   for that phone takes over: the rules here stand aside for it. */
+@media not all and (max-width: 600px) and (orientation: portrait) {
+  html[data-look="desktop"] .stage {
+    width: 960px;
+    height: 540px;
+    margin: -270px 0 0 -480px;
+  }
+  html[data-look="desktop"] .slide {
+    width: 960px;
+    height: 540px;
+  }
+  /* A figure beside a question has room to be drawn at a reasonable size. */
+  html[data-look="desktop"] .cols--narrow {
+    grid-template-columns: 320px 1fr;
+  }
+}
+
+/* Printed, a slide is a page of the same size. */
+@media print {
+  @page {
+    size: 960px 540px;
+  }
+  html[data-look="desktop"] .stage {
+    height: auto;
+    margin: 0;
+  }
+}
