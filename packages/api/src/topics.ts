@@ -10,7 +10,10 @@ export interface TopicsDeps {
 }
 
 /** The earlier publication first, then the smaller id. Times are compared as moments, not as text. */
-function byPublishedThenId(a: TopicsIndexEntry, b: TopicsIndexEntry): number {
+export function byPublishedThenId(
+  a: TopicsIndexEntry,
+  b: TopicsIndexEntry,
+): number {
   const byTime = Date.parse(a.publishedAt) - Date.parse(b.publishedAt);
   if (byTime !== 0) {
     return byTime;

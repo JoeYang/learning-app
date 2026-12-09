@@ -126,6 +126,10 @@ describe("the owner routes, end to end through the gate", () => {
     });
     const list = await owner(s, "GET", "/api/topics", { token: null });
     expect(topicsIndexSchema.parse(list.body).topics[0]?.topic).toEqual(topic);
+    const owners = await owner(s, "GET", "/api/owner/topics");
+    expect(owners.body).toEqual(list.body);
+    const noToken = await owner(s, "GET", "/api/owner/topics", { token: null });
+    expect(noToken.status).toBe(401);
 
     const retired = await owner(s, "POST", RETIRE_TOPIC_PATH, {
       body: { id: topic.id },

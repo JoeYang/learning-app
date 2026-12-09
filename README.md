@@ -61,7 +61,7 @@ You also need a JDK 21 or newer, because the content tests compile and run the J
 
 - [docs/first-session.md](docs/first-session.md): the run sheet for the first study session on the real site and the iPhone, step by step, with the result of each.
 - [docs/gate.md](docs/gate.md): how the login gate works, its rules, and what the infrastructure must provide.
-- [docs/api.md](docs/api.md): the routes behind the gate: the phone's (events in, feed, items and topics out) and the owner's (results, feed, items, publish, retire, speech), each with its answers, and the table layout.
+- [docs/api.md](docs/api.md): the routes behind the gate: the phone's (events in, feed, items and topics out) and the owner's (results, feed, items, publish, retire, speech, and the topics: list, publish, retire), each with its answers, and the table layout.
 - [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, how to set the passcode and the owner token, and what only the person can run.
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.

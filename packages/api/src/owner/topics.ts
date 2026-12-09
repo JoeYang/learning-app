@@ -5,14 +5,19 @@ import {
   type PublishTopicAnswer,
   type RetireAnswer,
   type Topic,
+  type TopicsIndex,
 } from "@joes-learning-app/schema";
 import { reasonOf } from "../events";
 import { say } from "../respond";
 import type { ItemRecord, TopicRecord } from "../store";
+import { byPublishedThenId } from "../topics";
 import type { Answer, Request } from "../types";
 import { orUnavailable } from "../unavailable";
 import type { OwnerDeps } from "./deps";
 import { problemsAnswer } from "./problems";
+
+/** The path of the owner's list of topics. */
+export const TOPICS_PATH = "/api/owner/topics";
 
 /** The path of the topic publish route. */
 export const PUBLISH_TOPIC_PATH = "/api/owner/topics/publish";
@@ -26,6 +31,21 @@ export const RETIRE_TOPIC_PATH = "/api/owner/topics/retire";
  * does not fit in the 64 KiB that every other route keeps.
  */
 export const PUBLISH_TOPIC_BODY_MAX = TOPIC_MAX_BYTES + 1024;
+
+/**
+ * GET /api/owner/topics: the live topics as the app gets them from `GET /api/topics`, for
+ * Claude's side, which calls only the owner routes. A retired topic is left out. A fault of
+ * the store is a 503.
+ */
+export function getOwnerTopics({ store, log }: OwnerDeps): Promise<Answer> {
+  return orUnavailable(async () => {
+    const live = (await store.listAllTopics())
+      .filter((record) => record.retiredAt === null)
+      .map(({ topic, publishedAt }) => ({ topic, publishedAt }));
+    const body: TopicsIndex = { topics: live.sort(byPublishedThenId) };
+    return { status: 200, body };
+  }, log);
+}
 
 /**
  * What is wrong with the items of a topic, each as "where: what", in the order of the topic:

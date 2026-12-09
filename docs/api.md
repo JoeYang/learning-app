@@ -156,6 +156,7 @@ Every request needs the header `x-owner-token`, and every POST needs `x-amz-cont
 | `/api/owner/publish`         | POST   | Checks a manifest, writes it to S3 and hands out an upload form for the entry file.        | `publishInputSchema`, `publishAnswerSchema`           |
 | `/api/owner/publish/confirm` | POST   | Makes an uploaded version live. The only call that changes what is live.                   | `confirmInputSchema`, `confirmAnswerSchema`           |
 | `/api/owner/retire`          | POST   | Hides an item from the index and the feed, and keeps its results.                          | `retireInputSchema`, `retireAnswerSchema`             |
+| `/api/owner/topics`          | GET    | The live topics, as the app gets them from `GET /api/topics`.                              | `topicsIndexSchema`                                   |
 | `/api/owner/topics/publish`  | POST   | Makes a version of a topic live, if each item it lists is live and in no other live topic. | `publishTopicInputSchema`, `publishTopicAnswerSchema` |
 | `/api/owner/topics/retire`   | POST   | Takes a topic out of the app's list and frees its items. The items stay.                   | `retireInputSchema`, `retireAnswerSchema`             |
 | `/api/owner/speech`          | POST   | Text to an MP3 with Amazon Polly.                                                          | `speechInputSchema`, `speechAnswerSchema`             |
@@ -239,6 +240,10 @@ In every case that is not a 200, **the old version is still the live one**, in `
 A version published later makes the item live again; the feed is Claude's to set again.
 
 **An item that a live topic lists is not retired**, so that no live topic lists an item the app cannot open. The topics are read first; when one or more live topics list the item, the answer is a 409 whose `error` names them (`a-1 is in the live topic "t-1": publish a version of the topic without it, or retire the topic, first; nothing was changed`) and whose `topics` lists their ids, and the item, the feed and the topics are as they were. A retired topic does not hold its items. Like the topic publish, this is a check before the write, not part of it.
+
+### `GET /api/owner/topics`
+
+The same answer as the app's `GET /api/topics`: `{"topics": [{"topic", "publishedAt"}, ...]}`, every live topic, the earliest published first and then by id, a retired topic left out. It is here because Claude's side calls only the owner routes ([mcp.md](mcp.md)), and `list_topics` reads it. A fault of the table is a 503.
 
 ### `POST /api/owner/topics/publish`
 
@@ -386,6 +391,7 @@ The owner routes have run only against fakes too: the table, an S3 bucket in mem
 | `owner/results.test.ts`, `feed.test.ts`, `items.test.ts`, `stats.test.ts` | the owner's results, feed and item list, every refusal, the store down                                                                                                                                                                          |
 | `owner/s3-uploads.test.ts`, `publish*.test.ts`                            | the form's policy decoded, and each way a publish can go wrong, with the old version still live                                                                                                                                                 |
 | `owner/retire.test.ts`, `speech.test.ts`, `polly.test.ts`                 | retire (feed, index, results, refused while a live topic lists the item), speech (cap, voices, Polly throttled, down, slow)                                                                                                                     |
+| `owner/topics-list.test.ts`                                               | the owner's list is the app's list: live topics in order, retired ones left out, the store down                                                                                                                                                 |
 | `owner/topics-retire.test.ts`                                             | a topic retired (out of the list, items kept and freed), retired twice, not there, a bad body, the store down at the read and at the write                                                                                                      |
 | `owner/topics-publish*.test.ts`                                           | a topic published, replaced at a higher version, refused at the same or a lower one, brought back from retired, a bad body, the store down; an unknown, a retired and a taken item, each by its place, items freed by a retire or a new version |
 | `owner/router.test.ts`, `lambda.test.ts`                                  | each owner route end to end through the gate, the token on a GET and a POST route, the rules for a POST on each, the whole Lambda                                                                                                               |
