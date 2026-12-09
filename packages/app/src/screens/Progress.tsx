@@ -1,7 +1,7 @@
 import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
-import { progressView, type ProgressSummary } from "../feed/progress";
+import { progressView, topicKey, type ProgressSummary } from "../feed/progress";
 import { useCatalog } from "../feed/useCatalog";
 import { useFinished } from "../feed/useFinished";
 
@@ -59,7 +59,7 @@ function Summary({ progress }: { progress: ProgressSummary }) {
       ) : (
         <ul className="shelf" aria-label="Topics">
           {progress.topics.map((t) => (
-            <li key={t.id ?? "other"} className="shelf__item">
+            <li key={topicKey(t)} className="shelf__item">
               <p className="shelf__title">{t.title}</p>
               <p className="shelf__meta">
                 {t.done} of {t.total} done

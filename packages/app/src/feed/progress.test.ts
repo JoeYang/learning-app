@@ -9,7 +9,12 @@ import { quizManifest, sessionState } from "../testing/fixtures";
 import { buildCatalog } from "../topics/model";
 import type { Catalog, CatalogInput } from "../topics/types";
 import type { CatalogData } from "./catalog";
-import { progressView, RECENT_MAX, summarizeProgress } from "./progress";
+import {
+  progressView,
+  RECENT_MAX,
+  summarizeProgress,
+  topicKey,
+} from "./progress";
 
 const right = (q: string): SessionAnswer => ({
   step: "main",
@@ -300,5 +305,17 @@ describe("progressView", () => {
       status: "ready",
       fromCopy: true,
     });
+  });
+});
+
+describe("topicKey", () => {
+  it("never gives the Other row the key of a topic, even a topic with the id other", () => {
+    const catalog = catalogOf({
+      topics: { topics: [topicOf("other", ["a", "b"]), topicOf("t-2", ["c"])] },
+    });
+    const rows = summarizeProgress([], catalog).topics;
+    expect(rows.map((t) => t.id)).toEqual(["other", "t-2", null]);
+    const keys = rows.map(topicKey);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
