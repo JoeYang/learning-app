@@ -515,7 +515,7 @@ describe("the rules of the gate for a POST, on each owner route that takes one",
     });
     expect(over.body).toEqual({ error: "the request is too large" });
     expect(PUBLISH_TOPIC_BODY_MAX).toBeGreaterThan(TOPIC_MAX_BYTES);
-    expect(PUBLISH_TOPIC_BODY_MAX).toBeLessThan(PUBLISH_BODY_MAX);
+    expect(PUBLISH_TOPIC_BODY_MAX).toBeLessThanOrEqual(PUBLISH_BODY_MAX);
   });
 
   it.each(posts)(

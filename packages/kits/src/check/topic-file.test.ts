@@ -8,6 +8,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { TOPIC_MAX_BYTES as SCHEMA_TOPIC_MAX_BYTES } from "@joes-learning-app/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { TOPIC_MAX_BYTES, readTopicFile } from "./topic-file";
 
@@ -233,6 +234,8 @@ describe("readTopicFile, the size of the file", () => {
 
   it("has a default limit of 256 KiB", async () => {
     expect(TOPIC_MAX_BYTES).toBe(256 * 1024);
+    // One limit for a topic file: the one that the API and the MCP server use too.
+    expect(TOPIC_MAX_BYTES).toBe(SCHEMA_TOPIC_MAX_BYTES);
     expect(await problems(await topicFile(padded(TOPIC_MAX_BYTES)))).toEqual(
       [],
     );

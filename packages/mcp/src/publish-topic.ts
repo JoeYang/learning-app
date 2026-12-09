@@ -56,7 +56,7 @@ async function readTopic(paths: Paths, id: string): Promise<Topic> {
     file: join(folder, `${id}.json`),
     what: shown,
     maxBytes: TOPIC_MAX_BYTES,
-    limit: "128 KiB",
+    limit: "256 KiB",
   });
   let value: unknown;
   try {

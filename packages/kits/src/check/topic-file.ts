@@ -1,14 +1,18 @@
 import { constants } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import { topicSchema, type Topic } from "@joes-learning-app/schema";
+import {
+  TOPIC_MAX_BYTES,
+  topicSchema,
+  type Topic,
+} from "@joes-learning-app/schema";
 import type { CheckProblem } from "./types";
 
 /**
- * The most bytes in a topic file. The schema allows a topic of about 70 KB at the most (20
- * phases of 50 ids), so this leaves room for any layout, and no more.
+ * The most bytes in a topic file: the limit of `packages/schema`, so that a file that passes
+ * `check-topic` is not too big for `publish_topic` or for the API.
  */
-export const TOPIC_MAX_BYTES = 256 * 1024;
+export { TOPIC_MAX_BYTES };
 
 const HINT =
   "Give the path of a topic file, such as content/topics/java-design-patterns.json.";

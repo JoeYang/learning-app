@@ -119,7 +119,7 @@ describe("publishTopic refuses before it sends anything", () => {
     await world.repo.addTopic(" ".repeat(TOPIC_MAX_BYTES + 1), "java-patterns");
     const error = await failureOf(publishTopic(deps(), "java-patterns"));
     expect(error.kind).toBe("rejected");
-    expect(error.message).toContain("128 KiB");
+    expect(error.message).toContain("256 KiB");
     expect(world.fake.requests).toEqual([]);
   });
 
