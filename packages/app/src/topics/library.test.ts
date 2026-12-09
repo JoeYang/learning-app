@@ -158,8 +158,27 @@ describe("Library: the topics", () => {
         "phone",
       ),
     );
-    expect(view.other.map((i) => i.manifest.id)).toEqual(["x", "y"]);
+    expect(view.other.map((l) => l.item.manifest.id)).toEqual(["x", "y"]);
     expect(view.empty).toBe(false);
+  });
+
+  it("opens an item of Other as a topic page does: Start, or Resume for the half-finished one", () => {
+    const view = shelves(
+      libraryView(
+        readyCatalog(itemsOf("x", "y", "z"), [], {
+          progress: { progress: [doneOnServer("z")] },
+          current: halfFinished("y"),
+        }),
+        "phone",
+      ),
+    );
+    expect(
+      view.other.map((l) => [l.item.manifest.id, l.action, l.href]),
+    ).toEqual([
+      ["x", "Start", "#/start/x"],
+      ["y", "Resume", "#/session"],
+      ["z", "Start", "#/start/z"],
+    ]);
   });
 
   it("says when the catalog is the copy on the phone", () => {

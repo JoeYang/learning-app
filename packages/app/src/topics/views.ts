@@ -30,8 +30,11 @@ export interface LibraryShelves {
     readonly screen: Screen;
     readonly topics: readonly CatalogTopic[];
   };
-  /** The live items in no topic, in the order of the index: they show under "Other". */
-  readonly other: readonly CatalogItem[];
+  /**
+   * The live items in no topic, in the order of the index: they show under "Other". Each opens
+   * as on a topic page: Resume for the half-finished item, else Start.
+   */
+  readonly other: readonly ItemLink[];
   /** No topic and no item: the Library says that it is empty. */
   readonly empty: boolean;
 }

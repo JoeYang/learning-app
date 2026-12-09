@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
 import { button, option, title } from "./support/drive";
+import { readSession } from "./support/idb";
 import { topicCatalog } from "./support/topics";
 
 /**
@@ -123,6 +124,30 @@ test.describe("the library", () => {
     await playQuiz(page, "loose-quiz");
     await page.goto("/#/library");
     await expect(other(page)).toHaveText([/A loose quiz.*done/]);
+  });
+
+  test("an item of Other left in the middle is in progress, and Resume goes back to its place", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/start/loose-quiz");
+    await option(page, "The observers").click();
+    await button(page, /^Next/).click();
+    await expect(page.locator(".topbar__side")).toContainText("2 of 2");
+    // The second question is saved as the place before the Library reads it.
+    await expect
+      .poll(async () => (await readSession(page))?.state.index)
+      .toBe(1);
+    await page.goto("/#/library");
+    await expect(other(page)).toHaveText([/A loose quiz.*in progress.*Resume/]);
+    const resume = other(page).getByRole("link", {
+      name: "Resume A loose quiz",
+    });
+    await expect(resume).toHaveAttribute("href", "#/session");
+    await resume.click();
+    await expect(title(page)).toHaveText("A loose quiz");
+    await expect(page.locator(".topbar__side")).toContainText("2 of 2");
   });
 
   test("each Open, Start and the fold is at least 44 px high", async ({
