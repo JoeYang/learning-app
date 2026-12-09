@@ -10,6 +10,7 @@ import { z } from "zod";
 import { retireItem, listItems } from "./item-tools";
 import { publishItem } from "./publish";
 import { syncResults } from "./results";
+import { listTopics, retireTopic } from "./topic-tools";
 import { getFeed, runTool, setFeed } from "./tools";
 import type { OwnerClient, Paths, ToolOutcome } from "./types";
 
@@ -36,6 +37,7 @@ const INSTRUCTIONS = [
   "Start with sync_results (new answers are added to results/events.jsonl), and list_items for what is published.",
   "To change the feed: get_feed, then set_feed with the version that get_feed gave.",
   "To publish: make the item under content/<id> (see docs/content-format.md), then publish_item with that folder. It runs check-item first and uploads nothing if it fails.",
+  "list_topics shows the live topics: each puts published items in order, and an item is in one live topic at most.",
 ].join(" ");
 
 /** The annotations of a tool, with the hints that the protocol names. */
@@ -58,7 +60,7 @@ function answer(outcome: ToolOutcome): CallToolResult {
 }
 
 /**
- * The MCP server, with its six tools. Each is registered with `registerTool`, with a title, a
+ * The MCP server, with its tools. Each is registered with `registerTool`, with a title, a
  * description, the hints of the protocol and an input schema built from `packages/schema`. A
  * `StudyError` is an `isError` answer with its message; any other error is "internal error".
  */
@@ -149,6 +151,29 @@ export function createServer(deps: ServerDeps): McpServer {
       annotations: hints(false, true, true),
     },
     ({ id }) => run(({ client }) => retireItem(client, id)),
+  );
+
+  server.registerTool(
+    "list_topics",
+    {
+      title: "List topics",
+      description:
+        "List every live topic, as the app gets it: its id, version, screen (phone or desktop), title, when it was published, and each phase with its item ids in order. A retired topic is not listed.",
+      annotations: hints(true, false, true),
+    },
+    () => run(({ client }) => listTopics(client)),
+  );
+
+  server.registerTool(
+    "retire_topic",
+    {
+      title: "Retire a topic",
+      description:
+        "Take a topic out of the app's list. Its items are kept, and are free to be in another topic. A later, higher version of it makes it live again.",
+      inputSchema: retireInputSchema.shape,
+      annotations: hints(false, true, true),
+    },
+    ({ id }) => run(({ client }) => retireTopic(client, id)),
   );
 
   return server;
