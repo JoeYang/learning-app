@@ -250,20 +250,7 @@ export class DynamoOwnerStore implements OwnerStore {
   ): Promise<PutLiveResult> {
     try {
       await this.client.send(
-        new PutItemCommand({
-          TableName: this.table,
-          Item: {
-            pk: { S: pk },
-            sk: { S: value.id },
-            [field]: { S: JSON.stringify(value) },
-            publishedAt: { S: at },
-            version: { N: String(value.version) },
-          },
-          ConditionExpression: "attribute_not_exists(pk) OR version < :version",
-          ExpressionAttributeValues: {
-            ":version": { N: String(value.version) },
-          },
-        }),
+        new PutItemCommand(this.livePut(pk, field, value, at)),
       );
       return { result: "live" };
     } catch (error) {
@@ -273,6 +260,32 @@ export class DynamoOwnerStore implements OwnerStore {
     }
     const current = await this.read(pk, value.id);
     return { result: "conflict", version: versionOf(current, field) };
+  }
+
+  /**
+   * The put of a whole record, with its condition: only if there is none, or its `version` is
+   * lower than this one's.
+   */
+  private livePut(
+    pk: string,
+    field: string,
+    value: { readonly id: string; readonly version: number },
+    at: string,
+  ) {
+    return {
+      TableName: this.table,
+      Item: {
+        pk: { S: pk },
+        sk: { S: value.id },
+        [field]: { S: JSON.stringify(value) },
+        publishedAt: { S: at },
+        version: { N: String(value.version) },
+      },
+      ConditionExpression: "attribute_not_exists(pk) OR version < :version",
+      ExpressionAttributeValues: {
+        ":version": { N: String(value.version) },
+      },
+    };
   }
 
   /**
