@@ -85,9 +85,7 @@ test.describe("a session on a bad network", () => {
     expect(await run.events()).toEqual([]);
 
     // Home says how many answers wait.
-    await bar(page)
-      .getByRole("button", { name: /^Today/ })
-      .click();
+    await bar(page).getByRole("button", { name: /^Home/ }).click();
     await expect(status(page)).toContainText(`${String(count)} waiting`);
 
     // The network returns: every event arrives once, and the outbox is empty.
@@ -185,9 +183,7 @@ test.describe("when it fails", () => {
     expect(count).toBeGreaterThan(0);
     await expect.poll(() => posts(run)).toBeGreaterThan(0);
     expect(await run.events()).toEqual([]);
-    await bar(page)
-      .getByRole("button", { name: /^Today/ })
-      .click();
+    await bar(page).getByRole("button", { name: /^Home/ }).click();
     await expect(status(page)).toContainText(`${String(count)} waiting`);
 
     // Now the next 2 posts fail, and the third works.

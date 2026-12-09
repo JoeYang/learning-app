@@ -44,7 +44,7 @@ test.describe("the app's own cards", () => {
     await mockApi(context, fallbackCatalog());
     await page.goto("/#/start/a-1");
     await playQuiz(page, ["q-1"]);
-    await button(page, "Today").click();
+    await button(page, "Home").click();
     await expect
       .poll(() => cardTitles(page))
       .toEqual(["Track A part 2", "Track B part 1"]);
@@ -62,7 +62,7 @@ test.describe("the app's own cards", () => {
     await option(page, /./).nth(0).click();
     await button(page, /^Finish/).click();
     await expect(title(page)).toContainText("Done");
-    await button(page, "Today").click();
+    await button(page, "Home").click();
     await feedCards(page)
       .filter({ hasText: "Track A part 2" })
       .getByRole("link", { name: /^Start/ })
@@ -99,7 +99,7 @@ test.describe("the app's own cards", () => {
       .getByRole("link", { name: /^Start/ })
       .click();
     await playQuiz(page);
-    await button(page, "Today").click();
+    await button(page, "Home").click();
     await expect
       .poll(() => cardTitles(page))
       .toEqual(["Track A part 2", "Track B part 1"]);
@@ -116,7 +116,7 @@ test.describe("the app's own cards", () => {
     for (const id of ["a-1", "b-1", "a-2"]) {
       await page.goto(`/#/start/${id}`);
       await playQuiz(page);
-      await button(page, "Today").click();
+      await button(page, "Home").click();
     }
     await expect(feedCards(page)).toHaveCount(0);
     await expect(page.getByText("Everything is done")).toBeVisible();

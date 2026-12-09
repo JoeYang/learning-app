@@ -79,7 +79,7 @@ body {
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  /* A phone fills the width. A wide screen gets one centred column, with today's list beside it
+  /* A phone fills the width. A wide screen gets one centred column, with Home's list beside it
      during a session (the two-pane layout, at the end of this file). A desktop gets a wider
      column, and a deck that fills the window (the desktop layout, after it). */
   --measure-wide: 960px;
@@ -268,7 +268,7 @@ body {
   flex: 1;
 }
 
-/* The tab bar: Today, Library, Progress. */
+/* The tab bar: Home, Library, Progress. */
 .tab {
   display: flex;
   align-items: center;
@@ -850,7 +850,7 @@ body {
   font-size: 16px;
 }
 
-/* The two-pane layout (Figure 2): today's list beside a session, from 720 px wide. */
+/* The two-pane layout (Figure 2): Home's list beside a session, from 720 px wide. */
 .aside {
   display: none;
 }
@@ -910,7 +910,7 @@ body {
 
 /* The desktop layout, from 1024 px wide. The lists and the questions get a wider column. A
    screen that holds an item frame (a deck or an html item, and Look again) fills the window
-   like a presentation, so the deck scales its slide up to the room it has. Today's list is
+   like a presentation, so the deck scales its slide up to the room it has. Home's list is
    not shown beside a session: the two-pane layout is for 720 to 1023 px. */
 @media (min-width: 1024px) {
   .app {
@@ -946,7 +946,7 @@ body {
     flex: 0 1 var(--measure);
   }
 
-  /* Today's cards and the Library's items are tiles, as many in a row as fit. */
+  /* Home's cards and the Library's items are tiles, as many in a row as fit. */
   .cards,
   .shelf--tiles {
     display: grid;

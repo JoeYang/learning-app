@@ -31,7 +31,7 @@ Workbox, built by `vite-plugin-pwa` (`generateSW`, mode `prompt`). Only the file
 
 On each open with signal (and when the page returns to the front, at most once in 2 minutes), the sync round (`sync.ts`) reads the feed and the index from the network, keeps copies of them, and runs `saveRound`:
 
-1. `itemsToKeep` (`keep.ts`) picks what to keep: with auto-save on, the first 3 cards of Today (`KEEP_TOP`); with it off, only the items whose Save button was tapped. The item of the session in progress is always kept, at the version that session began with.
+1. `itemsToKeep` (`keep.ts`) picks what to keep: with auto-save on, the first 3 cards of the feed on Home (`KEEP_TOP`); with it off, only the items whose Save button was tapped. The item of the session in progress is always kept, at the version that session began with.
 2. The entry file of each is downloaded and stored. A quiz has no entry file: the saved index is enough, because its questions are in the manifest.
 3. Saved files that are no longer kept are deleted, after the downloads. The old version of an item whose new version could not be saved stays.
 
@@ -45,7 +45,7 @@ On each open with signal (and when the page returns to the front, at most once i
 
 ## The cards and the status line
 
-Each card (`components/OfflineBadge.tsx`) says one of `Saved for offline`, `Saving…`, `Not saved: phone storage is full`, `Not saved: the download failed`. A card that is not saved while the phone has no network also says `needs signal`; a card that is saved never does. The line under the title of Today (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
+Each card (`components/OfflineBadge.tsx`) says one of `Saved for offline`, `Saving…`, `Not saved: phone storage is full`, `Not saved: the download failed`. A card that is not saved while the phone has no network also says `needs signal`; a card that is saved never does. The line under the title of Home (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
 
 ## The outbox
 

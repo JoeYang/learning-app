@@ -49,7 +49,7 @@ export function Settings() {
   }, [offline, snapshot?.lastSyncedAt]);
 
   return (
-    <Screen title="Settings" bottom={<TabBar current="today" />}>
+    <Screen title="Settings" bottom={<TabBar current="home" />}>
       <h1 className="pp-h pp-h--1">Settings</h1>
       <section className="setting">
         <label className="setting__row">
