@@ -120,9 +120,10 @@ export interface HomeShelves {
     readonly topics: readonly HomeRow[];
   };
   /**
-   * The half-finished session on this phone when no topic listed here holds it (an item in no
-   * topic, an item that is not live, or an item of a finished topic studied again), so that it
-   * can still be resumed. Null when there is none, or a topic row resumes it.
+   * The current session on this phone when no topic listed here resumes it, so that it can
+   * still be opened: a half-finished one of an item in no topic, of an item that is not live or
+   * of a finished topic studied again; or a finished one left on its done screen. Null when
+   * there is none, or a topic row resumes it.
    */
   readonly elsewhere: SessionState | null;
   /** Nothing is in progress: no topic, here or folded, and no session on its own. */
