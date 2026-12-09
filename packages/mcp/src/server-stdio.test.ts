@@ -17,11 +17,13 @@ const repoRoot = resolve(import.meta.dirname, "..", "..", "..");
 const tsx = join(repoRoot, "node_modules", ".bin", "tsx");
 const main = join(repoRoot, "packages", "mcp", "src", "main.ts");
 
-const SIX = [
+const TOOLS = [
   "get_feed",
   "list_items",
+  "list_topics",
   "publish_item",
   "retire_item",
+  "retire_topic",
   "set_feed",
   "sync_results",
 ];
@@ -69,13 +71,13 @@ async function text(client: Client, name: string) {
 }
 
 describe("main.ts over stdio", () => {
-  it("starts with no token and no session, and lists the six tools", async () => {
+  it("starts with no token and no session, and lists the tools", async () => {
     const { client, errors } = await start({
       STUDY_OWNER_TOKEN: "",
       STUDY_SESSION_FILE: join(dir, "none", "session.json"),
     });
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name).sort()).toEqual(SIX);
+    expect(tools.map((tool) => tool.name).sort()).toEqual(TOOLS);
     expect(errors).toEqual([]);
   }, 30_000);
 

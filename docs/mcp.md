@@ -1,14 +1,15 @@
 # The study MCP server
 
-`packages/mcp` is how a Claude Code session works with the app (design 5.4, Figure 3): it pulls your results, sets your feed and publishes content. It is a stdio MCP server on the official TypeScript SDK, plus two commands that Claude Code or you run: `npm run study-login`, and the note at the start of a session.
+`packages/mcp` is how a Claude Code session works with the app (design 5.4, Figure 3): it pulls your results, sets your feed, and publishes content and topics. It is a stdio MCP server on the official TypeScript SDK, plus two commands that Claude Code or you run: `npm run study-login`, and the note at the start of a session.
 
 ```
-Claude Code ──stdio──► main.ts ► server.ts (six tools)
+Claude Code ──stdio──► main.ts ► server.ts (the tools)
                                     │
         ┌───────────────────────────┼─────────────────────────────┐
         ▼                           ▼                             ▼
   results.ts, tools.ts,       publish.ts                    context.ts
-  item-tools.ts                │   │                     (token from the environment,
+  item-tools.ts,               │   │                     (token from the environment,
+  topic-tools.ts               │   │
         │                      │   └─► upload.ts ──► S3     session file, on each call)
         ▼                      ▼        (no cookie, no token)
      client.ts ──HTTPS──► CloudFront ──► Lambda /api/owner/*
@@ -36,24 +37,28 @@ claude                                             # from the repo root
 - `.mcp.json` registers the server `study`, and `.claude/settings.json` approves it, so that Claude Code does not ask. `claude mcp list` shows it as connected.
 - **The server starts with no token and no session.** It lists its tools, and each tool says what is missing when it is called. It reads the session file on each call, so a login after the start works at once. The token is in the environment of the process, so a new token needs a new `claude`.
 
-## The six tools
+## The tools
 
 Each answer is text for Claude. A fault is an `isError` answer with a message that names the cause and says what to do; see [Errors](#errors).
 
-| Tool           | Input                                                                            | Answer                                                                                                            |
-| -------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sync_results` | none                                                                             | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, answers, ratings, items |
-| `get_feed`     | none                                                                             | The version, when a phone last fetched it, each entry, and the JSON that `set_feed` takes                         |
-| `set_feed`     | `version` (the one `get_feed` gave), `entries` (`item`, `rank`, `why`, `warmup`) | `The feed is set: version 4, 3 entries.`                                                                          |
-| `list_items`   | `track` (optional, exact)                                                        | One line for each item, retired ones too: kind, track, version, state, times, scores                              |
-| `publish_item` | `folder`, directly inside `content/`                                             | `Published <id> version <v>: it went live at <time>. Uploaded deck.html (N bytes).`                               |
-| `retire_item`  | `id`                                                                             | `Retired <id>. It is hidden ... and its results are kept.`                                                        |
+| Tool           | Input                                                                            | Answer                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sync_results` | none                                                                             | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, answers, ratings, items               |
+| `get_feed`     | none                                                                             | The version, when a phone last fetched it, each entry, and the JSON that `set_feed` takes                                       |
+| `set_feed`     | `version` (the one `get_feed` gave), `entries` (`item`, `rank`, `why`, `warmup`) | `The feed is set: version 4, 3 entries.`                                                                                        |
+| `list_items`   | `track` (optional, exact)                                                        | One line for each item, retired ones too: kind, track, version, state, times, scores                                            |
+| `publish_item` | `folder`, directly inside `content/`                                             | `Published <id> version <v>: it went live at <time>. Uploaded deck.html (N bytes).`                                             |
+| `retire_item`  | `id`                                                                             | `Retired <id>. It is hidden ... and its results are kept.`                                                                      |
+| `list_topics`  | none                                                                             | One block for each live topic: id, version, screen, title, the day it was published, then each phase with its item ids in order |
+| `retire_topic` | `id`                                                                             | `Retired the topic <id>. It is out of the app's list; its items are kept, and are free to be in another topic. ...`             |
 
-The inputs are built from `packages/schema` (`setFeedInputSchema`, `ownerItemsQuerySchema`, `retireInputSchema`), so a rule of an input is written once. The hints of the protocol: `get_feed` and `list_items` only read; `set_feed` and `retire_item` may destroy (they replace or hide); `sync_results` writes a local file and may be run again.
+The inputs are built from `packages/schema` (`setFeedInputSchema`, `ownerItemsQuerySchema`, `retireInputSchema`), so a rule of an input is written once. The hints of the protocol: `get_feed`, `list_items` and `list_topics` only read; `set_feed`, `retire_item` and `retire_topic` may destroy (they replace or hide); `sync_results` writes a local file and may be run again.
 
 - **`set_feed`** checks the input first, so a bad feed never reaches the API: the refusal lists the problems (the first 8, and how many more). A 409 says `the feed is at version 4, not 2`: call `get_feed` again. A 400 of the API lists each entry that names an item that is not live, or a question that its item has not.
 - **`list_items`** takes `track` exactly as published (1 to 60 characters). A blank track is no track.
 - **`retire_item`** answers `no item <id>` for an item that is not there, and says that a later, higher version makes it live again. Retiring twice gives the same answer.
+- **`list_topics`** reads `GET /api/owner/topics`, which answers what the app gets from `GET /api/topics`: the live topics only, the earliest published first. A topic is a list of item ids; `list_items` says what each item is.
+- **`retire_topic`** checks the id first (a slug, as `retire_item` does), and answers `no topic <id>` for a topic that is not there. Retiring twice gives the same answer. The items stay live: only the topic leaves the app's list.
 
 ## How `sync_results` works
 
@@ -140,11 +145,11 @@ Nothing else is secret: the site's address is public, and the session file holds
 | File                                                  | Job                                                                                                                                                      |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `main.ts`                                             | The entry that Claude Code starts. Only the protocol goes to stdout.                                                                                     |
-| `server.ts`                                           | `createServer`: the six tools, with `registerTool`, their descriptions, hints and inputs.                                                                |
+| `server.ts`                                           | `createServer`: the tools, with `registerTool`, their descriptions, hints and inputs.                                                                    |
 | `context.ts`                                          | Reads the environment and the session on each call; saves renewed cookies.                                                                               |
 | `client.ts`, `client-errors.ts`                       | The one place that sends the cookies and the token, and turns an answer or a fault into a result or a `StudyError`.                                      |
 | `results.ts`, `results-file.ts`, `results-summary.ts` | `sync_results`: the pages, the dedupe, the write, the summary.                                                                                           |
-| `tools.ts`, `item-tools.ts`                           | `get_feed`, `set_feed`, `list_items`, `retire_item`, and `runTool`, which makes an answer from a result or an error.                                     |
+| `tools.ts`, `item-tools.ts`, `topic-tools.ts`         | `get_feed`, `set_feed`, `list_items`, `retire_item`, `list_topics`, `retire_topic`, and `runTool`, which makes an answer from a result or an error.      |
 | `publish.ts`, `item-folder.ts`, `upload.ts`           | `publish_item`: the folder rule, the order of the steps, the upload to S3.                                                                               |
 | `safe-read.ts`                                        | `readRegularFile`: opens `manifest.json` and the entry file without following a link, with a size limit, and takes the kind and size from the open file. |
 | `session.ts`, `cookies.ts`, `site.ts`, `config.ts`    | The session file, the cookies, the rule for the site's address, the environment.                                                                         |

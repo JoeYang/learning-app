@@ -3,19 +3,22 @@ import { describe, expect, it } from "vitest";
 import { answerEvent, idN, minutesPast9 } from "./testing/events";
 import { deckManifest, quizManifest } from "./testing/items";
 import { call, useServer } from "./testing/mcp";
+import { sampleTopic } from "./testing/topics";
 import { useWorld } from "./testing/world";
 
 const world = useWorld();
 const connect = useServer(world);
 
 describe("the tools", () => {
-  it("are six, each with a title, a description and an input schema", async () => {
+  it("are eight, each with a title, a description and an input schema", async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "get_feed",
       "list_items",
+      "list_topics",
       "publish_item",
       "retire_item",
+      "retire_topic",
       "set_feed",
       "sync_results",
     ]);
@@ -41,6 +44,8 @@ describe("the tools", () => {
       set_feed: [false, true],
       publish_item: [false, false],
       retire_item: [false, true],
+      list_topics: [true, false],
+      retire_topic: [false, true],
     });
   });
 
@@ -58,6 +63,8 @@ describe("the tools", () => {
     ]);
     expect(input("publish_item")?.required).toEqual(["folder"]);
     expect(input("retire_item")?.required).toEqual(["id"]);
+    expect(input("retire_topic")?.required).toEqual(["id"]);
+    expect(input("list_topics")?.required).toBeUndefined();
     expect(input("sync_results")?.required).toBeUndefined();
   });
 });
@@ -162,5 +169,29 @@ describe("each tool works against the fake site", () => {
     });
     expect(result.isError).toBe(false);
     expect(result.text).toContain("Retired java-observer-1");
+  });
+
+  it("list_topics lists the live topics, and retire_topic retires one", async () => {
+    const topic = sampleTopic();
+    world.fake.store.topics.set(topic.id, {
+      topic,
+      publishedAt: minutesPast9(0),
+      retiredAt: null,
+    });
+    const client = await connect();
+    const listed = await call(client, "list_topics");
+    expect(listed.isError).toBe(false);
+    expect(listed.text).toContain("java-patterns v1, phone");
+    const retired = await call(client, "retire_topic", { id: topic.id });
+    expect(retired.text).toContain("Retired the topic java-patterns");
+    expect((await call(client, "list_topics")).text).toBe(
+      "No topics are published yet.",
+    );
+  });
+
+  it("retire_topic refuses an id that is not a slug, and sends nothing", async () => {
+    const result = await call(await connect(), "retire_topic", { id: "../x" });
+    expect(result.isError).toBe(true);
+    expect(world.fake.requests).toEqual([]);
   });
 });
