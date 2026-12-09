@@ -1,22 +1,12 @@
 import type { CatalogData } from "../feed/catalog";
-import { sessionHash, startHash } from "../route";
+import { linkOf } from "./item-link";
 import { continueTarget } from "./model";
-import type { CatalogItem } from "./types";
-import type { ItemLink, TopicPage, TopicPageView } from "./views";
+import type { TopicPage, TopicPageView } from "./views";
 
 /** In place of Continue, for a topic whose every item is done. */
 const ALL_DONE = "Every item is done.";
 /** In place of Continue, for a topic with no live item (its items were retired). */
 const NOTHING = "This topic has no items to study now.";
-
-/**
- * How to open an item: the half-finished one goes back to its session, which `#/start/` would
- * replace; any other starts a new session, a done one too.
- */
-const linkOf = (item: CatalogItem): ItemLink =>
-  item.halfFinished
-    ? { item, action: "Resume", href: sessionHash() }
-    : { item, action: "Start", href: startHash(item.manifest.id) };
 
 /** How many of the ids the topic lists are not live items, in words, or null when none. */
 function missingWords(count: number): string | null {
