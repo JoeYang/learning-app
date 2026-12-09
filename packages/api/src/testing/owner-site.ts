@@ -263,6 +263,17 @@ export async function sweepOwnerRoutes(): Promise<
       await site.store.putLiveTopic(sampleTopic(), at);
     },
   );
+  await run(
+    "an item that a live topic lists",
+    "POST",
+    "/api/owner/retire",
+    { body: { id: "java-observer-1" } },
+    async (site) => {
+      const at = "2026-12-01T00:00:00.000Z";
+      await site.store.putLiveItem(sampleManifest(), at);
+      await site.store.putLiveTopic(sampleTopic(), at);
+    },
+  );
   await run("a topic that does not exist", "POST", RETIRE_TOPIC_PATH, {
     body: { id: "ghost-1" },
   });

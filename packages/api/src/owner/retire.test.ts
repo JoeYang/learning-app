@@ -11,7 +11,12 @@ import {
   ownerRequest,
   ownerWorld,
 } from "../testing/owner-world";
-import { answerEvent, sampleEntry, sampleManifest } from "../testing/sample";
+import {
+  answerEvent,
+  sampleEntry,
+  sampleManifest,
+  sampleTopic,
+} from "../testing/sample";
 import { getOwnerItems } from "./items";
 import { getResults } from "./results";
 import { postRetire } from "./retire";
@@ -190,12 +195,79 @@ describe("POST /api/owner/retire", () => {
 
   it("is a 503, with the item still live and in the feed, when the write fails", async () => {
     const w = await seeded();
-    w.fake.failAfter = 2;
+    // The topics, the item and the feed are read; the write is the fourth call.
+    w.fake.failAfter = 3;
     expect((await retire(w, { id: "a-1" })).status).toBe(503);
     w.fake.failAfter = undefined;
     expect((await w.study.listItems()).map((i) => i.manifest.id)).toContain(
       "a-1",
     );
     expect((await w.study.readFeed()).entries).toHaveLength(2);
+  });
+});
+
+describe("POST /api/owner/retire, for an item that a topic lists", () => {
+  /** The seeded world, with the topic t-1 live and listing b-1 and a-1. */
+  async function withTopic(): Promise<World> {
+    const w = await seeded();
+    await w.store.putLiveTopic(
+      sampleTopic({
+        id: "t-1",
+        phases: [{ title: "Both", items: ["b-1", "a-1"] }],
+      }),
+      published,
+    );
+    return w;
+  }
+
+  it("is a 409 that names the live topic, and changes nothing: not the item, the feed or the topic", async () => {
+    const w = await withTopic();
+    const before = structuredClone([...w.fake.rows]);
+    const answer = await retire(w, { id: "a-1" });
+    expect(answer).toEqual({
+      status: 409,
+      body: {
+        error:
+          'a-1 is in the live topic "t-1": publish a version of the topic without it, or retire the topic, first; nothing was changed',
+        topics: ["t-1"],
+      },
+    });
+    expect([...w.fake.rows]).toEqual(before);
+  });
+
+  it("retires the item once the topic is retired", async () => {
+    const w = await withTopic();
+    await w.store.retireTopic("t-1", published);
+    expect((await retire(w, { id: "a-1" })).status).toBe(200);
+    expect(
+      (await w.study.listItems()).map((i) => i.manifest.id).sort(),
+    ).toEqual(["b-1", "c-1"]);
+  });
+
+  it("retires the item once a new version of the topic leaves it out", async () => {
+    const w = await withTopic();
+    await w.store.putLiveTopic(
+      sampleTopic({
+        id: "t-1",
+        version: 2,
+        phases: [{ title: "One", items: ["b-1"] }],
+      }),
+      published,
+    );
+    expect((await retire(w, { id: "a-1" })).status).toBe(200);
+  });
+
+  it("retires an item that the topic does not list", async () => {
+    const w = await withTopic();
+    expect((await retire(w, { id: "c-1" })).status).toBe(200);
+  });
+
+  it("is a 503 when the topics cannot be read, and changes nothing", async () => {
+    const w = await withTopic();
+    const before = structuredClone([...w.fake.rows]);
+    breakTable(w.fake);
+    expect((await retire(w, { id: "c-1" })).status).toBe(503);
+    w.fake.failWith = undefined;
+    expect([...w.fake.rows]).toEqual(before);
   });
 });
