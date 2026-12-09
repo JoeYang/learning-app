@@ -11,7 +11,9 @@ import {
   feedOf,
   indexOf,
   memorySaved,
+  progressOf,
   textOf,
+  topicsOf,
 } from "../testing/offline";
 import { ContentError, type ContentSource, type EntryManifest } from "./source";
 import { withSaved } from "./saved-source";
@@ -63,12 +65,157 @@ const fail = (kind: ConstructorParameters<typeof ContentError>[0]) => () =>
   Promise.reject(new ContentError(kind, `failed: ${kind}`));
 
 describe("the topics and the progress", () => {
-  it("come from the network", async () => {
+  it("come from the network, and the answer is kept as the copy with the time of the sync", async () => {
+    const store = memorySaved();
     const { source, calls } = fakeSource();
-    const saved = withSaved(source, memorySaved(), () => NOW);
+    const saved = withSaved(source, store, () => NOW);
     expect(await saved.topics()).toEqual(topics);
     expect(await saved.progress()).toEqual(progress);
     expect(calls).toMatchObject({ topics: 1, progress: 1 });
+    expect(store.state.topics).toEqual(topics);
+    expect(store.state.progress).toEqual(progress);
+    expect(store.state.sync.lastSyncedAt).toBe(NOW.toISOString());
+  });
+
+  it.each(["offline", "timeout", "signed-out"] as const)(
+    "come from the copy after a failure of kind %s",
+    async (kind) => {
+      const store = memorySaved();
+      store.state.topics = topicsOf([["old", ["a"]]]);
+      store.state.progress = progressOf(["a"]);
+      const { source } = fakeSource({
+        topics: fail(kind),
+        progress: fail(kind),
+      });
+      const saved = withSaved(source, store, () => NOW);
+      expect(await saved.topics()).toEqual(store.state.topics);
+      expect(await saved.progress()).toEqual(store.state.progress);
+      expect(store.state.sync.lastSyncedAt).toBeNull();
+      expect(store.state.sync.signedOut).toBe(kind === "signed-out");
+    },
+  );
+
+  it("throw the first error when there is no copy", async () => {
+    const first = new ContentError("offline", "no connection");
+    const { source } = fakeSource({ topics: () => Promise.reject(first) });
+    const saved = withSaved(source, memorySaved(), () => NOW);
+    await expect(saved.topics()).rejects.toBe(first);
+    await expect(saved.progress()).resolves.toEqual(progress);
+  });
+
+  it.each(["status", "invalid", "not-found"] as const)(
+    "do not use the copy for a failure of kind %s: a fault of the server is not hidden",
+    async (kind) => {
+      const store = memorySaved();
+      store.state.topics = topicsOf([["old", ["a"]]]);
+      store.state.progress = progressOf(["a"]);
+      const { source } = fakeSource({
+        topics: fail(kind),
+        progress: fail(kind),
+      });
+      const saved = withSaved(source, store, () => NOW);
+      await expect(saved.topics()).rejects.toMatchObject({ kind });
+      await expect(saved.progress()).rejects.toMatchObject({ kind });
+    },
+  );
+
+  it("still answer when the store cannot keep the copy, and throw the network's error when it cannot read it", async () => {
+    const store = memorySaved();
+    for (const method of [
+      "putTopics",
+      "putProgress",
+      "getTopics",
+      "getProgress",
+    ]) {
+      store.broken.add(method);
+    }
+    const { source } = fakeSource();
+    const saved = withSaved(source, store, () => NOW);
+    expect(await saved.topics()).toEqual(topics);
+    expect(await saved.progress()).toEqual(progress);
+    const down = withSaved(
+      fakeSource({ topics: fail("offline"), progress: fail("timeout") }).source,
+      store,
+      () => NOW,
+    );
+    await expect(down.topics()).rejects.toMatchObject({ kind: "offline" });
+    await expect(down.progress()).rejects.toMatchObject({ kind: "timeout" });
+  });
+
+  it("share one request between two identical calls at once", async () => {
+    const { source, calls } = fakeSource();
+    const saved = withSaved(source, memorySaved(), () => NOW);
+    await Promise.all([
+      saved.topics(),
+      saved.topics(),
+      saved.progress(),
+      saved.progress(),
+    ]);
+    expect(calls).toMatchObject({ topics: 1, progress: 1 });
+  });
+});
+
+describe("whether the catalog came from the copy", () => {
+  const offline = { items: false, topics: false, progress: false, feed: false };
+  const store = () => {
+    const kept = memorySaved();
+    kept.state.feed = feed;
+    kept.state.index = index;
+    kept.state.topics = topics;
+    kept.state.progress = progress;
+    return kept;
+  };
+  const source = () =>
+    fakeSource({
+      feed: () => (offline.feed ? fail("offline")() : Promise.resolve(feed)),
+      items: () => (offline.items ? fail("offline")() : Promise.resolve(index)),
+      topics: () =>
+        offline.topics ? fail("offline")() : Promise.resolve(topics),
+      progress: () =>
+        offline.progress ? fail("offline")() : Promise.resolve(progress),
+    }).source;
+  const all = (saved: ReturnType<typeof withSaved>) =>
+    Promise.all([saved.items(), saved.topics(), saved.progress()]);
+
+  it.each(["items", "topics", "progress"] as const)(
+    "is true when the last answer to %s was the copy, and false again after a fresh one",
+    async (part) => {
+      Object.assign(offline, {
+        items: false,
+        topics: false,
+        progress: false,
+        feed: false,
+      });
+      const saved = withSaved(source(), store(), () => NOW);
+      expect(saved.catalogFromCopy()).toBe(false);
+      await all(saved);
+      expect(saved.catalogFromCopy()).toBe(false);
+      offline[part] = true;
+      await all(saved);
+      expect(saved.catalogFromCopy()).toBe(true);
+      offline[part] = false;
+      await all(saved);
+      expect(saved.catalogFromCopy()).toBe(false);
+    },
+  );
+
+  it("is not moved by the feed, and the topics and the progress do not move servedFromCopy", async () => {
+    Object.assign(offline, {
+      items: false,
+      topics: true,
+      progress: true,
+      feed: true,
+    });
+    const saved = withSaved(source(), store(), () => NOW);
+    await saved.feed();
+    await saved.items();
+    await saved.topics();
+    await saved.progress();
+    expect(saved.servedFromCopy()).toBe(true);
+    offline.feed = false;
+    await saved.feed();
+    expect(saved.servedFromCopy()).toBe(false);
+    expect(saved.catalogFromCopy()).toBe(true);
   });
 });
 
