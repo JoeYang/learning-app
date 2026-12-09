@@ -1,0 +1,96 @@
+/* The phone look: a deck for a phone held upright, for a deck in a phone topic. Its text is
+   large (21px where the page has 17px), and a choice is a tap target of at least 44px. On a phone
+   held upright the slide is laid out at the width of the screen, as deck.css does (UPRIGHT in
+   deck.js is the same query). On any other screen the page is portrait, 400 x 720, and deck.js
+   scales it to the room it has: the page of a phone, in the middle of a wider screen. The rules for
+   the page stand aside for the phone, so that the layout of deck.css for it is not disturbed. */
+
+/* The text. Preprint sets the size on every .pp element, so they are named here too. */
+html[data-look="phone"] .slide,
+html[data-look="phone"] .slide .pp {
+  font-size: 21px;
+  line-height: 32px;
+}
+html[data-look="phone"] .slide .pp-h--1 {
+  font-size: 28px;
+  line-height: 36px;
+}
+html[data-look="phone"] .slide .pp-title__title {
+  font-size: 34px;
+  line-height: 42px;
+}
+html[data-look="phone"] .slide .pp-title__sub,
+html[data-look="phone"] .slide .pp-title__abstract {
+  font-size: 20px;
+  line-height: 30px;
+}
+html[data-look="phone"] .slide .pp-title__abstract {
+  max-width: none;
+}
+html[data-look="phone"] .slide .pp-fig__cap,
+html[data-look="phone"] .slide .pp-table__cap,
+html[data-look="phone"] .slide .small {
+  font-size: 17px;
+  line-height: 25px;
+}
+html[data-look="phone"] .slide pre {
+  font-size: 15px;
+  line-height: 22px;
+}
+html[data-look="phone"] .slide .pp-choice {
+  min-height: 44px;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+html[data-look="phone"] .slide .pp-choice__letter {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+/* The page of a phone, for a screen that is not a phone held upright: the layout of deck.css
+   for that phone, in a fixed portrait page. */
+@media not all and (max-width: 600px) and (orientation: portrait) {
+  html[data-look="phone"] .stage {
+    width: 400px;
+    height: 720px;
+    margin: -360px 0 0 -200px;
+  }
+  html[data-look="phone"] .slide {
+    width: 400px;
+    height: 720px;
+    padding: var(--space-5) var(--space-4) var(--space-4);
+  }
+  html[data-look="phone"] .slide .pp-page__header > :last-child {
+    display: none;
+  }
+  html[data-look="phone"] .cols,
+  html[data-look="phone"] .cols--narrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  html[data-look="phone"] .slide svg {
+    max-width: 100%;
+    height: auto;
+  }
+  html[data-look="phone"] .slide .pp-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+/* Printed, a slide is a page of 400 x 720. That page is a phone held upright, so deck.css lays
+   the slides out as it does for the phone, and here the deck stops being a box that scrolls, so
+   that its slides can be cut into pages. */
+@media print {
+  @page {
+    size: 400px 720px;
+  }
+  html[data-look="phone"] .deck {
+    overflow: visible;
+  }
+  html[data-look="phone"] .stage {
+    display: block;
+    min-height: 0;
+  }
+}

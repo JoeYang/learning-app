@@ -1,7 +1,8 @@
+import { SCREENS } from "@joes-learning-app/schema";
 import type { BuildProblem, DeckLook } from "../types";
 
-/** The looks of a deck that can be rendered. */
-export const DECK_LOOKS: readonly DeckLook[] = ["desktop"];
+/** The looks of a deck: the screens of a topic. */
+export const DECK_LOOKS: readonly DeckLook[] = SCREENS;
 
 /**
  * What is wrong with a look, or nothing. A deck with no look (`undefined`) is fine: it is built

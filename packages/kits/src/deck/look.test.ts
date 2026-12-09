@@ -15,7 +15,7 @@ const read = (name: string) =>
 
 const deck = smallDeck();
 const clips = clipsFor(deck);
-const LOOKS: DeckLook[] = ["desktop"];
+const LOOKS: DeckLook[] = ["phone", "desktop"];
 
 /** The text of the one style element of a page. */
 function styleOf(html: string): string {
@@ -54,6 +54,7 @@ describe("renderDeck, a deck with no look", () => {
 describe.each(LOOKS)("renderDeck, the %s look", (look) => {
   const plain = renderDeck(deck, clips);
   const built = renderDeck(deck, clips, "silent", look);
+  const other = LOOKS.find((l) => l !== look) ?? look;
 
   it("names the look on the page", () => {
     expect(built.html).toContain(
@@ -61,12 +62,12 @@ describe.each(LOOKS)("renderDeck, the %s look", (look) => {
     );
   });
 
-  it("adds the rules of its look after deck.css", () => {
+  it("adds the rules of its look after deck.css, and not those of the other look", () => {
+    const style = styleOf(built.html);
     expect(
-      styleOf(built.html).endsWith(
-        `${read("deck.css")}${read(`look-${look}.css`)}`,
-      ),
+      style.endsWith(`${read("deck.css")}${read(`look-${look}.css`)}`),
     ).toBe(true);
+    expect(style).not.toContain(read(`look-${other}.css`));
   });
 
   it("changes nothing but the page: the slides, the manifest and the narration are the same", () => {
@@ -107,30 +108,24 @@ describe.each(LOOKS)("renderDeck, the %s look", (look) => {
 });
 
 describe("renderDeck, a look that is not one", () => {
-  it.each([
-    "phone",
-    "tablet",
-    "Desktop",
-    "DESKTOP",
-    "",
-    " desktop",
-    "../deck",
-    "desktop\n",
-  ])("refuses %j,, and names the look that there is", (look) => {
-    let error: unknown;
-    try {
-      renderDeck(deck, clips, "silent", look as DeckLook);
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(BuildError);
-    const [problem, ...rest] = (error as BuildError).problems;
-    expect(rest).toEqual([]);
-    expect(problem?.where).toBe("deck");
-    expect(problem?.message).toContain(
-      `the look ${JSON.stringify(look)} is not one of desktop`,
-    );
-  });
+  it.each(["tablet", "Phone", "DESKTOP", "", " phone", "../deck", "phone\n"])(
+    "refuses %j, and names the two looks",
+    (look) => {
+      let error: unknown;
+      try {
+        renderDeck(deck, clips, "silent", look as DeckLook);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(BuildError);
+      const [problem, ...rest] = (error as BuildError).problems;
+      expect(rest).toEqual([]);
+      expect(problem?.where).toBe("deck");
+      expect(problem?.message).toContain(
+        `the look ${JSON.stringify(look)} is not one of phone, desktop`,
+      );
+    },
+  );
 
   it.each([null, 7, {}, ["phone"], true])(
     "refuses %j, which is not text",
