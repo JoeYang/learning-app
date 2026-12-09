@@ -347,6 +347,56 @@ describe("the methods of the owner routes", () => {
   });
 });
 
+describe("the owner token, on the topic routes", () => {
+  const routes: [string, string, Record<string, unknown> | undefined][] = [
+    ["GET", "/api/owner/topics", undefined],
+    ["POST", PUBLISH_TOPIC_PATH, { topic: sampleTopic({ version: 2 }) }],
+    ["POST", RETIRE_TOPIC_PATH, { id: "java-patterns" }],
+  ];
+
+  /** A site with the sample topic live, and the items it lists. */
+  async function withTopic(): Promise<Site> {
+    const s = ownerSite();
+    const at = "2026-12-01T00:00:00.000Z";
+    await s.store.putLiveItem(sampleManifest(), at);
+    await s.store.putLiveItem(sampleQuiz(), at);
+    await s.store.putLiveTopic(sampleTopic(), at);
+    return s;
+  }
+
+  it.each(routes)(
+    "%s %s: a missing or a wrong token is a 401, counted, and the topic and its items are as they were",
+    async (method, path, body) => {
+      const s = await withTopic();
+      const before = structuredClone([...s.fake.rows]);
+      for (const token of [null, "zzz-distinct-guess"]) {
+        const out = await owner(s, method, path, {
+          token,
+          ...(body === undefined ? {} : { body }),
+        });
+        expect(out.status).toBe(401);
+        expect(JSON.stringify(out.body)).not.toContain(ownerToken);
+      }
+      expect(Object.values(s.tries.used())).toEqual([2, 2]);
+      expect([...s.fake.rows]).toEqual(before);
+    },
+  );
+
+  it.each(routes)(
+    "%s %s: the right token is taken",
+    async (method, path, body) => {
+      const s = await withTopic();
+      const out = await owner(
+        s,
+        method,
+        path,
+        body === undefined ? {} : { body },
+      );
+      expect(out.status).toBe(200);
+    },
+  );
+});
+
 describe("the rules of the gate for a POST, on each owner route that takes one", () => {
   const posts: [string, Record<string, unknown>][] = [
     ["/api/owner/feed", { version: 0, entries: [] }],
