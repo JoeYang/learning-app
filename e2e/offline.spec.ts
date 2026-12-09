@@ -1,14 +1,6 @@
 import type { Page } from "@playwright/test";
-import {
-  bar,
-  button,
-  feedCards,
-  finishDeck,
-  frame,
-  option,
-  title,
-} from "./support/drive";
-import { readOutbox } from "./support/idb";
+import { bar, button, finishDeck, frame, option, title } from "./support/drive";
+import { readOutbox, readSavedIds } from "./support/idb";
 import {
   expect,
   test,
@@ -18,20 +10,21 @@ import {
 
 /**
  * Saving for offline, the outbox and the status line (T-13). They run on the built app with a
- * fake of the site (port 5182). The feed of the catalog has four cards: the deck, the listen,
- * the quiz and the hostile page, in that order, so the top 3 are the first three.
+ * fake of the site (port 5182). The feed of the catalog has four items: the deck, the listen,
+ * the quiz and the hostile page, in that order, so the top 3 are the first three. No screen
+ * shows what is saved now (#39 brings that back), so the tests read the `saved` store: a quiz
+ * has no file, so the top 3 save the deck and the listen.
  */
 
 const status = (page: Page) => page.locator(".sync-status");
-const card = (page: Page, place: number) => feedCards(page).nth(place);
 
-/** The first open with signal: the feed is there and the top 3 cards are saved. */
+/** The files of the top 3 of the feed. */
+const TOP_FILES = ["median-voter", "observer-deck"];
+
+/** The first open with signal: the top 3 of the feed are saved. */
 async function openAndSave(page: Page) {
   await page.goto("/");
-  await expect(card(page, 0)).toContainText("The Observer pattern");
-  for (const place of [0, 1, 2]) {
-    await expect(card(page, place)).toContainText("Saved for offline");
-  }
+  await expect.poll(() => readSavedIds(page)).toEqual(TOP_FILES);
   await waitForShell(page);
 }
 
@@ -49,20 +42,18 @@ const wake = (page: Page) =>
   });
 
 test.describe("a session on a bad network", () => {
-  test("the first 3 cards are saved, a cut mid-session loses nothing, and the answers go once when the network returns", async ({
+  test("the top 3 are saved, a cut mid-session loses nothing, and the answers go once when the network returns", async ({
     page,
     context,
     run,
   }) => {
     await openAndSave(page);
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
-    // The fourth card is outside the top 3: it is not saved.
-    await expect(card(page, 3)).not.toContainText("Saved for offline");
+    // The fourth item is outside the top 3: it is not saved.
+    expect(await readSavedIds(page)).not.toContain("hostile-page");
 
     // Start the top session and open its deck, with signal.
-    await card(page, 0)
-      .getByRole("link", { name: /^Start/ })
-      .click();
+    await page.goto("/#/start/observer-deck");
     const deck = frame(page);
     await expect(
       deck.locator("[data-study-next]:visible").first(),
@@ -97,7 +88,7 @@ test.describe("a session on a bad network", () => {
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
   });
 
-  test("a new page opened offline shows the saved feed, and the top session plays from the saved copies", async ({
+  test("a new page opened offline plays the top session from the saved copies", async ({
     page,
     context,
   }) => {
@@ -105,36 +96,21 @@ test.describe("a session on a bad network", () => {
     await context.setOffline(true);
     const again = await context.newPage();
     await again.goto("/");
-    await expect(card(again, 0)).toContainText("The Observer pattern");
     await expect(status(again)).toContainText("Synced");
-    await card(again, 0)
-      .getByRole("link", { name: /^Start/ })
-      .click();
+    await again.goto("/#/start/observer-deck");
     // The deck comes from the saved copy.
     await expect(frame(again).locator("h1")).toBeVisible();
     await finishDeck(again, { deck: 0, check: [0, 1, 0] });
   });
-
-  test("a card that is not saved says that it needs signal when the phone is offline", async ({
-    page,
-    context,
-  }) => {
-    await openAndSave(page);
-    await expect(card(page, 3)).not.toContainText("needs signal");
-    await context.setOffline(true);
-    await expect(card(page, 3)).toContainText("needs signal");
-    await expect(card(page, 0)).not.toContainText("needs signal");
-    await expect(card(page, 0)).toContainText("Saved for offline");
-    await context.setOffline(false);
-    await expect(card(page, 3)).not.toContainText("needs signal");
-  });
 });
 
 test.describe("when it fails", () => {
-  test("a phone with no room says Not saved, and the session plays online", async ({
+  test("a phone with no room saves nothing, and the session plays online", async ({
     page,
   }) => {
     await page.addInitScript(() => {
+      const tries = window as unknown as { __quotaHits: number };
+      tries.__quotaHits = 0;
       const proto = IDBObjectStore.prototype;
       const real = Object.getOwnPropertyDescriptor(proto, "put")?.value as (
         this: IDBObjectStore,
@@ -145,6 +121,7 @@ test.describe("when it fails", () => {
         ...args: Parameters<typeof proto.put>
       ) {
         if (this.name === "saved") {
+          tries.__quotaHits += 1;
           throw new DOMException(
             "The quota has been exceeded.",
             "QuotaExceededError",
@@ -154,17 +131,16 @@ test.describe("when it fails", () => {
       };
     });
     await page.goto("/");
-    await expect(card(page, 0)).toContainText(
-      "Not saved: phone storage is full",
-    );
-    await expect(card(page, 1)).toContainText(
-      "Not saved: phone storage is full",
-    );
-    await expect(card(page, 0)).not.toContainText("Saved for offline");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __quotaHits: number }).__quotaHits,
+        ),
+      )
+      .toBeGreaterThan(0);
+    expect(await readSavedIds(page)).toEqual([]);
     // The session still plays, from the network.
-    await card(page, 0)
-      .getByRole("link", { name: /^Start/ })
-      .click();
+    await page.goto("/#/start/observer-deck");
     await finishDeck(page, { deck: 0, check: [0, 1, 0] });
   });
 
@@ -175,9 +151,7 @@ test.describe("when it fails", () => {
     await openAndSave(page);
     // The site fails every post for now.
     await run.failPosts(1000, 503);
-    await card(page, 0)
-      .getByRole("link", { name: /^Start/ })
-      .click();
+    await page.goto("/#/start/observer-deck");
     await finishDeck(page, { deck: 0, check: [0, 1, 0] });
     const count = await waiting(page);
     expect(count).toBeGreaterThan(0);
@@ -203,25 +177,14 @@ test.describe("when it fails", () => {
   });
 });
 
-test.describe("the setting that swaps auto-save for a Save button", () => {
-  test("with auto-save off nothing is saved, and Save on a card saves that item", async ({
-    page,
-  }) => {
+test.describe("the auto-save setting", () => {
+  test("with auto-save off nothing is saved", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("study.autoSave", "off");
     });
     await page.goto("/");
-    await expect(card(page, 0)).toContainText("The Observer pattern");
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
-    for (const place of [0, 1, 2]) {
-      await expect(card(page, place)).not.toContainText("Saved for offline");
-    }
-    await card(page, 0).getByRole("button", { name: /^Save/ }).click();
-    await expect(card(page, 0)).toContainText("Saved for offline");
-    await expect(card(page, 1)).not.toContainText("Saved for offline");
-    await expect(
-      card(page, 0).getByRole("button", { name: /^Save/ }),
-    ).toHaveCount(0);
+    expect(await readSavedIds(page)).toEqual([]);
   });
 
   test("the switch on the Settings screen turns auto-save on, and the next round saves the top 3", async ({
@@ -244,8 +207,6 @@ test.describe("the setting that swaps auto-save for a Save button", () => {
       await page.evaluate(() => localStorage.getItem("study.autoSave")),
     ).toBe("on");
     await page.goto("/#/");
-    for (const place of [0, 1, 2]) {
-      await expect(card(page, place)).toContainText("Saved for offline");
-    }
+    await expect.poll(() => readSavedIds(page)).toEqual(TOP_FILES);
   });
 });

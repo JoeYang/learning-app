@@ -77,3 +77,29 @@ export async function readOutbox(page: Page): Promise<StudyEventInput[]> {
   const raw = await readOutboxRaw(page);
   return raw.map((event) => studyEventInputSchema.parse(event));
 }
+
+/** The ids of the items saved for offline use (the `saved` store), sorted. */
+export async function readSavedIds(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open("study");
+        open.onerror = () => {
+          reject(open.error ?? new Error("open failed"));
+        };
+        open.onsuccess = () => {
+          const db = open.result;
+          const keys = db
+            .transaction("saved")
+            .objectStore("saved")
+            .getAllKeys();
+          keys.onsuccess = () => {
+            db.close();
+            // Each key is [id, version].
+            const ids = keys.result.map((key) => String((key as unknown[])[0]));
+            resolve(ids.sort());
+          };
+        };
+      }),
+  );
+}

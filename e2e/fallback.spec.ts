@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
 import { fallbackCatalog } from "./support/catalog";
-import { button, feedCards, option, title } from "./support/drive";
+import { button, option, title } from "./support/drive";
 
-/** The titles of the cards of the feed, in order. */
-async function cardTitles(page: Page): Promise<string[]> {
-  return feedCards(page).getByRole("heading").allTextContents();
-}
+/**
+ * The app's own order (`feed/fallback.ts`), as Start next on the done screen offers it. Home
+ * shows the topics in progress, not the feed: the order of its cards is tested in Vitest.
+ */
 
 /** Plays a quiz session that has been started, with the answers in `wrong` (by question) wrong. */
 async function playQuiz(page: Page, wrong: string[] = []) {
@@ -22,32 +22,15 @@ async function playQuiz(page: Page, wrong: string[] = []) {
   }
 }
 
-test.describe("the app's own cards", () => {
-  test("come in the order of the fallback, each saying picked by the app", async ({
-    page,
-    context,
-  }) => {
-    await mockApi(context, fallbackCatalog());
-    await page.goto("/");
-    await expect
-      .poll(() => cardTitles(page))
-      .toEqual(["Track A part 1", "Track B part 1", "Track A part 2"]);
-    for (const card of await feedCards(page).all()) {
-      await expect(card).toContainText("picked by the app");
-    }
-  });
-
-  test("put the next part of a started track first", async ({
+test.describe("the app's own order", () => {
+  test("offers the next part of a started track next", async ({
     page,
     context,
   }) => {
     await mockApi(context, fallbackCatalog());
     await page.goto("/#/start/a-1");
     await playQuiz(page, ["q-1"]);
-    await button(page, "Home").click();
-    await expect
-      .poll(() => cardTitles(page))
-      .toEqual(["Track A part 2", "Track B part 1"]);
+    await expect(button(page, /^Start next/)).toContainText("Track A part 2");
   });
 
   test("start the next part on its own questions, with no warm-up from the item just finished", async ({
@@ -62,11 +45,7 @@ test.describe("the app's own cards", () => {
     await option(page, /./).nth(0).click();
     await button(page, /^Finish/).click();
     await expect(title(page)).toContainText("Done");
-    await button(page, "Home").click();
-    await feedCards(page)
-      .filter({ hasText: "Track A part 2" })
-      .getByRole("link", { name: /^Start/ })
-      .click();
+    await button(page, /^Start next/).click();
     // The quiz itself opens, at its first of two questions: nothing is asked before it.
     await expect(title(page)).toHaveText("Track A part 2");
     await expect(page.locator(".topbar__side")).toContainText("1 of 2");
@@ -91,24 +70,12 @@ test.describe("the app's own cards", () => {
 
   test("follow Claude's list when it is used up", async ({ page, context }) => {
     await mockApi(context, fallbackCatalog({ claudeFeed: true }));
-    await page.goto("/");
-    await expect.poll(() => cardTitles(page)).toEqual(["Track A part 1"]);
-    await expect(feedCards(page).first()).toContainText("Start with A.");
-    await feedCards(page)
-      .first()
-      .getByRole("link", { name: /^Start/ })
-      .click();
+    await page.goto("/#/start/a-1");
     await playQuiz(page);
-    await button(page, "Home").click();
-    await expect
-      .poll(() => cardTitles(page))
-      .toEqual(["Track A part 2", "Track B part 1"]);
-    for (const card of await feedCards(page).all()) {
-      await expect(card).toContainText("picked by the app");
-    }
+    await expect(button(page, /^Start next/)).toContainText("Track A part 2");
   });
 
-  test("end with a note and a link to the Library when every item is done", async ({
+  test("offer nothing next when every item is done", async ({
     page,
     context,
   }) => {
@@ -116,11 +83,9 @@ test.describe("the app's own cards", () => {
     for (const id of ["a-1", "b-1", "a-2"]) {
       await page.goto(`/#/start/${id}`);
       await playQuiz(page);
-      await button(page, "Home").click();
+      if (id !== "a-2") await button(page, "Home").click();
     }
-    await expect(feedCards(page)).toHaveCount(0);
-    await expect(page.getByText("Everything is done")).toBeVisible();
-    await page.getByRole("link", { name: "Open the Library" }).click();
-    await expect(page).toHaveURL(/#\/library$/);
+    await expect(button(page, "Home")).toBeVisible();
+    await expect(button(page, /^Start next/)).toHaveCount(0);
   });
 });
