@@ -208,14 +208,18 @@ The shapes that the phone and the API pass to each other. The routes are in [api
 | `topicsIndexEntrySchema` | One live topic: `{ topic, publishedAt }`.                        | `TopicsIndexEntry` |
 | `topicsIndexSchema`      | The list of live topics: `{ topics: [...] }`.                    | `TopicsIndex`      |
 | `progressEntrySchema`    | The progress of one item: `{ item, done, lastDoneAt, resetAt }`. | `ProgressEntry`    |
+| `progressIndexSchema`    | The progress list: `{ progress: [...] }`.                        | `ProgressIndex`    |
+| `resetTopicInputSchema`  | What the app POSTs to reset a topic: `{ id }`, a `slugId`.       | `ResetTopicInput`  |
+| `resetTopicAnswerSchema` | The answer to a reset: `{ id, items, resetAt }`.                 | `ResetTopicAnswer` |
 
-Three constants sit beside them. They are not in `LIMITS`, because they limit one route and not a record.
+Four constants sit beside them. They are not in `LIMITS`, because they limit one route and not a record.
 
-| Name                 | Value | Used for                                                                    |
-| -------------------- | ----- | --------------------------------------------------------------------------- |
-| `MAX_BATCH_EVENTS`   | 100   | the most events in one batch, and so the most ids or refusals in an answer. |
-| `REFUSED_ID_MAX`     | 64    | the longest id repeated back for a refused event.                           |
-| `REFUSED_REASON_MAX` | 200   | the longest reason given for a refused event.                               |
+| Name                 | Value | Used for                                                                                                                          |
+| -------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `MAX_BATCH_EVENTS`   | 100   | the most events in one batch, and so the most ids or refusals in an answer.                                                       |
+| `REFUSED_ID_MAX`     | 64    | the longest id repeated back for a refused event.                                                                                 |
+| `REFUSED_REASON_MAX` | 200   | the longest reason given for a refused event.                                                                                     |
+| `RESET_ITEMS_MAX`    | 33    | the most items of a topic that one reset can hold: one transaction of 100 actions, 3 for each item and 1 for the topics revision. |
 
 **The batch.** `events` is a list of 1 to 100 entries. `eventBatchSchema` does not look inside them. Each entry is checked alone with `studyEventInputSchema`, so one bad event does not refuse the rest. An empty list, a list of 101 and a missing or non-list `events` are refused, and so is an unknown key.
 
@@ -230,7 +234,7 @@ Three constants sit beside them. They are not in `LIMITS`, because they limit on
 
 **The topics index entry.** `{ topic, publishedAt }`: the topic as in "Topic" above, whole, so that the app can count done and total from its phases, and `publishedAt`, a `utcTimestamp`: when the live version of the topic was published. `topicsIndexSchema` is the list that `GET /api/topics` returns, `{ topics: [...] }`; it may be empty.
 
-**The progress entry.** The progress of one item, counted only from the latest reset. The server keeps one per item, and the app uses it to say that an item is done and to count done and total for a topic. The list that a route returns is not here yet.
+**The progress entry.** The progress of one item, counted only from the latest reset. The server keeps one per item, and the app uses it to say that an item is done and to count done and total for a topic. `progressIndexSchema` is the list that `GET /api/progress` returns, `{ progress: [...] }`: one entry for each item that has a progress row, so an item with no `done` and no reset is not in it, and the app takes it as not done. The list may be empty.
 
 | Field        | Rule                                                                                                        |
 | ------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -240,6 +244,8 @@ Three constants sit beside them. They are not in `LIMITS`, because they limit on
 | `resetAt`    | A `utcTimestamp`: the server's time of the latest reset of the item, or `null` when it was never reset.     |
 
 All four keys are always present. An item with no events is `{ item, done: 0, lastDoneAt: null, resetAt: null }`. A `done` of 0 with a `lastDoneAt`, and a `done` above 0 with no `lastDoneAt`, are refused on `lastDoneAt`. So is a `lastDoneAt` earlier than `resetAt`: a done that came before the reset is not counted, so it can never be the last one. The two times are compared as times, not as text, so `...:00Z` and `...:00.000Z` are the same second. A `lastDoneAt` equal to `resetAt` passes, because two server times in one millisecond cannot be told apart. The times are the server's, not the phone's `at`, because a phone clock drifts and an answer can arrive hours late.
+
+**The reset.** `resetTopicInputSchema` is `{ id }`, the topic to reset. `resetTopicAnswerSchema` is `{ id, items, resetAt }`: the topic, the 1 to `RESET_ITEMS_MAX` items whose progress starts again, in the topic's order, and `resetAt`, a `utcTimestamp`: the server's time of the reset, which is now the `resetAt` of each of those items. `RESET_ITEMS_MAX` is worked out from the actions of the one transaction (api.md says what they are), so that a topic is reset whole or not at all.
 
 Every object is strict: an unknown key is refused.
 

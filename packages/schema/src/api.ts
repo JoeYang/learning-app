@@ -91,6 +91,46 @@ export const progressEntrySchema = z
     { error: "must not be before the reset", path: ["lastDoneAt"] },
   );
 
+/**
+ * The progress list, as `GET /api/progress` answers it: one entry for each item that has a
+ * progress row on the server. An item with no `done` and no reset has none: the app takes it
+ * as not done.
+ */
+export const progressIndexSchema = z.strictObject({
+  progress: z.array(progressEntrySchema),
+});
+
+/** The most actions that one DynamoDB transaction holds. */
+const TRANSACTION_ACTIONS_MAX = 100;
+
+/** What a reset writes for each item of the topic: the reset event, its id marker and the progress row. */
+const RESET_ACTIONS_PER_ITEM = 3;
+
+/** What a reset writes once: the topics revision, which it moves on, as every write of the topics does. */
+const RESET_ACTIONS_ONCE = 1;
+
+/**
+ * The most items a topic may have for a reset. A reset is one transaction, so that a topic is
+ * never half reset, and all its actions must fit in one: (100 - 1) / 3 = 33, rounded down.
+ * A topic with more items is refused, and nothing is written.
+ */
+export const RESET_ITEMS_MAX = Math.floor(
+  (TRANSACTION_ACTIONS_MAX - RESET_ACTIONS_ONCE) / RESET_ACTIONS_PER_ITEM,
+);
+
+/** What the app POSTs to reset a topic: the topic's id. */
+export const resetTopicInputSchema = z.strictObject({ id: slugId });
+
+/**
+ * The answer to a reset: the topic, the items whose progress starts again (in the topic's
+ * order), and the server's time of the reset, which is now their `resetAt`.
+ */
+export const resetTopicAnswerSchema = z.strictObject({
+  id: slugId,
+  items: z.array(slugId).min(1).max(RESET_ITEMS_MAX),
+  resetAt: utcTimestamp,
+});
+
 export type EventBatch = z.infer<typeof eventBatchSchema>;
 export type RefusedEvent = z.infer<typeof refusedEventSchema>;
 export type EventBatchAnswer = z.infer<typeof eventBatchAnswerSchema>;
@@ -99,3 +139,6 @@ export type ItemsIndex = z.infer<typeof itemsIndexSchema>;
 export type TopicsIndexEntry = z.infer<typeof topicsIndexEntrySchema>;
 export type TopicsIndex = z.infer<typeof topicsIndexSchema>;
 export type ProgressEntry = z.infer<typeof progressEntrySchema>;
+export type ProgressIndex = z.infer<typeof progressIndexSchema>;
+export type ResetTopicInput = z.infer<typeof resetTopicInputSchema>;
+export type ResetTopicAnswer = z.infer<typeof resetTopicAnswerSchema>;
