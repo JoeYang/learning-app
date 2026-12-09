@@ -155,6 +155,25 @@ describe("new-item --topic, the item is added", () => {
     ]);
   });
 
+  it("keeps the version of the topic, and reminds to raise it when it is above 1", async () => {
+    const { cwd, file } = await workspace({ ...topic, version: 3 });
+    const { code, out } = await cli(add("java-bridge-1"), cwd);
+    expect(code).toBe(0);
+    expect(out).toEqual([
+      "new-item: wrote content/java-bridge-1 (a quiz item, 1 file)",
+      `new-item: added java-bridge-1 to the last phase ("Structure") of the topic java-design-patterns (${join("content", "topics", "java-design-patterns.json")})`,
+      'new-item: note: the topic is at version 3, and new-item does not raise it. Raise "version" by hand before you publish the changed topic.',
+      "Next: edit the files, then run: npm run check-item content/java-bridge-1",
+    ]);
+    expect((await readTopic(file)).version).toBe(3);
+  });
+
+  it("does not remind when the topic is at version 1", async () => {
+    const { cwd } = await workspace();
+    const { out } = await cli(add("java-bridge-1"), cwd);
+    expect(out.join("\n")).not.toContain("note:");
+  });
+
   it("does not touch any topic without --topic", async () => {
     const { cwd, file } = await workspace();
     const before = await readFile(file, "utf8");

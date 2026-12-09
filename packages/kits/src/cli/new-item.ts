@@ -124,6 +124,8 @@ export async function main(
         shownFile: string;
         /** The title of the last phase, where the item goes. */
         phase: string;
+        /** The version of the topic, which this command does not change. */
+        version: number;
         /** The new text of the topic file. */
         text: string;
       }
@@ -148,7 +150,14 @@ export async function main(
       );
       return 2;
     }
-    topic = { id: topicId, file, shownFile, phase: planned.plan.phase, text };
+    topic = {
+      id: topicId,
+      file,
+      shownFile,
+      phase: planned.plan.phase,
+      version: planned.plan.next.version,
+      text,
+    };
   }
   try {
     await mkdir(dirname(dir), { recursive: true });
@@ -213,6 +222,12 @@ export async function main(
     io.out(
       `new-item: added ${id.data} to the last phase (${JSON.stringify(topic.phase)}) of the topic ${topic.id} (${topic.shownFile})`,
     );
+    // At version 1 there is nothing to raise. Above it, the topic may be published already.
+    if (topic.version > 1) {
+      io.out(
+        `new-item: note: the topic is at version ${String(topic.version)}, and new-item does not raise it. Raise "version" by hand before you publish the changed topic.`,
+      );
+    }
   }
   io.out(`Next: edit the files, then run: npm run check-item ${shown}`);
   return 0;
