@@ -94,7 +94,7 @@ A topic has no file to upload: one call of the API makes it live ([api.md](api.m
 
 1. **The id** must be a slug, so it names one file and climbs out of no folder (`rejected`, nothing is read).
 2. **The folder** `content/topics/` is found as an item folder is (`item-folder.ts`): followed through every link, and it must be a direct child of the real `content/`; a link that leads out is refused (`rejected`: `content/topics must be a folder directly inside content/, not a link that leads out of it. Nothing was sent.`), and the message does not repeat the path outside.
-3. **The file** `content/topics/<id>.json` is read as `manifest.json` is (`safe-read.ts`): a plain file, opened without following a link, at most `TOPIC_MAX_BYTES` (128 KiB). A missing file is `not-found`; a link, a folder or a file over the cap is `rejected`.
+3. **The file** `content/topics/<id>.json` is read as `manifest.json` is (`safe-read.ts`): a plain file, opened without following a link, at most `TOPIC_MAX_BYTES` (256 KiB, the limit of `check-topic` too). A missing file is `not-found`; a link, a folder or a file over the cap is `rejected`.
 4. **The schema.** The file must be JSON and pass `topicSchema`, and its `id` must be the name of the file; when it does not, the answer lists the problems (`local-file`). Until here, **no request is made**, and every message ends with `Nothing was sent.`
 5. **`POST /api/owner/topics/publish`** with the topic. A version that is not above the stored one is a 409 (`conflict`): raise `version` in the file. An item that is not published, is retired or is in another live topic is a 400 whose problems are listed one a line (`rejected`). Either ends with `Nothing was changed.`
 

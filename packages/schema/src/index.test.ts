@@ -57,7 +57,7 @@ describe("@joes-learning-app/schema", () => {
     expect(schema.LIMITS.slug).toBe(64);
     expect(schema.ITEM_MAX_BYTES).toBe(25 * 1024 * 1024);
     expect(schema.MANIFEST_MAX_BYTES).toBe(256 * 1024);
-    expect(schema.TOPIC_MAX_BYTES).toBe(128 * 1024);
+    expect(schema.TOPIC_MAX_BYTES).toBe(256 * 1024);
     expect(schema.ITEM_KINDS).toEqual(["deck", "quiz", "listen", "html"]);
     expect(schema.SCREENS).toEqual(["phone", "desktop"]);
     expect(schema.BRIDGE_VERSION).toBe(1);

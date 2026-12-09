@@ -112,10 +112,10 @@ describe("LIMITS", () => {
 });
 
 describe("the byte limit for a topic file", () => {
-  it("is 128 KiB, a whole number, and below the manifest limit", () => {
-    expect(TOPIC_MAX_BYTES).toBe(128 * 1024);
+  it("is 256 KiB, a whole number, and not above the manifest limit", () => {
+    expect(TOPIC_MAX_BYTES).toBe(256 * 1024);
     expect(Number.isInteger(TOPIC_MAX_BYTES)).toBe(true);
-    expect(TOPIC_MAX_BYTES).toBeLessThan(MANIFEST_MAX_BYTES);
+    expect(TOPIC_MAX_BYTES).toBeLessThanOrEqual(MANIFEST_MAX_BYTES);
   });
 });
 

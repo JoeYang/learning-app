@@ -31,9 +31,10 @@ export const MANIFEST_MAX_BYTES = 256 * 1024;
 
 /**
  * The most bytes in a topic file, `content/topics/<id>.json`, and so in the body that publishes
- * it. The largest topic the schema accepts is under 100 KB, even with two-space indents.
+ * it: one limit for `check-topic`, the MCP server and the API. The largest topic the schema
+ * accepts is under 100 KB, even with two-space indents, so this leaves room for any layout.
  */
-export const TOPIC_MAX_BYTES = 128 * 1024;
+export const TOPIC_MAX_BYTES = 256 * 1024;
 
 /** An id that is safe in a URL and in an S3 key: `java-observer-1`. */
 export const slugId = z

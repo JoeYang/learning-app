@@ -46,11 +46,11 @@ Rules that hold for every record:
 
 These are in bytes. They are not part of any schema: a schema checks a value that is already in memory, and these limits are checked on the size of a file before the file is read.
 
-| Name                 | Value               | Used for                                                                                       |
-| -------------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
-| `ITEM_MAX_BYTES`     | 26 214 400 (25 MiB) | one file of an item: its entry file. A narrated deck is 5 to 20 MB.                            |
-| `MANIFEST_MAX_BYTES` | 262 144 (256 KiB)   | `manifest.json`. The checker reads its size first, so it never parses a manifest that is huge. |
-| `TOPIC_MAX_BYTES`    | 131 072 (128 KiB)   | a topic file, `content/topics/<id>.json`, and the body that publishes it.                      |
+| Name                 | Value               | Used for                                                                                                                            |
+| -------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `ITEM_MAX_BYTES`     | 26 214 400 (25 MiB) | one file of an item: its entry file. A narrated deck is 5 to 20 MB.                                                                 |
+| `MANIFEST_MAX_BYTES` | 262 144 (256 KiB)   | `manifest.json`. The checker reads its size first, so it never parses a manifest that is huge.                                      |
+| `TOPIC_MAX_BYTES`    | 262 144 (256 KiB)   | a topic file, `content/topics/<id>.json`, and the body that publishes it: one limit for `check-topic`, `publish_topic` and the API. |
 
 A file of exactly the limit passes; one byte over is refused. The checker in `packages/kits`, the API and the MCP server use these numbers. The largest topic the schema accepts (every text and id at its longest) is under 100 KB with two-space indents, so it fits `TOPIC_MAX_BYTES`; it does not fit the API's usual 64 KiB body, which is why the topic publish route has its own cap ([api.md](api.md)).
 
