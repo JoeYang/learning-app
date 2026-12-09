@@ -30,6 +30,40 @@ async function openDeckThenHome(page: Page) {
 }
 
 test.describe("Discard", () => {
+  test("on a desktop, the question stays inside its tile and does not cover the next one", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const catalog = homeCatalog();
+    // Both topics in progress are desktop topics: two tiles side by side.
+    for (const entry of catalog.topics?.topics ?? []) {
+      entry.topic.screen = "desktop";
+    }
+    await mockApi(context, catalog);
+    await page.goto("/");
+    await expect(homeTopics(page)).toHaveCount(2);
+    await discardOf(page, "Design patterns").click();
+    const tile = homeTopics(page).filter({ hasText: "Design patterns" });
+    const next = homeTopics(page).filter({ hasText: "The sandbox" });
+    const box = await question(page, "Design patterns").boundingBox();
+    const inside = await tile.boundingBox();
+    const beside = await next.boundingBox();
+    if (box === null || inside === null || beside === null) {
+      throw new Error("a box is missing");
+    }
+    expect(box.x).toBeGreaterThanOrEqual(inside.x);
+    expect(box.y).toBeGreaterThanOrEqual(inside.y);
+    expect(box.x + box.width).toBeLessThanOrEqual(inside.x + inside.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(inside.y + inside.height);
+    const overlaps =
+      box.x < beside.x + beside.width &&
+      beside.x < box.x + box.width &&
+      box.y < beside.y + beside.height &&
+      beside.y < box.y + box.height;
+    expect(overlaps).toBe(false);
+  });
+
   test("asks first; Keep changes nothing and gives the focus back to Discard", async ({
     page,
     context,
