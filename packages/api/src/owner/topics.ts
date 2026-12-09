@@ -2,12 +2,15 @@ import {
   TOPIC_MAX_BYTES,
   publishTopicInputSchema,
   type PublishTopicAnswer,
+  type Topic,
 } from "@joes-learning-app/schema";
 import { reasonOf } from "../events";
 import { say } from "../respond";
+import type { ItemRecord, TopicRecord } from "../store";
 import type { Answer, Request } from "../types";
 import { orUnavailable } from "../unavailable";
 import type { OwnerDeps } from "./deps";
+import { problemsAnswer } from "./problems";
 
 /** The path of the topic publish route. */
 export const PUBLISH_TOPIC_PATH = "/api/owner/topics/publish";
@@ -20,12 +23,59 @@ export const PUBLISH_TOPIC_PATH = "/api/owner/topics/publish";
 export const PUBLISH_TOPIC_BODY_MAX = TOPIC_MAX_BYTES + 1024;
 
 /**
- * POST /api/owner/topics/publish {topic}: makes the topic live at the time of the request,
- * as one conditional write: only if no record of it is there, or the stored version (live
- * or retired) is lower. The same or a lower version is a 409 that says the stored one, and
- * a retired topic that gets a higher version is live again. A body that is not a topic is a
- * 400 that says where, and nothing is read. A fault of the store is a 503, and nothing is
- * written.
+ * What is wrong with the items of a topic, each as "where: what", in the order of the topic:
+ * an item that was never published, an item that is retired, and an item that another live
+ * topic lists (an item is in one live topic at most). The topic's own stored version does
+ * not count, so a new version may keep its items.
+ */
+function problemsWith(
+  topic: Topic,
+  items: readonly ItemRecord[],
+  topics: readonly TopicRecord[],
+): string[] {
+  const retired = new Map(
+    items.map((item) => [item.manifest.id, item.retiredAt !== null]),
+  );
+  const holders = new Map<string, string>();
+  for (const other of topics) {
+    if (other.retiredAt === null && other.topic.id !== topic.id) {
+      for (const id of other.topic.phases.flatMap((phase) => phase.items)) {
+        holders.set(id, other.topic.id);
+      }
+    }
+  }
+  const problems: string[] = [];
+  for (const [p, phase] of topic.phases.entries()) {
+    for (const [i, id] of phase.items.entries()) {
+      const where = `phases.${String(p)}.items.${String(i)}`;
+      const holder = holders.get(id);
+      if (!retired.has(id)) {
+        problems.push(`${where}: no published item "${id}"`);
+      } else if (retired.get(id) === true) {
+        problems.push(`${where}: the item "${id}" is retired`);
+      } else if (holder !== undefined) {
+        problems.push(
+          `${where}: the item "${id}" is in the live topic "${holder}"`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * POST /api/owner/topics/publish {topic}: makes the topic live at the time of the request.
+ * Every item it lists must be published, not retired, and in no other live topic: the 400
+ * names each one that is not, by its place, and nothing is written. Then one conditional
+ * write: only if no record of the topic is there, or the stored version (live or retired)
+ * is lower. The same or a lower version is a 409 that says the stored one, and a retired
+ * topic that gets a higher version is live again. A body that is not a topic is a 400 that
+ * says where, and nothing is read. A fault of the store is a 503, and nothing is written.
+ *
+ * The items are checked before the write, not in it: a topic can list up to 1,000 items,
+ * more than one DynamoDB transaction holds. So an item retired, or put in another topic, in
+ * the moment between the check and the write is not seen. The owner is one person working
+ * through one MCP server, so two such calls at the same moment are not expected.
  */
 export function postPublishTopic(
   request: Request,
@@ -37,6 +87,14 @@ export function postPublishTopic(
       return say(400, `send {"topic": {...}}; ${reasonOf(input.error)}`);
     }
     const { topic } = input.data;
+    const problems = problemsWith(
+      topic,
+      await store.listAllItems(),
+      await store.listAllTopics(),
+    );
+    if (problems.length > 0) {
+      return problemsAnswer("the topic", problems);
+    }
     const publishedAt = now().toISOString();
     const result = await store.putLiveTopic(topic, publishedAt);
     if (result.result === "conflict") {
