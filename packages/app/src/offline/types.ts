@@ -62,6 +62,13 @@ export interface SavedStore {
   setSync(change: Partial<SyncState>): Promise<void>;
 }
 
+/** The items of the `done` events among `events`, each once. */
+export function doneItems(events: readonly StudyEventInput[]): string[] {
+  return [
+    ...new Set(events.filter((e) => e.type === "done").map((e) => e.item)),
+  ];
+}
+
 /** An event the server will never store, with its reason. */
 export interface RefusedEntry {
   readonly id: string;
@@ -85,6 +92,11 @@ export interface OutboxStore {
   ): Promise<void>;
   /** How many events were refused, and are kept. */
   refusedCount(): Promise<number>;
+  /**
+   * The items that have a `done` event waiting to be sent, each once, in no order. A `done` that
+   * was stored or refused has left the outbox, so it is not here.
+   */
+  waitingDone(): Promise<readonly string[]>;
 }
 
 /** Why an item is not saved: the phone is full, the download failed, or the Save setting is on and it was not tapped. */

@@ -91,3 +91,13 @@ export function eventN(n: number): StudyEventInput {
     data: { at: 1, of: 5 },
   });
 }
+
+/** The `done` event `n` of `item`: the same id and time as `eventN(n)`. */
+export function doneN(n: number, item: string): StudyEventInput {
+  return studyEventInputSchema.parse({
+    ...eventN(n),
+    type: "done",
+    item,
+    data: {},
+  });
+}

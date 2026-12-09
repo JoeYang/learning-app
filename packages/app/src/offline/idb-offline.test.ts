@@ -2,7 +2,7 @@ import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StoreError } from "../store/types";
 import { quizManifest } from "../testing/fixtures";
-import { rawAll, rawPut } from "../testing/idb";
+import { doneN, eventN, rawAll, rawPut } from "../testing/idb";
 import {
   blobOf,
   events,
@@ -220,6 +220,34 @@ describe("the outbox", () => {
     expect(await outbox.count()).toBe(0);
     expect(await outbox.oldest(10)).toEqual([]);
     expect(await outbox.refusedCount()).toBe(0);
+    expect(await outbox.waitingDone()).toEqual([]);
+  });
+
+  it("names each item that has a done waiting, once, and not one whose done was sent or refused", async () => {
+    const { factory, outbox } = await fresh();
+    for (const event of [
+      doneN(1, "a"),
+      eventN(2),
+      doneN(3, "a"),
+      doneN(4, "b"),
+      doneN(5, "c"),
+    ]) {
+      await rawPut(factory, "outbox", event);
+    }
+    expect([...(await outbox.waitingDone())].sort()).toEqual(["a", "b", "c"]);
+    await outbox.settle(
+      [doneN(4, "b").id],
+      [{ id: doneN(5, "c").id, reason: "refused" }],
+    );
+    expect(await outbox.waitingDone()).toEqual(["a"]);
+  });
+
+  it("is a StoreError when the waiting dones cannot be read", async () => {
+    const { outbox } = await fresh();
+    vi.spyOn(IDBObjectStore.prototype, "getAll").mockImplementation(() => {
+      throw new Error("gone");
+    });
+    await expect(outbox.waitingDone()).rejects.toBeInstanceOf(StoreError);
   });
 
   it("settles a mix: stored ids go, refused ones move with their reason", async () => {

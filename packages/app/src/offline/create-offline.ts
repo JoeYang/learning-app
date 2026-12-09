@@ -87,6 +87,7 @@ function lazyStores(
       settle: (stored, refused) =>
         outbox.then((o) => o.settle(stored, refused)),
       refusedCount: () => outbox.then((o) => o.refusedCount()),
+      waitingDone: () => outbox.then((o) => o.waitingDone()),
     },
   };
 }
