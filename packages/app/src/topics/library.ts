@@ -40,3 +40,26 @@ export function libraryView(data: CatalogData, screen: Screen): LibraryView {
   };
   return shelves;
 }
+
+/** How much of a topic is done: "1 of 3 done", or that it has no live item to study. */
+export function countOf(topic: CatalogTopic): string {
+  if (topic.total === 0) return "No items to study";
+  return `${String(topic.done)} of ${String(topic.total)} done`;
+}
+
+const TAG = { new: "new", "in-progress": "in progress", finished: "finished" };
+
+/** The tag of a topic's state, or null for a topic with no live item (it is neither). */
+export function tagOf(topic: CatalogTopic): string | null {
+  return topic.total === 0 ? null : TAG[topic.state];
+}
+
+const SCREEN_NAME: Readonly<Record<Screen, string>> = {
+  phone: "Phone",
+  desktop: "Desktop",
+};
+
+/** The words of the fold: its screen and how many topics it holds, "Desktop topics (2)". */
+export function foldLabel(folded: LibraryShelves["folded"]): string {
+  return `${SCREEN_NAME[folded.screen]} topics (${String(folded.topics.length)})`;
+}
