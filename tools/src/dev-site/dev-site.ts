@@ -4,6 +4,7 @@ import { handleApi, send } from "./api-route";
 import { itemFile } from "./item-file";
 import { MemoryStore } from "./memory-store";
 import { seedItems, tidy } from "./seed";
+import { seedTopics } from "./topics";
 
 export interface DevSiteOptions {
   /** The `content/` folder. */
@@ -19,7 +20,10 @@ export interface DevSiteOptions {
 /** What `createDevSite` makes: a middleware, and the seed it needs before the first request. */
 export interface DevSite {
   readonly store: MemoryStore;
-  /** Reads `content/` into the store. A fault is written to `log` and leaves the items as they were. */
+  /**
+   * Reads the items of `content/` and the topics of `content/topics/` into the store. A fault is
+   * written to `log` and leaves what it had not read yet as it was.
+   */
   seed(): Promise<void>;
   /**
    * Answers `/api` and `/api/...` with the study routes, and `/items/...` with the entry files
@@ -44,8 +48,8 @@ function pathOf(url: string): string {
 /**
  * The part of the site that the dev server stands in for: what CloudFront sends to the Lambda
  * (`/api/*`) and to S3 (`/items/*`). The API is `createRoutes` over a `MemoryStore`, seeded from
- * `content/`; the files are `content/<id>/<entry>`. `GET /api/items` reads `content/` again, so
- * that a new or changed item shows after a reload.
+ * `content/` and `content/topics/`; the files are `content/<id>/<entry>`. `GET /api/items` and
+ * `GET /api/topics` read them again, so that a new or changed item or topic shows after a reload.
  */
 export function createDevSite(options: DevSiteOptions): DevSite {
   const { contentDir, log } = options;
@@ -58,14 +62,26 @@ export function createDevSite(options: DevSiteOptions): DevSite {
 
   async function seed(): Promise<void> {
     try {
-      store.setItems(await seedItems({ contentDir, publishedAt, log }));
+      const items = await seedItems({ contentDir, publishedAt, log });
+      store.setItems(items);
+      store.setTopics(
+        await seedTopics({
+          contentDir,
+          publishedAt,
+          items: new Set(items.map((i) => i.manifest.id)),
+          log,
+        }),
+      );
     } catch (error) {
-      fault("the items of content/ could not be read", error);
+      fault("the items and topics of content/ could not be read", error);
     }
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string) {
-    if (req.method === "GET" && path === "/api/items") {
+    if (
+      req.method === "GET" &&
+      (path === "/api/items" || path === "/api/topics")
+    ) {
       await seed();
     }
     // A browser names the site's own address in Origin. Vite has checked Host before this runs.

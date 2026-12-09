@@ -1,8 +1,10 @@
 import {
   manifestSchema,
   studyEventSchema,
+  topicSchema,
   type ItemsIndexEntry,
   type StudyEvent,
+  type TopicsIndexEntry,
 } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { MemoryStore } from "./memory-store";
@@ -115,11 +117,41 @@ describe("MemoryStore: items", () => {
   });
 });
 
+const topic = (id: string, ...items: string[]): TopicsIndexEntry => ({
+  topic: topicSchema.parse({
+    id,
+    version: 1,
+    title: id,
+    summary: "About it.",
+    screen: "phone",
+    phases: [{ title: "First", items }],
+  }),
+  publishedAt: "2026-12-07T09:00:00.000Z",
+});
+
 describe("MemoryStore: topics", () => {
-  it("lists no topic: the dev site does not read content/topics yet", async () => {
+  it("lists no topic before it is given any", async () => {
     const store = new MemoryStore();
     store.setItems([entry("a-1")]);
     expect(await store.listTopics()).toEqual([]);
+  });
+
+  it("lists the topics it was given, and a later call replaces them all", async () => {
+    const store = new MemoryStore();
+    store.setTopics([topic("t-1", "a-1"), topic("t-2", "b-1")]);
+    expect((await store.listTopics()).map((t) => t.topic.id)).toEqual([
+      "t-1",
+      "t-2",
+    ]);
+    store.setTopics([topic("t-3", "c-1")]);
+    expect((await store.listTopics()).map((t) => t.topic.id)).toEqual(["t-3"]);
+  });
+
+  it("hands out copies of the list", async () => {
+    const store = new MemoryStore();
+    store.setTopics([topic("t-1", "a-1")]);
+    (await store.listTopics()).pop();
+    expect(await store.listTopics()).toHaveLength(1);
   });
 });
 
