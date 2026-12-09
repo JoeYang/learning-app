@@ -1,4 +1,5 @@
 import type { ItemsIndexEntry } from "@joes-learning-app/schema";
+import type { SessionState } from "../session/types";
 import type {
   Catalog,
   CatalogInput,
@@ -8,6 +9,36 @@ import type {
   TopicState,
 } from "./types";
 
+/**
+ * Whether the item is done (the done rule): the server counts a done of it since its latest
+ * reset, or this phone finished a session of it after that reset. A session finished before the
+ * reset, or in its millisecond, is ignored: the outbox may still hold its done, and the reset
+ * was meant to start the item again. With no reset, any finished session counts, so that an item
+ * finished in a tunnel is done before the outbox reaches the server.
+ */
+function isDone(
+  serverDone: number,
+  resetAt: string | null,
+  finishedAt: readonly string[],
+): boolean {
+  if (serverDone > 0) {
+    return true;
+  }
+  const after = resetAt === null ? null : Date.parse(resetAt);
+  return finishedAt.some((at) => after === null || Date.parse(at) > after);
+}
+
+/** The finish times of the sessions finished on this phone, by item. */
+function finishTimes(finished: readonly SessionState[]): Map<string, string[]> {
+  const times = new Map<string, string[]>();
+  for (const session of finished) {
+    if (session.finishedAt === null) continue;
+    const id = session.manifest.id;
+    times.set(id, [...(times.get(id) ?? []), session.finishedAt]);
+  }
+  return times;
+}
+
 /** Nothing done and nothing half-finished; some of it; or every live item done (and at least one). */
 function stateOf(items: readonly CatalogItem[]): TopicState {
   const done = items.filter((i) => i.done).length;
@@ -16,9 +47,8 @@ function stateOf(items: readonly CatalogItem[]): TopicState {
 }
 
 /**
- * Groups the live items into the live topics, from the server's answers and this phone's
- * current session (see `types.ts`). An item is done when the server counts a done of it since
- * its latest reset. The topics keep the server's order, and the phases and their items
+ * Groups the live items into the live topics, from the server's answers and this phone's own
+ * sessions (see `types.ts`). The topics keep the server's order, and the phases and their items
  * the topic's. An id that a topic lists and that is not a live item (a retired one) is left out
  * and named in `missing`; a phase with no live item is left out, and a topic is kept even with
  * none. An item that two topics list (the server never answers that) goes to the first. The live
@@ -27,6 +57,7 @@ function stateOf(items: readonly CatalogItem[]): TopicState {
  */
 export function buildCatalog(input: CatalogInput): Catalog {
   const progress = new Map(input.progress.progress.map((p) => [p.item, p]));
+  const finished = finishTimes(input.finished);
   const current =
     input.current !== null && input.current.finishedAt === null
       ? input.current.manifest.id
@@ -37,7 +68,11 @@ export function buildCatalog(input: CatalogInput): Catalog {
     return {
       manifest,
       publishedAt,
-      done: (server?.done ?? 0) > 0,
+      done: isDone(
+        server?.done ?? 0,
+        server?.resetAt ?? null,
+        finished.get(manifest.id) ?? [],
+      ),
       halfFinished: manifest.id === current,
     };
   };
