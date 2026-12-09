@@ -242,12 +242,12 @@ test.describe("the two-pane layout", () => {
   const aside = (page: Page) =>
     page.getByRole("complementary", { name: "Home" });
 
-  test("shows Home's list beside the item frame at tablet size, with the current item marked playing", async ({
+  test("shows Home's list beside the item frame at tablet size, with the topic of the item playing marked", async ({
     page,
     context,
   }) => {
     await page.setViewportSize({ width: 900, height: 800 });
-    await mockApi(context);
+    await mockApi(context, homeCatalog());
     await page.goto("/#/start/observer-deck");
     await expect(frame(page).locator("h1")).toBeVisible();
     await expect(aside(page)).toBeVisible();
@@ -256,18 +256,21 @@ test.describe("the two-pane layout", () => {
     expect((side?.x ?? 1e9) + (side?.width ?? 0)).toBeLessThanOrEqual(
       item?.x ?? 0,
     );
-    await expect(aside(page).getByRole("listitem")).toHaveCount(4);
+    // The topics in progress: the phone one, then the desktop one (the list has no fold).
+    await expect(aside(page).getByRole("listitem")).toHaveText([
+      /Design patterns.*1 of 2 done · playing/,
+      /The sandbox.*1 of 2 done/,
+    ]);
     const playing = aside(page).locator("[aria-current]");
     await expect(playing).toHaveCount(1);
-    await expect(playing).toContainText("The Observer pattern");
-    await expect(playing).toContainText("playing");
+    await expect(playing).toContainText("Design patterns");
   });
 
   test("is hidden at 719 px wide and shown at 720 px", async ({
     page,
     context,
   }) => {
-    await mockApi(context);
+    await mockApi(context, topicCatalog());
     await page.setViewportSize({ width: 719, height: 800 });
     await page.goto("/#/start/strategy-quiz");
     await expect(title(page)).toHaveText("Strategy quiz");
@@ -280,7 +283,7 @@ test.describe("the two-pane layout", () => {
     page,
     context,
   }) => {
-    await mockApi(context);
+    await mockApi(context, topicCatalog());
     await page.setViewportSize({ width: 1023, height: 800 });
     await page.goto("/#/start/strategy-quiz");
     await expect(title(page)).toHaveText("Strategy quiz");
@@ -294,7 +297,7 @@ test.describe("the two-pane layout", () => {
     context,
   }) => {
     await page.setViewportSize({ width: 900, height: 800 });
-    await mockApi(context);
+    await mockApi(context, topicCatalog());
     await page.goto("/#/start/strategy-quiz");
     await expect(aside(page)).toBeVisible();
     for (const inside of [
@@ -308,15 +311,15 @@ test.describe("the two-pane layout", () => {
     }
   });
 
-  test("shows nothing when the feed fails, and the session still runs", async ({
+  test("shows nothing when a route fails, and the session still runs", async ({
     page,
     context,
   }) => {
     await page.setViewportSize({ width: 900, height: 800 });
-    const api = await mockApi(context);
+    const api = await mockApi(context, topicCatalog());
     await page.goto("/#/start/strategy-quiz");
     await expect(title(page)).toHaveText("Strategy quiz");
-    api.feedStatus = 500;
+    api.progressStatus = 500;
     await page.reload();
     await expect(title(page)).toHaveText("Strategy quiz");
     await expect(aside(page)).toHaveCount(0);
