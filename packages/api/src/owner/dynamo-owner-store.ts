@@ -23,10 +23,12 @@ import {
 } from "@joes-learning-app/schema";
 import {
   DynamoStore,
-  cancelled,
   conditionFailed,
   fault,
+  lostRace,
   queryPartition,
+  reasonsOf,
+  revisionMove,
   type Row,
 } from "../dynamo-store";
 import type {
@@ -377,7 +379,7 @@ export class DynamoOwnerStore implements OwnerStore {
         TransactItems: [
           ...(retire ? [{ Update: mark }] : []),
           ...(feed === undefined ? [] : [{ Put: rewrite(feed) }]),
-          { Put: this.revisionMove(revision, at) },
+          { Put: revisionMove(this.table, revision, at) },
         ],
       }),
     );
@@ -400,20 +402,9 @@ export class DynamoOwnerStore implements OwnerStore {
     return row === undefined ? undefined : this.topicRecordOf(row);
   }
 
-  /**
-   * The topics revision, from `TOPICS revision`, or 0 when there is none yet. A revision that
-   * is not a whole number is damaged: a plain Error, so a 500, as a damaged feed is.
-   */
-  async topicsRevision(): Promise<number> {
-    const row = await this.read("TOPICS", "revision");
-    if (row === undefined) {
-      return 0;
-    }
-    const revision = Number(row.version?.N);
-    if (!Number.isInteger(revision) || revision < 1) {
-      throw new Error("the stored topics revision is damaged");
-    }
-    return revision;
+  /** The topics revision, as the study store reads it (`DynamoStore.topicsRevision`). */
+  topicsRevision(): Promise<number> {
+    return this.study.topicsRevision();
   }
 
   /**
@@ -435,7 +426,7 @@ export class DynamoOwnerStore implements OwnerStore {
         new TransactWriteItemsCommand({
           TransactItems: [
             { Put: this.livePut("TOPIC", "topic", topic, at) },
-            { Put: this.revisionMove(revision, at) },
+            { Put: revisionMove(this.table, revision, at) },
           ],
         }),
       );
@@ -452,30 +443,6 @@ export class DynamoOwnerStore implements OwnerStore {
     return refused || stored >= topic.version
       ? { result: "conflict", version: stored }
       : { result: "stale" };
-  }
-
-  /**
-   * The put that moves the topics revision on from `expected`, only if it is still that: the
-   * first one only if there is none, as the first feed is written.
-   */
-  private revisionMove(expected: number, at: string) {
-    return {
-      TableName: this.table,
-      Item: {
-        pk: { S: "TOPICS" },
-        sk: { S: "revision" },
-        version: { N: String(expected + 1) },
-        updatedAt: { S: at },
-      },
-      ...(expected === 0
-        ? { ConditionExpression: "attribute_not_exists(pk)" }
-        : {
-            ConditionExpression: "version = :expected",
-            ExpressionAttributeValues: {
-              ":expected": { N: String(expected) },
-            },
-          }),
-    };
   }
 
   /**
@@ -501,7 +468,7 @@ export class DynamoOwnerStore implements OwnerStore {
           new TransactWriteItemsCommand({
             TransactItems: [
               { Update: this.retiredMark("TOPIC", id, at, true) },
-              { Put: this.revisionMove(revision, at) },
+              { Put: revisionMove(this.table, revision, at) },
             ],
           }),
         );
@@ -580,31 +547,6 @@ export class DynamoOwnerStore implements OwnerStore {
       throw fault(error);
     }
   }
-}
-
-/** The reason code of each part of a cancelled transaction, in order; none when it names none. */
-function reasonsOf(error: unknown): (string | undefined)[] {
-  const reasons = (error as { CancellationReasons?: { Code?: string }[] })
-    .CancellationReasons;
-  return (reasons ?? []).map((reason) => reason.Code);
-}
-
-/**
- * Whether a transaction was cancelled because it lost a race: a condition that no longer
- * holds (the row is not as it was read) or a clash with another transaction, and nothing
- * else. A write that lost a race reads again and tries again. Any other reason (throttled,
- * not valid, or none given) is a fault of the table, so a 503, and it is not tried again.
- */
-function lostRace(error: unknown): boolean {
-  if (!cancelled(error)) {
-    return false;
-  }
-  const codes = reasonsOf(error);
-  const race = ["ConditionalCheckFailed", "TransactionConflict"];
-  return (
-    codes.some((code) => race.includes(code ?? "")) &&
-    codes.every((code) => code === "None" || race.includes(code ?? ""))
-  );
 }
 
 /** The feed's entries without the item's own, and without the warm-up questions that come from it. */

@@ -57,6 +57,56 @@ export const cancelled = (error: unknown): boolean =>
 export const conditionFailed = (error: unknown): boolean =>
   error instanceof Error && error.name === "ConditionalCheckFailedException";
 
+/** The reason code of each part of a cancelled transaction, in order; none when it names none. */
+export function reasonsOf(error: unknown): (string | undefined)[] {
+  const reasons = (error as { CancellationReasons?: { Code?: string }[] })
+    .CancellationReasons;
+  return (reasons ?? []).map((reason) => reason.Code);
+}
+
+/**
+ * Whether a transaction was cancelled because it lost a race: a condition that no longer
+ * holds (the row is not as it was read) or a clash with another transaction, and nothing
+ * else. A write that lost a race reads again and tries again. Any other reason (throttled,
+ * not valid, or none given) is a fault of the table, so a 503, and it is not tried again.
+ */
+export function lostRace(error: unknown): boolean {
+  if (!cancelled(error)) {
+    return false;
+  }
+  const codes = reasonsOf(error);
+  const race = ["ConditionalCheckFailed", "TransactionConflict"];
+  return (
+    codes.some((code) => race.includes(code ?? "")) &&
+    codes.every((code) => code === "None" || race.includes(code ?? ""))
+  );
+}
+
+/**
+ * The put that moves the topics revision on from `expected`, only if it is still that: the
+ * first one only if there is none, as the first feed is written. Every write that depends on
+ * what the topics list puts it in its transaction.
+ */
+export function revisionMove(table: string, expected: number, at: string) {
+  return {
+    TableName: table,
+    Item: {
+      pk: { S: "TOPICS" },
+      sk: { S: "revision" },
+      version: { N: String(expected + 1) },
+      updatedAt: { S: at },
+    },
+    ...(expected === 0
+      ? { ConditionExpression: "attribute_not_exists(pk)" }
+      : {
+          ConditionExpression: "version = :expected",
+          ExpressionAttributeValues: {
+            ":expected": { N: String(expected) },
+          },
+        }),
+  };
+}
+
 /**
  * Every row of one partition of the table, page by page, each page read consistently. A
  * fault of the table is a StoreError.
@@ -281,6 +331,22 @@ export class DynamoStore implements StudyStore {
       const topic = this.topicOf(row);
       return topic === undefined ? [] : [topic];
     });
+  }
+
+  /**
+   * The topics revision, from `TOPICS revision`, or 0 when there is none yet. A revision that
+   * is not a whole number is damaged: a plain Error, so a 500, as a damaged feed is.
+   */
+  async topicsRevision(): Promise<number> {
+    const row = await this.read("TOPICS", "revision");
+    if (row === undefined) {
+      return 0;
+    }
+    const revision = Number(row.version?.N);
+    if (!Number.isInteger(revision) || revision < 1) {
+      throw new Error("the stored topics revision is damaged");
+    }
+    return revision;
   }
 
   /** The topic a row holds, or undefined when it is retired or damaged. A damaged one is logged by id. */
