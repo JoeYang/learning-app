@@ -149,6 +149,24 @@ describe("POST /api/owner/retire", () => {
     expect([...w.fake.rows]).toEqual(before);
   });
 
+  it("is a 503 after one try, with nothing changed, when the table throttles the transaction", async () => {
+    const w = await seeded();
+    const before = structuredClone([...w.fake.rows]);
+    w.fake.sent.length = 0;
+    w.fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "None" },
+      { Code: "ThrottlingError" },
+    ];
+    const answer = await retire(w, { id: "a-1" });
+    expect(answer.status).toBe(503);
+    expect(
+      w.fake.sent.filter((name) => name === "TransactWriteItemsCommand"),
+    ).toHaveLength(1);
+    w.fake.cancelTransactions = undefined;
+    expect([...w.fake.rows]).toEqual(before);
+  });
+
   it("is a 409 that says to try again, with nothing changed, when the feed keeps changing under it", async () => {
     const w = await seeded();
     const before = structuredClone([...w.fake.rows]);

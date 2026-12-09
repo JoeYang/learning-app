@@ -337,7 +337,7 @@ export class DynamoOwnerStore implements OwnerStore {
         );
         return "retired";
       } catch (error) {
-        if (!conditionFailed(error) && !cancelled(error)) {
+        if (!lostRace(error)) {
           throw fault(error);
         }
         // The item, the feed or the topics are not as they were read: read them again.
@@ -441,13 +441,11 @@ export class DynamoOwnerStore implements OwnerStore {
       );
       return { result: "live" };
     } catch (error) {
-      if (!cancelled(error)) {
+      if (!lostRace(error)) {
         throw fault(error);
       }
       // DynamoDB names the reason of each part, in order: the first is the topic's own.
-      const reasons = (error as { CancellationReasons?: { Code?: string }[] })
-        .CancellationReasons;
-      refused = reasons?.[0]?.Code === "ConditionalCheckFailed";
+      refused = reasonsOf(error)[0] === "ConditionalCheckFailed";
     }
     const current = await this.read("TOPIC", topic.id);
     const stored = current === undefined ? 0 : versionOf(current, "topic");
@@ -509,7 +507,7 @@ export class DynamoOwnerStore implements OwnerStore {
         );
         return "retired";
       } catch (error) {
-        if (!cancelled(error)) {
+        if (!lostRace(error)) {
           throw fault(error);
         }
         // The topic or the revision is not as it was read: read them again.
@@ -582,6 +580,31 @@ export class DynamoOwnerStore implements OwnerStore {
       throw fault(error);
     }
   }
+}
+
+/** The reason code of each part of a cancelled transaction, in order; none when it names none. */
+function reasonsOf(error: unknown): (string | undefined)[] {
+  const reasons = (error as { CancellationReasons?: { Code?: string }[] })
+    .CancellationReasons;
+  return (reasons ?? []).map((reason) => reason.Code);
+}
+
+/**
+ * Whether a transaction was cancelled because it lost a race: a condition that no longer
+ * holds (the row is not as it was read) or a clash with another transaction, and nothing
+ * else. A write that lost a race reads again and tries again. Any other reason (throttled,
+ * not valid, or none given) is a fault of the table, so a 503, and it is not tried again.
+ */
+function lostRace(error: unknown): boolean {
+  if (!cancelled(error)) {
+    return false;
+  }
+  const codes = reasonsOf(error);
+  const race = ["ConditionalCheckFailed", "TransactionConflict"];
+  return (
+    codes.some((code) => race.includes(code ?? "")) &&
+    codes.every((code) => code === "None" || race.includes(code ?? ""))
+  );
 }
 
 /** The feed's entries without the item's own, and without the warm-up questions that come from it. */
