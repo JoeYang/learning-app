@@ -5,6 +5,7 @@ import {
 } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import { DynamoStore } from "./dynamo-store";
+import { StoreError } from "./store";
 import { FakeDynamo } from "./testing/fake-dynamo";
 import { doneEvent, sampleTopic } from "./testing/sample";
 
@@ -202,5 +203,128 @@ describe("DynamoStore.resetTopic", () => {
       result: "not-found",
     });
     expect(fake.rows).toEqual(before);
+  });
+});
+
+describe("DynamoStore.resetTopic when something changes under it", () => {
+  it("is stale when the topics revision moved after it was read, and writes nothing", async () => {
+    const { fake, store } = setup();
+    setTopic(fake, "t-1", ["a-1"]);
+    setRevision(fake, 3);
+    fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "None" },
+      { Code: "None" },
+      { Code: "ConditionalCheckFailed" },
+    ];
+    expect(await store.resetTopic("t-1", at)).toEqual({ result: "stale" });
+    expect(events(fake)).toEqual([]);
+    expect(fake.rows.has("PROGRESS|a-1")).toBe(false);
+  });
+
+  it("is stale when a progress row holds a later server time, and writes nothing", async () => {
+    const { fake, store } = setup();
+    setTopic(fake, "t-1", ["a-1", "b-1"]);
+    await store.putEvent(doneEvent({ item: "b-1", received: later }));
+    expect(await store.resetTopic("t-1", at)).toEqual({ result: "stale" });
+    expect(events(fake).map((event) => event.type)).toEqual(["done"]);
+    expect(fake.rows.has("PROGRESS|a-1")).toBe(false);
+  });
+
+  it("is stale when it clashes with another transaction", async () => {
+    const { fake, store } = setup();
+    setTopic(fake, "t-1", ["a-1"]);
+    fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "None" },
+      { Code: "TransactionConflict" },
+      { Code: "None" },
+    ];
+    expect(await store.resetTopic("t-1", at)).toEqual({ result: "stale" });
+  });
+
+  it.each([
+    ["the done is written first", "done"],
+    ["the reset is written first", "reset"],
+    ["both are sent at once", "together"],
+  ])(
+    "gives one answer to a reset and a done in the same millisecond when %s: the done is kept and not counted",
+    async (_name, order) => {
+      const { fake, store } = setup();
+      setTopic(fake, "t-1", ["a-1"]);
+      const done = doneEvent({ item: "a-1", received: at });
+      if (order === "done") {
+        expect(await store.putEvent(done)).toBe("stored");
+        expect((await store.resetTopic("t-1", at)).result).toBe("reset");
+      } else if (order === "reset") {
+        expect((await store.resetTopic("t-1", at)).result).toBe("reset");
+        expect(await store.putEvent(done)).toBe("stored");
+      } else {
+        const [stored, reset] = await Promise.all([
+          store.putEvent(done),
+          store.resetTopic("t-1", at),
+        ]);
+        expect([stored, reset.result]).toEqual(["stored", "reset"]);
+      }
+      expect(await store.listProgress()).toEqual([
+        { item: "a-1", done: 0, lastDoneAt: null, resetAt: at },
+      ]);
+      expect(
+        events(fake)
+          .map((event) => event.type)
+          .sort(),
+      ).toEqual(["done", "reset"]);
+    },
+  );
+});
+
+describe("DynamoStore.resetTopic when the table fails", () => {
+  it.each([
+    ["at the revision", 0],
+    ["at the topic", 1],
+    ["at the write", 2],
+  ])(
+    "is a StoreError when the table is down %s, and writes nothing",
+    async (_name, failAfter) => {
+      const { fake, store } = setup();
+      setTopic(fake, "t-1", ["a-1"]);
+      const before = new Map(fake.rows);
+      fake.failAfter = failAfter;
+      await expect(store.resetTopic("t-1", at)).rejects.toBeInstanceOf(
+        StoreError,
+      );
+      expect(fake.rows).toEqual(before);
+    },
+  );
+
+  it("is a StoreError, not stale, when the write is throttled, and writes nothing", async () => {
+    const { fake, store } = setup();
+    setTopic(fake, "t-1", ["a-1"]);
+    fake.cancelTransactions = [
+      { Code: "None" },
+      { Code: "None" },
+      { Code: "ThrottlingError" },
+      { Code: "None" },
+    ];
+    await expect(store.resetTopic("t-1", at)).rejects.toBeInstanceOf(
+      StoreError,
+    );
+    expect(events(fake)).toEqual([]);
+  });
+
+  it("is a plain Error, so a 500, when the topics revision is damaged", async () => {
+    const { fake, store } = setup();
+    setTopic(fake, "t-1", ["a-1"]);
+    fake.rows.set("TOPICS|revision", {
+      pk: { S: "TOPICS" },
+      sk: { S: "revision" },
+      version: { N: "x" },
+    });
+    const error = await store
+      .resetTopic("t-1", at)
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(StoreError);
+    expect(events(fake)).toEqual([]);
   });
 });
