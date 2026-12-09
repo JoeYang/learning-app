@@ -101,7 +101,9 @@ The screens are moving from the feed to topics (online first: the server is the 
 - **Continue.** `continueTarget(topic)` is the topic's half-finished item, else its first item that is not done, in phase order, else none (a finished topic, or one with no live item). Nothing is based on dates. The half-finished item wins even when it is done (a done item studied again), so that Continue goes back to the session in progress.
 - **Screen and folding.** `useScreen()` (`topics/useScreen.ts`, on `topics/screen.ts`) is `desktop` from 1024 px wide, the breakpoint of the desktop layout (a test checks that `app.css` asks the same query), else `phone`; with no `matchMedia` it is `phone`. It changes when the window crosses the breakpoint. `isFolded(topic, screen)` is true when the topic's `screen` is not this one: on a phone the desktop topics are folded, on a desktop the phone topics. A folded topic can still be opened.
 
-### Loading the catalog
+### The catalog hook
+
+`useCatalog()` (`feed/useCatalog.ts`, beside `useTodayData`, which stays until the screens have moved) is what a screen calls: it gives `{ data, retry }`, where `data` is `loading` first and then the answer of `loadCatalog` below, and `retry` loads again from `loading`. It reads the content source and the session store of the services, and asks the offline layer (`catalogFromCopy`) whether the answers came from the copy; without the offline layer (the unit tests) they never do.
 
 `feed/catalog.ts` (`loadCatalog`) loads what the model needs, all at once: `items()`, `topics()` and `progress()` of the content source (with the copies in front on the page, see [offline.md](offline.md)), and this phone's finished sessions and current session. Its answer (`CatalogData`) is one of:
 
@@ -185,7 +187,7 @@ preprint.css is made for a page of text: it colours and underlines every link (`
 | `src/main.tsx`, `src/App.tsx`, `src/route.ts`, `src/useRoute.ts` | The entry, the screen for a route, and the hash parser                                                                                                                           |
 | `src/services.ts`                                                | What the screens use from outside: the content source, the store, the clock, the id maker                                                                                        |
 | `src/session/`                                                   | `types`, `plan`, `machine`, `summary`, `events`, `saved`, `start`, `useSession`                                                                                                  |
-| `src/feed/`                                                      | `fallback` and `types` (the rules a person may rewrite), `today`, `history`, `card`, `progress`, `useTodayData`; `catalog` (loading the topic model)                             |
+| `src/feed/`                                                      | `fallback` and `types` (the rules a person may rewrite), `today`, `history`, `card`, `progress`, `useTodayData`; `catalog` and `useCatalog` (the catalog hook)                   |
 | `src/topics/`                                                    | `types` and `model`: the topic model; `screen` and `useScreen`: the screen and folding                                                                                           |
 | `src/store/`                                                     | `types`, `idb-store`, `memory-store`, `open-store`                                                                                                                               |
 | `src/content/`                                                   | `source` (the interface and its errors), `http-source`                                                                                                                           |
