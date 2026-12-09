@@ -5,7 +5,11 @@ import type {
 } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { withSaved } from "../content/saved-source";
-import { ContentError, type ContentSource } from "../content/source";
+import {
+  ContentError,
+  fromNetwork,
+  type ContentSource,
+} from "../content/source";
 import { MemoryStore } from "../store/memory-store";
 import type { SessionStore } from "../store/types";
 import { deckManifest, quizManifest, sessionState } from "../testing/fixtures";
@@ -62,10 +66,9 @@ const load = (
   waiting: readonly string[] = [],
 ) =>
   loadCatalog({
-    source,
+    source: fromNetwork(source),
     store,
     waitingDone: () => Promise.resolve(waiting),
-    fromCopy: () => false,
   });
 
 /** Loads the catalog through the copies on the phone, as the page does. */
@@ -79,10 +82,9 @@ function loadSaved(
   if (copies.progress === true) store.state.progress = progressOf(["b"]);
   const saved = withSaved(source, store, () => NOW);
   return loadCatalog({
-    source: saved,
+    source: saved.answers,
     store: sessions(),
     waitingDone: () => Promise.resolve([]),
-    fromCopy: () => saved.catalogFromCopy(),
   });
 }
 
@@ -133,18 +135,19 @@ describe("loadCatalog: the server answers", () => {
   it("reads the outbox before it asks for the progress, so that a done sent in between is counted by one or the other", async () => {
     const order: string[] = [];
     const data = await loadCatalog({
-      source: network({
-        progress: () => {
-          order.push("progress");
-          return Promise.resolve(progress);
-        },
-      }),
+      source: fromNetwork(
+        network({
+          progress: () => {
+            order.push("progress");
+            return Promise.resolve(progress);
+          },
+        }),
+      ),
       store: sessions(),
       waitingDone: () => {
         order.push("outbox");
         return Promise.resolve([]);
       },
-      fromCopy: () => false,
     });
     expect(data.status).toBe("ready");
     expect(order).toEqual(["outbox", "progress"]);
@@ -152,10 +155,11 @@ describe("loadCatalog: the server answers", () => {
 
   it("counts no waiting done, and is still ready, when the outbox cannot be read", async () => {
     const data = await loadCatalog({
-      source: network({ progress: () => Promise.resolve({ progress: [] }) }),
+      source: fromNetwork(
+        network({ progress: () => Promise.resolve({ progress: [] }) }),
+      ),
       store: sessions(),
       waitingDone: () => Promise.reject(new Error("no IndexedDB")),
-      fromCopy: () => false,
     });
     expect(data.status === "ready" && data.catalog.topics[0]?.done).toBe(0);
   });
@@ -272,6 +276,44 @@ describe("loadCatalog: offline", () => {
       expect(data).toMatchObject({ status: "ready", fromCopy: true });
     },
   );
+
+  it("stays marked as the copy when another caller's items come back fresh before the topics answer", async () => {
+    const store = memorySaved();
+    store.state.index = indexOf([a, b]);
+    let itemsCalls = 0;
+    let answerTopics = (): void => undefined;
+    const topicsLater = new Promise<void>((resolve) => {
+      answerTopics = resolve;
+    });
+    const saved = withSaved(
+      network({
+        // The catalog's call times out and the copy answers; the next caller's is fresh.
+        items: () => {
+          itemsCalls += 1;
+          return itemsCalls === 1 ? fail("timeout")() : Promise.resolve(items);
+        },
+        topics: () => topicsLater.then(() => topics),
+      }),
+      store,
+      () => NOW,
+    );
+    const loading = loadCatalog({
+      source: saved.answers,
+      store: sessions(),
+      waitingDone: () => Promise.resolve([]),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(itemsCalls).toBe(1);
+    // The sync round, or the feed, asks for the items and gets them fresh.
+    expect(await saved.items()).toEqual(items);
+    expect(saved.servedFromCopy()).toBe(false);
+    answerTopics();
+    const data = await loading;
+    expect(data).toMatchObject({ status: "ready", fromCopy: true });
+    expect(
+      data.status === "ready" && data.catalog.other.map((i) => i.manifest.id),
+    ).toEqual([]);
+  });
 
   it("is not marked as the copy when every route answered", async () => {
     const data = await loadSaved(network(), allCopies);

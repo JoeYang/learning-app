@@ -74,3 +74,15 @@ export interface CatalogSource {
   topics(): Promise<Answer<TopicsIndex>>;
   progress(): Promise<Answer<ProgressIndex>>;
 }
+
+/** The catalog's routes of a source with no copy: every answer is fresh. */
+export function fromNetwork(
+  source: Pick<ContentSource, keyof CatalogSource>,
+): CatalogSource {
+  const fresh = <T>(value: T): Answer<T> => ({ value, fromCopy: false });
+  return {
+    items: () => source.items().then(fresh),
+    topics: () => source.topics().then(fresh),
+    progress: () => source.progress().then(fresh),
+  };
+}

@@ -155,67 +155,73 @@ describe("the topics and the progress", () => {
   });
 });
 
-describe("whether the catalog came from the copy", () => {
-  const offline = { items: false, topics: false, progress: false, feed: false };
-  const store = () => {
-    const kept = memorySaved();
-    kept.state.feed = feed;
-    kept.state.index = index;
-    kept.state.topics = topics;
-    kept.state.progress = progress;
-    return kept;
+describe("the answers of the catalog", () => {
+  const routes = ["items", "topics", "progress"] as const;
+  const kept = () => {
+    const store = memorySaved();
+    store.state.index = indexOf([quizManifest()]);
+    store.state.topics = topicsOf([["old", ["a"]]]);
+    store.state.progress = progressOf(["a"]);
+    return store;
   };
-  const source = () =>
-    fakeSource({
-      feed: () => (offline.feed ? fail("offline")() : Promise.resolve(feed)),
-      items: () => (offline.items ? fail("offline")() : Promise.resolve(index)),
-      topics: () =>
-        offline.topics ? fail("offline")() : Promise.resolve(topics),
-      progress: () =>
-        offline.progress ? fail("offline")() : Promise.resolve(progress),
-    }).source;
-  const all = (saved: ReturnType<typeof withSaved>) =>
-    Promise.all([saved.items(), saved.topics(), saved.progress()]);
 
-  it.each(["items", "topics", "progress"] as const)(
-    "is true when the last answer to %s was the copy, and false again after a fresh one",
-    async (part) => {
-      Object.assign(offline, {
-        items: false,
-        topics: false,
-        progress: false,
-        feed: false,
-      });
-      const saved = withSaved(source(), store(), () => NOW);
-      expect(saved.catalogFromCopy()).toBe(false);
-      await all(saved);
-      expect(saved.catalogFromCopy()).toBe(false);
-      offline[part] = true;
-      await all(saved);
-      expect(saved.catalogFromCopy()).toBe(true);
-      offline[part] = false;
-      await all(saved);
-      expect(saved.catalogFromCopy()).toBe(false);
+  it.each(routes)(
+    "say for %s whether the answer was the copy",
+    async (route) => {
+      const store = kept();
+      const fresh = withSaved(fakeSource().source, store, () => NOW);
+      expect(await fresh.answers[route]()).toMatchObject({ fromCopy: false });
+      const down = withSaved(
+        fakeSource({ [route]: fail("offline") }).source,
+        store,
+        () => NOW,
+      );
+      const copy = await down.answers[route]();
+      expect(copy.fromCopy).toBe(true);
+      expect(copy.value).toEqual(
+        route === "items"
+          ? store.state.index
+          : route === "topics"
+            ? store.state.topics
+            : store.state.progress,
+      );
     },
   );
 
-  it("is not moved by the feed, and the topics and the progress do not move servedFromCopy", async () => {
-    Object.assign(offline, {
-      items: false,
-      topics: true,
-      progress: true,
-      feed: true,
+  it("keep each call's own mark: a fresh answer after it does not make the copy fresh", async () => {
+    let down = true;
+    const { source } = fakeSource({
+      items: () => (down ? fail("timeout")() : Promise.resolve(index)),
     });
-    const saved = withSaved(source(), store(), () => NOW);
-    await saved.feed();
-    await saved.items();
-    await saved.topics();
-    await saved.progress();
-    expect(saved.servedFromCopy()).toBe(true);
-    offline.feed = false;
-    await saved.feed();
+    const saved = withSaved(source, kept(), () => NOW);
+    const first = await saved.answers.items();
+    down = false;
+    const second = await saved.answers.items();
+    expect(first.fromCopy).toBe(true);
+    expect(second.fromCopy).toBe(false);
     expect(saved.servedFromCopy()).toBe(false);
-    expect(saved.catalogFromCopy()).toBe(true);
+  });
+
+  it("share one request between the answer and the plain call made at once", async () => {
+    const { source, calls } = fakeSource();
+    const saved = withSaved(source, kept(), () => NOW);
+    const [answer, value] = await Promise.all([
+      saved.answers.topics(),
+      saved.topics(),
+    ]);
+    expect(answer.value).toBe(value);
+    expect(calls.topics).toBe(1);
+  });
+
+  it("do not move servedFromCopy with the topics or the progress", async () => {
+    const saved = withSaved(
+      fakeSource({ topics: fail("offline"), progress: fail("offline") }).source,
+      kept(),
+      () => NOW,
+    );
+    await saved.answers.topics();
+    await saved.answers.progress();
+    expect(saved.servedFromCopy()).toBe(false);
   });
 });
 
