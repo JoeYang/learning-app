@@ -218,4 +218,20 @@ describe("a read that fails", () => {
     vi.restoreAllMocks();
     expect((await store.loadCurrent()).state).toEqual(state);
   });
+
+  it("rejects with a write error when clearing one named session fails, and keeps it", async () => {
+    const { store } = await fresh();
+    const state = sessionState({ step: "main", rev: 2 });
+    await store.save(state, []);
+    failOn(
+      "get",
+      () => true,
+      () => new DOMException("broken", "UnknownError"),
+    );
+    await expect(store.clearCurrentIf(state.id)).rejects.toMatchObject({
+      kind: "write",
+    });
+    vi.restoreAllMocks();
+    expect((await store.loadCurrent()).state).toEqual(state);
+  });
 });

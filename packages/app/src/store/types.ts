@@ -52,6 +52,11 @@ export interface SessionStore {
   save(state: SessionState, events: readonly StudyEventInput[]): Promise<void>;
   /** Forgets which session is current. A finished session stays in the history. */
   clearCurrent(): Promise<void>;
+  /**
+   * Does what `clearCurrent` does, but only when the current session is `id`, in one step: a
+   * session that took its place meanwhile stays. True when it cleared it.
+   */
+  clearCurrentIf(id: string): Promise<boolean>;
   /** The sessions that reached the done screen, newest first. */
   listFinished(): Promise<readonly SessionState[]>;
 }

@@ -125,6 +125,7 @@ describe("startSession", () => {
       peekCurrent: () => Promise.resolve(null),
       save: () => Promise.reject(new StoreError("quota", "no room")),
       clearCurrent: () => Promise.resolve(),
+      clearCurrentIf: () => Promise.resolve(false),
       listFinished: () => Promise.resolve([]),
     };
     const s = services({}, failing);
@@ -143,6 +144,7 @@ describe("startSession", () => {
       peekCurrent: () => store.peekCurrent(),
       save: (state, events) => store.save(state, events),
       clearCurrent: () => store.clearCurrent(),
+      clearCurrentIf: (id) => store.clearCurrentIf(id),
       listFinished: () => {
         read += 1;
         return Promise.reject(new StoreError("read", "no"));
