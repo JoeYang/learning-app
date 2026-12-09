@@ -1,4 +1,5 @@
 import { RESET_ITEMS_MAX } from "@joes-learning-app/schema";
+import type { SessionState } from "../session/types";
 import type { SessionStore } from "../store/types";
 import type { ResetFailure, ResetTopic } from "./reset";
 import type { CatalogTopic } from "./types";
@@ -8,7 +9,7 @@ export interface DiscardDeps {
   /** False when the phone knows it has no network (`navigator.onLine`). */
   readonly online: () => boolean;
   readonly reset: ResetTopic;
-  readonly store: Promise<Pick<SessionStore, "peekCurrent" | "clearCurrent">>;
+  readonly store: Promise<Pick<SessionStore, "peekCurrent" | "clearCurrentIf">>;
 }
 
 /**
@@ -36,21 +37,38 @@ const listed = (topic: CatalogTopic): number =>
   topic.topic.phases.reduce((n, phase) => n + phase.items.length, 0);
 
 /**
- * Clears this phone's half-finished session when its item is one of `items` (the items the
- * server reset). A finished session is history, and stays.
+ * This phone's half-finished session as the Discard is confirmed, or null; `unread` when the
+ * store cannot be read. A finished session is history: it is not this one.
+ */
+async function sessionAtConfirm(
+  store: DiscardDeps["store"],
+): Promise<SessionState | null | "unread"> {
+  try {
+    const current = await (await store).peekCurrent();
+    return current?.finishedAt === null ? current : null;
+  } catch {
+    return "unread";
+  }
+}
+
+/**
+ * Clears the session that was half-finished at confirm, when its item is one of `items` (the
+ * items the server reset), and only while it is still the current one: a session started
+ * while the reset waited stays (`clearCurrentIf`).
  */
 async function clearSessionOf(
   store: DiscardDeps["store"],
+  atConfirm: SessionState | null | "unread",
   items: readonly string[],
 ): Promise<"cleared" | "kept" | "none"> {
+  if (atConfirm === "unread") return "kept";
+  if (atConfirm === null || !items.includes(atConfirm.manifest.id)) {
+    return "none";
+  }
   try {
-    const opened = await store;
-    const current = await opened.peekCurrent();
-    if (current?.finishedAt !== null || !items.includes(current.manifest.id)) {
-      return "none";
-    }
-    await opened.clearCurrent();
-    return "cleared";
+    return (await (await store).clearCurrentIf(atConfirm.id))
+      ? "cleared"
+      : "none";
   } catch {
     return "kept";
   }
@@ -58,8 +76,9 @@ async function clearSessionOf(
 
 /**
  * Discards a topic: Discard on Home, once confirmed. Offline it calls nothing (`needs-signal`).
- * Otherwise it resets the topic on the server, and only when that worked does it clear this
- * phone's half-finished session, when its item is one the server reset. The answers already
+ * Otherwise it notes this phone's half-finished session, resets the topic on the server, and
+ * only when that worked does it clear that session, when its item is one the server reset and
+ * it is still the current one (a session started while the reset waited stays). The answers already
  * sent stay, as history, and so does the outbox. A failure changes nothing on this phone. A 409
  * is `too-many` when the topic lists more items than one reset holds, else a topic that kept
  * changing. It never throws.
@@ -69,6 +88,7 @@ export async function discardTopic(
   topic: CatalogTopic,
 ): Promise<DiscardOutcome> {
   if (!deps.online()) return { kind: "needs-signal" };
+  const atConfirm = await sessionAtConfirm(deps.store);
   const result = await deps.reset(topic.topic.id);
   if (!result.ok) {
     const count = listed(topic);
@@ -81,7 +101,7 @@ export async function discardTopic(
   }
   return {
     kind: "discarded",
-    session: await clearSessionOf(deps.store, result.answer.items),
+    session: await clearSessionOf(deps.store, atConfirm, result.answer.items),
   };
 }
 
