@@ -1,6 +1,6 @@
 import type { StudyEventInput } from "@joes-learning-app/schema";
 import type { SessionState } from "../session/types";
-import type { OutboxStore } from "../offline/types";
+import { doneItems, type OutboxStore } from "../offline/types";
 import type { LoadedSession, SessionStore } from "./types";
 
 /**
@@ -80,6 +80,7 @@ export class MemoryStore implements SessionStore {
         return Promise.resolve();
       },
       refusedCount: () => Promise.resolve(this.#refused.size),
+      waitingDone: () => Promise.resolve(doneItems([...this.#events.values()])),
     };
   }
 }

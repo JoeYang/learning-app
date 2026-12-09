@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sessionState } from "../testing/fixtures";
-import { eventN } from "../testing/idb";
+import { doneN, eventN } from "../testing/idb";
 import type { SessionState } from "../session/types";
 import { MemoryStore } from "./memory-store";
 import { openStore } from "./open-store";
@@ -92,6 +92,24 @@ describe("asOutbox", () => {
     expect((await outbox.oldest(10)).map((e) => e.id)).toEqual([eventN(3).id]);
     expect(await outbox.refusedCount()).toBe(1);
     expect(store.outbox().map((e) => e.id)).toEqual([eventN(3).id]);
+  });
+
+  it("names each item that has a done waiting, once, and not one whose done was sent or refused", async () => {
+    const store = new MemoryStore();
+    await store.save(sessionState(), [
+      doneN(1, "a"),
+      eventN(2),
+      doneN(3, "a"),
+      doneN(4, "b"),
+      doneN(5, "c"),
+    ]);
+    const outbox = store.asOutbox();
+    expect([...(await outbox.waitingDone())].sort()).toEqual(["a", "b", "c"]);
+    await outbox.settle(
+      [doneN(4, "b").id],
+      [{ id: doneN(5, "c").id, reason: "x" }],
+    );
+    expect(await outbox.waitingDone()).toEqual(["a"]);
   });
 });
 

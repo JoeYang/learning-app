@@ -28,6 +28,7 @@ import {
   type SavedKey,
   type SavedStore,
   type SyncState,
+  doneItems,
 } from "./types";
 
 /** The keys of the `sync` store. */
@@ -306,6 +307,17 @@ export async function openIdbOffline(
         },
         write("The waiting answers could not be settled"),
       ),
+
+    async waitingDone(): Promise<readonly string[]> {
+      const events = await inTransaction(
+        db,
+        [OUTBOX],
+        "readonly",
+        (tx) => request<unknown[]>(tx.objectStore(OUTBOX).getAll()),
+        read("The waiting answers could not be read"),
+      );
+      return doneItems(events as StudyEventInput[]);
+    },
 
     refusedCount: () =>
       inTransaction(

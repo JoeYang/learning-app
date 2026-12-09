@@ -9,6 +9,7 @@ import type {
 import {
   NEVER_SYNCED,
   StorageFullError,
+  doneItems,
   type OutboxStore,
   type SavedStore,
   type SyncState,
@@ -110,6 +111,7 @@ export function memoryOutbox(initial: readonly StudyEventInput[] = []) {
       return Promise.resolve();
     },
     refusedCount: () => Promise.resolve(refused.size),
+    waitingDone: () => Promise.resolve(doneItems(waiting)),
   } satisfies OutboxStore & { settleCalls: number };
   return { store: store as OutboxStore & typeof store, waiting, refused };
 }
