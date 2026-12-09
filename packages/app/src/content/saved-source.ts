@@ -45,7 +45,8 @@ export interface SavedContentSource extends ContentSource {
  *   signed out) the copy answers, if there is one; signed out also sets the flag. With no copy,
  *   the first error is thrown again.
  * - `entry` uses the saved file of that id and version first, and the network when there is none.
- * - Two identical calls made at once share one request.
+ * - Two identical calls made at once share one request, except for `progress`: each call sends
+ *   its own, after the outbox read of the load that makes it.
  *
  * A failure of the store never fails a call: the network's answer, or the copy that could be
  * read, is still given.
@@ -134,13 +135,13 @@ export function withSaved(
           () => store.getTopics(),
         ),
       ),
+    // Not shared: a load reads the outbox and then asks for the progress, and a request sent
+    // before its own outbox read could miss a done that the sender settled in between.
     progress: (): Promise<Answer<ProgressIndex>> =>
-      shared("progress", () =>
-        networkFirst(
-          () => network.progress(),
-          (progress) => store.putProgress(progress),
-          () => store.getProgress(),
-        ),
+      networkFirst(
+        () => network.progress(),
+        (progress) => store.putProgress(progress),
+        () => store.getProgress(),
       ),
   };
   const valueOf = <T>(answer: Answer<T>): T => answer.value;

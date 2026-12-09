@@ -277,6 +277,43 @@ describe("loadCatalog: offline", () => {
     },
   );
 
+  it("counts a done that the sender settled between two loads: the second load asks for its own progress", async () => {
+    // Home's load reads the outbox while a's done waits there, then asks for the progress. The
+    // sender settles the done. Library's load reads an empty outbox, then asks for the progress:
+    // it must not join Home's request, which the server answered before it stored the done.
+    let outbox: readonly string[] = ["a"];
+    const asked: ((answer: ProgressIndex) => void)[] = [];
+    const saved = withSaved(
+      network({
+        progress: () =>
+          new Promise<ProgressIndex>((resolve) => {
+            asked.push(resolve);
+          }),
+      }),
+      memorySaved(),
+      () => NOW,
+    );
+    const load = () =>
+      loadCatalog({
+        source: saved.answers,
+        store: sessions(),
+        waitingDone: () => Promise.resolve(outbox),
+      });
+    const home = load();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked).toHaveLength(1);
+    outbox = [];
+    const library = load();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    asked[0]?.({ progress: [] });
+    asked[1]?.(progressOf(["a"]));
+    const doneOfA = (data: Awaited<ReturnType<typeof load>>) =>
+      data.status === "ready" &&
+      data.catalog.topics[0]?.phases[0]?.items[0]?.done;
+    expect(doneOfA(await home)).toBe(true);
+    expect(doneOfA(await library)).toBe(true);
+  });
+
   it("stays marked as the copy when another caller's items come back fresh before the topics answer", async () => {
     const store = memorySaved();
     store.state.index = indexOf([a, b]);

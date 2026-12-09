@@ -142,16 +142,18 @@ describe("the topics and the progress", () => {
     await expect(down.progress()).rejects.toMatchObject({ kind: "timeout" });
   });
 
-  it("share one request between two identical calls at once", async () => {
+  it("share one request for the topics between two calls at once, but send each call's own for the progress", async () => {
     const { source, calls } = fakeSource();
     const saved = withSaved(source, memorySaved(), () => NOW);
     await Promise.all([
       saved.topics(),
       saved.topics(),
       saved.progress(),
-      saved.progress(),
+      saved.answers.progress(),
     ]);
-    expect(calls).toMatchObject({ topics: 1, progress: 1 });
+    // A load reads the outbox and then asks for the progress: joining a request sent before its
+    // own outbox read could miss a done that was settled in between.
+    expect(calls).toMatchObject({ topics: 1, progress: 2 });
   });
 });
 
