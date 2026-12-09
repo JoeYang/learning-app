@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DynamoStore } from "./dynamo-store";
 import { StoreError } from "./store";
 import { FakeDynamo } from "./testing/fake-dynamo";
+import { anotherTopicWrite, writeBetween } from "./testing/interleave";
 import { doneEvent, sampleTopic } from "./testing/sample";
 
 const table = "study-site";
@@ -207,19 +208,21 @@ describe("DynamoStore.resetTopic", () => {
 });
 
 describe("DynamoStore.resetTopic when something changes under it", () => {
-  it("is stale when the topics revision moved after it was read, and writes nothing", async () => {
-    const { fake, store } = setup();
+  it("is stale when another topic write moved the revision between its read and its write, and writes nothing", async () => {
+    const fake = new FakeDynamo(table);
     setTopic(fake, "t-1", ["a-1"]);
     setRevision(fake, 3);
-    fake.cancelTransactions = [
-      { Code: "None" },
-      { Code: "None" },
-      { Code: "None" },
-      { Code: "ConditionalCheckFailed" },
-    ];
+    const store = new DynamoStore(
+      writeBetween(fake, anotherTopicWrite(fake, table, at), 1),
+      table,
+      vi.fn(),
+    );
     expect(await store.resetTopic("t-1", at)).toEqual({ result: "stale" });
     expect(events(fake)).toEqual([]);
     expect(fake.rows.has("PROGRESS|a-1")).toBe(false);
+    // The other write landed, and moved the revision once; the reset moved nothing.
+    expect(fake.rows.has("TOPIC|other-1")).toBe(true);
+    expect(fake.rows.get("TOPICS|revision")?.version?.N).toBe("4");
   });
 
   it("is stale when a progress row holds a later server time, and writes nothing", async () => {
