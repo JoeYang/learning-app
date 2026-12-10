@@ -325,16 +325,16 @@ test.describe("when something fails", () => {
     await expectHome(page);
   });
 
-  test("a feed that fails shows Retry, and Retry starts the session", async ({
+  test("an items index that fails shows Retry, and Retry starts the session", async ({
     page,
     context,
   }) => {
     const api = await mockApi(context);
-    api.feedStatus = 500;
+    api.itemsStatus = 500;
     await page.goto("/#/start/strategy-quiz");
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("the server answered 500");
-    api.feedStatus = 200;
+    api.itemsStatus = 200;
     await alert.getByRole("button", { name: "Retry" }).click();
     await expect(title(page)).toHaveText("Strategy quiz");
   });

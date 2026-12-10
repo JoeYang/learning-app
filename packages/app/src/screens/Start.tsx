@@ -7,7 +7,7 @@ import { useServices } from "../services";
 import { startSession } from "../session/start";
 
 /**
- * `#/start/<item>`: builds the session of an item from the feed and the index, saves it, and
+ * `#/start/<item>`: builds the session of an item from the items index, saves it, and
  * replaces the address with `#/session`, so that a reload of the page does not start it again.
  * A failure shows its words with Retry; an unknown item says so, with a way home.
  */

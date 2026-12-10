@@ -30,16 +30,16 @@ Taken from `tools/spike/site/spike.js` (`showFrame`), which is the code that pas
 
 CloudFront has no single-page fallback: an unknown path is a 403 that shows the login page. So the app lives at one address and keeps its screen in the hash. `src/route.ts` reads it (no router package).
 
-| Hash                    | Screen                                                                                                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `#/` (or none)          | Home (`screens/Home.tsx`): the topics in progress, with Resume. See "Home".                                                                                                                        |
-| `#/library`             | The Library: the topics, folded by screen, and Other. See "Library".                                                                                                                               |
-| `#/topic/<topic>`       | A topic of the Library: its summary, Continue, and its phases and items. `<topic>` must be a slug. See "The topic page".                                                                           |
-| `#/settings`            | Settings (`screens/Settings.tsx`): the auto-save switch, the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                                         |
-| `#/progress`            | Progress: done counts from the server, scores from this phone. See "Progress".                                                                                                                     |
-| `#/start/<item>`        | Builds a session on the item from the index, saves it with the feed version, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
-| `#/session`             | The current session, at the step where it is.                                                                                                                                                      |
-| `#/look/<item>/<slide>` | Look again: the item opens at that slide, and what it posts is ignored. `<slide>` is a whole number, 1 or more, with no sign and no leading zero.                                                  |
+| Hash                    | Screen                                                                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `#/` (or none)          | Home (`screens/Home.tsx`): the topics in progress, with Resume. See "Home".                                                                                                  |
+| `#/library`             | The Library: the topics, folded by screen, and Other. See "Library".                                                                                                         |
+| `#/topic/<topic>`       | A topic of the Library: its summary, Continue, and its phases and items. `<topic>` must be a slug. See "The topic page".                                                     |
+| `#/settings`            | Settings (`screens/Settings.tsx`): the auto-save switch, the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                   |
+| `#/progress`            | Progress: done counts from the server, scores from this phone. See "Progress".                                                                                               |
+| `#/start/<item>`        | Builds a session on the item from the index, saves it, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
+| `#/session`             | The current session, at the step where it is.                                                                                                                                |
+| `#/look/<item>/<slide>` | Look again: the item opens at that slide, and what it posts is ignored. `<slide>` is a whole number, 1 or more, with no sign and no leading zero.                            |
 
 Any other hash (`#/library/x` too), a bad item or topic id and a bad slide go Home. Start shows "Starting…", then the session. A failure shows its words with Retry (or a link to `/login.html` when the gate said no). An unknown item says so, with a way home.
 
@@ -49,8 +49,8 @@ A session is **one item**, then its **check**, then the done screen (Figure 1). 
 
 **Plan** (`newSession`):
 
-- `newSession(itemId, index, feedVersion, now, newId)` starts at the main step. It reads no history, and the feed entry's `warmup` refs and the fallback's picks are not used: the feed is read for its version only.
-- The main item is the manifest of the items index. It is copied into the state, with the feed version (`feedVersion`, see below), so that a resume needs no feed and keeps the version it began with.
+- `newSession(itemId, index, feedVersion, now, newId)` starts at the main step. It reads no history. `startSession` (`session/start.ts`) reads only the items index: it asks for no feed, and passes null as the feed version.
+- The main item is the manifest of the items index. It is copied into the state, so that a resume needs no index.
 - The check is chosen when the main step ends (`pickCheck`): at most 3 of the item's questions. First those missed in the main step (the first answer to them was not right), then those not asked, then the rest, each group in the order of the manifest. A quiz has no check step, and neither has an item with no questions.
 
 **Rules** (`reduce(state, action, now)` answers `{ state, events }`). An action that does not fit changes nothing: the same state object comes back, with no events. Every change adds one to `rev`. The state that was given is never changed.
