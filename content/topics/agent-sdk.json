@@ -13,6 +13,7 @@
       "title": "What can it touch?",
       "items": [
         "agent-sdk-03-tools",
+        "agent-sdk-04-mcp",
         "agent-sdk-05-permissions",
         "agent-sdk-06-hooks"
       ]
