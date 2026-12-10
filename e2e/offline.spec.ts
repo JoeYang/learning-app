@@ -1,6 +1,7 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { bar, button, finishDeck, frame, option, title } from "./support/drive";
 import { readOutbox, readSavedIds } from "./support/idb";
+import { topicCatalog } from "./support/topics";
 import {
   expect,
   test,
@@ -11,9 +12,9 @@ import {
 /**
  * Saving for offline, the outbox and the status line (T-13). They run on the built app with a
  * fake of the site (port 5182). The items index of the catalog has four items: the quiz, the
- * deck, the listen and the hostile page, in that order. Nothing is saved by itself: an item is
- * saved when it was downloaded, which the tests record as the app does (`study.savedPicks`) until
- * the screens have their Download buttons. They read the `saved` store: a quiz has no file.
+ * deck, the listen and the hostile page, in that order, all under Other in the Library. Nothing
+ * is saved by itself: an item is saved when Download is tapped on it. The tests read the `saved`
+ * store (a quiz has no file) and the words of each item's offline mark.
  */
 
 const status = (page: Page) => page.locator(".sync-status");
@@ -21,22 +22,11 @@ const status = (page: Page) => page.locator(".sync-status");
 /** The files of the downloads: the deck and the listen. */
 const TOP_FILES = ["median-voter", "observer-deck"];
 
-/** Records the downloads of the deck and the listen, before the page has run (once). */
-async function downloadDeckAndListen(context: BrowserContext) {
-  await context.addInitScript(() => {
-    if (localStorage.getItem("study.savedPicks") === null) {
-      localStorage.setItem(
-        "study.savedPicks",
-        JSON.stringify(["observer-deck", "median-voter"]),
-      );
-    }
-  });
-}
-
-/** The first open with signal: the downloads are saved. */
+/** The first open with signal: the deck and the listen are downloaded, and the shell is cached. */
 async function openAndSave(page: Page) {
-  await downloadDeckAndListen(page.context());
-  await page.goto("/");
+  await page.goto("/#/library");
+  await download(page, "observer-deck", "The Observer pattern");
+  await download(page, "median-voter", "The median voter");
   await expect.poll(() => readSavedIds(page)).toEqual(TOP_FILES);
   await waitForShell(page);
 }
@@ -61,6 +51,7 @@ test.describe("a session on a bad network", () => {
     run,
   }) => {
     await openAndSave(page);
+    await page.goto("/#/");
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
     // The fourth item was not downloaded: it is not saved.
     expect(await readSavedIds(page)).not.toContain("hostile-page");
@@ -121,7 +112,6 @@ test.describe("when it fails", () => {
   test("a phone with no room saves nothing, and the session plays online", async ({
     page,
   }) => {
-    await downloadDeckAndListen(page.context());
     await page.addInitScript(() => {
       const tries = window as unknown as { __quotaHits: number };
       tries.__quotaHits = 0;
@@ -144,14 +134,20 @@ test.describe("when it fails", () => {
         return real.apply(this, args);
       };
     });
-    await page.goto("/");
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as unknown as { __quotaHits: number }).__quotaHits,
-        ),
-      )
-      .toBeGreaterThan(0);
+    await page.goto("/#/library");
+    await page
+      .getByRole("button", {
+        name: "Download The Observer pattern for offline",
+      })
+      .click();
+    await expect(words(page, "observer-deck")).toHaveText(
+      "Not saved: phone storage is full",
+    );
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __quotaHits: number }).__quotaHits,
+      ),
+    ).toBeGreaterThan(0);
     expect(await readSavedIds(page)).toEqual([]);
     // The session still plays, from the network.
     await page.goto("/#/start/observer-deck");
@@ -209,5 +205,155 @@ test.describe("the auto-save setting of an older version", () => {
     await page.goto("/#/settings");
     await expect(page.getByTestId("app-version")).toHaveText("e2e-a");
     await expect(page.getByRole("switch")).toHaveCount(0);
+  });
+});
+
+const row = (page: Page, id: string) => page.locator(`[data-item="${id}"]`);
+const words = (page: Page, id: string) =>
+  row(page, id).locator(".offline-badge__text");
+
+/** Taps Download on the item of that title, and waits until it is saved. */
+async function download(page: Page, id: string, title: string) {
+  await page
+    .getByRole("button", { name: `Download ${title} for offline` })
+    .click();
+  await expect(words(page, id)).toHaveText("Saved for offline");
+}
+
+test.describe("a saved item with no signal", () => {
+  test("a saved quiz runs, its answers queue, and they are sent once the network returns", async ({
+    page,
+    context,
+    run,
+  }) => {
+    await page.goto("/#/library");
+    await download(page, "strategy-quiz", "Strategy quiz");
+    await waitForShell(page);
+
+    // The network goes. A new page opens on the saved copies.
+    await context.setOffline(true);
+    const offline = await context.newPage();
+    await offline.goto("/#/library");
+    await expect(
+      offline.getByText("Showing the last copy saved on this phone"),
+    ).toBeVisible();
+    await expect(words(offline, "strategy-quiz")).toHaveText(
+      "Saved for offline",
+    );
+    // An item that was not downloaded cannot be played without signal.
+    await expect(words(offline, "observer-deck")).toHaveText("needs signal");
+
+    await row(offline, "strategy-quiz")
+      .getByRole("link", { name: /^Start/ })
+      .click();
+    await option(offline, "The observers").click();
+    await button(offline, /^Next/).click();
+    await option(offline, "It deletes the subject").click();
+    await button(offline, /^Finish/).click();
+    await expect(title(offline)).toContainText("Done");
+    await expect.poll(() => waiting(offline)).toBeGreaterThan(0);
+    const count = await waiting(offline);
+    expect(await run.events()).toEqual([]);
+
+    // The network returns: every answer arrives once, and the outbox is empty.
+    await context.setOffline(false);
+    await expect.poll(() => waiting(offline), { timeout: 20_000 }).toBe(0);
+    const received = await run.events();
+    expect(received).toHaveLength(count);
+    for (const event of received) expect(event.count).toBe(1);
+  });
+
+  test("a saved deck runs, its answers queue, and they are sent once the network returns", async ({
+    page,
+    context,
+    run,
+  }) => {
+    await page.goto("/#/library");
+    await download(page, "observer-deck", "The Observer pattern");
+    expect(await readSavedIds(page)).toEqual(["observer-deck"]);
+    await waitForShell(page);
+
+    await context.setOffline(true);
+    const offline = await context.newPage();
+    await offline.goto("/#/library");
+    await row(offline, "observer-deck")
+      .getByRole("link", { name: /^Start/ })
+      .click();
+    // The deck comes from the saved copy.
+    await expect(frame(offline).locator("h1")).toBeVisible();
+    await finishDeck(offline, { deck: 0, check: [0, 1, 0] });
+    await expect.poll(() => waiting(offline)).toBeGreaterThan(0);
+    const count = await waiting(offline);
+    expect(await run.events()).toEqual([]);
+
+    await context.setOffline(false);
+    await expect.poll(() => waiting(offline), { timeout: 20_000 }).toBe(0);
+    const received = await run.events();
+    expect(received).toHaveLength(count);
+    for (const event of received) expect(event.count).toBe(1);
+  });
+
+  test("Remove on a saved deck leaves the answers that wait, and the deck needs signal again", async ({
+    page,
+    run,
+  }) => {
+    await page.goto("/#/library");
+    await download(page, "observer-deck", "The Observer pattern");
+    await waitForShell(page);
+    // The site refuses every post, so that the answers stay in the outbox.
+    await run.failPosts(1000, 503);
+    await page.goto("/#/start/observer-deck");
+    await finishDeck(page, { deck: 0, check: [0, 1, 0] });
+    const count = await waiting(page);
+    expect(count).toBeGreaterThan(0);
+    // Another session starts: the deck is no longer the one in progress, so its file can go.
+    await page.goto("/#/start/strategy-quiz");
+    await expect(option(page, "The observers")).toBeVisible();
+
+    await page.goto("/#/library");
+    await page
+      .getByRole("button", {
+        name: "Remove The Observer pattern from this phone",
+      })
+      .click();
+    await expect(
+      page.getByRole("button", {
+        name: "Download The Observer pattern for offline",
+      }),
+    ).toBeVisible();
+    expect(await readSavedIds(page)).toEqual([]);
+    expect(await waiting(page)).toBe(count);
+  });
+
+  test("a phone that never opened the Library with signal still has its topics and progress offline", async ({
+    page,
+    context,
+    run,
+  }) => {
+    await run.seed(topicCatalog());
+    // Only Home is opened with signal: the sync round saves the copies by itself.
+    await page.goto("/");
+    await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
+    await waitForShell(page);
+    await expect
+      .poll(async () => (await run.requests()).includes("GET /api/progress"))
+      .toBe(true);
+
+    await context.setOffline(true);
+    const offline = await context.newPage();
+    await offline.goto("/#/topic/patterns");
+    await expect(
+      offline.getByRole("heading", { level: 1, name: "Design patterns" }),
+    ).toBeVisible();
+    // The items sit in their topic, not under Other, and the progress is the copy's.
+    await expect(row(offline, "strategy-quiz")).toContainText("done");
+    await expect(row(offline, "observer-deck")).toContainText("new");
+    await expect(
+      offline.getByText("Showing the last copy saved on this phone"),
+    ).toBeVisible();
+    await offline.goto("/#/library");
+    await expect(
+      offline.getByRole("region", { name: "Other" }).locator("[data-item]"),
+    ).toHaveCount(1);
   });
 });
