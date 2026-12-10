@@ -232,8 +232,7 @@ export function createSync(deps: SyncDeps): Sync {
       const items = fetched.value.items.map((i) => i.manifest);
       indexItems = items;
       const picks = await downloads(items);
-      // Auto-save is gone, so the first items of the index are never kept by themselves.
-      const keep = itemsToKeep({ items, picks, autoSave: false, current });
+      const keep = itemsToKeep({ items, picks, current });
       let statuses: Record<string, SaveStatus>;
       if (fetched.fromCopy) {
         statuses = await localStatuses(items, keep);
