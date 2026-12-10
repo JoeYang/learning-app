@@ -7,7 +7,7 @@
   "phases": [
     {
       "title": "Should it act?",
-      "items": ["agent-sdk-01-when-to-build"]
+      "items": ["agent-sdk-01-when-to-build", "agent-sdk-02-the-loop"]
     },
     {
       "title": "What can it touch?",
