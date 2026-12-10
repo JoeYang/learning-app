@@ -19,7 +19,7 @@ export interface SyncSnapshot {
   /** Events the server refused. */
   readonly refused: number;
   readonly signedOut: boolean;
-  /** Whether the top sessions are saved by themselves (true) or with the Save button (false). */
+  /** Whether the first items of the index are saved by themselves (true), or the picks (false). */
   readonly autoSave: boolean;
   /** Each live item's save status, by id. An item that is not here has not been looked at yet. */
   readonly items: Readonly<Record<string, SaveStatus>>;
@@ -78,9 +78,9 @@ export interface Sync {
  *    no, and each live item's save status.
  *
  * A round that finds no network (its own answer was the copy, or nothing answered) changes
- * nothing that is saved: it only works out each item's status from what is on the phone. One round runs
- * at a time, and a round that began less than 2 minutes after the last one that reached the
- * network is skipped, unless something asked for it (Save, a change of the setting).
+ * nothing that is saved: it only works out each item's status from what is on the phone. One
+ * round runs at a time, and a round that began less than 2 minutes after the last one that
+ * reached the network is skipped, unless something asked for it (Save, a change of the setting).
  */
 export function createSync(deps: SyncDeps): Sync {
   const { source, saved, outbox, sender, settings, now } = deps;

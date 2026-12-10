@@ -37,8 +37,8 @@ export const NEVER_SYNCED: SyncState = { lastSyncedAt: null, signedOut: false };
 /**
  * What is kept on the phone so that the app opens with no network: a copy of the items index,
  * of the topics and of the progress, and the entry file of each saved item (by id and version).
- * Every method
- * rejects with a `StoreError`, and `putEntry` with a `StorageFullError` when the phone is full.
+ * Every method rejects with a `StoreError`, and `putEntry` with a `StorageFullError` when the
+ * phone is full.
  */
 export interface SavedStore {
   getIndex(): Promise<ItemsIndex | null>;
