@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
 import type { Catalog } from "./support/catalog";
-import { readSession } from "./support/idb";
+import { readOutbox, readSession } from "./support/idb";
 import {
   button,
   expectHome,
@@ -170,17 +170,40 @@ async function finishQuiz(page: Page) {
   await expect(title(page)).toContainText("Done");
 }
 
+/** The items whose `done` waits in this page's outbox. */
+const doneWaiting = async (page: Page) =>
+  (await readOutbox(page)).filter((e) => e.type === "done").map((e) => e.item);
+
 test.describe("the done screen", () => {
   test("offers Home and Start next, with the title of the next item of the topic", async ({
     page,
     context,
   }) => {
     await mockApi(context, freshTopics());
+    await page.goto("/#/start/strategy-quiz");
+    await finishQuiz(page);
+    await expect(button(page, "Home")).toBeVisible();
+    // The quiz is the topic's first item. Its done waits in the outbox, and the model counts it:
+    // else the quiz would be its own topic's Continue target, and there would be no Start next.
+    await expect.poll(() => doneWaiting(page)).toEqual(["strategy-quiz"]);
+    await expect(button(page, /^Start next/)).toContainText(
+      "The Observer pattern",
+    );
+  });
+
+  test("Start next opens the next item at its first question", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, freshTopics());
     await page.goto("/#/start/observer-deck");
     await finishDeck(page, { deck: 0, check: [0, 0, 0] });
-    await expect(button(page, "Home")).toBeVisible();
-    // The deck's done waits in the outbox: the topic goes on at its first item not done.
-    await expect(button(page, /^Start next/)).toContainText("Strategy quiz");
+    await button(page, /^Start next/).click();
+    await expect(page).toHaveURL(/#\/session$/);
+    // The quiz itself opens, at its first of two questions: nothing is asked before it.
+    await expect(title(page)).toHaveText("Strategy quiz");
+    await expect(page.locator(".topbar__side")).toContainText("1 of 2");
+    await expect(page.locator('[data-question="q-1"]')).toBeVisible();
   });
 
   test("Start next opens the session of the next item, and forgets the done one", async ({
@@ -230,6 +253,11 @@ test.describe("the done screen", () => {
     await finishDeck(page, { deck: 0, check: [0, 0, 0] });
     await expect(button(page, "Home")).toBeVisible();
     await expect(button(page, /^Start next/)).toHaveCount(0);
+    await expect.poll(() => doneWaiting(page)).toEqual(["observer-deck"]);
+    // The model counts that done: the topic's page has it finished, 2 of 2.
+    await page.goto("/#/topic/patterns");
+    await expect(page.locator(".topic__count")).toHaveText("2 of 2 done");
+    await expect(page.getByText("Every item is done.")).toBeVisible();
   });
 
   test("shows only Home, and no alert, when the catalog fails", async ({
