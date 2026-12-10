@@ -1,0 +1,76 @@
+{
+  "id": "agent-sdk-04-mcp",
+  "version": 1,
+  "title": "Custom tools and MCP",
+  "track": "The Claude Agent SDK",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk4-too-many-loaded",
+      "prompt": "An agent has 60 tool definitions loaded at once, and keeps choosing the wrong tool. Which point of the principle explains this?",
+      "options": [
+        "MCP tools are always slower to call than built-in tools",
+        "Accuracy falls as more tools are loaded at once",
+        "Tool results are dropped from context after one turn",
+        "Descriptions are ignored once a server has over 50 tools"
+      ],
+      "answer": 1,
+      "why": "The docs say tool selection accuracy degrades with more than 30 to 50 tools loaded at once, and that definitions also use context. Showing the agent only what its task needs addresses both.",
+      "slide": 3
+    },
+    {
+      "id": "sdk4-full-name",
+      "prompt": "A server is registered under the key db.v2, and it offers a tool named query. What is the tool's full name?",
+      "options": [
+        "mcp__db.v2__query",
+        "db_v2__query",
+        "mcp__db_v2__query",
+        "mcp_db_v2_query"
+      ],
+      "answer": 2,
+      "why": "The full name is mcp, two underscores, the server name, two underscores, the tool name. A dot or a space in the key becomes an underscore, so db.v2 becomes db_v2.",
+      "slide": 5
+    },
+    {
+      "id": "sdk4-five-tools",
+      "prompt": "The assistant's allow list names one tool of a server that offers five. What happens when the model wants one of the other four?",
+      "options": [
+        "Claude may call them, but every call is logged for review",
+        "They run without asking, because the server itself is allowed",
+        "The run stops at startup with an error about unlisted tools",
+        "Claude sees them, but cannot call them without permission"
+      ],
+      "answer": 3,
+      "why": "Seen and allowed are two layers. Without permission, Claude will see that tools are available but won't be able to call them. Listing full tool names approves exactly those tools.",
+      "slide": 7
+    },
+    {
+      "id": "sdk4-find-slack",
+      "prompt": "With tool search on, a Slack tool named query_slack and described only as Query Slack is rarely found. Which change helps most?",
+      "options": [
+        "Rename it search_slack_messages, with a specific description",
+        "Move it to the end of the list of tools, where it is seen last",
+        "Give it a shorter name, so that it matches more of the queries",
+        "Mark it read only, so that the model prefers to use it first"
+      ],
+      "answer": 0,
+      "why": "Tool search matches queries against tool names and descriptions. A specific name and specific keywords in the description match a wider range of requests than a short, generic one.",
+      "slide": 12
+    },
+    {
+      "id": "sdk4-quiet-failure",
+      "prompt": "The metrics server cannot connect at 3 a.m. What does the run do?",
+      "options": [
+        "It stops at once and throws an error that names the server that is down",
+        "It goes on without that server's tools; check the init status",
+        "It pauses and waits for you to restart the server",
+        "It moves to the same tools on a backup server, without being told"
+      ],
+      "answer": 1,
+      "why": "A server that fails to connect does not throw. The run continues without its tools, and Claude may fall back to built-in tools. A failed HTTP or SSE server may reconnect by itself. The init message shows each server's status, so check it for failed or needs-auth.",
+      "slide": 9
+    }
+  ]
+}
