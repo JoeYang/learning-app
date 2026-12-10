@@ -66,7 +66,6 @@ body {
   white-space: nowrap;
 }
 
-.pp .cards,
 .pp .shelf,
 .pp .misses,
 .pp .pp-choices,
@@ -200,10 +199,6 @@ body {
   font-size: 11px;
   line-height: 14px;
   white-space: nowrap;
-}
-
-.card .strip__detail {
-  display: block;
 }
 
 .strip__step--now .strip__dot {
@@ -611,91 +606,6 @@ body {
   font-size: 14px;
 }
 
-/* The feed: a list of cards, the first three open and the rest under "Later". */
-.cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-  padding: 0;
-  list-style: none;
-}
-
-.card {
-  padding: var(--space-4);
-  border: var(--line-hair) solid var(--rule-soft);
-  border-radius: var(--radius-card);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-}
-
-.card__meta {
-  margin: 0;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-
-.card__title {
-  margin: var(--space-1) 0 var(--space-3);
-  font-size: 19px;
-  line-height: 26px;
-}
-
-.pp .card .strip {
-  padding: 0;
-}
-
-.card__why {
-  margin: var(--space-2) 0;
-  color: var(--ink-muted);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.card__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.card__foot .offline-badge {
-  margin: 0;
-}
-
-.card__start {
-  min-width: 120px;
-  margin-left: auto;
-}
-
-/* The offline mark of a card, and the Save button when auto-save is off. */
-.offline-badge {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-2) 0;
-}
-
-.offline-badge:empty {
-  display: none;
-}
-
-.offline-badge__text {
-  margin: 0;
-  color: var(--ink-muted);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.offline-badge__text--saved {
-  color: var(--green);
-}
-
 /* The line under the title of the feed: "Synced 08:12 · 3 waiting". */
 .sync-status {
   margin: 0 0 var(--space-3);
@@ -968,21 +878,11 @@ body {
   }
 
   /* The topics of Home and of the Library, and the Library's items, are tiles, as many in a row
-     as fit. (`.cards` is the feed's, which no screen shows now.) */
-  .cards,
+     as fit. */
   .shelf--tiles {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: var(--space-4);
-  }
-
-  .card {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .card__why {
-    flex: 1;
   }
 
   .shelf--tiles .shelf__item {
