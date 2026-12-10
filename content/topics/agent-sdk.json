@@ -1,0 +1,10 @@
+{
+  "id": "agent-sdk",
+  "version": 1,
+  "title": "The Claude Agent SDK: concepts and principles",
+  "summary": "Ten short parts on the ideas behind the Claude Agent SDK: when to build an agent, the loop, tools, control, context and production. Each part goes principle, rules, cases, then five questions.",
+  "screen": "phone",
+  "phases": [
+    { "title": "Should it act?", "items": ["agent-sdk-01-when-to-build"] }
+  ]
+}
