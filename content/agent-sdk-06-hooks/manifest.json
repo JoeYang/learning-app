@@ -1,0 +1,75 @@
+{
+  "id": "agent-sdk-06-hooks",
+  "version": 1,
+  "title": "Hooks: guarantees around a model",
+  "track": "The Claude Agent SDK",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk6-prompt-not-enough",
+      "prompt": "A teammate adds a line to CLAUDE.md telling the model to record every shell command, and calls the audit done. What is wrong with that?",
+      "options": [
+        "Nothing: the client enforces CLAUDE.md files",
+        "It is context; the model may skip it",
+        "A hook cannot see shell commands at all"
+      ],
+      "answer": 1,
+      "why": "The docs say Claude treats CLAUDE.md as context, not enforced configuration. A hook is your code run at the event, so the record is written every time.",
+      "slide": 2
+    },
+    {
+      "id": "sdk6-redirect",
+      "prompt": "A PreToolUse hook should let a Write call run, but with its path moved into a sandbox folder. What does it return?",
+      "options": [
+        "An empty object, so normal permissions apply",
+        "additionalContext naming the new path",
+        "permissionDecision deny, with a reason",
+        "updatedInput, paired with allow"
+      ],
+      "answer": 3,
+      "why": "updatedInput replaces the whole input before the tool runs, and pairing it with allow approves the changed call. An empty object makes no decision, deny blocks the call, and additionalContext only adds a note.",
+      "slide": 5
+    },
+    {
+      "id": "sdk6-guard-crash",
+      "prompt": "A PreToolUse guard hook for Bash throws an error, and onFailure is not set. What happens to the Bash call?",
+      "options": [
+        "It is blocked until someone fixes the hook",
+        "The agent stops and the query fails",
+        "It reaches the normal permission flow",
+        "It is retried until the hook succeeds"
+      ],
+      "answer": 2,
+      "why": "On most events a failed callback lets the action go ahead, so the call reaches the normal permission flow. Set onFailure to block on the matcher to fail closed.",
+      "slide": 8
+    },
+    {
+      "id": "sdk6-stop-block",
+      "prompt": "The assistant claims latency is normal, but a Stop hook's check finds it still ten times normal. What does the hook return to keep the assistant working?",
+      "options": [
+        "decision \"block\", with a reason",
+        "permissionDecision \"deny\"",
+        "An empty object",
+        "additionalContext on PostToolUse"
+      ],
+      "answer": 0,
+      "why": "A Stop hook returns decision block with a reason, which prevents Claude from stopping and tells it why to continue. permissionDecision belongs to PreToolUse, and an empty object lets the agent stop.",
+      "slide": 11
+    },
+    {
+      "id": "sdk6-matcher-bash",
+      "prompt": "A hook is registered with the matcher Write|Edit to protect .env. Claude writes .env with a Bash command. Does the hook run?",
+      "options": [
+        "Yes: matchers test the file path as well",
+        "No: the tool is Bash, not Write or Edit",
+        "Yes, but only in bypassPermissions mode",
+        "No: hooks never run for Bash calls at all"
+      ],
+      "answer": 1,
+      "why": "A matcher tests the tool name only. A Write|Edit hook does not run when the file is written with a Bash command. To block Bash writes to a file, the docs point to the sandbox configuration.",
+      "slide": 6
+    }
+  ]
+}
