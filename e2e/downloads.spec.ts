@@ -292,3 +292,58 @@ test.describe("Remove all saved items on Settings", () => {
     await expect(remove(page, DECK)).toBeVisible();
   });
 });
+
+test.describe("Saved on this device on Home", () => {
+  const fold = (page: Page) =>
+    page.locator("details.fold", { hasText: "Saved on this device" });
+
+  test("is not there until something was downloaded", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/");
+    // Home has loaded, and a round has run.
+    await expect(page.getByText("Loading…")).toHaveCount(0);
+    await expect(page.locator(".sync-status")).toContainText("Synced");
+    await expect(fold(page)).toHaveCount(0);
+  });
+
+  test("is folded, lists the downloaded items, and Remove takes one off the phone", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/topic/patterns");
+    await download(page, DECK).click();
+    await expect(remove(page, DECK)).toBeVisible();
+    await page.goto("/#/library");
+    await download(page, QUIZ).click();
+    await expect(remove(page, QUIZ)).toBeVisible();
+
+    await page.goto("/#/");
+    const saved = fold(page);
+    await expect(saved.locator("summary")).toHaveText(
+      "Saved on this device (2)",
+    );
+    // Folded: the items are not shown until it is opened.
+    await expect(saved).not.toHaveAttribute("open", "");
+    await expect(saved.locator("[data-saved]").first()).toBeHidden();
+    await saved.locator("summary").click();
+    await expect(saved.locator("[data-saved]")).toHaveText([
+      new RegExp(`${DECK}.*Saved for offline`),
+      new RegExp(`${QUIZ}.*Saved for offline`),
+    ]);
+
+    await remove(page, DECK).click();
+    await expect(saved.locator("summary")).toHaveText(
+      "Saved on this device (1)",
+    );
+    await expect(saved.locator("[data-saved]")).toHaveCount(1);
+    expect(await readSavedIds(page)).toEqual([]);
+
+    // The last one goes: the list is gone.
+    await remove(page, QUIZ).click();
+    await expect(fold(page)).toHaveCount(0);
+  });
+});

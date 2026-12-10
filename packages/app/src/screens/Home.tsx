@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
+import { OfflineBadge } from "../components/OfflineBadge";
 import { SyncStatus } from "../components/SyncStatus";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
 import { useCatalog } from "../catalog/useCatalog";
 import { clock } from "../listen/clock";
+import { useSyncSnapshot } from "../offline/useSync";
 import { libraryHash, sessionHash, settingsHash } from "../route";
 import { useServices } from "../services";
 import type { SessionState } from "../session/types";
@@ -13,6 +15,7 @@ import { createDiscarder } from "../topics/discard";
 import { discardNote, type DiscardNote } from "../topics/discard-note";
 import { homeView, sessionCardOf } from "../topics/home";
 import { foldLabel, foldName } from "../topics/library";
+import { savedOnDevice } from "../topics/saved";
 import { useScreen } from "../topics/useScreen";
 import type { CatalogTopic } from "../topics/types";
 import type { HomeRow } from "../topics/views";
@@ -230,13 +233,15 @@ function TopicRow({
  * read, a note says it was dropped. Loading, a failed route (with Retry), the copy on the phone
  * and nothing in progress each say so. Discard asks to confirm, then resets the topic on the
  * server (`createDiscarder`, one at a time) and says how it went (`discardNote`); offline it
- * says it needs signal and calls nothing.
+ * says it needs signal and calls nothing. Under the topics, a folded "Saved on this device" lists
+ * the downloaded items (`savedOnDevice`), each with its offline mark and Remove.
  */
 export function Home() {
   const services = useServices();
   const [current, setCurrent] = useState<Current>({ status: "loading" });
   const { data, retry } = useCatalog();
   const screen = useScreen();
+  const saved = savedOnDevice(data, useSyncSnapshot()?.downloaded ?? []);
 
   // The load is kept in a ref: a strict-mode dev build runs the effect twice, and a second read
   // would not see a record that the first one dropped, so the note would be lost.
@@ -416,6 +421,31 @@ export function Home() {
                     row={row}
                     controls={controls}
                   />
+                ))}
+              </ul>
+            </details>
+          )}
+          {saved.length > 0 && (
+            <details className="fold">
+              <summary>Saved on this device ({saved.length})</summary>
+              <ul
+                className="shelf shelf--tiles"
+                aria-label="Saved on this device"
+              >
+                {saved.map(({ manifest }) => (
+                  <li
+                    key={manifest.id}
+                    className="shelf__item"
+                    data-saved={manifest.id}
+                  >
+                    <div className="shelf__text">
+                      <p className="shelf__title">{manifest.title}</p>
+                      <p className="shelf__meta">
+                        {manifest.kind} · {manifest.minutes} min
+                      </p>
+                      <OfflineBadge manifest={manifest} />
+                    </div>
+                  </li>
                 ))}
               </ul>
             </details>
