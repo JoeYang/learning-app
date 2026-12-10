@@ -12,12 +12,7 @@ import {
   ownerWorld,
   putTopic,
 } from "../testing/owner-world";
-import {
-  answerEvent,
-  sampleEntry,
-  sampleManifest,
-  sampleTopic,
-} from "../testing/sample";
+import { answerEvent, sampleManifest, sampleTopic } from "../testing/sample";
 import { getOwnerItems } from "./items";
 import { getResults } from "./results";
 import { postRetire } from "./retire";
@@ -26,17 +21,12 @@ type World = ReturnType<typeof ownerWorld>;
 
 const published = "2026-12-04T08:00:00.000Z";
 
-/** Three live items, a-1, b-1 and c-1, and a feed that names a-1 and b-1. */
+/** Three live items, a-1, b-1 and c-1. */
 async function seeded(): Promise<World> {
   const w = ownerWorld();
   for (const id of ["a-1", "b-1", "c-1"]) {
     await w.store.putLiveItem(sampleManifest({ id, version: 1 }), published);
   }
-  await w.store.setFeed(
-    0,
-    [sampleEntry("a-1", 1), sampleEntry("b-1", 2)],
-    published,
-  );
   return w;
 }
 
@@ -44,7 +34,7 @@ const retire = (w: World, body: Record<string, unknown>) =>
   postRetire(ownerRequest("POST", "/api/owner/retire", { body }), w.deps);
 
 describe("POST /api/owner/retire", () => {
-  it("retires the item: it leaves the phone's index and the feed, and the feed's version goes up", async () => {
+  it("retires the item: it leaves the phone's index", async () => {
     const w = await seeded();
     const answer = await retire(w, { id: "a-1" });
     expect(answer.status).toBe(200);
@@ -55,10 +45,6 @@ describe("POST /api/owner/retire", () => {
     expect(
       (await w.study.listItems()).map((i) => i.manifest.id).sort(),
     ).toEqual(["b-1", "c-1"]);
-    expect(await w.study.readFeed()).toEqual({
-      version: 2,
-      entries: [sampleEntry("b-1", 2)],
-    });
   });
 
   it("marks it retired in the owner's list, with the time of the request", async () => {
@@ -96,30 +82,6 @@ describe("POST /api/owner/retire", () => {
     expect(list.find((item) => item.id === "a-1")?.scores.answers).toBe(1);
   });
 
-  it("takes the item's warm-up questions out of the other cards", async () => {
-    const w = await seeded();
-    await w.store.setFeed(
-      1,
-      [
-        { ...sampleEntry("a-1", 1), warmup: [{ item: "c-1", q: "obs-3" }] },
-        sampleEntry("b-1", 2),
-      ],
-      published,
-    );
-    await retire(w, { id: "c-1" });
-    expect((await w.study.readFeed()).entries[0]?.warmup).toEqual([]);
-    expect((await w.study.readFeed()).version).toBe(3);
-  });
-
-  it("leaves the feed at its version when it does not name the item", async () => {
-    const w = await seeded();
-    await retire(w, { id: "c-1" });
-    expect((await w.study.readFeed()).version).toBe(1);
-    expect(
-      (await w.study.listItems()).map((i) => i.manifest.id).sort(),
-    ).toEqual(["a-1", "b-1"]);
-  });
-
   it("is a 200 again for an item that is already retired, and changes nothing", async () => {
     const w = await seeded();
     await retire(w, { id: "a-1" });
@@ -137,7 +99,9 @@ describe("POST /api/owner/retire", () => {
       retire(w, { id: "a-1" }),
     ]);
     expect(answers.map((a) => a.status)).toEqual([200, 200]);
-    expect((await w.study.readFeed()).version).toBe(2);
+    expect(
+      (await w.study.listItems()).map((i) => i.manifest.id).sort(),
+    ).toEqual(["b-1", "c-1"]);
   });
 
   it("is a 404 for an item that does not exist, and writes nothing", async () => {
@@ -167,7 +131,7 @@ describe("POST /api/owner/retire", () => {
     expect([...w.fake.rows]).toEqual(before);
   });
 
-  it("is a 409 that says to try again, with nothing changed, when the feed keeps changing under it", async () => {
+  it("is a 409 that says to try again, with nothing changed, when the topics keep changing under it", async () => {
     const w = await seeded();
     const before = structuredClone([...w.fake.rows]);
     w.fake.cancelTransactions = [
@@ -212,16 +176,15 @@ describe("POST /api/owner/retire", () => {
     ).toEqual(["a-1", "b-1", "c-1"]);
   });
 
-  it("is a 503, with the item still live and in the feed, when the write fails", async () => {
+  it("is a 503, with the item still live, when the write fails", async () => {
     const w = await seeded();
-    // The topics revision, the item, the topics and the feed are read; the write is the fifth call.
-    w.fake.failAfter = 4;
+    // The topics revision, the item and the topics are read; the write is the fourth call.
+    w.fake.failAfter = 3;
     expect((await retire(w, { id: "a-1" })).status).toBe(503);
     w.fake.failAfter = undefined;
     expect((await w.study.listItems()).map((i) => i.manifest.id)).toContain(
       "a-1",
     );
-    expect((await w.study.readFeed()).entries).toHaveLength(2);
   });
 });
 
@@ -240,7 +203,7 @@ describe("POST /api/owner/retire, for an item that a topic lists", () => {
     return w;
   }
 
-  it("is a 409 that names the live topic, and changes nothing: not the item, the feed or the topic", async () => {
+  it("is a 409 that names the live topic, and changes nothing: not the item or the topic", async () => {
     const w = await withTopic();
     const before = structuredClone([...w.fake.rows]);
     const answer = await retire(w, { id: "a-1" });
