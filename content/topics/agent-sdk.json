@@ -11,7 +11,11 @@
     },
     {
       "title": "What can it touch?",
-      "items": ["agent-sdk-05-permissions", "agent-sdk-06-hooks"]
+      "items": [
+        "agent-sdk-03-tools",
+        "agent-sdk-05-permissions",
+        "agent-sdk-06-hooks"
+      ]
     },
     {
       "title": "What does it know?",

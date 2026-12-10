@@ -1,0 +1,76 @@
+{
+  "id": "agent-sdk-03-tools",
+  "version": 1,
+  "title": "Tools: the agent-computer interface",
+  "track": "The Claude Agent SDK",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk3-confusing-tool",
+      "prompt": "A teammate says a new tool's description is hard to follow, but the model will cope. What does the principle say?",
+      "options": [
+        "The model is cleverer than a person, so it will cope",
+        "Descriptions matter less than the tool's code",
+        "A person's confusion is a warning for the model too",
+        "Only the input names matter; descriptions are ignored"
+      ],
+      "answer": 2,
+      "why": "The principle: if a tool would confuse a person reading it, it will confuse the model. The model decides from the name, description and fields, so an unclear description makes an unclear job.",
+      "slide": 3
+    },
+    {
+      "id": "sdk3-index-first",
+      "prompt": "The assistant must find one error in a large folder of gateway logs. A teammate wants to build an embeddings index first. What does the blog advise?",
+      "options": [
+        "Try grep and tail first; add an index only if needed",
+        "Build the index first, since semantic search is more accurate",
+        "Build the index first, since it is easier to maintain",
+        "Build the index first, since it is more transparent"
+      ],
+      "answer": 0,
+      "why": "The blog calls semantic search faster but less accurate, harder to maintain and less transparent, and suggests starting with agentic search. Add semantic search only if you need faster results or more variations.",
+      "slide": 5
+    },
+    {
+      "id": "sdk3-fifty-thousand",
+      "prompt": "A get_logs tool returns 50,000 lines per call, and the context fills up. Which redesign fits?",
+      "options": [
+        "Keep the tool, and tell the model in the prompt to skim it",
+        "A larger context window, so all the lines fit",
+        "Return the same lines as JSON instead of plain text",
+        "A search tool: matching lines, plus some context"
+      ],
+      "answer": 3,
+      "why": "Anthropic's example is a search tool that returns only the relevant lines and some surrounding context, instead of a tool that returns everything. The other options keep sending the model lines it does not need.",
+      "slide": 10
+    },
+    {
+      "id": "sdk3-which-error",
+      "prompt": "The latency tool gets a bad time range. Which error message lets the model fix its next call?",
+      "options": [
+        "Something went wrong with the request, so please try the call again later",
+        "Start is after end. Use ISO times, for example 2026-12-10T03:00Z",
+        "Request failed with error code E-4012; see the server error log for details",
+        "Failed: an unexpected error occurred while this tool was handling the call"
+      ],
+      "answer": 1,
+      "why": "A message that says what failed and what to try instead gives the model something to act on. The others say only that it failed, or point elsewhere without saying what to change.",
+      "slide": 11
+    },
+    {
+      "id": "sdk3-overlap",
+      "prompt": "Two tools are both described as Get logs. One reads gateway logs, the other database logs, and the model picks by guess. What fixes it?",
+      "options": [
+        "Add a third tool that decides which of the two to call",
+        "Keep both as they are, and raise the turn cap",
+        "Name them by service, and say in each what it is for",
+        "Rename them tool_a and tool_b so they look different"
+      ],
+      "answer": 2,
+      "why": "Overlapping tools with vague purposes confuse the model. Distinct names, grouped by service, and descriptions that say what each is for give each tool a clear boundary. A third tool adds one more to choose from.",
+      "slide": 12
+    }
+  ]
+}
