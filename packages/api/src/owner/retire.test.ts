@@ -117,11 +117,7 @@ describe("POST /api/owner/retire", () => {
     const w = await seeded();
     const before = structuredClone([...w.fake.rows]);
     w.fake.sent.length = 0;
-    w.fake.cancelTransactions = [
-      { Code: "None" },
-      { Code: "None" },
-      { Code: "ThrottlingError" },
-    ];
+    w.fake.cancelTransactions = [{ Code: "None" }, { Code: "ThrottlingError" }];
     const answer = await retire(w, { id: "a-1" });
     expect(answer.status).toBe(503);
     expect(
