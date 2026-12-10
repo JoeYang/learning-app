@@ -7,7 +7,7 @@ import {
   quizManifest,
   sessionState,
 } from "../testing/fixtures";
-import { eventN } from "../testing/idb";
+import { doneN, eventN } from "../testing/idb";
 import {
   blobOf,
   indexOf,
@@ -89,6 +89,8 @@ function setup(
     /** The topics, or the progress, cannot be had: the route fails with this. */
     topicsError?: Error;
     progressError?: Error;
+    /** The session in progress is finished: it is on its done screen. */
+    finishedSession?: boolean;
     /** The session store does not open. */
     noSessionStore?: boolean;
   } = {},
@@ -144,6 +146,7 @@ function setup(
   const picks = {
     value: options.picks === undefined ? ["a", "b", "c"] : options.picks,
     writes: 0,
+    notKept: options.picksNotKept === true,
   };
   const adoption = { done: options.adopted ?? true, writes: 0 };
   const persist = vi.fn(() =>
@@ -163,14 +166,20 @@ function setup(
               Promise.resolve(
                 session.current === null
                   ? null
-                  : sessionState({ manifest: session.current }),
+                  : sessionState({
+                      manifest: session.current,
+                      finishedAt:
+                        options.finishedSession === true
+                          ? "2026-12-05T09:30:00.000Z"
+                          : null,
+                    }),
               ),
           }),
     settings: {
       picks: () => picks.value,
       setPicks: (next) => {
         picks.writes += 1;
-        if (options.picksNotKept === true) return false;
+        if (picks.notKept) return false;
         picks.value = next;
         return true;
       },
@@ -678,6 +687,274 @@ describe("the saved items of a phone from before", () => {
     expect(adoption.done).toBe(false);
     expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
     expect(sync.snapshot().running).toBe(false);
+  });
+});
+
+describe("remove", () => {
+  /** A phone with b and c downloaded and saved, and the first round done. */
+  async function downloaded(options: Parameters<typeof setup>[0] = {}) {
+    const made = setup({ picks: ["b", "c"], ...options });
+    await made.sync.start();
+    return made;
+  }
+
+  it("takes a downloaded item off the phone: its file, its place among the downloads, its status", async () => {
+    const { sync, saved, picks } = await downloaded();
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    await expect(sync.remove(manifestOf("b"))).resolves.toBe(true);
+    expect(ids(saved)).toEqual(["c/1"]);
+    expect(picks.value).toEqual(["c"]);
+    expect(sync.snapshot().downloaded).toEqual(["c"]);
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+    expect(sync.snapshot().items.c).toEqual({ state: "saved" });
+  });
+
+  it("is not downloaded again by the next round", async () => {
+    const { sync, saved, clock, network } = await downloaded();
+    await sync.remove(manifestOf("b"));
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(ids(saved)).toEqual(["c/1"]);
+    expect(network.entry).toHaveBeenCalledTimes(2);
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("can be undone by downloading the item again", async () => {
+    const { sync, saved } = await downloaded();
+    await sync.remove(manifestOf("b"));
+    await sync.download(manifestOf("b"));
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    expect(sync.snapshot().downloaded).toEqual(["b", "c"]);
+  });
+
+  it("takes a downloaded quiz off the downloads: it has no file", async () => {
+    const { sync, picks } = await downloaded({ picks: ["q"] });
+    expect(sync.snapshot().items.q).toEqual({ state: "saved" });
+    await sync.remove(manifestOf("q"));
+    expect(picks.value).toEqual([]);
+    expect(sync.snapshot().items.q).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("forgets why an earlier download failed", async () => {
+    const { sync } = await downloaded({
+      picks: ["b"],
+      full: (id) => id === "b",
+    });
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "storage-full",
+    });
+    await sync.remove(manifestOf("b"));
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("never touches the outbox: its events stay, and nothing is sent or settled", async () => {
+    const { sync, outbox, sender } = await downloaded();
+    outbox.waiting.push(eventN(1), doneN(2, "b"));
+    outbox.refused.set("x", "bad");
+    const sent = sender.sent;
+    await sync.remove(manifestOf("b"));
+    expect(outbox.waiting.map((e) => e.id)).toEqual([
+      eventN(1).id,
+      doneN(2, "b").id,
+    ]);
+    expect(outbox.refused.size).toBe(1);
+    expect(outbox.store.settleCalls).toBe(0);
+    expect(sender.sent).toBe(sent);
+  });
+
+  it("keeps the files of the item of the session in progress, and drops it from the downloads", async () => {
+    const { sync, saved, picks } = await downloaded({
+      current: manifestOf("b"),
+    });
+    await expect(sync.remove(manifestOf("b"))).resolves.toBe(true);
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    expect(picks.value).toEqual(["c"]);
+    expect(sync.snapshot().downloaded).toEqual(["c"]);
+    // Still on the phone, kept for the session: it is saved, and not a download.
+    expect(sync.snapshot().items.b).toEqual({ state: "saved" });
+  });
+
+  it("keeps the files of a finished session left on its done screen too", async () => {
+    const { sync, saved } = await downloaded({
+      current: manifestOf("b"),
+      finishedSession: true,
+    });
+    await sync.remove(manifestOf("b"));
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+  });
+
+  it("lets the files go once another session starts", async () => {
+    const { sync, saved, session, clock } = await downloaded({
+      current: manifestOf("b"),
+    });
+    await sync.remove(manifestOf("b"));
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    // The same session: the files stay.
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    session.current = manifestOf("d");
+    clock.now = new Date(T0.getTime() + 2 * MIN_ROUND_GAP_MS);
+    await sync.returned();
+    // b/1 goes. d/1 is downloaded: it is the item of the session in progress now.
+    expect(ids(saved)).toEqual(["c/1", "d/1"]);
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("keeps the version that the session in progress began with, and removes the newer one", async () => {
+    const newer = deckManifest({ id: "b", title: "Deck b", version: 2 });
+    const { sync, saved } = setup({
+      picks: ["b"],
+      index: indexOf([manifestOf("a"), newer]),
+      current: manifestOf("b"),
+    });
+    await sync.start();
+    expect(ids(saved)).toEqual(["b/1", "b/2"]);
+    await sync.remove(newer);
+    expect(ids(saved)).toEqual(["b/1"]);
+  });
+
+  it("waits for a download that is running, and removes the item after it was saved: nothing is half-saved", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { sync, saved, picks, network, clock } = setup({
+      picks: [],
+      entry: async (m) => {
+        await gate;
+        return blobOf(m.id);
+      },
+    });
+    await sync.start();
+    const downloading = sync.download(manifestOf("b"));
+    await vi.waitFor(() => {
+      expect(sync.snapshot().items.b).toEqual({ state: "saving" });
+    });
+    const removing = sync.remove(manifestOf("b"));
+    await Promise.resolve();
+    expect(ids(saved)).toEqual([]);
+    release();
+    await Promise.all([downloading, removing]);
+    expect(ids(saved)).toEqual([]);
+    expect(picks.value).toEqual([]);
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(ids(saved)).toEqual([]);
+    expect(network.entry).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that it could not remove when the phone will not delete the file, and leaves the item downloaded", async () => {
+    const { sync, saved, picks } = await downloaded();
+    saved.broken.add("deleteEntry");
+    await expect(sync.remove(manifestOf("b"))).resolves.toBe(false);
+    saved.broken.delete("deleteEntry");
+    expect(sync.snapshot().items.b).toEqual({ state: "remove-failed" });
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    expect(picks.value).toEqual(["b", "c"]);
+    expect(sync.snapshot().downloaded).toEqual(["b", "c"]);
+  });
+
+  it("is whole again at the next round after an error in the middle of a remove: no half-removed item", async () => {
+    const newer = deckManifest({ id: "b", title: "Deck b", version: 2 });
+    const { sync, saved, picks, clock } = setup({
+      picks: ["b"],
+      index: indexOf([manifestOf("a"), newer]),
+    });
+    await sync.start();
+    // An older version that an earlier failed download left, next to the saved newer one.
+    await saved.putEntry("b", 1, blobOf("old"));
+    const real = saved.deleteEntry.bind(saved);
+    saved.deleteEntry = (id, version) =>
+      version === 1
+        ? Promise.reject(new Error("the disk failed"))
+        : real(id, version);
+    await expect(sync.remove(newer)).resolves.toBe(false);
+    saved.deleteEntry = real;
+    expect(sync.snapshot().items.b).toEqual({ state: "remove-failed" });
+    // The item is still a download: it is not left as neither removed nor downloaded.
+    expect(picks.value).toEqual(["b"]);
+    expect(sync.snapshot().downloaded).toEqual(["b"]);
+    // The next round saves its current version again, and drops the old one.
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(ids(saved)).toEqual(["b/2"]);
+    expect(sync.snapshot().items.b).toEqual({ state: "saved" });
+  });
+
+  it("says that it could not remove when the page cannot keep the downloads, and the next round saves the item again", async () => {
+    const { sync, saved, picks, clock, network } = await downloaded();
+    picks.notKept = true;
+    await expect(sync.remove(manifestOf("b"))).resolves.toBe(false);
+    expect(sync.snapshot().items.b).toEqual({ state: "remove-failed" });
+    expect(picks.value).toEqual(["b", "c"]);
+    picks.notKept = false;
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    expect(network.entry).toHaveBeenCalledTimes(3);
+    expect(sync.snapshot().items.b).toEqual({ state: "saved" });
+  });
+
+  it("does not fail when nothing is saved for the item", async () => {
+    const { sync } = await downloaded();
+    await expect(sync.remove(manifestOf("a"))).resolves.toBe(true);
+  });
+
+  it("works before the first round has run: no item to look at, nothing thrown", async () => {
+    const { sync } = setup({ picks: ["b"] });
+    await expect(sync.remove(manifestOf("b"))).resolves.toBe(true);
+    expect(sync.snapshot().running).toBe(false);
+  });
+
+  it("does not stop the adoption when it comes before any round: the record it writes is no flag, and the other saved items stay", async () => {
+    const { sync, saved, picks, adoption } = setup({
+      picks: null,
+      adopted: false,
+    });
+    for (const id of ["a", "b", "c"]) await saved.putEntry(id, 1, blobOf(id));
+    await expect(sync.remove(manifestOf("a"))).resolves.toBe(true);
+    expect(picks.value).toEqual([]);
+    expect(adoption.done).toBe(false);
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+    await sync.start();
+    expect(picks.value).toEqual(["b", "c"]);
+    expect(adoption.done).toBe(true);
+    expect(ids(saved)).toEqual(["b/1", "c/1"]);
+  });
+
+  it("adopts the saved items first when an index is known and the flag is not set", async () => {
+    const { sync, saved, picks, adoption } = setup({
+      picks: ["x"],
+      adopted: false,
+      adoptedNotKept: true,
+    });
+    await sync.start();
+    for (const id of ["a", "b"]) await saved.putEntry(id, 1, blobOf(id));
+    expect(adoption.done).toBe(false);
+    await expect(sync.remove(manifestOf("a"))).resolves.toBe(true);
+    expect(picks.value).toEqual(["x", "b"]);
+    expect(ids(saved)).toEqual(["b/1"]);
   });
 });
 

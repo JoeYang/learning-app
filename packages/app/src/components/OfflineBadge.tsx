@@ -28,7 +28,9 @@ export function OfflineBadge({ manifest }: { manifest: Manifest }) {
   let words: string | null = null;
   if (saved) words = "Saved for offline";
   else if (saving) words = "Saving…";
-  else if (status.reason === "storage-full") {
+  else if (status.state === "remove-failed") {
+    words = "Could not remove: try again";
+  } else if (status.reason === "storage-full") {
     words = "Not saved: phone storage is full";
   } else if (status.reason === "error") {
     words = "Not saved: the download failed";
