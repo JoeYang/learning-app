@@ -1,5 +1,6 @@
 import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
+import { OfflineBadge } from "../components/OfflineBadge";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
 import { useCatalog } from "../catalog/useCatalog";
@@ -47,8 +48,9 @@ function TopicCard({ topic }: { topic: CatalogTopic }) {
 }
 
 /**
- * One item in no topic: its title, kind, minutes and tag (new, done or in progress), and how it
- * opens, as on a topic page: Resume for the half-finished item, else Start.
+ * One item in no topic: its title, kind, minutes and tag (new, done or in progress), its offline
+ * mark (Download or Remove), and how it opens, as on a topic page: Resume for the half-finished
+ * item, else Start.
  */
 function OtherItem({ link }: { link: ItemLink }) {
   const { manifest } = link.item;
@@ -60,6 +62,7 @@ function OtherItem({ link }: { link: ItemLink }) {
           {manifest.kind} · {manifest.minutes} min ·{" "}
           <span className="pp-tag">{itemTag(link.item)}</span>
         </p>
+        <OfflineBadge manifest={manifest} />
       </div>
       <a
         className="btn btn--ghost"
