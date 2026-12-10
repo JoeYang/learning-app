@@ -1,5 +1,4 @@
 import type {
-  Feed,
   ItemsIndex,
   ProgressIndex,
   TopicsIndex,
@@ -11,7 +10,6 @@ import { NEVER_SYNCED, type SavedStore, type SyncState } from "./types";
  * The app still runs and still sends its answers, but nothing is there for the next open.
  */
 export function createMemorySaved(): SavedStore {
-  let feed: Feed | null = null;
   let index: ItemsIndex | null = null;
   let topics: TopicsIndex | null = null;
   let progress: ProgressIndex | null = null;
@@ -22,11 +20,6 @@ export function createMemorySaved(): SavedStore {
   >();
   const key = (id: string, version: number) => `${id}/${String(version)}`;
   return {
-    getFeed: () => Promise.resolve(feed),
-    putFeed: (next) => {
-      feed = next;
-      return Promise.resolve();
-    },
     getIndex: () => Promise.resolve(index),
     putIndex: (next) => {
       index = next;

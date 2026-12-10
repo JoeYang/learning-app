@@ -9,8 +9,10 @@ import { StoreError, type StoreErrorKind } from "./types";
  * - `outbox`: every event that waits to be sent, under its own id, with an index on `at`, so
  *   that the oldest can be read first.
  * - `saved` (new in version 2): a saved entry file, keyed by `[id, version]`, with an index on `id`.
- * - `sync` (new in version 2): the copy of the feed (key `feed`), the copy of the items index
- *   (key `index`) and the sync state (key `state`).
+ * - `sync` (new in version 2): the copies of the items index (key `index`), the topics (key
+ *   `topics`) and the progress (key `progress`), and the sync state (key `state`). On a phone
+ *   that ran the app before #35, the key `feed` holds its last copy of the feed: nothing reads or
+ *   writes it now, and it stays, so that no upgrade is needed.
  * - `refused` (new in version 2): an event the server will never store, under its own id,
  *   with the reason.
  *
