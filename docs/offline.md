@@ -43,9 +43,9 @@ On each open with signal (and when the page returns to the front, at most once i
 
 **`navigator.storage.persist()`** is asked for after each round that saves, and its answer is shown on Settings with the usage and the quota from `estimate()`. A browser with none, or a refusal, is not an error.
 
-## The cards and the status line
+## The saved state and the status line
 
-No screen shows the saved state of an item now (the feed's cards are gone from Home; #39 brings it back). A card (`components/OfflineBadge.tsx`) said one of `Saved for offline`, `Saving…`, `Not saved: phone storage is full`, `Not saved: the download failed`. A card that was not saved while the phone had no network also said `needs signal`; a card that was saved never did. The line under the title of Home (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
+No screen shows the saved state of an item now: the feed's cards, which showed it, are gone (#35), and #39 brings it back. The sync round still works it out for each item of the index (`SyncSnapshot.items`: saved, saving, or not saved with its reason). The line under the title of Home (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
 
 ## The outbox
 
