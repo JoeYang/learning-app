@@ -189,3 +189,106 @@ test.describe("Download and Remove in the Library", () => {
     expect(await readOutboxRaw(page)).toEqual(waiting);
   });
 });
+
+test.describe("Remove all saved items on Settings", () => {
+  test("takes every saved item off the phone, and keeps the answers that wait", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context, topicCatalog());
+    api.eventsStatus = 503;
+    await page.goto("/#/topic/patterns");
+    await download(page, DECK).click();
+    await expect(remove(page, DECK)).toBeVisible();
+    await page.goto("/#/library");
+    await download(page, QUIZ).click();
+    await expect(remove(page, QUIZ)).toBeVisible();
+    expect(await readSavedIds(page)).toEqual(["observer-deck"]);
+    // An answer that waits to be sent.
+    await page.goto("/#/start/loose-quiz");
+    await option(page, "The observers").click();
+    await button(page, /^Next/).click();
+    await option(page, "It deletes the subject").click();
+    await button(page, /^Finish/).click();
+    await expect(title(page)).toContainText("Done");
+    await expect
+      .poll(async () => (await readOutboxRaw(page)).length)
+      .toBeGreaterThan(0);
+    const waiting = await readOutboxRaw(page);
+
+    await page.goto("/#/settings");
+    const removeAll = page.getByRole("button", {
+      name: "Remove all saved items",
+    });
+    await expect(removeAll).toBeVisible();
+    await removeAll.click();
+    await expect(page.getByRole("status")).toContainText(
+      "Every saved item was removed from this phone",
+    );
+    expect(await readSavedIds(page)).toEqual([]);
+    expect(await readOutboxRaw(page)).toEqual(waiting);
+
+    await page.goto("/#/topic/patterns");
+    await expect(download(page, DECK)).toBeVisible();
+  });
+
+  test("says that the file of the session in progress stays, and the other items go", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/start/observer-deck");
+    await expect(page.locator("iframe.item-frame")).toBeVisible();
+    await page.goto("/#/topic/patterns");
+    await download(page, DECK).click();
+    await expect(remove(page, DECK)).toBeVisible();
+    await page.goto("/#/library");
+    await download(page, QUIZ).click();
+    await expect(remove(page, QUIZ)).toBeVisible();
+    await page.goto("/#/settings");
+    await page.getByRole("button", { name: "Remove all saved items" }).click();
+    await expect(page.getByRole("status")).toContainText(
+      "except one that is kept while its session is open",
+    );
+    expect(await readSavedIds(page)).toEqual(["observer-deck"]);
+    expect((await readSession(page))?.state.step).toBe("main");
+  });
+
+  test("says so when the phone will not delete, and leaves the item downloaded", async ({
+    page,
+    context,
+  }) => {
+    await mockApi(context, topicCatalog());
+    await page.addInitScript(() => {
+      const proto = IDBObjectStore.prototype;
+      const real = Object.getOwnPropertyDescriptor(proto, "delete")?.value as (
+        this: IDBObjectStore,
+        ...args: Parameters<typeof proto.delete>
+      ) => IDBRequest<undefined>;
+      IDBObjectStore.prototype.delete = function (
+        this: IDBObjectStore,
+        ...args: Parameters<typeof proto.delete>
+      ) {
+        if (this.name === "saved") {
+          throw new DOMException("The disk failed.", "UnknownError");
+        }
+        return real.apply(this, args);
+      };
+    });
+    await page.goto("/#/topic/patterns");
+    await download(page, DECK).click();
+    await expect(remove(page, DECK)).toBeVisible();
+    await page.goto("/#/settings");
+    await page.getByRole("button", { name: "Remove all saved items" }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Could not remove every saved item",
+    );
+    expect(await readSavedIds(page)).toEqual(["observer-deck"]);
+    await page.goto("/#/topic/patterns");
+    // The item says that it could not be removed, and can be removed again.
+    await expect(words(page, "observer-deck")).toHaveText(
+      "Could not remove: try again",
+    );
+    await expect(remove(page, DECK)).toBeVisible();
+  });
+});
