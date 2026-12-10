@@ -1,17 +1,20 @@
 import type { Manifest } from "@joes-learning-app/schema";
+import { badgeView } from "../offline/badge";
 import { useOnline, useSyncSnapshot } from "../offline/useSync";
 import { useServices } from "../services";
 
 /**
- * The offline mark of an item (design 5.3): whether it can be played with no network. It was on
- * the feed's cards until #35. No screen shows it now: #39 puts it on the items of the Library and
- * the topic page, with Download and Remove. Until then it is kept unused, with its styles, as the
- * only view of an item's save status and the only caller of `sync.download`.
+ * The offline mark of an item (design 5.3), on the items of the topic page and of the Library:
+ * whether it can be played with no network, with the button for it (the words are `badgeView`'s).
  *
- * - `Saved for offline`, or `Saving…` while it is downloaded;
- * - `Not saved: phone storage is full`, or `Not saved: the download failed`;
- * - `needs signal` when the item is not saved and the phone has no network;
- * - a `Save` button when the item is not saved and there is a network.
+ * - `Saved for offline` with Remove, or `Kept while its session is open` with none;
+ * - `Saving…` while it is downloaded;
+ * - `Not saved: phone storage is full`, or `Not saved: the download failed`, and `needs signal`
+ *   when the phone has no network, with Download when it has one;
+ * - `Could not remove: try again` with Remove.
+ *
+ * Download keeps the item among the downloads and saves it now (`sync.download`); Remove takes it
+ * off the phone, and never touches the answers that wait (`sync.remove`).
  *
  * Nothing without an offline layer, or before the first sync round has looked at the item.
  */
@@ -20,46 +23,44 @@ export function OfflineBadge({ manifest }: { manifest: Manifest }) {
   const snapshot = useSyncSnapshot();
   const online = useOnline();
   if (offline === undefined || snapshot === null) return null;
-  const status = snapshot.items[manifest.id];
-  if (status === undefined) return null;
-
-  const saved = status.state === "saved";
-  const saving = status.state === "saving";
-  let words: string | null = null;
-  if (saved) words = "Saved for offline";
-  else if (saving) words = "Saving…";
-  else if (status.state === "remove-failed") {
-    words = "Could not remove: try again";
-  } else if (status.reason === "storage-full") {
-    words = "Not saved: phone storage is full";
-  } else if (status.reason === "error") {
-    words = "Not saved: the download failed";
-  }
-  const needsSignal = !saved && !saving && !online;
-  const text = [words, needsSignal ? "needs signal" : null]
-    .filter((part) => part !== null)
-    .join(" · ");
-  const canSave = !saved && !saving && online;
+  const view = badgeView({
+    status: snapshot.items[manifest.id],
+    downloaded: snapshot.downloaded.includes(manifest.id),
+    online,
+  });
+  if (view === null) return null;
 
   return (
     <div className="offline-badge">
-      {text !== "" && (
+      {view.text !== "" && (
         <p
-          className={`offline-badge__text${saved ? " offline-badge__text--saved" : ""}`}
+          className={`offline-badge__text${view.saved ? " offline-badge__text--saved" : ""}`}
         >
-          {text}
+          {view.text}
         </p>
       )}
-      {canSave && (
+      {view.download && (
         <button
           type="button"
-          className="btn btn--ghost offline-badge__save"
-          aria-label={`Save ${manifest.title} for offline`}
+          className="btn btn--ghost offline-badge__button"
+          aria-label={`Download ${manifest.title} for offline`}
           onClick={() => {
             void offline.sync.download(manifest);
           }}
         >
-          Save
+          Download
+        </button>
+      )}
+      {view.remove && (
+        <button
+          type="button"
+          className="btn btn--ghost offline-badge__button"
+          aria-label={`Remove ${manifest.title} from this phone`}
+          onClick={() => {
+            void offline.sync.remove(manifest);
+          }}
+        >
+          Remove
         </button>
       )}
     </div>

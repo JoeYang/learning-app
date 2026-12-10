@@ -606,8 +606,8 @@ body {
   font-size: 14px;
 }
 
-/* The offline mark of an item, and its Save button (`OfflineBadge`,
-   on no screen until #39). */
+/* The offline mark of an item, with its Download or Remove button (`OfflineBadge`, on the items
+   of the topic page and of the Library). */
 .offline-badge {
   display: flex;
   flex-wrap: wrap;
