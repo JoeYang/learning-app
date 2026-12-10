@@ -10,18 +10,18 @@ import {
 
 /**
  * Saving for offline, the outbox and the status line (T-13). They run on the built app with a
- * fake of the site (port 5182). The feed of the catalog has four items: the deck, the listen,
- * the quiz and the hostile page, in that order, so the top 3 are the first three. No screen
- * shows what is saved now (#39 brings that back), so the tests read the `saved` store: a quiz
- * has no file, so the top 3 save the deck and the listen.
+ * fake of the site (port 5182). The items index of the catalog has four items: the quiz, the
+ * deck, the listen and the hostile page, in that order, so auto-save keeps the first three. No
+ * screen shows what is saved now (#39 brings that back), so the tests read the `saved` store: a
+ * quiz has no file, so the first 3 save the deck and the listen.
  */
 
 const status = (page: Page) => page.locator(".sync-status");
 
-/** The files of the top 3 of the feed. */
+/** The files of the first 3 items of the index. */
 const TOP_FILES = ["median-voter", "observer-deck"];
 
-/** The first open with signal: the top 3 of the feed are saved. */
+/** The first open with signal: the first 3 items of the index are saved. */
 async function openAndSave(page: Page) {
   await page.goto("/");
   await expect.poll(() => readSavedIds(page)).toEqual(TOP_FILES);
@@ -42,17 +42,17 @@ const wake = (page: Page) =>
   });
 
 test.describe("a session on a bad network", () => {
-  test("the top 3 are saved, a cut mid-session loses nothing, and the answers go once when the network returns", async ({
+  test("the first 3 are saved, a cut mid-session loses nothing, and the answers go once when the network returns", async ({
     page,
     context,
     run,
   }) => {
     await openAndSave(page);
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
-    // The fourth item is outside the top 3: it is not saved.
+    // The fourth item is outside the first 3: it is not saved.
     expect(await readSavedIds(page)).not.toContain("hostile-page");
 
-    // Start the top session and open its deck, with signal.
+    // Start the saved deck and open its deck, with signal.
     await page.goto("/#/start/observer-deck");
     const deck = frame(page);
     await expect(
@@ -88,7 +88,7 @@ test.describe("a session on a bad network", () => {
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
   });
 
-  test("a new page opened offline plays the top session from the saved copies", async ({
+  test("a new page opened offline plays a saved session from the saved copies", async ({
     page,
     context,
   }) => {
@@ -187,7 +187,7 @@ test.describe("the auto-save setting", () => {
     expect(await readSavedIds(page)).toEqual([]);
   });
 
-  test("the switch on the Settings screen turns auto-save on, and the next round saves the top 3", async ({
+  test("the switch on the Settings screen turns auto-save on, and the next round saves the first 3", async ({
     page,
   }) => {
     await page.addInitScript(() => {

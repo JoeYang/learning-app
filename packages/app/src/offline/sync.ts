@@ -1,8 +1,5 @@
-import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
-import type { SavedContentSource } from "../content/saved-source";
-import type { ContentSource } from "../content/source";
-import { todayCards } from "../feed/today";
-import type { SessionState } from "../session/types";
+import type { ItemsIndex, Manifest } from "@joes-learning-app/schema";
+import type { Answer, CatalogSource, ContentSource } from "../content/source";
 import type { SessionStore } from "../store/types";
 import { itemsToKeep } from "./keep";
 import type { OutboxSender } from "./outbox-sender";
@@ -13,7 +10,7 @@ import type { OutboxStore, SaveStatus, SavedStore } from "./types";
 /** A round is skipped when the last one that reached the network began less than this ago. */
 export const MIN_ROUND_GAP_MS = 120_000;
 
-/** What the status line and the cards show. A new object at each change. */
+/** What the status line shows, and the save status of each item. A new object at each change. */
 export interface SyncSnapshot {
   /** An ISO time, or null. */
   readonly lastSyncedAt: string | null;
@@ -24,24 +21,25 @@ export interface SyncSnapshot {
   readonly signedOut: boolean;
   /** Whether the top sessions are saved by themselves (true) or with the Save button (false). */
   readonly autoSave: boolean;
-  /** Each card's save status, by item id. An item that is not here has not been looked at yet. */
+  /** Each live item's save status, by id. An item that is not here has not been looked at yet. */
   readonly items: Readonly<Record<string, SaveStatus>>;
   /** A round is running. */
   readonly running: boolean;
 }
 
 export interface SyncDeps {
-  /** The content source with the saved copies in front. */
-  readonly source: SavedContentSource;
+  /**
+   * The content source with the saved copies in front: its items index, the answer with whether
+   * the copy gave it. Each answer says it for itself, so another call cannot change it.
+   */
+  readonly source: { readonly answers: Pick<CatalogSource, "items"> };
   /** The plain network source, where the files are downloaded from. */
   readonly network: Pick<ContentSource, "entry">;
   readonly saved: SavedStore;
   readonly outbox: OutboxStore;
   readonly sender: OutboxSender;
-  /** The session store: the finished sessions and the manifest of the session in progress. */
-  readonly session: () => Promise<
-    Pick<SessionStore, "listFinished" | "peekCurrent">
-  >;
+  /** The session store: the manifest of the session in progress. */
+  readonly session: () => Promise<Pick<SessionStore, "peekCurrent">>;
   readonly settings: {
     autoSave(): boolean;
     picks(): string[];
@@ -58,7 +56,7 @@ export interface Sync {
   start(): Promise<void>;
   /** The page came back to the front: a round, unless the last one was under 2 minutes ago. */
   returned(): Promise<void>;
-  /** Taps Save on a card: keeps the item, and downloads it. */
+  /** Save was tapped for an item: keeps it, and downloads it. */
   saveItem(manifest: Manifest): Promise<void>;
   /** The settings changed (auto-save on or off): the round that follows saves or deletes by it. */
   settingsChanged(): Promise<void>;
@@ -72,15 +70,15 @@ export interface Sync {
  * The sync on open (design 5.3). A round:
  *
  * 1. sends the outbox;
- * 2. fetches the feed and the index through the saved source, orders them with `todayCards`
- *    (T-12's fallback rules and the finished sessions), and picks what to keep (`itemsToKeep`);
+ * 2. fetches the items index through the saved source, and picks what to keep from the live
+ *    items, in the order of the index (`itemsToKeep`);
  * 3. when the network answered, saves the kept items and deletes the others (`saveRound`) and
  *    asks the phone to keep the storage;
  * 4. publishes the time of the last sync, what waits, what was refused, whether the gate said
- *    no, and each card's save status.
+ *    no, and each live item's save status.
  *
- * A round that finds no network (the copy answered, or nothing did) changes nothing that is
- * saved: it only works out what each card's status is from what is on the phone. One round runs
+ * A round that finds no network (its own answer was the copy, or nothing answered) changes
+ * nothing that is saved: it only works out each item's status from what is on the phone. One round runs
  * at a time, and a round that began less than 2 minutes after the last one that reached the
  * network is skipped, unless something asked for it (Save, a change of the setting).
  */
@@ -124,15 +122,15 @@ export function createSync(deps: SyncDeps): Sync {
     publish({ items: { ...state.items, [id]: status } });
   };
 
-  /** The status of each card when nothing could be downloaded: what is on the phone decides. */
+  /** The status of each item when nothing could be downloaded: what is on the phone decides. */
   async function localStatuses(
-    cards: readonly { manifest: Manifest }[],
+    items: readonly Manifest[],
     keep: readonly Manifest[],
   ): Promise<Record<string, SaveStatus>> {
     const entries = await saved.listEntries().catch(() => []);
     const have = new Set(entries.map((e) => `${e.id}/${String(e.version)}`));
     const out: Record<string, SaveStatus> = {};
-    for (const { manifest } of cards) {
+    for (const manifest of items) {
       const kept = keep.some(
         (m) => m.id === manifest.id && m.version === manifest.version,
       );
@@ -141,7 +139,7 @@ export function createSync(deps: SyncDeps): Sync {
           ? kept
           : have.has(`${manifest.id}/${String(manifest.version)}`);
       // An earlier failure of this page (storage full, an error) is kept for an item that is
-      // still not saved, so that the card goes on saying why.
+      // still not saved, so that its status goes on saying why.
       const before = state.items[manifest.id];
       out[manifest.id] = there
         ? { state: "saved" }
@@ -156,28 +154,26 @@ export function createSync(deps: SyncDeps): Sync {
     publish({ running: true, autoSave: settings.autoSave() });
     const sending = sender.send().catch(() => undefined);
     try {
-      let fetched: readonly [Feed, ItemsIndex] | null;
+      let fetched: Answer<ItemsIndex> | null;
       try {
-        fetched = await Promise.all([source.feed(), source.items()]);
+        fetched = await source.answers.items();
       } catch {
         fetched = null;
       }
       const session = await deps.session().catch(() => null);
-      const finished: readonly SessionState[] =
-        (await session?.listFinished().catch(() => null)) ?? [];
       const current =
         (await session?.peekCurrent().catch(() => null))?.manifest ?? null;
       if (fetched === null) return;
-      const cards = todayCards(fetched[0], fetched[1], finished);
+      const items = fetched.value.items.map((i) => i.manifest);
       const keep = itemsToKeep({
-        cards,
+        items,
         picks: settings.picks(),
         autoSave: settings.autoSave(),
         current,
       });
       let statuses: Record<string, SaveStatus>;
-      if (source.servedFromCopy()) {
-        statuses = await localStatuses(cards, keep);
+      if (fetched.fromCopy) {
+        statuses = await localStatuses(items, keep);
       } else {
         lastOnlineRound = now().getTime();
         const result = await saveRound({
@@ -187,7 +183,7 @@ export function createSync(deps: SyncDeps): Sync {
           onStatus: publishItem,
         });
         statuses = {};
-        for (const { manifest } of cards) {
+        for (const manifest of items) {
           statuses[manifest.id] = result.get(manifest.id) ?? {
             state: "not-saved",
             reason: "manual",
