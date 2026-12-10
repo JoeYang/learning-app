@@ -84,5 +84,7 @@ The step is part of the heading of each teaching slide ("Rules · The ladder"), 
 
 Where things live:
 
-- `content/src/agent-sdk-<nn>-<name>.ts` is the source of a part.
+- `content/src/agent-sdk-<nn>-<name>.ts` is the source of a part; `content/src/agent-sdk/parts.ts` lists the written parts in order.
 - `content/src/agent-sdk/sources.md` is the fact ledger: every fact on a slide, with the quote and the page it comes from. A fact with no row does not go on a slide. Before a part is shown, a second agent checks it against the ledger and the live pages.
+
+`agent-sdk.test.ts` checks, for each part: the deck validates; its id, track and voice; it opens with its title and asks nothing before it teaches; its teaching slides go principle, rules, cases, with each step present; it ends with exactly five questions, each with `teaches`; the topic lists the parts in order. For a built folder: it matches its source, every question has its `slide`, and it is at most 10 minutes.
