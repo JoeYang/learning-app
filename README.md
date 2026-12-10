@@ -8,7 +8,7 @@ The app has a login gate, Home (the topics in progress, each with Resume), a Lib
 
 ```
 packages/
-  schema/   one definition of the manifest, topics, bridge messages, events and feed
+  schema/   one definition of the manifest, topics, bridge messages and events
   app/      the phone app
   api/      the Lambda: the login gate (docs/gate.md), the study routes and the owner API (docs/api.md)
   mcp/      the study MCP server for Claude Code, and `study-login` (docs/mcp.md)
@@ -61,8 +61,8 @@ You also need a JDK 21 or newer, because the content tests compile and run the J
 
 - [docs/first-session.md](docs/first-session.md): the run sheet for the first study session on the real site and the iPhone, step by step, with the result of each.
 - [docs/gate.md](docs/gate.md): how the login gate works, its rules, and what the infrastructure must provide.
-- [docs/api.md](docs/api.md): the routes behind the gate: the phone's (events in, feed, items, topics and progress out, and a topic reset) and the owner's (results, feed, items, publish, retire, speech, and the topics: list, publish, retire, reset), each with its answers, and the table layout.
-- [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, how to set the passcode and the owner token, and what only the person can run.
+- [docs/api.md](docs/api.md): the routes behind the gate: the phone's (events in, items, topics and progress out, and a topic reset) and the owner's (results, items, publish, retire, speech, and the topics: list, publish, retire, reset), each with its answers, and the table layout.
+- [docs/deploy.md](docs/deploy.md): what is on AWS, how to deploy, the order of a deploy that takes a route away (the feed server of #36 goes only after the app of #35), how to set the passcode and the owner token, and what only the person can run.
 - [docs/toolchain.md](docs/toolchain.md): how the workspaces, TypeScript, Vitest, Playwright, lint and format fit together.
 - [docs/schema.md](docs/schema.md): the records in `packages/schema`, their fields and their limits.
 - [docs/content-format.md](docs/content-format.md): how to make a study item that the app accepts: the manifest, the bridge, the one-file rule, the limits and the checker. Read it before you make content.
