@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import * as keep from "./keep";
 import {
   deckManifest,
   listenManifest,
   quizManifest,
 } from "../testing/fixtures";
-import { itemsToKeep, KEEP_TOP } from "./keep";
+import { itemsToKeep } from "./keep";
 
 const manifests = ["a", "b", "c", "d", "e"].map((id) =>
   quizManifest({ id, title: `Quiz ${id}` }),
@@ -12,90 +13,60 @@ const manifests = ["a", "b", "c", "d", "e"].map((id) =>
 
 const ids = (list: readonly { id: string }[]) => list.map((m) => m.id);
 
-describe("itemsToKeep with auto-save on", () => {
-  it("keeps the first 3 items of the index, in order", () => {
-    const kept = itemsToKeep({
-      items: manifests,
-      picks: [],
-      autoSave: true,
-      current: null,
-    });
-    expect(KEEP_TOP).toBe(3);
-    expect(ids(kept)).toEqual(["a", "b", "c"]);
-  });
-
-  it("keeps all there are when there are fewer than 3", () => {
-    const kept = itemsToKeep({
-      items: manifests.slice(0, 2),
-      picks: [],
-      autoSave: true,
-      current: null,
-    });
-    expect(ids(kept)).toEqual(["a", "b"]);
-  });
-
-  it("keeps nothing when the index is empty and there is no session", () => {
-    expect(
-      itemsToKeep({ items: [], picks: [], autoSave: true, current: null }),
-    ).toEqual([]);
-  });
-
-  it("ignores the picks", () => {
-    const kept = itemsToKeep({
-      items: manifests,
-      picks: ["e"],
-      autoSave: true,
-      current: null,
-    });
-    expect(ids(kept)).toEqual(["a", "b", "c"]);
-  });
-});
-
-describe("itemsToKeep with auto-save off", () => {
-  it("keeps the picks that are still in the index, in the order of the index", () => {
+describe("itemsToKeep", () => {
+  it("keeps the downloads that are in the index, in the order of the index", () => {
     const kept = itemsToKeep({
       items: manifests,
       picks: ["d", "b", "gone"],
-      autoSave: false,
       current: null,
     });
     expect(ids(kept)).toEqual(["b", "d"]);
   });
 
-  it("keeps nothing when nothing was picked", () => {
-    expect(
-      itemsToKeep({
-        items: manifests,
-        picks: [],
-        autoSave: false,
-        current: null,
-      }),
-    ).toEqual([]);
+  it("keeps nothing when nothing was downloaded and there is no session", () => {
+    expect(itemsToKeep({ items: manifests, picks: [], current: null })).toEqual(
+      [],
+    );
+    expect(itemsToKeep({ items: [], picks: ["a"], current: null })).toEqual([]);
+  });
+
+  it("does not keep the first items of the index by itself", () => {
+    expect(Object.keys(keep)).toEqual(["itemsToKeep"]);
+    const kept = itemsToKeep({ items: manifests, picks: [], current: null });
+    expect(kept).toEqual([]);
+  });
+
+  it("keeps each download once", () => {
+    const kept = itemsToKeep({
+      items: manifests,
+      picks: ["a", "a", "b"],
+      current: null,
+    });
+    expect(ids(kept)).toEqual(["a", "b"]);
   });
 });
 
 describe("the item of the session in progress", () => {
   it("is always kept, after the others", () => {
     const current = deckManifest({ id: "running" });
-    for (const autoSave of [true, false]) {
-      const kept = itemsToKeep({
-        items: manifests,
-        picks: [],
-        autoSave,
-        current,
-      });
-      expect(ids(kept).at(-1)).toBe("running");
-    }
+    const kept = itemsToKeep({ items: manifests, picks: ["a"], current });
+    expect(ids(kept)).toEqual(["a", "running"]);
   });
 
-  it("is kept once when it is also among the first 3", () => {
+  it("is kept with no download at all", () => {
+    const current = deckManifest({ id: "running" });
+    expect(ids(itemsToKeep({ items: manifests, picks: [], current }))).toEqual([
+      "running",
+    ]);
+  });
+
+  it("is kept once when it is also a download", () => {
     const kept = itemsToKeep({
       items: manifests,
-      picks: [],
-      autoSave: true,
+      picks: ["b"],
       current: manifests[1] ?? null,
     });
-    expect(ids(kept)).toEqual(["a", "b", "c"]);
+    expect(ids(kept)).toEqual(["b"]);
   });
 
   it("is kept at its own version when the index has a newer one", () => {
@@ -103,8 +74,7 @@ describe("the item of the session in progress", () => {
     const newer = listenManifest({ id: "a", version: 2 });
     const kept = itemsToKeep({
       items: [newer],
-      picks: [],
-      autoSave: true,
+      picks: ["a"],
       current: old,
     });
     expect(kept.map((m) => `${m.id}/${String(m.version)}`)).toEqual([
