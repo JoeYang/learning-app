@@ -1,6 +1,6 @@
 # The app
 
-`packages/app` is the phone app: React and Vite, the Preprint look, phone first. This file describes what the session player does and the rules it follows (design 5.1, Figure 1 B to D). It also describes the feed, the Library and Progress screens and the two-pane layout (T-12). T-13 built the offline layer on it (saving items for offline use, sending the outbox, the service worker, the Settings screen and the wake lock): that is in [offline.md](offline.md).
+`packages/app` is the phone app: React and Vite, the Preprint look, phone first. This file describes what the session player does and the rules it follows (design 5.1, Figure 1 B to D). It also describes Home, the Library and Progress screens, the done screen and the two-pane layout (T-12). T-13 built the offline layer on it (saving items for offline use, sending the outbox, the service worker, the Settings screen and the wake lock): that is in [offline.md](offline.md).
 
 The player itself queues each answer as an event in a local outbox. It never sends them: the sender of the offline layer does, with `services.offline`.
 
@@ -78,20 +78,11 @@ A session is **one item**, then its **check**, then the done screen (Figure 1). 
 
 The bottom bar is the tab bar (Home, Library, Progress, with the ids `home`, `library` and `progress`: `TABS` in `route.ts`), each tab at least 44 px high. Settings has Home current.
 
-## The feed
+## The feed, before #35
 
-The feed is on no screen, and no screen or round reads it: its cards, `todayCards`, `useTodayData`, the `Card` shape and `history` are gone (#35). What is left is the fallback rules (below), which nothing calls; #35 takes them out too.
+Until #35 the app had a feed: cards that Claude ranked, with the app's own order (the fallback rules in `feed/fallback.ts`) when Claude had set none. #35 took it out of the app. Home, the Library and Progress are on the topic model, Start next comes from the topic of the item, and the sync round keeps items of the index ([offline.md](offline.md)). The app makes no feed request. The server keeps `GET /api/feed` until #36.
 
 A session still records a feed version (`feedVersion` in the saved record: null for a session started now, a number for one started under the feed, or none for a record saved before T-12, which still loads; `SAVED_VERSION` stays 1). Nothing reads it.
-
-## The fallback rules
-
-When Claude has not set the feed, the app still offers something. The rules live in `feed/fallback.ts`, with the shapes it reads in `feed/types.ts`. It is a small pure module that a person may rewrite: it imports types only, and reads no clock, store, network or randomness. Its header comment states the rules, and this page does not repeat them, so that it stays true after a rewrite. The interface the app depends on:
-
-- `fallbackOrder(live: LiveItem[], done: DoneItem[]): string[]`: the item ids to offer, in order. Used when Claude's list is empty or used up; those cards say "picked by the app".
-- `fallbackWarmups({ questions, done, answers, mainItem, max? }: WarmupInput): QuestionRef[]`: the warm-up questions to ask when none were chosen. It never takes one from `mainItem`. Nothing calls it any more: warm-ups were taken out of the session, and the feed (with this module) goes in a later change.
-
-Nothing calls `fallbackOrder` now, and `feed/history.ts`, which turned the finished sessions and the index into the shapes the rules read, is gone (#35).
 
 ## The done screen
 
@@ -244,7 +235,6 @@ preprint.css is made for a page of text: it colours and underlines every link (`
 | `src/main.tsx`, `src/App.tsx`, `src/route.ts`, `src/useRoute.ts` | The entry, the screen for a route, and the hash parser                                                                                                                                                                                                                                                                                                                                                                                     |
 | `src/services.ts`                                                | What the screens use from outside: the content source, the store, the clock, the id maker, the topic reset                                                                                                                                                                                                                                                                                                                                 |
 | `src/session/`                                                   | `types`, `plan`, `machine`, `summary`, `events`, `saved`, `start`, `useSession`                                                                                                                                                                                                                                                                                                                                                            |
-| `src/feed/`                                                      | `fallback` and `types` (the rules a person may rewrite)                                                                                                                                                                                                                                                                                                                                                                                    |
 | `src/catalog/`                                                   | `catalog`, `catalog-loader` and `useCatalog` (the catalog hook); `progress` (the Progress screen); `finished` and `useFinished` (this phone's finished sessions)                                                                                                                                                                                                                                                                           |
 | `src/topics/`                                                    | `types` and `model`: the topic model; `screen` and `useScreen`: the screen and folding; `views`, `home`, `home-aside`, `library`, `topic-page`, `item-link`: what Home (the topics in progress), the list beside a session, the Library and the topic page show; `start-next`: Start next on the done screen; `reset`, `discard` and `discard-note`: the client of `POST /api/topics/reset`, Discard and its words (see "The topic reset") |
 | `src/store/`                                                     | `types`, `idb-store`, `memory-store`, `open-store`                                                                                                                                                                                                                                                                                                                                                                                         |
