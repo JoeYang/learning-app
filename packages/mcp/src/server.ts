@@ -4,7 +4,6 @@ import type { CheckResult } from "@joes-learning-app/kits";
 import {
   ownerItemsQuerySchema,
   retireInputSchema,
-  setFeedInputSchema,
   slugId,
 } from "@joes-learning-app/schema";
 import { z } from "zod";
@@ -13,7 +12,7 @@ import { publishItem } from "./publish";
 import { publishTopic } from "./publish-topic";
 import { syncResults } from "./results";
 import { listTopics, retireTopic } from "./topic-tools";
-import { getFeed, runTool, setFeed } from "./tools";
+import { runTool } from "./tools";
 import type { OwnerClient, Paths, ToolOutcome } from "./types";
 
 /** What one tool call works with: the client of the owner routes, and the places on disk. */
@@ -35,9 +34,8 @@ export interface ServerDeps {
 }
 
 const INSTRUCTIONS = [
-  "Tools of the study app: you read the person's results, set their feed and publish content.",
+  "Tools of the study app: you read the person's results and publish content.",
   "Start with sync_results (new answers are added to results/events.jsonl), and list_items for what is published.",
-  "To change the feed: get_feed, then set_feed with the version that get_feed gave.",
   "To publish: make the item under content/<id> (see docs/content-format.md), then publish_item with that folder. It runs check-item first and uploads nothing if it fails.",
   "list_topics shows the live topics: each puts published items in order, and an item is in one live topic at most. To publish a topic: write content/topics/<id>.json (see docs/content-format.md), then publish_topic with its id.",
 ].join(" ");
@@ -86,29 +84,6 @@ export function createServer(deps: ServerDeps): McpServer {
   );
 
   server.registerTool(
-    "get_feed",
-    {
-      title: "Get the feed",
-      description:
-        "Read the feed that the phone shows: its version, when a phone last fetched it, each entry with its reason and warm-up questions, and the JSON that set_feed takes.",
-      annotations: hints(true, false, true),
-    },
-    () => run(({ client }) => getFeed(client)),
-  );
-
-  server.registerTool(
-    "set_feed",
-    {
-      title: "Set the feed",
-      description:
-        "Replace the feed. Pass the version that get_feed gave and the whole new list of entries ({item, rank, why, warmup: [{item, q}]}). Every item must be live, and each warm-up question must be a question of its item. An old version is refused: call get_feed again.",
-      inputSchema: setFeedInputSchema.shape,
-      annotations: hints(false, true, false),
-    },
-    (args) => run(({ client }) => setFeed(client, args)),
-  );
-
-  server.registerTool(
     "list_items",
     {
       title: "List items",
@@ -148,7 +123,7 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "Retire an item",
       description:
-        "Hide an item from the index and from the feed. Its results are kept. A later, higher version of it makes it live again. An item that a live topic lists is not retired: publish the topic without it, or retire the topic, first.",
+        "Hide an item from the index. Its results are kept. A later, higher version of it makes it live again. An item that a live topic lists is not retired: publish the topic without it, or retire the topic, first.",
       inputSchema: retireInputSchema.shape,
       annotations: hints(false, true, true),
     },

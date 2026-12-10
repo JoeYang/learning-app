@@ -14,7 +14,7 @@ import { useWorld } from "./testing/world";
  * The failure matrix: each of the tools, called through an MCP client as Claude Code calls
  * them, against each way that the site, the token or the session can fail. Every call must be an
  * error answer whose message names the cause and holds no secret, and nothing may change: not the
- * results file, not the session file, not the live items, the topics or the feed, and nothing is
+ * results file, not the session file, not the live items or the topics, and nothing is
  * uploaded.
  */
 
@@ -34,16 +34,6 @@ interface Setup {
 /** The tools, each with a call that is good in every way but the fault. */
 const TOOLS: [string, Record<string, unknown>][] = [
   ["sync_results", {}],
-  ["get_feed", {}],
-  [
-    "set_feed",
-    {
-      version: 0,
-      entries: [
-        { item: "java-observer-1", rank: 1, why: "Start here.", warmup: [] },
-      ],
-    },
-  ],
   ["list_items", {}],
   ["publish_item", { folder: "content/java-observer-2" }],
   ["retire_item", { id: "java-observer-1" }],
@@ -245,7 +235,6 @@ describe.each(TOOLS)("%s", (tool, args) => {
       }
       expect(await disk()).toEqual(before);
       expect(world.fake.uploads.received).toEqual([]);
-      expect(world.fake.store.feed).toEqual({ version: 0, entries: [] });
       expect(
         world.fake.store.items.get("java-observer-1")?.retiredAt,
       ).toBeNull();

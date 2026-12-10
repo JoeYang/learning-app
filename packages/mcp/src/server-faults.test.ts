@@ -12,7 +12,7 @@ describe("a fault", () => {
       context: () =>
         Promise.reject(new StudyError("not-signed-in", "run the login")),
     });
-    expect(await call(client, "get_feed")).toEqual({
+    expect(await call(client, "list_items")).toEqual({
       text: "run the login",
       isError: true,
     });
@@ -33,7 +33,7 @@ describe("a fault", () => {
 
   it("of the site is an error answer that names the cause", async () => {
     await world.fake.stop();
-    const result = await call(await connect(), "get_feed");
+    const result = await call(await connect(), "list_items");
     expect(result.isError).toBe(true);
     expect(result.text).toContain("refused the connection");
   });
@@ -46,7 +46,7 @@ describe("a fault", () => {
         .then((r) => r.isError === true)
         .catch(() => true),
       client
-        .callTool({ name: "set_feed", arguments: {} })
+        .callTool({ name: "publish_item", arguments: {} })
         .then((r) => r.isError === true)
         .catch(() => true),
       client

@@ -1,6 +1,6 @@
 # The study MCP server
 
-`packages/mcp` is how a Claude Code session works with the app (design 5.4, Figure 3): it pulls your results, sets your feed, and publishes content and topics. It is a stdio MCP server on the official TypeScript SDK, plus two commands that Claude Code or you run: `npm run study-login`, and the note at the start of a session.
+`packages/mcp` is how a Claude Code session works with the app (design 5.4, Figure 3): it pulls your results, and publishes content and topics. It is a stdio MCP server on the official TypeScript SDK, plus two commands that Claude Code or you run: `npm run study-login`, and the note at the start of a session.
 
 ```
 Claude Code ──stdio──► main.ts ► server.ts (the tools)
@@ -41,21 +41,18 @@ claude                                             # from the repo root
 
 Each answer is text for Claude. A fault is an `isError` answer with a message that names the cause and says what to do; see [Errors](#errors).
 
-| Tool            | Input                                                                            | Answer                                                                                                                          |
-| --------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `sync_results`  | none                                                                             | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, resets, answers, ratings, items       |
-| `get_feed`      | none                                                                             | The version, when a phone last fetched it, each entry, and the JSON that `set_feed` takes                                       |
-| `set_feed`      | `version` (the one `get_feed` gave), `entries` (`item`, `rank`, `why`, `warmup`) | `The feed is set: version 4, 3 entries.`                                                                                        |
-| `list_items`    | `track` (optional, exact)                                                        | One line for each item, retired ones too: kind, track, version, state, times, resets, scores since the latest reset             |
-| `publish_item`  | `folder`, directly inside `content/`                                             | `Published <id> version <v>: it went live at <time>. Uploaded deck.html (N bytes).`                                             |
-| `retire_item`   | `id`                                                                             | `Retired <id>. It is hidden ... and its results are kept.`                                                                      |
-| `list_topics`   | none                                                                             | One block for each live topic: id, version, screen, title, the day it was published, then each phase with its item ids in order |
-| `publish_topic` | `id`: the file `content/topics/<id>.json`                                        | `Published the topic <id> version <v>: it went live at <time>. It lists N items in M phases.`                                   |
-| `retire_topic`  | `id`                                                                             | `Retired the topic <id>. It is out of the app's list; its items are kept, and are free to be in another topic. ...`             |
+| Tool            | Input                                     | Answer                                                                                                                          |
+| --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sync_results`  | none                                      | `7 new events → results/events.jsonl (143 events in the file)`, then the sessions, dates, resets, answers, ratings, items       |
+| `list_items`    | `track` (optional, exact)                 | One line for each item, retired ones too: kind, track, version, state, times, resets, scores since the latest reset             |
+| `publish_item`  | `folder`, directly inside `content/`      | `Published <id> version <v>: it went live at <time>. Uploaded deck.html (N bytes).`                                             |
+| `retire_item`   | `id`                                      | `Retired <id>. It is hidden ... and its results are kept.`                                                                      |
+| `list_topics`   | none                                      | One block for each live topic: id, version, screen, title, the day it was published, then each phase with its item ids in order |
+| `publish_topic` | `id`: the file `content/topics/<id>.json` | `Published the topic <id> version <v>: it went live at <time>. It lists N items in M phases.`                                   |
+| `retire_topic`  | `id`                                      | `Retired the topic <id>. It is out of the app's list; its items are kept, and are free to be in another topic. ...`             |
 
-The inputs are built from `packages/schema` (`setFeedInputSchema`, `ownerItemsQuerySchema`, `retireInputSchema`, and `slugId` for the id of `publish_topic`), so a rule of an input is written once. The hints of the protocol: `get_feed`, `list_items` and `list_topics` only read; `set_feed`, `retire_item` and `retire_topic` may destroy (they replace or hide); `sync_results` writes a local file and may be run again.
+The inputs are built from `packages/schema` (`ownerItemsQuerySchema`, `retireInputSchema`, and `slugId` for the id of `publish_topic`), so a rule of an input is written once. The hints of the protocol: `list_items` and `list_topics` only read; `retire_item` and `retire_topic` may destroy (they hide); `sync_results` writes a local file and may be run again.
 
-- **`set_feed`** checks the input first, so a bad feed never reaches the API: the refusal lists the problems (the first 8, and how many more). A 409 says `the feed is at version 4, not 2`: call `get_feed` again. A 400 of the API lists each entry that names an item that is not live, or a question that its item has not.
 - **`list_items`** takes `track` exactly as published (1 to 60 characters). A blank track is no track. An item that was reset says so (`reset 2 times, last 2026-12-05, scores since then`), and its scores count only what the server got after the latest reset, as `GET /api/owner/items` gives them ([api.md](api.md)); the studied times keep the whole history.
 - **`retire_item`** answers `no item <id>` for an item that is not there, and says that a later, higher version makes it live again. Retiring twice gives the same answer. An item that a live topic lists is not retired: the answer names the topic and says to publish a version of it without the item, or to retire the topic, first (`conflict`; nothing was changed).
 - **`list_topics`** reads `GET /api/owner/topics`, which answers what the app gets from `GET /api/topics`: the live topics only, the earliest published first. A topic is a list of item ids; `list_items` says what each item is.
@@ -132,19 +129,19 @@ The session file is `$STUDY_SESSION_FILE` (an absolute path) when it is set, els
 
 Every fault is a `StudyError` with a `kind` and a message that says what is wrong and what to do. A message never holds the owner token, a cookie or the passcode, and is never made from the message of a system error (where a header or an address could be repeated).
 
-| Kind            | When                                                                                                                                           | What to do                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `config`        | no `STUDY_OWNER_TOKEN`, a token that cannot go in a header, or a site that is not allowed                                                      | Export the token from `.deploy/owner-token` and start `claude` again.                |
-| `not-signed-in` | no session file, a damaged one, or the site shows its login page (a 403, a redirect)                                                           | `npm run study-login`. No restart is needed.                                         |
-| `bad-token`     | the API answered 401                                                                                                                           | The token is old or wrong. Export it again; after `new-owner-token` allow 5 minutes. |
-| `rate-limited`  | 429: too many wrong tries                                                                                                                      | Wait 15 minutes. A right token is never locked out, so look for a wrong token.       |
-| `conflict`      | 409: an old feed version, a version that is not above the live (or stored) one, a feed or topics that changed, an item that a live topic lists | Read again (`get_feed`, `list_items`) and ask again. Nothing was changed.            |
-| `rejected`      | 400, or a local rule: a bad input, a folder outside `content/`                                                                                 | Read the message: it says where.                                                     |
-| `not-found`     | 404, or a folder or an entry file that is not there                                                                                            | Check the id or the folder.                                                          |
-| `unavailable`   | the site, S3 or the table cannot be reached; a timeout (15 seconds a request, 120 for an upload); a 5xx                                        | Try again in a moment. A sync wrote nothing; a publish did not change what is live.  |
-| `unexpected`    | an answer that is not what the API documents, or an upload address that is not https                                                           | A fault of the site or of this client: look at the message.                          |
-| `local-file`    | a results file with a bad line, a session file that others can read, a file that cannot be written                                             | The message names the file, and the line. Nothing was changed.                       |
-| `check-failed`  | `check-item` refused the folder, or could not run                                                                                              | Fix each `FAIL` line, then publish again. Nothing was sent.                          |
+| Kind            | When                                                                                                            | What to do                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `config`        | no `STUDY_OWNER_TOKEN`, a token that cannot go in a header, or a site that is not allowed                       | Export the token from `.deploy/owner-token` and start `claude` again.                |
+| `not-signed-in` | no session file, a damaged one, or the site shows its login page (a 403, a redirect)                            | `npm run study-login`. No restart is needed.                                         |
+| `bad-token`     | the API answered 401                                                                                            | The token is old or wrong. Export it again; after `new-owner-token` allow 5 minutes. |
+| `rate-limited`  | 429: too many wrong tries                                                                                       | Wait 15 minutes. A right token is never locked out, so look for a wrong token.       |
+| `conflict`      | 409: a version that is not above the live (or stored) one, topics that changed, an item that a live topic lists | Read again (`list_items`) and ask again. Nothing was changed.                        |
+| `rejected`      | 400, or a local rule: a bad input, a folder outside `content/`                                                  | Read the message: it says where.                                                     |
+| `not-found`     | 404, or a folder or an entry file that is not there                                                             | Check the id or the folder.                                                          |
+| `unavailable`   | the site, S3 or the table cannot be reached; a timeout (15 seconds a request, 120 for an upload); a 5xx         | Try again in a moment. A sync wrote nothing; a publish did not change what is live.  |
+| `unexpected`    | an answer that is not what the API documents, or an upload address that is not https                            | A fault of the site or of this client: look at the message.                          |
+| `local-file`    | a results file with a bad line, a session file that others can read, a file that cannot be written              | The message names the file, and the line. Nothing was changed.                       |
+| `check-failed`  | `check-item` refused the folder, or could not run                                                               | Fix each `FAIL` line, then publish again. Nothing was sent.                          |
 
 Any other error is `internal error: this is a fault of the study server`; it is logged to stderr with its name and its stack frames, not its message.
 
@@ -164,7 +161,7 @@ Nothing else is secret: the site's address is public, and the session file holds
 | `context.ts`                                          | Reads the environment and the session on each call; saves renewed cookies.                                                                               |
 | `client.ts`, `client-errors.ts`                       | The one place that sends the cookies and the token, and turns an answer or a fault into a result or a `StudyError`.                                      |
 | `results.ts`, `results-file.ts`, `results-summary.ts` | `sync_results`: the pages, the dedupe, the write, the summary.                                                                                           |
-| `tools.ts`, `item-tools.ts`, `topic-tools.ts`         | `get_feed`, `set_feed`, `list_items`, `retire_item`, `list_topics`, `retire_topic`, and `runTool`, which makes an answer from a result or an error.      |
+| `tools.ts`, `item-tools.ts`, `topic-tools.ts`         | `list_items`, `retire_item`, `list_topics`, `retire_topic`, and `runTool`, which makes an answer from a result or an error.                              |
 | `publish-topic.ts`                                    | `publish_topic`: the id, the topic file through `item-folder.ts` and `safe-read.ts`, the schema, then one call.                                          |
 | `publish.ts`, `item-folder.ts`, `upload.ts`           | `publish_item`: the folder rule, the order of the steps, the upload to S3.                                                                               |
 | `safe-read.ts`                                        | `readRegularFile`: opens `manifest.json` and the entry file without following a link, with a size limit, and takes the kind and size from the open file. |
@@ -177,7 +174,7 @@ Nothing else is secret: the site's address is public, and the session file holds
 
 `npm test -w packages/mcp`. Every tool is tried against a fake of the site, on loopback, that does what CloudFront and the Lambda do: the login page for a request with no cookies, a 401 for a wrong token, the rules of a POST, pages and cursors, and an upload form that refuses a file that does not come last.
 
-- `failures.test.ts` calls each of the nine tools through an MCP client against ten faults (the site down, a timeout, 503, 429, no token, a wrong token, no session, a damaged one, one that others can read, cookies that the gate refuses). Each must be an error answer that names the cause, holds no secret, and changes nothing: not the results file, the session file, the feed, the live items or the topics, and nothing is uploaded. The topic tools are also called with no fault, to show that the call itself is good.
+- `failures.test.ts` calls each of the seven tools through an MCP client against ten faults (the site down, a timeout, 503, 429, no token, a wrong token, no session, a damaged one, one that others can read, cookies that the gate refuses). Each must be an error answer that names the cause, holds no secret, and changes nothing: not the results file, the session file, the live items or the topics, and nothing is uploaded. The topic tools are also called with no fault, to show that the call itself is good.
 - `results*.test.ts`, `publish*.test.ts` (`publish-topic.test.ts` for topics) and the tests of the commands break each step and check the same.
 - `server-stdio.test.ts` and the `*-process.test.ts` files start `main.ts`, the login and the note as child processes, as Claude Code and you do.
 - `wiring.test.ts` reads `.mcp.json` and `.claude/settings.json`: the server name, that each path exists, that no value is a secret, and that git tracks `settings.json` and nothing of `.claude/worktrees`.

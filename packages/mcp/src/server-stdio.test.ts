@@ -9,7 +9,7 @@ import { FakeApi } from "./testing/fake-api";
 
 /*
  * These tests start `main.ts` as Claude Code does: a child process, tsx, and the protocol over
- * stdio. They only read (list_items, get_feed), because the server writes `results/` in the
+ * stdio. They only read (list_items), because the server writes `results/` in the
  * repo that it is in.
  */
 
@@ -18,14 +18,12 @@ const tsx = join(repoRoot, "node_modules", ".bin", "tsx");
 const main = join(repoRoot, "packages", "mcp", "src", "main.ts");
 
 const TOOLS = [
-  "get_feed",
   "list_items",
   "list_topics",
   "publish_item",
   "publish_topic",
   "retire_item",
   "retire_topic",
-  "set_feed",
   "sync_results",
 ];
 
@@ -87,7 +85,7 @@ describe("main.ts over stdio", () => {
       STUDY_OWNER_TOKEN: "",
       STUDY_SESSION_FILE: join(dir, "none", "session.json"),
     });
-    const result = await text(client, "get_feed");
+    const result = await text(client, "list_items");
     expect(result.isError).toBe(true);
     expect(result.text).toContain("STUDY_OWNER_TOKEN is not set");
   }, 30_000);
@@ -134,7 +132,7 @@ describe("main.ts over stdio", () => {
       STUDY_OWNER_TOKEN: fake.token,
       STUDY_SESSION_FILE: file,
     });
-    expect((await text(client, "get_feed")).isError).toBe(false);
+    expect((await text(client, "list_items")).isError).toBe(false);
     const saved = JSON.parse(await readFile(file, "utf8")) as {
       cookies: Record<string, string>;
     };
