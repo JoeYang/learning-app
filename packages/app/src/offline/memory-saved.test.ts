@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { quizManifest } from "../testing/fixtures";
 import {
   blobOf,
-  feedOf,
   indexOf,
   progressOf,
   textOf,
@@ -13,13 +12,9 @@ import { createMemorySaved } from "./memory-saved";
 describe("createMemorySaved", () => {
   it("keeps the copies, the files and the sync state while the page is open", async () => {
     const store = createMemorySaved();
-    expect(await store.getFeed()).toBeNull();
     expect(await store.getIndex()).toBeNull();
-    const feed = feedOf(1, ["a"]);
     const index = indexOf([quizManifest()]);
-    await store.putFeed(feed);
     await store.putIndex(index);
-    expect(await store.getFeed()).toEqual(feed);
     expect(await store.getIndex()).toEqual(index);
     expect(await store.getTopics()).toBeNull();
     expect(await store.getProgress()).toBeNull();

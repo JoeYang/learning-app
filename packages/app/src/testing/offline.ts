@@ -1,5 +1,4 @@
 import type {
-  Feed,
   ItemsIndex,
   Manifest,
   ProgressIndex,
@@ -16,21 +15,7 @@ import {
 } from "../offline/types";
 import { eventN } from "./idb";
 
-/** What the offline tests share: a feed, an index and events, built from plain lists. */
-
-/** A feed of the given version, with one entry for each item, ranked in the order given. */
-export function feedOf(version: number, items: readonly string[]): Feed {
-  return {
-    version,
-    entries: items.map((item, place) => ({
-      item,
-      rank: place + 1,
-      why: `Why ${item}.`,
-      warmup: [],
-    })),
-    lastFetchedAt: null,
-  };
-}
+/** What the offline tests share: an index and events, built from plain lists. */
 
 /** An index of the manifests, each published one hour after the one before. */
 export function indexOf(manifests: readonly Manifest[]): ItemsIndex {
@@ -125,7 +110,6 @@ export function memorySaved(
 ): SavedStore & {
   readonly entries: Map<string, Blob>;
   readonly state: {
-    feed: Feed | null;
     index: ItemsIndex | null;
     topics: TopicsIndex | null;
     progress: ProgressIndex | null;
@@ -135,13 +119,11 @@ export function memorySaved(
 } {
   const entries = new Map<string, Blob>();
   const state: {
-    feed: Feed | null;
     index: ItemsIndex | null;
     topics: TopicsIndex | null;
     progress: ProgressIndex | null;
     sync: SyncState;
   } = {
-    feed: null,
     index: null,
     topics: null,
     progress: null,
@@ -155,15 +137,6 @@ export function memorySaved(
     entries,
     state,
     broken,
-    getFeed: () => {
-      if (broken.has("getFeed")) return failed("getFeed");
-      return Promise.resolve(state.feed);
-    },
-    putFeed: (feed) => {
-      if (broken.has("putFeed")) return failed("putFeed");
-      state.feed = feed;
-      return Promise.resolve();
-    },
     getIndex: () => {
       if (broken.has("getIndex")) return failed("getIndex");
       return Promise.resolve(state.index);

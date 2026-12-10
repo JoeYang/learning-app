@@ -72,8 +72,6 @@ function lazyStores(
   const outbox = opened.then((o) => o.outbox);
   return {
     saved: {
-      getFeed: () => saved.then((s) => s.getFeed()),
-      putFeed: (feed) => saved.then((s) => s.putFeed(feed)),
       getIndex: () => saved.then((s) => s.getIndex()),
       putIndex: (index) => saved.then((s) => s.putIndex(index)),
       getTopics: () => saved.then((s) => s.getTopics()),

@@ -1,9 +1,7 @@
 import {
-  feedSchema,
   itemsIndexSchema,
   progressIndexSchema,
   topicsIndexSchema,
-  type Feed,
   type ItemsIndex,
   type ProgressIndex,
   type StudyEventInput,
@@ -31,8 +29,10 @@ import {
   doneItems,
 } from "./types";
 
-/** The keys of the `sync` store. */
-const FEED = "feed";
+/**
+ * The keys of the `sync` store. A phone that ran the app before #35 also has the key `feed`, its
+ * last copy of the feed: nothing reads or writes it now, and it is left where it is.
+ */
 const INDEX = "index";
 const TOPICS = "topics";
 const PROGRESS = "progress";
@@ -145,11 +145,6 @@ export async function openIdbOffline(
   };
 
   const saved: SavedStore = {
-    async getFeed(): Promise<Feed | null> {
-      const parsed = feedSchema.safeParse(await syncGet(FEED));
-      return parsed.success ? parsed.data : null;
-    },
-    putFeed: (feed) => syncPut(FEED, feed),
     async getIndex(): Promise<ItemsIndex | null> {
       const parsed = itemsIndexSchema.safeParse(await syncGet(INDEX));
       return parsed.success ? parsed.data : null;

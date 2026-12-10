@@ -6,7 +6,6 @@ import { doneN, eventN, rawAll, rawPut } from "../testing/idb";
 import {
   blobOf,
   events,
-  feedOf,
   indexOf,
   progressOf,
   textOf,
@@ -37,22 +36,18 @@ async function fill(factory: IDBFactory, count: number) {
 const quota = () => new DOMException("full", "QuotaExceededError");
 
 describe("the saved store", () => {
-  it("keeps the feed and the index, and reads them back", async () => {
+  it("keeps the index, and reads it back", async () => {
     const { saved } = await fresh();
-    expect(await saved.getFeed()).toBeNull();
     expect(await saved.getIndex()).toBeNull();
-    const feed = feedOf(3, ["strategy-quiz"]);
     const index = indexOf([quizManifest()]);
-    await saved.putFeed(feed);
     await saved.putIndex(index);
-    expect(await saved.getFeed()).toEqual(feed);
     expect(await saved.getIndex()).toEqual(index);
   });
 
-  it("gives null for a copy that no longer fits the schema", async () => {
+  it("gives null for a copy of the index that no longer fits the schema", async () => {
     const { saved, factory } = await fresh();
-    await rawPut(factory, "sync", { version: "x" }, "feed");
-    expect(await saved.getFeed()).toBeNull();
+    await rawPut(factory, "sync", { items: "x" }, "index");
+    expect(await saved.getIndex()).toBeNull();
   });
 
   it("keeps the topics and the progress, and reads them back", async () => {
