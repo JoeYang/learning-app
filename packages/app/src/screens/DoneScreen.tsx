@@ -1,8 +1,7 @@
 import { RATINGS } from "@joes-learning-app/schema";
 import { useMemo } from "react";
+import { useCatalog } from "../catalog/useCatalog";
 import { BottomBar } from "../components/BottomBar";
-import { todayCards } from "../feed/today";
-import { useTodayData } from "../feed/useTodayData";
 import { homeHash, lookHash, startHash } from "../route";
 import { summarize, type Miss } from "../session/summary";
 import type {
@@ -11,6 +10,7 @@ import type {
   SessionAction,
   SessionState,
 } from "../session/types";
+import { startNextOf } from "../topics/start-next";
 import { SessionFrame } from "./SessionFrame";
 
 const RATING_LABEL: Record<Rating, string> = {
@@ -66,10 +66,11 @@ function MissItem({ miss }: { miss: Miss }) {
 /**
  * The done screen: the score of each step, each miss with its why (a miss of a deck or an html
  * item links to its slide), and the rating. A rating takes one tap and can change; each change
- * is one event. The bottom bar has Home and, when the feed has a card after this session,
- * Start next with its title. The feed, the index and the history load here; while they load,
- * or when they fail, only Home shows, with no alert. Both buttons forget the session first
- * (its events stay in the outbox), then go Home or to the next item.
+ * is one event. The bottom bar has Home and, when the topic of this item has an item to study
+ * next (`startNextOf`: the topic's Continue target, never this item), Start next with its
+ * title. The catalog loads here; while it loads, or when it fails, only Home shows, with no
+ * alert. Both buttons forget the session first (its events stay in the outbox), then go Home
+ * or to the next item.
  */
 export function DoneScreen({
   state,
@@ -83,15 +84,8 @@ export function DoneScreen({
   leave: () => Promise<void>;
 }) {
   const summary = useMemo(() => summarize(state), [state]);
-  const { data } = useTodayData();
-  // This session may not be in the history yet, so it is counted here.
-  const next =
-    data.status === "ready"
-      ? todayCards(data.feed, data.index, [
-          state,
-          ...data.finished.filter((s) => s.id !== state.id),
-        ])[0]
-      : undefined;
+  const { data } = useCatalog();
+  const next = startNextOf(data, state.manifest.id);
   const goTo = (hash: string) => {
     void leave().then(() => {
       window.location.hash = hash;
@@ -108,14 +102,14 @@ export function DoneScreen({
         <BottomBar>
           <button
             type="button"
-            className={next === undefined ? "btn" : "btn btn--ghost"}
+            className={next === null ? "btn" : "btn btn--ghost"}
             onClick={() => {
               goTo(homeHash());
             }}
           >
             Home
           </button>
-          {next !== undefined && (
+          {next !== null && (
             <button
               type="button"
               className="btn btn--stack"
