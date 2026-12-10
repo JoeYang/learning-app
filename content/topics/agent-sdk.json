@@ -15,7 +15,11 @@
     },
     {
       "title": "What does it know?",
-      "items": ["agent-sdk-08-subagents", "agent-sdk-09-sessions"]
+      "items": [
+        "agent-sdk-07-context",
+        "agent-sdk-08-subagents",
+        "agent-sdk-09-sessions"
+      ]
     },
     {
       "title": "Can you trust it in production?",

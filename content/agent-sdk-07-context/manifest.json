@@ -1,0 +1,75 @@
+{
+  "id": "agent-sdk-07-context",
+  "version": 1,
+  "title": "Context engineering",
+  "track": "The Claude Agent SDK",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk7-paste-everything",
+      "prompt": "A teammate wants every runbook, dashboard export and old incident pasted into the prompt, to be safe. What does the principle suggest?",
+      "options": [
+        "Do it: more tokens always make the model recall better",
+        "Keep only high-signal tokens; fetch the rest later",
+        "Cut it to a single line: shorter is always better"
+      ],
+      "answer": 1,
+      "why": "Recall falls as tokens increase (context rot), so aim for the smallest set of high-signal tokens. Minimal does not necessarily mean short, so give what the task needs, and bring in the rest when needed.",
+      "slide": 3
+    },
+    {
+      "id": "sdk7-no-system-prompt",
+      "prompt": "A teammate sets no systemPrompt, assuming the agent has Claude Code's safety instructions. Is the assumption right?",
+      "options": [
+        "Yes: the SDK always uses the claude_code prompt",
+        "Yes, as long as settingSources is empty",
+        "No: the minimal default omits them",
+        "No: with no systemPrompt the SDK sends nothing"
+      ],
+      "answer": 2,
+      "why": "With no systemPrompt the SDK uses a minimal prompt that covers tool calling but omits the rest of the claude_code preset, including its security and safety instructions. Set the preset to get them.",
+      "slide": 5
+    },
+    {
+      "id": "sdk7-tenants",
+      "prompt": "A multi-tenant service sets settingSources to an empty array. Which input is still read by default?",
+      "options": [
+        "Project CLAUDE.md files",
+        "User skills in ~/.claude/skills",
+        "Local settings.local.json",
+        "Auto memory for the project"
+      ],
+      "answer": 3,
+      "why": "An empty array disables user, project and local settings, but some inputs are read regardless: managed policy settings, ~/.claude.json, auto memory (unless turned off), and claude.ai MCP connectors (with a claude.ai login).",
+      "slide": 6
+    },
+    {
+      "id": "sdk7-first-message",
+      "prompt": "A rule given in the first message is forgotten after compaction. Which placement does the SDK re-inject on every request?",
+      "options": [
+        "CLAUDE.md, via settingSources",
+        "The first message, sent once",
+        "A tool result from an earlier call",
+        "The summary that compaction writes"
+      ],
+      "answer": 0,
+      "why": "Compaction replaces older messages with a summary, so early instructions may not be preserved. CLAUDE.md content is re-injected on every request, so a persistent rule belongs there.",
+      "slide": 10
+    },
+    {
+      "id": "sdk7-twenty-runbooks",
+      "prompt": "The team has twenty runbooks, and most incidents need only one. Which design keeps the starting context smallest?",
+      "options": [
+        "Put all twenty in CLAUDE.md",
+        "Put all twenty in the system prompt",
+        "One skill for each runbook",
+        "Paste the runbooks in the first message"
+      ],
+      "answer": 2,
+      "why": "Skills load on demand: only short descriptions are in context at the start, and the full runbook loads when it is invoked. CLAUDE.md and the system prompt are in every request.",
+      "slide": 7
+    }
+  ]
+}
