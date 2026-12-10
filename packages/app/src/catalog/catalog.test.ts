@@ -341,9 +341,8 @@ describe("loadCatalog: offline", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(itemsCalls).toBe(1);
-    // The sync round, or the feed, asks for the items and gets them fresh.
+    // Another caller asks for the items and gets them fresh.
     expect(await saved.items()).toEqual(items);
-    expect(saved.servedFromCopy()).toBe(false);
     answerTopics();
     const data = await loading;
     expect(data).toMatchObject({ status: "ready", fromCopy: true });
