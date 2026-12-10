@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { feedEntrySchema, type StudyEvent } from "@joes-learning-app/schema";
+import type { StudyEvent } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
 import { DynamoStore } from "../dynamo-store";
 import { StoreError } from "../store";
 import { FakeDynamo } from "../testing/fake-dynamo";
-import { answerEvent, sampleEntry } from "../testing/sample";
+import { answerEvent } from "../testing/sample";
 import { DynamoOwnerStore } from "./dynamo-owner-store";
 
 const table = "study-site";
-const at = "2026-12-05T01:00:00.000Z";
 
 function setup() {
   const fake = new FakeDynamo(table);
@@ -91,12 +90,12 @@ describe("DynamoOwnerStore.eventsSince", () => {
     expect(page.events).toEqual([exact]);
   });
 
-  it("gives nothing but events: not the id markers, the feed or the items", async () => {
+  it("gives nothing but events: not the id markers, the topics or the items", async () => {
     const { store, study, fake } = setup();
     await seed(study, [eventAt(seconds(1))]);
-    fake.rows.set("FEED|current", {
-      pk: { S: "FEED" },
-      sk: { S: "current" },
+    fake.rows.set("TOPICS|revision", {
+      pk: { S: "TOPICS" },
+      sk: { S: "revision" },
     });
     expect(
       (await store.eventsSince(start, undefined, 500)).events,
@@ -252,211 +251,5 @@ describe("DynamoOwnerStore.eventsSince", () => {
         store.eventsSince(start, undefined, limit),
       ).rejects.toBeInstanceOf(RangeError);
     }
-  });
-});
-
-describe("DynamoOwnerStore.readFeed", () => {
-  it("is version 0 with no entries and no fetch before a feed is set", async () => {
-    const { store } = setup();
-    expect(await store.readFeed()).toEqual({
-      version: 0,
-      entries: [],
-      lastFetchedAt: null,
-    });
-  });
-
-  it("gives the feed as it was set and the time a phone last fetched it", async () => {
-    const { store, study } = setup();
-    const entries = [sampleEntry("a-1", 1), sampleEntry("b-1", 2)];
-    await store.setFeed(0, entries, at);
-    await study.recordFetch("2026-12-05T02:00:00.000Z");
-    expect(await store.readFeed()).toEqual({
-      version: 1,
-      entries,
-      lastFetchedAt: "2026-12-05T02:00:00.000Z",
-    });
-  });
-
-  it("records no fetch: it only reads, and never writes the fetch item", async () => {
-    const { store, fake } = setup();
-    await store.readFeed();
-    await store.readFeed();
-    expect(fake.sent.every((name) => name === "GetItemCommand")).toBe(true);
-    expect(fake.rows.has("FEED|fetched")).toBe(false);
-  });
-
-  it("is a plain error, not a StoreError, for a feed that is damaged", async () => {
-    const { store, fake } = setup();
-    fake.rows.set("FEED|current", {
-      pk: { S: "FEED" },
-      sk: { S: "current" },
-      version: { N: "2" },
-      entries: { S: "{oops" },
-    });
-    const error = await store.readFeed().catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(StoreError);
-  });
-
-  it("is a StoreError when the table is down", async () => {
-    const { store, fake } = setup();
-    fake.failWith = new Error("down");
-    await expect(store.readFeed()).rejects.toBeInstanceOf(StoreError);
-  });
-
-  it("is a StoreError when only the fetch time cannot be read", async () => {
-    const { store, fake } = setup();
-    fake.failAfter = 1;
-    await expect(store.readFeed()).rejects.toBeInstanceOf(StoreError);
-  });
-
-  it("reads a fetch time that is not a time as no fetch", async () => {
-    const { store, fake } = setup();
-    fake.rows.set("FEED|fetched", {
-      pk: { S: "FEED" },
-      sk: { S: "fetched" },
-      fetchedAt: { S: "yesterday" },
-    });
-    expect((await store.readFeed()).lastFetchedAt).toBeNull();
-  });
-});
-
-describe("DynamoOwnerStore.setFeed", () => {
-  const entries = [sampleEntry("a-1", 1), sampleEntry("b-1", 2)];
-
-  it("stores the first feed at version 1 when the caller read version 0", async () => {
-    const { store, fake } = setup();
-    expect(await store.setFeed(0, entries, at)).toEqual({
-      result: "set",
-      version: 1,
-    });
-    const row = fake.rows.get("FEED|current");
-    expect(row?.version?.N).toBe("1");
-    expect(JSON.parse(row?.entries?.S ?? "")).toEqual(entries);
-    expect(row?.updatedAt?.S).toBe(at);
-  });
-
-  it("stores the next feed one above the version that was read", async () => {
-    const { store } = setup();
-    await store.setFeed(0, entries, at);
-    expect(await store.setFeed(1, [sampleEntry("c-1", 1)], at)).toEqual({
-      result: "set",
-      version: 2,
-    });
-    expect((await store.readFeed()).entries.map((e) => e.item)).toEqual([
-      "c-1",
-    ]);
-  });
-
-  it("stores an empty feed", async () => {
-    const { store } = setup();
-    await store.setFeed(0, entries, at);
-    expect(await store.setFeed(1, [], at)).toEqual({
-      result: "set",
-      version: 2,
-    });
-    expect((await store.readFeed()).entries).toEqual([]);
-  });
-
-  it("refuses a version that is old, says the current one, and writes nothing", async () => {
-    const { store, fake } = setup();
-    await store.setFeed(0, entries, at);
-    await store.setFeed(1, entries, at);
-    await store.setFeed(2, entries, at);
-    const before = structuredClone(fake.rows.get("FEED|current"));
-    expect(await store.setFeed(1, [sampleEntry("z-1", 1)], at)).toEqual({
-      result: "conflict",
-      version: 3,
-    });
-    expect(fake.rows.get("FEED|current")).toEqual(before);
-  });
-
-  it("refuses version 0 when a feed has been set, and a version ahead of the feed", async () => {
-    const { store } = setup();
-    await store.setFeed(0, entries, at);
-    expect(await store.setFeed(0, entries, at)).toEqual({
-      result: "conflict",
-      version: 1,
-    });
-    expect(await store.setFeed(5, entries, at)).toEqual({
-      result: "conflict",
-      version: 1,
-    });
-  });
-
-  it("refuses a version above 0 when there is no feed, and says version 0", async () => {
-    const { store, fake } = setup();
-    expect(await store.setFeed(4, entries, at)).toEqual({
-      result: "conflict",
-      version: 0,
-    });
-    expect(fake.rows.has("FEED|current")).toBe(false);
-  });
-
-  it("lets exactly one of two sets that read the same version win", async () => {
-    const { store } = setup();
-    await store.setFeed(0, entries, at);
-    const answers = await Promise.all([
-      store.setFeed(1, [sampleEntry("one-1", 1)], at),
-      store.setFeed(1, [sampleEntry("two-1", 1)], at),
-    ]);
-    expect(answers.filter((a) => a.result === "set")).toHaveLength(1);
-    expect(answers.filter((a) => a.result === "conflict")).toEqual([
-      { result: "conflict", version: 2 },
-    ]);
-    expect((await store.readFeed()).version).toBe(2);
-  });
-
-  it("lets exactly one of 20 first sets win", async () => {
-    const { store } = setup();
-    const answers = await Promise.all(
-      Array.from({ length: 20 }, (_, n) =>
-        store.setFeed(0, [sampleEntry(`item-${String(n)}`, 1)], at),
-      ),
-    );
-    expect(answers.filter((a) => a.result === "set")).toHaveLength(1);
-    expect((await store.readFeed()).version).toBe(1);
-  });
-
-  it("stores entries that the phone's route reads back, and that pass the schema", async () => {
-    const { store, study } = setup();
-    await store.setFeed(0, entries, at);
-    const read = await study.readFeed();
-    expect(read).toEqual({ version: 1, entries });
-    for (const entry of read.entries) {
-      expect(feedEntrySchema.safeParse(entry).success).toBe(true);
-    }
-  });
-
-  it("does not touch the item of the phone's fetch", async () => {
-    const { store, study, fake } = setup();
-    await study.recordFetch("2026-12-05T02:00:00.000Z");
-    await store.setFeed(0, entries, at);
-    expect(fake.rows.get("FEED|fetched")?.fetchedAt?.S).toBe(
-      "2026-12-05T02:00:00.000Z",
-    );
-  });
-
-  it("is a StoreError when the table is down, and when the read of the current version fails", async () => {
-    const { store, fake } = setup();
-    fake.failWith = new Error("down");
-    await expect(store.setFeed(0, entries, at)).rejects.toBeInstanceOf(
-      StoreError,
-    );
-    fake.failWith = undefined;
-    await store.setFeed(0, entries, at);
-    // The write is refused by its condition, and then the read that says why fails.
-    fake.failAfter = 1;
-    await expect(store.setFeed(0, entries, at)).rejects.toBeInstanceOf(
-      StoreError,
-    );
-  });
-
-  it("writes nothing when the table fails", async () => {
-    const { store, fake } = setup();
-    fake.failWith = new Error("down");
-    await store.setFeed(0, entries, at).catch(() => undefined);
-    fake.failWith = undefined;
-    expect(fake.rows.has("FEED|current")).toBe(false);
   });
 });
