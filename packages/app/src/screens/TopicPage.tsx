@@ -1,5 +1,6 @@
 import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
+import { OfflineBadge } from "../components/OfflineBadge";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
 import { useCatalog } from "../catalog/useCatalog";
@@ -17,7 +18,10 @@ function Tick({ done }: { done: boolean }) {
   );
 }
 
-/** One item of a phase: its tick, title, kind, minutes and state, and how to open it. */
+/**
+ * One item of a phase: its tick, title, kind, minutes and state, its offline mark (Download or
+ * Remove), and how to open it.
+ */
 function ItemRow({ link }: { link: ItemLink }) {
   const { manifest, done } = link.item;
   return (
@@ -29,6 +33,7 @@ function ItemRow({ link }: { link: ItemLink }) {
           {manifest.kind} · {manifest.minutes} min ·{" "}
           <span className="pp-tag">{itemTag(link.item)}</span>
         </p>
+        <OfflineBadge manifest={manifest} />
       </div>
       <a
         className="btn btn--ghost"
