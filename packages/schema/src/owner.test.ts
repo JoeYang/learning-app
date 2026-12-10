@@ -19,8 +19,6 @@ import {
   resultsQuerySchema,
   retireAnswerSchema,
   retireInputSchema,
-  setFeedAnswerSchema,
-  setFeedInputSchema,
   speechAnswerSchema,
   speechInputSchema,
   type OwnerItem,
@@ -28,7 +26,6 @@ import {
   type PublishTopicAnswer,
   type PublishTopicInput,
   type ResultsPage,
-  type SetFeedInput,
   type SpeechInput,
 } from "./owner";
 
@@ -59,13 +56,6 @@ const event = (over: object = {}) => ({
   at: "2026-12-04T09:29:41.000Z",
   received: "2026-12-04T09:30:00.123Z",
   data: {},
-  ...over,
-});
-const entry = (over: object = {}) => ({
-  item: "java-observer-1",
-  rank: 1,
-  why: "You are due for it.",
-  warmup: [],
   ...over,
 });
 const scores = (over: object = {}) => ({
@@ -225,69 +215,6 @@ describe("resultsPageSchema", () => {
     expect(
       refusedAt(resultsPageSchema, { events: [], next: null, more: 1 }),
     ).toEqual([""]);
-  });
-});
-
-describe("setFeedInputSchema", () => {
-  it("takes a version and the entries, with the rules of the feed", () => {
-    const input: SetFeedInput = setFeedInputSchema.parse({
-      version: 4,
-      entries: [entry(), entry({ item: "java-factory-1", rank: 2 })],
-    });
-    expect(input.version).toBe(4);
-  });
-
-  it("takes version 0 and no entries: the first feed, or an empty one", () => {
-    expect(
-      setFeedInputSchema.safeParse({ version: 0, entries: [] }).success,
-    ).toBe(true);
-  });
-
-  it("keeps the feed's rules: unique ranks and items, a warm-up of another item", () => {
-    expect(
-      refusedAt(setFeedInputSchema, {
-        version: 1,
-        entries: [entry(), entry({ item: "b-1" })],
-      }),
-    ).toEqual(["entries"]);
-    expect(
-      refusedAt(setFeedInputSchema, {
-        version: 1,
-        entries: [entry(), entry({ rank: 2 })],
-      }),
-    ).toEqual(["entries"]);
-    expect(
-      refusedAt(setFeedInputSchema, {
-        version: 1,
-        entries: [entry({ warmup: [{ item: "java-observer-1", q: "obs-1" }] })],
-      }),
-    ).toEqual(["entries.0.warmup"]);
-  });
-
-  it("refuses a negative or fractional version, a missing key and lastFetchedAt", () => {
-    expect(refusedAt(setFeedInputSchema, { version: -1, entries: [] })).toEqual(
-      ["version"],
-    );
-    expect(
-      refusedAt(setFeedInputSchema, { version: 1.5, entries: [] }),
-    ).toEqual(["version"]);
-    expect(refusedAt(setFeedInputSchema, { entries: [] })).toEqual(["version"]);
-    expect(refusedAt(setFeedInputSchema, { version: 1 })).toEqual(["entries"]);
-    expect(
-      refusedAt(setFeedInputSchema, {
-        version: 1,
-        entries: [],
-        lastFetchedAt: null,
-      }),
-    ).toEqual([""]);
-  });
-});
-
-describe("setFeedAnswerSchema", () => {
-  it("answers the new version, which is 1 or more", () => {
-    expect(setFeedAnswerSchema.safeParse({ version: 5 }).success).toBe(true);
-    expect(refusedAt(setFeedAnswerSchema, { version: 0 })).toEqual(["version"]);
-    expect(refusedAt(setFeedAnswerSchema, { version: 5, x: 1 })).toEqual([""]);
   });
 });
 

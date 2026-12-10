@@ -2,7 +2,6 @@ import { z } from "zod";
 import { LIMITS, boundedText, slugId, utcTimestamp } from "./common";
 import { ITEM_KINDS, manifestSchema } from "./manifest";
 import { RATINGS, studyEventSchema } from "./event";
-import { feedSchema } from "./feed";
 import { topicSchema } from "./topic";
 
 /**
@@ -55,21 +54,6 @@ export const resultsQuerySchema = z.strictObject({
 export const resultsPageSchema = z.strictObject({
   events: z.array(studyEventSchema).max(RESULTS_PAGE_MAX),
   next: resultsCursorSchema.nullable(),
-});
-
-/**
- * What Claude POSTs to set the feed: the version it read last, and the new list. The
- * list has the rules of the feed. The version is the one it replaces: an older one is
- * refused, so that two writers cannot overwrite each other.
- */
-export const setFeedInputSchema = feedSchema.pick({
-  version: true,
-  entries: true,
-});
-
-/** The answer to a set feed: its new version. */
-export const setFeedAnswerSchema = z.strictObject({
-  version: z.int().min(1),
 });
 
 /**
@@ -203,8 +187,6 @@ export const speechAnswerSchema = z.strictObject({
 
 export type ResultsQuery = z.infer<typeof resultsQuerySchema>;
 export type ResultsPage = z.infer<typeof resultsPageSchema>;
-export type SetFeedInput = z.infer<typeof setFeedInputSchema>;
-export type SetFeedAnswer = z.infer<typeof setFeedAnswerSchema>;
 export type OwnerItem = z.infer<typeof ownerItemSchema>;
 export type OwnerItems = z.infer<typeof ownerItemsSchema>;
 export type PublishInput = z.infer<typeof publishInputSchema>;
