@@ -8,7 +8,6 @@ import {
   publishAnswerSchema,
   resultsPageSchema,
   retireAnswerSchema,
-  setFeedAnswerSchema,
   publishTopicAnswerSchema,
   resetTopicAnswerSchema,
   speechAnswerSchema,
@@ -24,7 +23,6 @@ import {
 } from "../testing/owner-site";
 import {
   answerEvent,
-  sampleEntry,
   sampleManifest,
   sampleQuiz,
   sampleTopic,
@@ -95,11 +93,6 @@ describe("the owner routes, end to end through the gate", () => {
       "a-1",
     ]);
 
-    const set = await owner(s, "POST", "/api/owner/feed", {
-      body: { version: 0, entries: [sampleEntry("a-1", 1)] },
-    });
-    expect(setFeedAnswerSchema.parse(set.body)).toEqual({ version: 1 });
-
     const speech = await owner(s, "POST", "/api/owner/speech", {
       body: { text: "Ciao.", voice: "Bianca" },
     });
@@ -113,7 +106,6 @@ describe("the owner routes, end to end through the gate", () => {
       retired: true,
     });
     expect(await s.study.listItems()).toEqual([]);
-    expect((await s.study.readFeed()).entries).toEqual([]);
   });
 
   it("publishes a topic, which the phone's list then shows, and retires it", async () => {
@@ -338,8 +330,8 @@ describe("the methods of the owner routes", () => {
     ["GET", "/api/owner/publish/confirm", "POST"],
     ["GET", "/api/owner/retire", "POST"],
     ["GET", "/api/owner/speech", "POST"],
-    ["DELETE", "/api/owner/feed", "GET or POST"],
-    ["PUT", "/api/owner/feed", "GET or POST"],
+    ["DELETE", "/api/owner/feed", "GET"],
+    ["PUT", "/api/owner/feed", "GET"],
   ])(
     "answers a %s to %s with a 405 that names what it takes",
     async (method, path, takes) => {
@@ -423,7 +415,6 @@ describe("the owner token, on the topic routes", () => {
 
 describe("the rules of the gate for a POST, on each owner route that takes one", () => {
   const posts: [string, Record<string, unknown>][] = [
-    ["/api/owner/feed", { version: 0, entries: [] }],
     ["/api/owner/publish", { manifest }],
     ["/api/owner/publish/confirm", { id: "a-1", version: 1 }],
     ["/api/owner/retire", { id: "a-1" }],
