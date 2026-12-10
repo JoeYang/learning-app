@@ -175,7 +175,7 @@ From 1024 px wide (`app.css`, "The desktop layout"):
 - A screen that holds an item frame (the main step of a deck or an html item, and Look again) fills the window like a presentation. `Screen` marks it `app--frame` when it is `flush`. The frame takes all the room between the top bar and step strip and the bottom bar, and the deck scales its slide (a page of 800 x 500, or the page of its look: see [kits.md](kits.md)) to that room: about 1000 px wide on a 1440 x 900 laptop, against 660 px in the column. The buttons of the bottom bar stay at most 680 px wide, centred.
 - Home's list is not shown beside a session.
 
-The phone layout is unchanged. `e2e/feed.spec.ts` tests the edges (719, 720, 1023 and 1024 px) and the desktop sizes.
+The phone layout is unchanged. `e2e/screens.spec.ts` tests the edges (719, 720, 1023 and 1024 px) and the desktop sizes.
 
 ## The start message
 
