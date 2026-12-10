@@ -84,8 +84,8 @@ export function lostRace(error: unknown): boolean {
 
 /**
  * The put that moves the topics revision on from `expected`, only if it is still that: the
- * first one only if there is none. Every write that depends on
- * what the topics list puts it in its transaction.
+ * first one only if there is none. Every write that depends on what the topics list puts it
+ * in its transaction.
  */
 export function revisionMove(table: string, expected: number, at: string) {
   return {
