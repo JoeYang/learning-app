@@ -19,7 +19,7 @@ import type { Plugin } from "vite";
  * A run is named by the cookie `e2e-run`. The control routes under `/__e2e/runs/<id>/` set the
  * state up (see `RunControl` in `offline-fixture.ts`):
  *
- * - `POST seed` replaces the feed, the items and the item files.
+ * - `POST seed` replaces the items and the item files.
  * - `POST build` chooses the build whose files the run is served: `a` or `b`.
  * - `POST fail-posts` makes the next N posts to `/api/events` fail with a status.
  * - `POST network` with `{down: true}` drops every request of the run, as if there were no network.
@@ -38,7 +38,6 @@ export interface SeedItem {
 }
 
 export interface Seed {
-  feed: unknown;
   index: unknown;
   items: SeedItem[];
 }
@@ -279,10 +278,6 @@ export function fakeApi(options: FakeApiOptions): Plugin {
     }
     if (run.seed === null) {
       send(res, 503, "the run has no seed");
-      return;
-    }
-    if (path === "/api/feed") {
-      sendJson(res, 200, run.seed.feed);
       return;
     }
     if (path === "/api/items") {

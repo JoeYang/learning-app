@@ -13,7 +13,7 @@ const HTML = { accept: "text/html" };
 test("the dev server of the e2e tests has no dev site: an address of the API is the app's own page", async ({
   request,
 }) => {
-  for (const path of ["/api/items", "/api/feed", "/items/x/1/index.html"]) {
+  for (const path of ["/api/items", "/api/topics", "/items/x/1/index.html"]) {
     const reply = await request.get(path, { headers: HTML });
     expect(reply.status(), path).toBe(200);
     expect(reply.headers()["content-type"], path).toContain("text/html");

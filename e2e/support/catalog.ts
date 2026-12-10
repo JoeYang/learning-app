@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   manifestSchema,
-  type Feed,
   type ItemsIndex,
   type Manifest,
   type ProgressIndex,
@@ -11,7 +10,7 @@ import {
 import { bridgeClientScript } from "../../packages/kits/src/bridge-client";
 import { templateFiles } from "../../packages/kits/src/templates";
 
-/** What the pages of the app get from the (mocked) site: three items, a feed and their files. */
+/** What the pages of the app get from the (mocked) site: the items, their index and their files. */
 
 export interface FixtureItem {
   manifest: Manifest;
@@ -22,7 +21,6 @@ export interface FixtureItem {
 export interface Catalog {
   items: FixtureItem[];
   index: ItemsIndex;
-  feed: Feed;
   /** The live topics (`GET /api/topics`). None when left out. */
   topics?: TopicsIndex;
   /** The server's progress of each item (`GET /api/progress`). Nothing done when left out. */
@@ -133,39 +131,17 @@ export function hostileItem(): FixtureItem {
   };
 }
 
-/** What a test can change in the catalog: the feed. The default is the version 1 feed below. */
-export interface CatalogOptions {
-  feed?: Feed;
-}
-
 /**
- * The feed. The entry of the deck still lists warm-up questions, as the real feed does until it
- * is removed: a session ignores them.
+ * The catalog of the tests: the quiz, the deck, the listen and the hostile page, in that order,
+ * then `extraItems`, each published an hour after the one before.
  */
-export function buildCatalog(
-  extraItems: FixtureItem[] = [],
-  options: CatalogOptions = {},
-): Catalog {
+export function buildCatalog(extraItems: FixtureItem[] = []): Catalog {
   const items = [
     strategyQuiz(),
     observerDeck(),
     medianVoter(),
     hostileItem(),
     ...extraItems,
-  ];
-  const entries: Feed["entries"] = [
-    {
-      item: "observer-deck",
-      rank: 1,
-      why: "Builds on Strategy.",
-      warmup: [
-        { item: "strategy-quiz", q: "q-1" },
-        { item: "strategy-quiz", q: "q-2" },
-      ],
-    },
-    { item: "median-voter", rank: 2, why: "New.", warmup: [] },
-    { item: "strategy-quiz", rank: 3, why: "A drill.", warmup: [] },
-    { item: "hostile-page", rank: 4, why: "The sandbox test.", warmup: [] },
   ];
   return {
     items,
@@ -175,6 +151,5 @@ export function buildCatalog(
         publishedAt: publishedAt(place),
       })),
     },
-    feed: options.feed ?? { version: 1, entries, lastFetchedAt: null },
   };
 }

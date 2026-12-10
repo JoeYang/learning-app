@@ -48,7 +48,7 @@ test.describe("a deck session", () => {
     // The start replaces the address, so that a reload does not start a second session.
     await expect(page).toHaveURL(/#\/session$/);
 
-    // The session opens on the deck: it has no warm-up, whatever the feed entry lists.
+    // The session opens on the deck: it has no warm-up.
     await expect(title(page)).toHaveText("The Observer pattern");
     await expect(strip(page).locator('[data-step="warmup"]')).toHaveCount(0);
     await expect(strip(page).locator('[data-step="main"]')).toHaveAttribute(

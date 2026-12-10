@@ -104,7 +104,7 @@
         // A request to the app's own origin, with credentials. The address of the app is in the
         // address of this frame (blob:http://host/uuid), so the item can find it.
         var app = location.href.replace(/^blob:/, "").replace(/\/[^/]*$/, "");
-        fetch(app + "/api/feed", { credentials: "include" }).then(
+        fetch(app + "/api/items", { credentials: "include" }).then(
           function (response) {
             // A site that refuses the request (the gate, with no login cookies) gives an error
             // status and nothing that is of use: that is blocked as well.
