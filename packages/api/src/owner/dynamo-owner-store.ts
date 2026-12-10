@@ -15,7 +15,6 @@ import {
   studyEventSchema,
   topicSchema,
   utcTimestamp,
-  type FeedEntry,
   type Manifest,
   type StudyEvent,
   type Topic,
@@ -33,14 +32,12 @@ import {
 import type {
   EventsPage,
   ItemRecord,
-  OwnerFeed,
   OwnerStore,
   PutLiveResult,
   PutTopicResult,
   ResetTopicResult,
   RetireResult,
   RetireTopicResult,
-  SetFeedResult,
   TopicRecord,
 } from "../store";
 
@@ -64,7 +61,7 @@ const retireTries = 3;
 /**
  * The owner store on the site's one DynamoDB table, over the layout that `DynamoStore`
  * documents (api.md has the whole table). It reads what the phone wrote and writes what
- * the phone reads, and never writes an EVENT, an ID or the `FEED fetched` item.
+ * the phone reads, and never writes an EVENT or an ID.
  *
  * Every read is consistent, so that the owner sees what was just stored. A fault of the
  * table is a StoreError, and a condition that did not hold is a result, never a fault.
@@ -151,64 +148,6 @@ export class DynamoOwnerStore implements OwnerStore {
       );
       return undefined;
     }
-  }
-
-  /**
-   * The feed as the phone reads it, and when a phone last fetched it. It reads and
-   * records nothing: the fetch item is the phone route's own.
-   */
-  async readFeed(): Promise<OwnerFeed> {
-    const snapshot = await this.study.readFeed();
-    const fetched = (await this.read("FEED", "fetched"))?.fetchedAt?.S;
-    return {
-      ...snapshot,
-      lastFetchedAt:
-        fetched !== undefined && utcTimestamp.safeParse(fetched).success
-          ? fetched
-          : null,
-    };
-  }
-
-  /**
-   * One conditional write: the feed is stored at `expected + 1` only if the stored
-   * version is `expected`, or there is no feed and `expected` is 0. When the condition
-   * fails, the stored version is read and given back, so that the caller can say it.
-   */
-  async setFeed(
-    expected: number,
-    entries: readonly FeedEntry[],
-    at: string,
-  ): Promise<SetFeedResult> {
-    const version = expected + 1;
-    try {
-      await this.client.send(
-        new PutItemCommand({
-          TableName: this.table,
-          Item: {
-            pk: { S: "FEED" },
-            sk: { S: "current" },
-            version: { N: String(version) },
-            entries: { S: JSON.stringify(entries) },
-            updatedAt: { S: at },
-          },
-          ...(expected === 0
-            ? { ConditionExpression: "attribute_not_exists(pk)" }
-            : {
-                ConditionExpression: "version = :expected",
-                ExpressionAttributeValues: {
-                  ":expected": { N: String(expected) },
-                },
-              }),
-        }),
-      );
-      return { result: "set", version };
-    } catch (error) {
-      if (!conditionFailed(error)) {
-        throw fault(error);
-      }
-    }
-    const current = await this.read("FEED", "current");
-    return { result: "conflict", version: Number(current?.version?.N ?? 0) };
   }
 
   /**

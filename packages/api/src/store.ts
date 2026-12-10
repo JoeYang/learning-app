@@ -67,24 +67,11 @@ export interface StudyStore {
   resetTopic(id: string, at: string): Promise<ResetTopicResult>;
 }
 
-/** The feed with the time a phone last fetched it, or null when none has. */
-export interface OwnerFeed extends FeedSnapshot {
-  readonly lastFetchedAt: string | null;
-}
-
 /** One page of stored events, by the server's time, and the cursor of the next page or null. */
 export interface EventsPage {
   readonly events: StudyEvent[];
   readonly next: string | null;
 }
-
-/**
- * What setting the feed came to. `set`: the feed is stored at `version`. `conflict`: the
- * stored feed is at `version`, which is not the one that the caller replaced.
- */
-export type SetFeedResult =
-  | { readonly result: "set"; readonly version: number }
-  | { readonly result: "conflict"; readonly version: number };
 
 /** One ITEM record, retired or not: the live version's manifest and its times. */
 export interface ItemRecord {
@@ -145,18 +132,6 @@ export interface OwnerStore {
     after: string | undefined,
     limit: number,
   ): Promise<EventsPage>;
-  /** The feed, version 0 with no entries before one has been set, and when a phone last fetched it. */
-  readFeed(): Promise<OwnerFeed>;
-  /**
-   * Stores `entries` as the feed at version `expected + 1`, but only if the stored
-   * version is `expected` (0 when no feed has been stored). Two writers that read the
-   * same version cannot both win. `at` is the time of the write.
-   */
-  setFeed(
-    expected: number,
-    entries: readonly FeedEntry[],
-    at: string,
-  ): Promise<SetFeedResult>;
   /** Every item, retired ones too, in no particular order. A damaged record is logged and left out. */
   listAllItems(): Promise<ItemRecord[]>;
   /** One item, retired or not, or undefined when there is none. */

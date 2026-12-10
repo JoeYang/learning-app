@@ -285,7 +285,10 @@ describe("DynamoOwnerStore.listAllItems", () => {
       await store.putLiveItem(manifest(`item-${String(n)}`, 1), at);
     }
     setItem(fake, "x", {});
-    fake.rows.set("FEED|current", { pk: { S: "FEED" }, sk: { S: "current" } });
+    fake.rows.set("TOPICS|revision", {
+      pk: { S: "TOPICS" },
+      sk: { S: "revision" },
+    });
     fake.pageSize = 5;
     const items = await store.listAllItems();
     expect(items).toHaveLength(12);
