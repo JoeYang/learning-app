@@ -63,6 +63,16 @@ export interface SyncDeps {
   readonly minGapMs?: number;
 }
 
+/** How Remove all saved items went. */
+export interface RemoveAllResult {
+  /** Every download was removed, and no file would not go. */
+  readonly worked: boolean;
+  /** A file stayed on the phone, because the session in progress began with it. */
+  readonly keptForSession: boolean;
+}
+
+const NOT_REMOVED: RemoveAllResult = { worked: false, keptForSession: false };
+
 export interface Sync {
   /** Runs a round now, unless the last one was under 2 minutes ago. */
   start(): Promise<void>;
@@ -76,6 +86,8 @@ export interface Sync {
    * worked; false when the phone would not (the item says so, and stays a download).
    */
   remove(manifest: Manifest): Promise<boolean>;
+  /** Remove all saved items: the same for every download, and says how it went. */
+  removeAll(): Promise<RemoveAllResult>;
   /** Events were saved to the outbox: asks the sender for a send, and counts what waits. */
   queued(): void;
   snapshot(): SyncSnapshot;
@@ -378,6 +390,40 @@ export function createSync(deps: SyncDeps): Sync {
         await republish(worked ? [] : [manifest.id]);
         return worked;
       }).catch(() => false),
+    removeAll: () =>
+      exclusive(async (): Promise<RemoveAllResult> => {
+        const current = await currentManifest();
+        let picks: string[];
+        let entries: readonly SavedKey[];
+        try {
+          // The saved items of a phone from before are adopted first, like any change of the
+          // downloads, so that the downloads that stay (a file that would not go) are all of them.
+          picks = await downloads(indexItems);
+          entries = await saved.listEntries();
+        } catch {
+          // Nothing is known about the files, so nothing is changed.
+          return NOT_REMOVED;
+        }
+        const stayed = new Set<string>();
+        for (const entry of entries) {
+          if (isCurrent(current, entry)) continue;
+          try {
+            await saved.deleteEntry(entry.id, entry.version);
+          } catch {
+            stayed.add(entry.id);
+          }
+        }
+        // What could not be deleted is still a download, so that the next round makes it whole.
+        const rest = picks.filter((id) => stayed.has(id));
+        const kept = settings.setPicks(rest);
+        const failed = [...stayed, ...(kept ? [] : picks)];
+        forget(picks.filter((id) => !failed.includes(id)));
+        await republish(failed);
+        return {
+          worked: failed.length === 0,
+          keptForSession: entries.some((entry) => isCurrent(current, entry)),
+        };
+      }).catch(() => NOT_REMOVED),
     queued() {
       sender.kick();
       void refreshCounts();

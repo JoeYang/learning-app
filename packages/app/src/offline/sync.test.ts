@@ -766,6 +766,7 @@ describe("remove", () => {
     outbox.refused.set("x", "bad");
     const sent = sender.sent;
     await sync.remove(manifestOf("b"));
+    await sync.removeAll();
     expect(outbox.waiting.map((e) => e.id)).toEqual([
       eventN(1).id,
       doneN(2, "b").id,
@@ -955,6 +956,127 @@ describe("remove", () => {
     await expect(sync.remove(manifestOf("a"))).resolves.toBe(true);
     expect(picks.value).toEqual(["x", "b"]);
     expect(ids(saved)).toEqual(["b/1"]);
+  });
+});
+
+describe("remove all", () => {
+  async function downloaded(options: Parameters<typeof setup>[0] = {}) {
+    const made = setup({ picks: ["a", "b", "q"], ...options });
+    await made.sync.start();
+    return made;
+  }
+
+  it("takes every saved item off the phone, and the downloads with them", async () => {
+    const { sync, saved, picks } = await downloaded();
+    expect(ids(saved)).toEqual(["a/1", "b/1"]);
+    await expect(sync.removeAll()).resolves.toEqual({
+      worked: true,
+      keptForSession: false,
+    });
+    expect(ids(saved)).toEqual([]);
+    expect(picks.value).toEqual([]);
+    expect(sync.snapshot().downloaded).toEqual([]);
+    expect(sync.snapshot().items.a).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+    expect(sync.snapshot().items.q).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("keeps the outbox: the answers that wait are still there", async () => {
+    const { sync, outbox, sender } = await downloaded();
+    outbox.waiting.push(eventN(1), doneN(2, "b"));
+    const sent = sender.sent;
+    await sync.removeAll();
+    expect(outbox.waiting).toHaveLength(2);
+    expect(outbox.store.settleCalls).toBe(0);
+    expect(sender.sent).toBe(sent);
+    expect(await outbox.store.waitingDone()).toEqual(["b"]);
+  });
+
+  it("keeps the files of the item of the session in progress", async () => {
+    const { sync, saved } = await downloaded({ current: manifestOf("b") });
+    await expect(sync.removeAll()).resolves.toEqual({
+      worked: true,
+      keptForSession: true,
+    });
+    expect(ids(saved)).toEqual(["b/1"]);
+    expect(sync.snapshot().downloaded).toEqual([]);
+    expect(sync.snapshot().items.b).toEqual({ state: "saved" });
+  });
+
+  it("does not download anything again at the next round", async () => {
+    const { sync, saved, clock, network } = await downloaded();
+    await sync.removeAll();
+    const count = network.entry.mock.calls.length;
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(ids(saved)).toEqual([]);
+    expect(network.entry).toHaveBeenCalledTimes(count);
+  });
+
+  it("removes what it can when one file will not go, and says which item stayed", async () => {
+    const { sync, saved, picks } = await downloaded();
+    const real = saved.deleteEntry.bind(saved);
+    saved.deleteEntry = (id, version) =>
+      id === "a"
+        ? Promise.reject(new Error("the disk failed"))
+        : real(id, version);
+    await expect(sync.removeAll()).resolves.toMatchObject({ worked: false });
+    expect(ids(saved)).toEqual(["a/1"]);
+    // The item that stayed is still a download, so it is whole; the others are gone.
+    expect(picks.value).toEqual(["a"]);
+    expect(sync.snapshot().downloaded).toEqual(["a"]);
+    expect(sync.snapshot().items.a).toEqual({ state: "remove-failed" });
+    expect(sync.snapshot().items.q).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+  });
+
+  it("changes nothing when the saved list cannot be read", async () => {
+    const { sync, saved, picks } = await downloaded();
+    saved.broken.add("listEntries");
+    await expect(sync.removeAll()).resolves.toMatchObject({ worked: false });
+    saved.broken.delete("listEntries");
+    expect(ids(saved)).toEqual(["a/1", "b/1"]);
+    expect(picks.value).toEqual(["a", "b", "q"]);
+  });
+
+  it("says that no file was kept for a session when the item of the session has none", async () => {
+    const { sync } = await downloaded({ current: manifestOf("q") });
+    await expect(sync.removeAll()).resolves.toEqual({
+      worked: true,
+      keptForSession: false,
+    });
+  });
+
+  it("leaves nothing to a later adoption: a phone from before has every saved item removed, and no stray comes back", async () => {
+    const { sync, saved, picks, clock } = setup({
+      picks: null,
+      adopted: false,
+    });
+    for (const id of ["a", "b", "c"]) await saved.putEntry(id, 1, blobOf(id));
+    await expect(sync.removeAll()).resolves.toEqual({
+      worked: true,
+      keptForSession: false,
+    });
+    expect(ids(saved)).toEqual([]);
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.start();
+    expect(ids(saved)).toEqual([]);
+    expect(picks.value).toEqual([]);
+  });
+
+  it("waits for the round that runs", async () => {
+    const { sync, saved } = setup({ picks: ["a", "b"] });
+    const round = sync.start();
+    const removing = sync.removeAll();
+    await Promise.all([round, removing]);
+    expect(ids(saved)).toEqual([]);
   });
 });
 

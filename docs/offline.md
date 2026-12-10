@@ -41,15 +41,15 @@ On each open with signal (and when the page returns to the front, at most once i
 
 **Download.** Nothing is saved by itself. `sync.download(manifest)` adds the item to the downloads and runs a round at once, so that it is saved even less than 2 minutes after the last one; a later round keeps it, and downloads it again if the first try failed. If the page cannot keep the downloads (no `localStorage`), the item says `Not saved: the download failed` and nothing is downloaded, because the next round would drop it. A download with no signal is kept and made at the next round with signal. Rounds and downloads run one at a time, in the order they were asked for.
 
-**Remove.** `sync.remove(manifest)` takes an item off the downloads and deletes its saved files. It:
+**Remove.** `sync.remove(manifest)` takes an item off the downloads and deletes its saved files. `sync.removeAll()` does it for every download (the Settings screen has the button). Both:
 
-- never touches the outbox: no event is sent, settled or deleted, so the answers that wait are still there, and the `done` that waits still counts the item as done;
-- keeps the file that the session in progress began with, a finished session on its done screen too (Look again reads it): the item stops being a download, the file stays, and the next round after another session started deletes it;
-- runs after the round or download that is running, so that an item that is being saved is removed once it is saved, and nothing is left half saved;
-- adopts the saved items first, like any change of the downloads (see "Adopting what is saved"), so that removing one item never leaves the others to be dropped as strays;
-- deletes the files first and the place among the downloads after, and a removed item is not downloaded again, because the next round keeps only the downloads and the session in progress.
+- never touch the outbox: no event is sent, settled or deleted, so the answers that wait are still there, and the `done` that waits still counts the item as done;
+- keep the file that the session in progress began with, a finished session on its done screen too (Look again reads it): the item stops being a download, the file stays, and the next round after another session started deletes it;
+- run after the round or download that is running, so that an item that is being saved is removed once it is saved, and nothing is left half saved;
+- adopt the saved items first, like any change of the downloads (see "Adopting what is saved"), so that removing one item never leaves the others to be dropped as strays;
+- delete the files first and the place among the downloads after, and a removed item is not downloaded again, because the next round keeps only the downloads and the session in progress.
 
-When the phone will not delete a file, or the page cannot keep the downloads, the item says `remove-failed` (`Could not remove: try again`) and stays a download. If some of its files went before the failure, the next round saves the current version again and deletes the other versions: the item is never left neither removed nor downloaded. No screen has a Remove button yet.
+When the phone will not delete a file, or the page cannot keep the downloads, the item says `remove-failed` (`Could not remove: try again`) and stays a download. If some of its files went before the failure, the next round saves the current version again and deletes the other versions: the item is never left neither removed nor downloaded. `removeAll` removes what it can, and leaves the items that stayed as downloads. It answers whether all of it worked, and whether a file stayed because its session is in progress (`RemoveAllResult`: `worked` and `keptForSession`). A saved list that cannot be read changes nothing.
 
 **The old setting.** Older versions kept the setting `study.autoSave` (the switch that saved the first 3 items of the index by themselves). It is ignored: nothing reads it, and it is left where it is. The Settings screen has no switch any more.
 
