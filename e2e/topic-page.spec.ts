@@ -145,6 +145,27 @@ test.describe("the topic page", () => {
     await expect(rows(page, "Strategy")).toHaveText([/done/]);
   });
 
+  test("an item finished on this phone, and not on the server, starts again at its first question", async ({
+    page,
+    context,
+  }) => {
+    const catalog = topicCatalog();
+    await mockApi(context, { ...catalog, progress: { progress: [] } });
+    await playQuiz(page, "strategy-quiz");
+    await page.goto("/#/topic/patterns");
+    await expect(rows(page, "Strategy")).toHaveText([/done/]);
+    await phase(page, "Strategy")
+      .getByRole("link", { name: "Start Strategy quiz" })
+      .click();
+    await expect(page).toHaveURL(/#\/session$/);
+    // A new session of the quiz, at its first of two questions, with nothing answered.
+    await expect(title(page)).toHaveText("Strategy quiz");
+    await expect(page.locator(".topbar__side")).toContainText("1 of 2");
+    await expect(page.locator('[data-question="q-1"]')).toBeVisible();
+    const saved = await readSession(page);
+    expect(saved?.state).toMatchObject({ finishedAt: null, answers: [] });
+  });
+
   test("a finished topic says every item is done, has no Continue, and its items can still be started", async ({
     page,
     context,
