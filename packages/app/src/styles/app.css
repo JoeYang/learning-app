@@ -606,6 +606,32 @@ body {
   font-size: 14px;
 }
 
+/* The offline mark of an item, and the Save button when auto-save is off (`OfflineBadge`,
+   on no screen until #39). */
+.offline-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.offline-badge:empty {
+  display: none;
+}
+
+.offline-badge__text {
+  margin: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.offline-badge__text--saved {
+  color: var(--green);
+}
+
 /* The line under the title of Home: "Synced 08:12 · 3 waiting". */
 .sync-status {
   margin: 0 0 var(--space-3);

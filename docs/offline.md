@@ -45,7 +45,7 @@ On each open with signal (and when the page returns to the front, at most once i
 
 ## The saved state and the status line
 
-No screen shows the saved state of an item now: the feed's cards, which showed it, are gone (#35), and #39 brings it back. The sync round still works it out for each item of the index (`SyncSnapshot.items`: saved, saving, or not saved with its reason). The line under the title of Home (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
+No screen shows the saved state of an item now: the feed's cards, which showed it, are gone (#35). The sync round still works it out for each item of the index (`SyncSnapshot.items`: saved, saving, or not saved with its reason). `components/OfflineBadge.tsx` shows it, and is kept unused until #39 puts it on the items of the Library and the topic page: it says one of `Saved for offline`, `Saving…`, `Not saved: phone storage is full`, `Not saved: the download failed`; an item that is not saved while the phone has no network also says `needs signal`, and one that is saved never does. With auto-save off it has the Save button, the only caller of `sync.saveItem`. The line under the title of Home (`components/SyncStatus.tsx`, `offline/status.ts`) reads `Synced 08:12 · 3 waiting`. It shows the date when the last sync was on another day, `Not synced yet`, `Signed out`, and `· 1 refused` when the site refused an event.
 
 ## The outbox
 
