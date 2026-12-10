@@ -158,7 +158,6 @@ export async function sweepOwnerRoutes(): Promise<
   ];
   const everything: [string, string, Record<string, unknown> | undefined][] = [
     ["GET", "/api/owner/results", undefined],
-    ["GET", "/api/owner/feed", undefined],
     ["GET", "/api/owner/items", undefined],
     ["GET", "/api/owner/topics", undefined],
     ...writes.map(([path, body]): [string, string, Record<string, unknown>] => [

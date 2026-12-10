@@ -1,7 +1,6 @@
 import { OWNER_RESET_TOPIC_PATH, postResetTopic } from "../reset";
 import { say } from "../respond";
 import type { Answer, Request, Routes, Settings, Tries } from "../types";
-import { getOwnerFeed } from "./feed";
 import { getOwnerItems } from "./items";
 import {
   postConfirm,
@@ -49,7 +48,6 @@ export function isOwnerPath(path: string): boolean {
  * | Address                       | Method | What                                           |
  * | ----------------------------- | ------ | ---------------------------------------------- |
  * | /api/owner/results            | GET    | the events since a time, in pages              |
- * | /api/owner/feed               | GET    | the feed, its version and when a phone fetched |
  * | /api/owner/items              | GET    | every item with its times and scores           |
  * | /api/owner/publish            | POST   | check a manifest, hand out an upload form      |
  * | /api/owner/publish/confirm    | POST   | make an uploaded version live                  |
@@ -68,7 +66,6 @@ export function createOwnerRoutes(deps: OwnerRoutesDeps): Routes {
   const { settings, tries, now, log } = deps;
   const routes: Readonly<Record<string, Handlers>> = {
     "/api/owner/results": { GET: (r) => getResults(r, deps) },
-    "/api/owner/feed": { GET: () => getOwnerFeed(deps) },
     "/api/owner/items": { GET: (r) => getOwnerItems(r, deps) },
     [PUBLISH_PATH]: { POST: (r) => postPublish(r, deps) },
     [`${PUBLISH_PATH}/confirm`]: { POST: (r) => postConfirm(r, deps) },
