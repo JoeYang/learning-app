@@ -23,7 +23,7 @@ test.describe("an item that attacks the app", () => {
     const fetched: Record<string, string>[] = [];
     // The gate answers a request that has no login cookies with 403 and no data. A request from
     // the item has a null origin and, if the sandbox holds, no cookies at all.
-    await context.route(/\/api\/feed$/, async (route) => {
+    await context.route(/\/api\/items$/, async (route) => {
       const headers = route.request().headers();
       if (headers.origin !== "null") {
         await route.fallback();

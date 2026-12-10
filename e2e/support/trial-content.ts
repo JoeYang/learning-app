@@ -1,17 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import {
-  feedSchema,
-  manifestSchema,
-  type Feed,
-  type Manifest,
-} from "@joes-learning-app/schema";
+import { manifestSchema, type Manifest } from "@joes-learning-app/schema";
 import type { Catalog, FixtureItem } from "./catalog";
 
 /**
- * The five built sessions of the Java trial (`content/<id>`) and their feed
- * (`content/src/java-ll.feed.json`), read from disk as the site would serve them: the feed at
- * `/api/feed`, the manifests at `/api/items`, and each deck at `/items/<id>/<version>/<entry>`.
+ * The five built sessions of the Java trial (`content/java-ll-<n>-<name>`), read from disk as
+ * the site would serve them: the manifests at `/api/items`, and each deck at
+ * `/items/<id>/<version>/<entry>`.
  */
 
 const CONTENT = resolve(import.meta.dirname, "../../content");
@@ -22,13 +17,20 @@ export interface TrialSession {
   manifest: Manifest;
 }
 
-export function trialFeed(): Feed {
-  return feedSchema.parse(
-    JSON.parse(readFileSync(join(CONTENT, "src/java-ll.feed.json"), "utf8")),
-  );
+/** The ids of the built sessions of the trial, in order (their folders sort by their number). */
+export function trialIds(): string[] {
+  const ids = readdirSync(CONTENT)
+    .filter((name) => /^java-ll-\d+-/.test(name))
+    .sort();
+  if (ids.length !== 5) {
+    throw new Error(
+      `the trial has 5 built sessions, not ${String(ids.length)}`,
+    );
+  }
+  return ids;
 }
 
-/** The built session of one feed entry. A folder that is not built fails here, by name. */
+/** The built session of one id. A folder that is not built fails here, by name. */
 export function trialSession(id: string): TrialSession {
   const folder = join(CONTENT, id);
   const manifest = manifestSchema.parse(
@@ -48,11 +50,9 @@ export function trialSession(id: string): TrialSession {
 }
 
 export function trialCatalog(): Catalog {
-  const feed = trialFeed();
-  const items = feed.entries.map((e) => trialSession(e.item).item);
+  const items = trialIds().map((id) => trialSession(id).item);
   return {
     items,
-    feed,
     index: {
       items: items.map((i) => ({
         manifest: i.manifest,

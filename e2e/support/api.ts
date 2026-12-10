@@ -18,11 +18,6 @@ export interface ApiControl {
   seen: Seen[];
   failEntry: number;
   entryStatus: number;
-  feedStatus: number;
-  /** Make a request for the feed fail as a network error (no answer at all). */
-  feedAbort: boolean;
-  /** Answer the feed with this body (status 200) in place of the feed, e.g. text that is not JSON. */
-  feedBody: string | null;
   itemsStatus: number;
   /** The status of `GET /api/topics`; 200 answers the catalog's topics. */
   topicsStatus: number;
@@ -33,8 +28,8 @@ export interface ApiControl {
   /** The status of `GET /api/progress`; 200 answers the catalog's progress. */
   progressStatus: number;
   /**
-   * The feed, the index, the items, the topics and the progress that the site answers with. A
-   * test may replace them.
+   * The index, the items, the topics and the progress that the site answers with. A test may
+   * replace them.
    */
   catalog: Catalog;
   /**
@@ -70,7 +65,7 @@ const json = (status: number, body: unknown) => ({
 });
 
 /**
- * Stands in for the site: `GET /api/feed`, `GET /api/items`, `GET /api/topics`, `GET /api/progress`,
+ * Stands in for the site: `GET /api/items`, `GET /api/topics`, `GET /api/progress`,
  * `POST /api/topics/reset` and `GET /items/<id>/<version>/<entry>`.
  * Everything else is left to the dev server. Dropped at the end of the test with the context.
  */
@@ -82,9 +77,6 @@ export async function mockApi(
     seen: [],
     failEntry: 0,
     entryStatus: 200,
-    feedStatus: 200,
-    feedAbort: false,
-    feedBody: null,
     itemsStatus: 200,
     topicsStatus: 200,
     topicsAbort: false,
@@ -101,7 +93,7 @@ export async function mockApi(
     entryBody: new Map(),
   };
   await context.route(
-    /\/(api\/(feed|items|topics|progress)|items\/[^/]+\/\d+\/[^/]+)$/,
+    /\/(api\/(items|topics|progress)|items\/[^/]+\/\d+\/[^/]+)$/,
     async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
@@ -110,26 +102,6 @@ export async function mockApi(
         path,
         headers: request.headers(),
       });
-      if (path === "/api/feed") {
-        if (control.feedAbort) {
-          await route.abort();
-          return;
-        }
-        if (control.feedBody !== null) {
-          await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: control.feedBody,
-          });
-          return;
-        }
-        await route.fulfill(
-          control.feedStatus === 200
-            ? json(200, control.catalog.feed)
-            : { status: control.feedStatus, body: "no" },
-        );
-        return;
-      }
       if (path === "/api/items") {
         await route.fulfill(
           control.itemsStatus === 200

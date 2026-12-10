@@ -1,13 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
-import { trialCatalog, trialFeed, trialSession } from "./support/trial-content";
+import { trialCatalog, trialIds, trialSession } from "./support/trial-content";
 
 // The five sessions of the Java trial, built (content/<id>), run one by one from #/start/<id>
 // in the local app: the deck in its frame, the check and the done screen. The
 // spec has no project of its own, so it runs at iPhone size in Chromium and WebKit, and on the
 // desktop projects too.
-
-const feed = trialFeed();
 
 const bar = (page: Page) =>
   page.getByRole("navigation", { name: "Session controls" });
@@ -42,8 +40,7 @@ async function answerAndGoOn(page: Page, item: string, q: string) {
     .click();
 }
 
-for (const entry of feed.entries) {
-  const id = entry.item;
+for (const id of trialIds()) {
   const session = trialSession(id);
   const own = session.manifest.questions ?? [];
 
@@ -75,7 +72,7 @@ for (const entry of feed.entries) {
       await page.goto(`/#/start/${id}`);
       await expect(page).toHaveURL(/#\/session$/);
 
-      // The session opens on the deck, whatever warm-ups the feed entry lists.
+      // The session opens on the deck: it has no warm-up.
       await expect(title(page)).toHaveText(session.manifest.title);
 
       // The deck, in its frame: go to the last slide, tapping the right choice on each question.

@@ -191,7 +191,6 @@ test.describe("the library", () => {
     await mockApi(context, {
       items: [],
       index: { items: [] },
-      feed: { version: 0, entries: [], lastFetchedAt: null },
     });
     await page.goto("/#/library");
     await expect(page.getByText("Nothing in the Library yet.")).toBeVisible();

@@ -22,7 +22,7 @@ export interface Received {
 /** The controls of one run (see the list at the top of `fake-api.ts`). */
 export interface RunControl {
   readonly id: string;
-  /** Replaces the feed, the items index and the item files. The default is T-9's catalog. */
+  /** Replaces the items index and the item files. The default is T-9's catalog. */
   seed(catalog?: Catalog): Promise<void>;
   /** Serves the run the files of build A or build B. */
   useBuild(build: "a" | "b"): Promise<void>;
@@ -45,7 +45,6 @@ export interface RunControl {
 /** What the fake site answers, made from a catalog. */
 export function seedOf(catalog: Catalog): Seed {
   return {
-    feed: catalog.feed,
     index: catalog.index,
     items: catalog.items.flatMap(({ manifest, entry }) =>
       entry === null || !("entry" in manifest)
