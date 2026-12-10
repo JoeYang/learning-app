@@ -178,7 +178,6 @@ Every request needs the header `x-owner-token`, and every POST needs `x-amz-cont
 | ---------------------------- | ------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | `/api/owner/results`         | GET    | The events received since a time, in pages of at most 500.                                 | `resultsQuerySchema`, `resultsPageSchema`             |
 | `/api/owner/feed`            | GET    | The feed as the phone gets it, and when a phone last fetched it. Records no fetch.         | `feedSchema`                                          |
-| `/api/owner/feed`            | POST   | Sets the feed, at the version that was read.                                               | `setFeedInputSchema`, `setFeedAnswerSchema`           |
 | `/api/owner/items`           | GET    | Every item, retired ones too, with four times and the scores. `?track=` filters.           | `ownerItemsQuerySchema`, `ownerItemsSchema`           |
 | `/api/owner/publish`         | POST   | Checks a manifest, writes it to S3 and hands out an upload form for the entry file.        | `publishInputSchema`, `publishAnswerSchema`           |
 | `/api/owner/publish/confirm` | POST   | Makes an uploaded version live. The only call that changes what is live.                   | `confirmInputSchema`, `confirmAnswerSchema`           |
@@ -189,7 +188,7 @@ Every request needs the header `x-owner-token`, and every POST needs `x-amz-cont
 | `/api/owner/topics/reset`    | POST   | The phone's `POST /api/topics/reset`, behind the owner token.                              | `resetTopicInputSchema`, `resetTopicAnswerSchema`     |
 | `/api/owner/speech`          | POST   | Text to an MP3 with Amazon Polly.                                                          | `speechInputSchema`, `speechAnswerSchema`             |
 
-Another method on one of these is a 405 (`this address takes GET or POST only` for the feed), and any other address under `/api/owner/` a 404 (with the right token; without it, the 401 comes first). The statuses of every route are 200, 400 (the request is not what the route takes: the answer says where and never repeats the value), 401, 404, 405, 409 (the stored state refuses the write), 415 and 429 (the gate's and the token's), 500 and 503 (below).
+Another method on one of these is a 405 (`this address takes GET only`, or `POST only`), and any other address under `/api/owner/` a 404 (with the right token; without it, the 401 comes first). The statuses of every route are 200, 400 (the request is not what the route takes: the answer says where and never repeats the value), 401, 404, 405, 409 (the stored state refuses the write), 415 and 429 (the gate's and the token's), 500 and 503 (below).
 
 ### `GET /api/owner/results`
 
@@ -199,20 +198,9 @@ The answer is `{"events": [...], "next": "<cursor>" | null}`: stored events with
 
 An event that is stored after a page was read is in a later page, because its `received` is later; but two Lambdas' clocks differ a little, so a client that wants every event starts its next read some minutes before the last `received` it saw and drops the ids it has (the MCP server does this, 15 minutes before: see [mcp.md](mcp.md#how-sync_results-works)). A damaged event is logged by its key and left out.
 
-### `GET` and `POST /api/owner/feed`
+### `GET /api/owner/feed`
 
-`GET` answers `{"version": <n>, "entries": [...], "lastFetchedAt": "<time>" | null}`: version 0 and no entries before a feed is set. It reads and records nothing: only the phone's own `GET /api/feed` records a fetch.
-
-`POST {"version": <n>, "entries": [...]}` replaces the feed. `version` is the version that Claude read last. The entries have the rules of the feed ([schema.md](schema.md)). Each entry's `item`, and the `item` of each warm-up, must be a live item (not retired), and each warm-up's `q` must be a question of that item's manifest; the 400 names every one that is not, as `"problems": ["entries.2.warmup.1.q: \"x\" is not a question of \"a-1\"", ...]`, up to 20 and a count of the rest.
-
-| Status | When                                                                                                                          |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| 200    | `{"version": <n + 1>}`: the feed is stored.                                                                                   |
-| 400    | the body is not a feed input (the first problem and where it is), or the feed names an item or question that is not live.     |
-| 409    | `{"error": ..., "version": <current>}`: the stored version is not the one that was read (an old version, or a version ahead). |
-| 503    | the table cannot be reached.                                                                                                  |
-
-The write is one conditional put: the stored version must be the one sent (or there is no feed, and 0 was sent). Of two sets that read the same version, **exactly one wins**; the other gets the 409 with the version it must read again. Items and questions are checked before the version, so a bad feed is a 400 even when its version is old.
+Answers `{"version": <n>, "entries": [...], "lastFetchedAt": "<time>" | null}`: version 0 and no entries before a feed is set. It reads and records nothing. Claude cannot set the feed any more (#36): the POST that did is gone.
 
 ### `GET /api/owner/items`
 

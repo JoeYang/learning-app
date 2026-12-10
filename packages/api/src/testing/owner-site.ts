@@ -16,7 +16,7 @@ import { FakePolly } from "./fake-polly";
 import { MemoryTries } from "./memory-tries";
 import { publishWorld, putTopic } from "./owner-world";
 import { quickHash } from "./quick-hash";
-import { sampleEntry, sampleManifest, sampleQuiz, sampleTopic } from "./sample";
+import { sampleManifest, sampleQuiz, sampleTopic } from "./sample";
 
 export const siteOrigin = "https://d111.cloudfront.net";
 
@@ -147,9 +147,7 @@ export async function sweepOwnerRoutes(): Promise<
     const out = await respond(siteEvent(method, path, options), site.deps);
     seen.push({ label: `${label}: ${method} ${path}`, status: out.statusCode });
   };
-  const feed = { version: 0, entries: [] };
   const writes: [string, Record<string, unknown>][] = [
-    ["/api/owner/feed", feed],
     ["/api/owner/publish", { manifest: sampleManifest({ id: "a-1" }) }],
     ["/api/owner/publish/confirm", { id: "a-1", version: 1 }],
     ["/api/owner/retire", { id: "a-1" }],
@@ -234,15 +232,6 @@ export async function sweepOwnerRoutes(): Promise<
     await run("an empty body", "POST", path, { body: {} });
   }
   await run(
-    "a feed at an old version",
-    "POST",
-    "/api/owner/feed",
-    { body: feed },
-    async (site) => {
-      await site.store.setFeed(0, [], "2026-12-01T00:00:00.000Z");
-    },
-  );
-  await run(
     "a version that is not above the live one",
     "POST",
     "/api/owner/publish",
@@ -313,9 +302,6 @@ export async function sweepOwnerRoutes(): Promise<
   });
   await run("an item that does not exist", "POST", "/api/owner/retire", {
     body: { id: "ghost-1" },
-  });
-  await run("a feed that names a ghost", "POST", "/api/owner/feed", {
-    body: { version: 0, entries: [sampleEntry("ghost-1", 1)] },
   });
   await run(
     "a publish that was not made",
