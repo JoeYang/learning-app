@@ -3,7 +3,7 @@ import { useSyncSnapshot } from "../offline/useSync";
 import { useServices } from "../services";
 
 /**
- * The line under the title of the feed: when the app last synced, and how many answers wait
+ * The line under the title of Home: when the app last synced, and how many answers wait
  * (`Synced 08:12 · 3 waiting`). Nothing without an offline layer.
  */
 export function SyncStatus() {

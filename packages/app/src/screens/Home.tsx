@@ -399,7 +399,7 @@ export function Home() {
             </ul>
           )}
           {view.folded.topics.length > 0 && (
-            <details className="later fold">
+            <details className="fold">
               <summary>
                 {foldLabel({
                   screen: view.folded.screen,

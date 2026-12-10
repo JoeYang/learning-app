@@ -101,7 +101,7 @@ export function Library() {
             </ul>
           )}
           {view.folded.topics.length > 0 && (
-            <details className="later fold">
+            <details className="fold">
               <summary>{foldLabel(view.folded)}</summary>
               <ul
                 className="shelf shelf--tiles"
