@@ -4,7 +4,7 @@ import { LoadError } from "../components/LoadError";
 import { SyncStatus } from "../components/SyncStatus";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
-import { useCatalog } from "../feed/useCatalog";
+import { useCatalog } from "../catalog/useCatalog";
 import { clock } from "../listen/clock";
 import { libraryHash, sessionHash, settingsHash } from "../route";
 import { useServices } from "../services";

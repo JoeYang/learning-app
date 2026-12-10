@@ -1,4 +1,4 @@
-import { useCatalog } from "../feed/useCatalog";
+import { useCatalog } from "../catalog/useCatalog";
 import { homeView } from "../topics/home";
 import { homeAsideOf } from "../topics/home-aside";
 import { useScreen } from "../topics/useScreen";
