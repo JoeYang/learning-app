@@ -68,7 +68,12 @@ function setup(
   options: {
     online?: boolean;
     autoSave?: boolean;
-    picks?: string[];
+    /** The downloads: null is no record. */
+    picks?: string[] | null;
+    /** The page cannot keep the downloads (no localStorage). */
+    picksNotKept?: boolean;
+    /** What the network does for the entry file of an item. */
+    entry?: (manifest: EntryManifest) => Promise<Blob>;
     current?: Manifest | null;
     full?: (id: string) => boolean;
     persistResult?: PersistResult;
@@ -91,7 +96,9 @@ function setup(
   const sender = fakeSender();
   const flags = { copy: options.online === false };
   const network = {
-    entry: vi.fn((m: EntryManifest) => Promise.resolve(blobOf(m.id))),
+    entry: vi.fn(
+      options.entry ?? ((m: EntryManifest) => Promise.resolve(blobOf(m.id))),
+    ),
   };
   // Each answer says for itself whether the copy gave it, as the saved source's do.
   const askIndex = vi.fn(() =>
@@ -123,7 +130,7 @@ function setup(
   const source = {
     answers: { items: askIndex, topics: askTopics, progress: askProgress },
   };
-  const picks = { value: options.picks ?? [] };
+  const picks = { value: options.picks ?? [], writes: 0 };
   const autoSave = { value: options.autoSave ?? true };
   const persist = vi.fn(() =>
     Promise.resolve(options.persistResult ?? "granted"),
@@ -149,7 +156,10 @@ function setup(
       autoSave: () => autoSave.value,
       picks: () => picks.value,
       setPicks: (next) => {
+        picks.writes += 1;
+        if (options.picksNotKept === true) return false;
         picks.value = next;
+        return true;
       },
     },
     persist,
@@ -371,11 +381,22 @@ describe("the Save-button setting", () => {
     expect(ids(saved)).toEqual(["b/1"]);
   });
 
-  it("downloads an item when Save is tapped, and keeps it", async () => {
-    const { sync, saved, picks, clock } = setup({ autoSave: false });
+  it("saves and deletes by the new setting when it changes", async () => {
+    const { sync, saved, autoSave } = setup({ autoSave: false });
     await sync.start();
-    clock.now = new Date(T0.getTime() + 1000);
-    await sync.saveItem(manifestOf("b"));
+    expect(ids(saved)).toEqual([]);
+    autoSave.value = true;
+    await sync.settingsChanged();
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    expect(sync.snapshot().autoSave).toBe(true);
+  });
+});
+
+describe("download", () => {
+  it("downloads an item when Download is tapped, and keeps it", async () => {
+    const { sync, saved, picks } = setup({ autoSave: false, picks: [] });
+    await sync.start();
+    await sync.download(manifestOf("b"));
     expect(picks.value).toEqual(["b"]);
     expect(ids(saved)).toEqual(["b/1"]);
     expect(sync.snapshot().items.b).toEqual({ state: "saved" });
@@ -385,14 +406,146 @@ describe("the Save-button setting", () => {
     });
   });
 
-  it("saves and deletes by the new setting when it changes", async () => {
-    const { sync, saved, autoSave } = setup({ autoSave: false });
+  it("downloads at once, even less than 2 minutes after a round", async () => {
+    const { sync, saved, clock } = setup({ autoSave: false, picks: [] });
     await sync.start();
+    clock.now = new Date(T0.getTime() + 1000);
+    await sync.download(manifestOf("a"));
+    expect(ids(saved)).toEqual(["a/1"]);
+  });
+
+  it("survives the next round: it is not dropped, and not downloaded again", async () => {
+    const { sync, saved, clock, network } = setup({
+      autoSave: false,
+      picks: [],
+    });
+    await sync.start();
+    await sync.download(manifestOf("b"));
+    await sync.download(manifestOf("q"));
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(ids(saved)).toEqual(["b/1"]);
+    expect(network.entry).toHaveBeenCalledTimes(1);
+    expect(sync.snapshot().items.b).toEqual({ state: "saved" });
+    expect(sync.snapshot().items.q).toEqual({ state: "saved" });
+  });
+
+  it("keeps the downloads that came before", async () => {
+    const { sync, saved, picks } = setup({ autoSave: false, picks: ["a"] });
+    await sync.start();
+    await sync.download(manifestOf("b"));
+    expect(picks.value).toEqual(["a", "b"]);
+    expect(ids(saved)).toEqual(["a/1", "b/1"]);
+  });
+
+  it("is the same when tapped twice", async () => {
+    const { sync, saved, picks, network } = setup({
+      autoSave: false,
+      picks: [],
+    });
+    await sync.start();
+    await Promise.all([
+      sync.download(manifestOf("b")),
+      sync.download(manifestOf("b")),
+    ]);
+    expect(picks.value).toEqual(["b"]);
+    expect(ids(saved)).toEqual(["b/1"]);
+    expect(network.entry).toHaveBeenCalledTimes(1);
+  });
+
+  it("says that the phone is full, and leaves no half-saved item", async () => {
+    const { sync, saved } = setup({
+      autoSave: false,
+      picks: [],
+      full: (id) => id === "b",
+    });
+    await sync.start();
+    await sync.download(manifestOf("b"));
     expect(ids(saved)).toEqual([]);
-    autoSave.value = true;
-    await sync.settingsChanged();
-    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
-    expect(sync.snapshot().autoSave).toBe(true);
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "storage-full",
+    });
+  });
+
+  it("says that the download failed when it stops halfway, and leaves no half-saved item", async () => {
+    const { sync, saved } = setup({
+      autoSave: false,
+      picks: [],
+      entry: () => Promise.reject(new TypeError("the connection dropped")),
+    });
+    await sync.start();
+    await sync.download(manifestOf("b"));
+    expect(ids(saved)).toEqual([]);
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "error",
+    });
+    expect(sync.snapshot().running).toBe(false);
+  });
+
+  it("tries again at the next round when it failed, and saves the item once the network works", async () => {
+    let works = false;
+    const { sync, saved, clock } = setup({
+      autoSave: false,
+      picks: [],
+      entry: (m) =>
+        works ? Promise.resolve(blobOf(m.id)) : Promise.reject(new Error("no")),
+    });
+    await sync.start();
+    await sync.download(manifestOf("b"));
+    expect(ids(saved)).toEqual([]);
+    works = true;
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(ids(saved)).toEqual(["b/1"]);
+    expect(sync.snapshot().items.b).toEqual({ state: "saved" });
+  });
+
+  it("is kept for the next round when there is no signal, and downloaded then", async () => {
+    const { sync, saved, flags, picks, clock, network } = setup({
+      autoSave: false,
+      online: false,
+      picks: [],
+    });
+    await sync.start();
+    await sync.download(manifestOf("b"));
+    expect(picks.value).toEqual(["b"]);
+    expect(ids(saved)).toEqual([]);
+    expect(network.entry).not.toHaveBeenCalled();
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
+    flags.copy = false;
+    clock.now = new Date(T0.getTime() + 1000);
+    await sync.returned();
+    expect(ids(saved)).toEqual(["b/1"]);
+  });
+
+  it("says that the download failed when the phone cannot remember it, and downloads nothing", async () => {
+    const { sync, saved, network } = setup({
+      autoSave: false,
+      picks: [],
+      picksNotKept: true,
+    });
+    await sync.start();
+    await sync.download(manifestOf("b"));
+    expect(ids(saved)).toEqual([]);
+    expect(network.entry).not.toHaveBeenCalled();
+    expect(sync.snapshot().items.b).toEqual({
+      state: "not-saved",
+      reason: "error",
+    });
+  });
+
+  it("waits for the round that runs, and then runs its own", async () => {
+    const { sync, saved, sender } = setup({ autoSave: false, picks: [] });
+    const first = sync.start();
+    const second = sync.download(manifestOf("b"));
+    await Promise.all([first, second]);
+    expect(sender.sent).toBe(2);
+    expect(ids(saved)).toEqual(["b/1"]);
   });
 });
 

@@ -6,7 +6,7 @@ import { useServices } from "../services";
  * The offline mark of an item (design 5.3): whether it can be played with no network. It was on
  * the feed's cards until #35. No screen shows it now: #39 puts it on the items of the Library and
  * the topic page, with Download and Remove. Until then it is kept unused, with its styles, as the
- * only view of an item's save status and the only caller of `sync.saveItem`.
+ * only view of an item's save status and the only caller of `sync.download`.
  *
  * - `Saved for offline`, or `Saving…` while it is downloaded;
  * - `Not saved: phone storage is full`, or `Not saved: the download failed`;
@@ -54,7 +54,7 @@ export function OfflineBadge({ manifest }: { manifest: Manifest }) {
           className="btn btn--ghost offline-badge__save"
           aria-label={`Save ${manifest.title} for offline`}
           onClick={() => {
-            void offline.sync.saveItem(manifest);
+            void offline.sync.download(manifest);
           }}
         >
           Save
