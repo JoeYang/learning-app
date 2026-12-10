@@ -1,4 +1,4 @@
-import type { Feed, ItemsIndex } from "@joes-learning-app/schema";
+import type { ItemsIndex } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { ContentError, type ContentSource } from "../content/source";
 import { createHandoff, type Services } from "../services";
@@ -7,18 +7,6 @@ import { StoreError, type SessionStore } from "../store/types";
 import { deckManifest, quizManifest, sessionState } from "../testing/fixtures";
 import { startSession } from "./start";
 
-const feed: Feed = {
-  version: 1,
-  lastFetchedAt: null,
-  entries: [
-    {
-      item: "observer-1",
-      rank: 1,
-      why: "Because.",
-      warmup: [{ item: "strategy-quiz", q: "s-1" }],
-    },
-  ],
-};
 const index: ItemsIndex = {
   items: [
     { manifest: deckManifest(), publishedAt: "2026-12-04T09:00:00.000Z" },
@@ -32,7 +20,8 @@ function services(
 ): Services {
   return {
     source: {
-      feed: () => Promise.resolve(feed),
+      // A session starts from the items index alone: the feed is never asked for.
+      feed: () => Promise.reject(new ContentError("offline", "not asked for")),
       items: () => Promise.resolve(index),
       topics: () => Promise.reject(new Error("not used")),
       progress: () => Promise.reject(new Error("not used")),
@@ -58,7 +47,7 @@ describe("startSession", () => {
     expect(s.handoff.take()).toBeNull();
   });
 
-  it("has no warm-up step, although the feed entry lists a warm-up question", async () => {
+  it("has no warm-up step", async () => {
     const result = await startSession(services(), "observer-1");
     expect(result.ok && result.state.step).toBe("main");
     expect(result.ok && "warmup" in result.state).toBe(false);
@@ -92,28 +81,19 @@ describe("startSession", () => {
   });
 
   it.each(["offline", "timeout", "signed-out", "status", "invalid"] as const)(
-    "passes on a %s failure of the feed",
+    "passes on a %s failure of the items index, and saves nothing",
     async (kind) => {
       const s = services({
-        feed: () => Promise.reject(new ContentError(kind, "no feed")),
+        items: () => Promise.reject(new ContentError(kind, "no index")),
       });
       const result = await startSession(s, "observer-1");
       expect(result).toMatchObject({ ok: false, error: { kind } });
+      expect((await (await s.store).loadCurrent()).state).toBeNull();
     },
   );
 
-  it("passes on a failure of the items index", async () => {
-    const s = services({
-      items: () => Promise.reject(new ContentError("signed-out", "gate")),
-    });
-    expect(await startSession(s, "observer-1")).toMatchObject({
-      ok: false,
-      error: { kind: "signed-out" },
-    });
-  });
-
   it("makes an error that is not a ContentError one that a screen can show", async () => {
-    const s = services({ feed: () => Promise.reject(new Error("odd")) });
+    const s = services({ items: () => Promise.reject(new Error("odd")) });
     const result = await startSession(s, "observer-1");
     expect(result).toMatchObject({ ok: false, error: { kind: "status" } });
   });
@@ -155,8 +135,8 @@ describe("startSession", () => {
     expect(read).toBe(0);
   });
 
-  it("records the feed version in the state", async () => {
+  it("records no feed version in the state", async () => {
     const result = await startSession(services(), "observer-1");
-    expect(result.ok && result.state.feedVersion).toBe(1);
+    expect(result.ok && result.state.feedVersion).toBeNull();
   });
 });

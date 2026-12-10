@@ -8,10 +8,10 @@ export type StartResult =
   | { readonly ok: false; readonly error: ContentError };
 
 /**
- * Starts a session on an item: reads the feed (for its version) and the index, plans the
- * session, and saves it as the current one. An item that is not published is a `not-found`
- * error. When the session cannot be saved, it is left in `services.handoff` instead, so that
- * it runs anyway (and the session screen says that it is not saved).
+ * Starts a session on an item: reads the items index, plans the session, and saves it as the
+ * current one. An item that is not published is a `not-found` error. When the session cannot
+ * be saved, it is left in `services.handoff` instead, so that it runs anyway (and the session
+ * screen says that it is not saved).
  */
 export async function startSession(
   services: Services,
@@ -19,17 +19,8 @@ export async function startSession(
 ): Promise<StartResult> {
   let planned;
   try {
-    const [feed, index] = await Promise.all([
-      services.source.feed(),
-      services.source.items(),
-    ]);
-    planned = newSession(
-      itemId,
-      index,
-      feed.version,
-      services.now(),
-      services.newId,
-    );
+    const index = await services.source.items();
+    planned = newSession(itemId, index, null, services.now(), services.newId);
   } catch (error) {
     return {
       ok: false,
