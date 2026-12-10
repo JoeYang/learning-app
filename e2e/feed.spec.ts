@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
-import { buildCatalog } from "./support/catalog";
+import type { Catalog } from "./support/catalog";
 import { readSession } from "./support/idb";
 import {
   button,
@@ -155,31 +155,46 @@ test.describe("when something fails", () => {
   });
 });
 
+/** `topicCatalog` with nothing done: "Design patterns" is the quiz, then the deck. */
+const freshTopics = (): Catalog => ({
+  ...topicCatalog(),
+  progress: { progress: [] },
+});
+
+/** Plays the quiz that was started to its done screen, both answers right. */
+async function finishQuiz(page: Page) {
+  await option(page, "The observers").click();
+  await button(page, /^Next/).click();
+  await option(page, "It asks the subject for the new state").click();
+  await button(page, /^Finish/).click();
+  await expect(title(page)).toContainText("Done");
+}
+
 test.describe("the done screen", () => {
-  test("offers Home and Start next, with the title of the next card", async ({
+  test("offers Home and Start next, with the title of the next item of the topic", async ({
     page,
     context,
   }) => {
-    await mockApi(context);
+    await mockApi(context, freshTopics());
     await page.goto("/#/start/observer-deck");
     await finishDeck(page, { deck: 0, check: [0, 0, 0] });
     await expect(button(page, "Home")).toBeVisible();
-    await expect(button(page, /^Start next/)).toContainText("The median voter");
+    // The deck's done waits in the outbox: the topic goes on at its first item not done.
+    await expect(button(page, /^Start next/)).toContainText("Strategy quiz");
   });
 
   test("Start next opens the session of the next item, and forgets the done one", async ({
     page,
     context,
   }) => {
-    await mockApi(context);
-    await page.goto("/#/start/observer-deck");
-    await finishDeck(page, { deck: 0, check: [0, 0, 0] });
+    await mockApi(context, freshTopics());
+    await page.goto("/#/start/strategy-quiz");
+    await finishQuiz(page);
     await button(page, /^Start next/).click();
     await expect(page).toHaveURL(/#\/session$/);
-    // The next session opens on its item, with no warm-up from what was just done.
-    await expect(title(page)).toHaveText("The median voter");
+    await expect(title(page)).toHaveText("The Observer pattern");
     const saved = await readSession(page);
-    expect((saved?.state.manifest as { id: string }).id).toBe("median-voter");
+    expect((saved?.state.manifest as { id: string }).id).toBe("observer-deck");
   });
 
   test("Home goes to Home, and clears the current session", async ({
@@ -196,40 +211,37 @@ test.describe("the done screen", () => {
     expect(await readSession(page)).toBeNull();
   });
 
-  test("shows only Home when there is nothing next", async ({
-    page,
-    context,
-  }) => {
-    const catalog = buildCatalog();
-    const quiz = catalog.items.filter((i) => i.manifest.id === "strategy-quiz");
-    catalog.items = quiz;
-    catalog.index = {
-      items: catalog.index.items.filter(
-        (i) => i.manifest.id === "strategy-quiz",
-      ),
-    };
-    await mockApi(context, catalog);
+  test("shows only Home for an item in no topic", async ({ page, context }) => {
+    await mockApi(context);
     await page.goto("/#/start/strategy-quiz");
-    await option(page, "The observers").click();
-    await button(page, /^Next/).click();
-    await option(page, "It asks the subject for the new state").click();
-    await button(page, /^Finish/).click();
-    await expect(title(page)).toContainText("Done");
+    await finishQuiz(page);
     await expect(button(page, "Home")).toBeVisible();
     await expect(button(page, /^Start next/)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
-  test("shows only Home, and no alert, when the feed fails", async ({
+  test("shows only Home when every item of the topic is done", async ({
     page,
     context,
   }) => {
-    const api = await mockApi(context);
+    // The quiz is done on the server, and the deck's done waits in the outbox.
+    await mockApi(context, topicCatalog());
+    await page.goto("/#/start/observer-deck");
+    await finishDeck(page, { deck: 0, check: [0, 0, 0] });
+    await expect(button(page, "Home")).toBeVisible();
+    await expect(button(page, /^Start next/)).toHaveCount(0);
+  });
+
+  test("shows only Home, and no alert, when the catalog fails", async ({
+    page,
+    context,
+  }) => {
+    const api = await mockApi(context, freshTopics());
     await page.goto("/#/start/strategy-quiz");
     await option(page, "The observers").click();
     await button(page, /^Next/).click();
     await option(page, "It asks the subject for the new state").click();
-    api.feedStatus = 500;
+    api.topicsStatus = 500;
     await button(page, /^Finish/).click();
     await expect(title(page)).toContainText("Done");
     await expect(button(page, "Home")).toBeVisible();
