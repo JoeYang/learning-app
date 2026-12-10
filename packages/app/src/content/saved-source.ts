@@ -26,10 +26,8 @@ const FALL_BACK: readonly ContentErrorKind[] = [
   "signed-out",
 ];
 
-/** A content source that can say whether its last answers came from the copy on the phone. */
+/** A content source that can say whether an answer came from the copy on the phone. */
 export interface SavedContentSource extends ContentSource {
-  /** True when the last answer to `feed` or to `items` was the copy, because the network failed. */
-  servedFromCopy(): boolean;
   /**
    * `items`, `topics` and `progress` again, each answer with whether it was the copy, because
    * the network failed. Each call says it for itself, so that a later call cannot change it.
@@ -56,7 +54,6 @@ export function withSaved(
   store: SavedStore,
   now: () => Date = () => new Date(),
 ): SavedContentSource {
-  const fromCopy = { feed: false, items: false };
   const inFlight = new Map<string, Promise<unknown>>();
 
   /** Runs `make` once for as long as another call with the same key is waiting. */
@@ -102,14 +99,6 @@ export function withSaved(
     throw failure;
   }
 
-  /** Keeps whether the last answer to the feed or the items was the copy, for `servedFromCopy`. */
-  const noted =
-    (which: keyof typeof fromCopy) =>
-    <T>(answer: Answer<T>): Answer<T> => {
-      fromCopy[which] = answer.fromCopy;
-      return answer;
-    };
-
   const answers = {
     feed: (): Promise<Answer<Feed>> =>
       shared("feed", () =>
@@ -117,7 +106,7 @@ export function withSaved(
           () => network.feed(),
           (feed) => store.putFeed(feed),
           () => store.getFeed(),
-        ).then(noted("feed")),
+        ),
       ),
     items: (): Promise<Answer<ItemsIndex>> =>
       shared("items", () =>
@@ -125,7 +114,7 @@ export function withSaved(
           () => network.items(),
           (index) => store.putIndex(index),
           () => store.getIndex(),
-        ).then(noted("items")),
+        ),
       ),
     topics: (): Promise<Answer<TopicsIndex>> =>
       shared("topics", () =>
@@ -147,7 +136,6 @@ export function withSaved(
   const valueOf = <T>(answer: Answer<T>): T => answer.value;
 
   return {
-    servedFromCopy: () => fromCopy.feed || fromCopy.items,
     answers: {
       items: answers.items,
       topics: answers.topics,
