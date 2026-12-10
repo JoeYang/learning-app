@@ -7,7 +7,6 @@ import {
   answerEvent,
   answerInput,
   received,
-  sampleEntry,
   sampleListen,
   sampleManifest,
   sampleQuiz,
@@ -33,9 +32,8 @@ describe("the sample records", () => {
     expect(answerEvent({ item: "other-1" }).item).toBe("other-1");
   });
 
-  it("makes a manifest and a feed card that pass their schemas", () => {
+  it("makes a manifest that passes its schema", () => {
     expect(sampleManifest({ id: "a-1" }).id).toBe("a-1");
-    expect(sampleEntry("a-1", 3)).toMatchObject({ item: "a-1", rank: 3 });
   });
 
   it("makes a quiz with no entry file and a listen item with an audio entry", () => {

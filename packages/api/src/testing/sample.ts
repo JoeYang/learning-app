@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
-  feedEntrySchema,
   manifestSchema,
   studyEventSchema,
   topicSchema,
-  type FeedEntry,
   type Manifest,
   type StudyEvent,
   type Topic,
@@ -119,15 +117,5 @@ export function sampleTopic(over: Record<string, unknown> = {}): Topic {
       { title: "A check", items: ["java-quiz-1"] },
     ],
     ...over,
-  });
-}
-
-/** One feed card, checked against the schema. */
-export function sampleEntry(item: string, rank: number): FeedEntry {
-  return feedEntrySchema.parse({
-    item,
-    rank,
-    why: `You are due for ${item}.`,
-    warmup: [],
   });
 }

@@ -29,10 +29,9 @@ const takeExpression = "SET expires = :expires ADD n :one";
 const takeCondition = "attribute_not_exists(n) OR n < :cap";
 const giveExpression = "SET n = n - :one";
 const giveCondition = "n > :zero";
-const fetchCondition = "attribute_not_exists(fetchedAt) OR fetchedAt < :at";
-// The owner store's: a feed is replaced only at the version that was read, an item is
-// put live only at a higher version, and an item is retired only if it is there.
-const feedCondition = "version = :expected";
+// The owner store's: the topics revision moves only from the version that was read, an item
+// is put live only at a higher version, and an item is retired only if it is there.
+const versionCondition = "version = :expected";
 const itemCondition = "attribute_not_exists(pk) OR version < :version";
 const existsCondition = "attribute_exists(pk)";
 // A topic is retired once: the second of two retires at once keeps the first one's time.
@@ -437,11 +436,6 @@ export class FakeDynamo implements DynamoClient {
       if (current !== undefined) {
         throw refusal();
       }
-    } else if (condition === fetchCondition) {
-      const had = current?.fetchedAt?.S;
-      if (had !== undefined && had >= (values?.[":at"]?.S ?? "")) {
-        throw refusal();
-      }
     } else if (condition === existsCondition) {
       if (current === undefined) {
         throw refusal();
@@ -472,8 +466,8 @@ export class FakeDynamo implements DynamoClient {
       ) {
         throw refusal();
       }
-    } else if (condition === feedCondition) {
-      // A feed that is not there has no version, and a comparison with it is false.
+    } else if (condition === versionCondition) {
+      // A record that is not there has no version, and a comparison with it is false.
       if (
         current?.version?.N === undefined ||
         Number(current.version.N) !== Number(values?.[":expected"]?.N)

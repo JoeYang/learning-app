@@ -157,7 +157,7 @@ export function postPublishTopic(
 
 /**
  * POST /api/owner/topics/retire {id}: takes the topic out of the app's list and frees its
- * items for another topic. The items, their results and the feed do not change. Retiring a
+ * items for another topic. The items and their results do not change. Retiring a
  * topic that is already retired is a 200 and changes nothing. A topic that is not there is
  * a 404. A fault of the store is a 503. A version published later makes it live again. The
  * retire moves the topics revision on; when the topics keep changing under it, three tries in

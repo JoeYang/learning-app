@@ -118,15 +118,10 @@ describe("GET /api/items", () => {
     expect(String(log.mock.calls[0]?.[0])).toContain("bad-1");
   });
 
-  it("does not list a feed or an event as an item", async () => {
+  it("does not list a topic or an event as an item", async () => {
     const { fake, get } = setup();
     setItem(fake, "a-1");
-    fake.rows.set("FEED|current", {
-      pk: { S: "FEED" },
-      sk: { S: "current" },
-      version: { N: "1" },
-      entries: { S: "[]" },
-    });
+    fake.rows.set("TOPIC|t-1", { pk: { S: "TOPIC" }, sk: { S: "t-1" } });
     expect(idsOf((await get()).body)).toEqual(["a-1"]);
   });
 });
