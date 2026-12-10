@@ -1,0 +1,76 @@
+{
+  "id": "agent-sdk-10-production",
+  "version": 1,
+  "title": "Running an agent for real",
+  "track": "The Claude Agent SDK",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk10-hybrid",
+      "prompt": "Each incident gets its own container, which spins down while the engineer sleeps and later resumes the same session from a store. Which hosting pattern is this?",
+      "options": [
+        "Ephemeral",
+        "Long-running",
+        "Hybrid",
+        "Multi-agent container"
+      ],
+      "answer": 2,
+      "why": "Hybrid containers hydrate from a session store on startup and persist updates back, so they suit sessions that sit idle between interactions. An ephemeral container is destroyed when its task ends, with nothing to resume.",
+      "slide": 4
+    },
+    {
+      "id": "sdk10-restart",
+      "prompt": "A container with default settings is replaced during a deploy. Which of the agent's state survives?",
+      "options": [
+        "None of it: it all lived on local disk",
+        "Only the session transcripts, which the SDK mirrors by default",
+        "Only the working-directory files, which sit on a mounted volume",
+        "Everything, because the SDK mirrors all state by default"
+      ],
+      "answer": 0,
+      "why": "By default, transcripts, CLAUDE.md memory files and working-directory files all live on the container's filesystem, and none of them survive a restart, a scale-down or a move to another node.",
+      "slide": 5
+    },
+    {
+      "id": "sdk10-proportion",
+      "prompt": "A developer runs the assistant on their own laptop, on their own repo. A teammate says every deployment needs a VM per run and no network. What does the security guide say?",
+      "options": [
+        "The teammate is right: every agent always needs VM-level isolation",
+        "Skip all controls, because models are designed to resist injection",
+        "Run it as root, so that no control gets in the way",
+        "Fit the controls to the threat: a laptop has different needs"
+      ],
+      "answer": 3,
+      "why": "“Not every deployment needs maximum security.” A laptop and a multi-tenant service have different requirements. Defense in depth is still good practice, so the answer is proportion, not none.",
+      "slide": 3
+    },
+    {
+      "id": "sdk10-env-token",
+      "prompt": "The code is mounted read-only into the sandbox, and the repo holds a .env file with a deploy token. What do the docs say?",
+      "options": [
+        "Safe: a read-only mount cannot expose anything inside it",
+        "Not safe: read-only access can still expose credentials",
+        "Safe, as long as the agent runs as a non-root user",
+        "Not safe, but only when the mount is read-write"
+      ],
+      "answer": 1,
+      "why": "“Even read-only access to a code directory can expose credentials.” Exclude or sanitize such files before mounting, and keep credentials in a proxy outside the boundary.",
+      "slide": 11
+    },
+    {
+      "id": "sdk10-estimate",
+      "prompt": "Finance wants to charge each team using the total cost on the SDK's result messages. What do the docs say?",
+      "options": [
+        "Fine: the field is authoritative billing data for each run",
+        "Fine, once the SDK is on its latest version",
+        "No: it is an estimate, not billing data",
+        "Only for runs that spawned subagents, which it counts"
+      ],
+      "answer": 2,
+      "why": "The total cost fields are client-side estimates, computed from a bundled price table unless a modelPricing table is in effect, and can drift from the bill. Use them for approximate budgeting; do not bill end users or trigger financial decisions from them.",
+      "slide": 8
+    }
+  ]
+}

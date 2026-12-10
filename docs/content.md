@@ -41,6 +41,7 @@ The track "Java for low-latency trading" has five narrated decks, each about ten
 | 1   | `agent-sdk-01-when-to-build` | When to build an agent, and how to choose |
 | 8   | `agent-sdk-08-subagents`     | Subagents and orchestration               |
 | 9   | `agent-sdk-09-sessions`      | Sessions, state and output                |
+| 10  | `agent-sdk-10-production`    | Running an agent for real                 |
 
 Where things live:
 
