@@ -36,13 +36,10 @@ content/
 
 The track "Java for low-latency trading" has five narrated decks, each about ten minutes with five self-marking questions. The app asks no warm-up questions: a session is the deck, then its check.
 
-| #   | Id                          | Subject                                            | Java and check class                               |
-| --- | --------------------------- | -------------------------------------------------- | -------------------------------------------------- |
-| 1   | `java-ll-1-object-pool`     | Object pool                                        | `lowlatency/pool`, `lowlatency.pool.Check`         |
-| 2   | `java-ll-2-flyweight-codec` | Flyweight codecs in the style of SBE               | `lowlatency/codec`, `lowlatency.codec.Check`       |
-| 3   | `java-ll-3-ring-buffer`     | Ring buffer, single writer, false sharing          | `lowlatency/ring`, `lowlatency.ring.Check`         |
-| 4   | `java-ll-4-jit-dispatch`    | Strategy and State against the JIT                 | `lowlatency/dispatch`, `lowlatency.dispatch.Check` |
-| 5   | `java-ll-5-event-sourcing`  | Event sourcing and a deterministic matching engine | `lowlatency/journal`, `lowlatency.journal.Check`   |
+| #   | Id                           | Subject                                   |
+| --- | ---------------------------- | ----------------------------------------- |
+| 1   | `agent-sdk-01-when-to-build` | When to build an agent, and how to choose |
+| 8   | `agent-sdk-08-subagents`     | Subagents and orchestration               |
 
 Where things live:
 
@@ -85,6 +82,6 @@ The step is part of the heading of each teaching slide ("Rules · The ladder"), 
 Where things live:
 
 - `content/src/agent-sdk-<nn>-<name>.ts` is the source of a part; `content/src/agent-sdk/parts.ts` lists the written parts in order.
-- `content/src/agent-sdk/sources.md` is the fact ledger: every fact on a slide, with the quote and the page it comes from. A fact with no row does not go on a slide. Before a part is shown, a second agent checks it against the ledger and the live pages.
+- `content/src/agent-sdk/sources.md` (Part 1) and `sources-<nn>-<mm>.md` (the parts written together) are the fact ledger: every fact on a slide, with the quote and the page it comes from. A fact with no row does not go on a slide. Before a part is shown, a second agent checks it against the ledger and the live pages.
 
 `agent-sdk.test.ts` checks, for each part: the deck validates; its id, track and voice; it opens with its title and asks nothing before it teaches; its teaching slides go principle, rules, cases, with each step present; it ends with exactly five questions, each with `teaches`; the topic lists the parts in order. For a built folder: it matches its source, every question has its `slide`, and it is at most 10 minutes.

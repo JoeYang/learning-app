@@ -1,0 +1,75 @@
+{
+  "id": "agent-sdk-08-subagents",
+  "version": 1,
+  "title": "Subagents and orchestration",
+  "track": "The Claude Agent SDK",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk8-sees-only-brief",
+      "prompt": "The parent learned from its tool results that the incident began at 02:47. It starts a subagent to check one service's logs, and the prompt does not give the time. The time is in no file. What does the subagent know about it?",
+      "options": [
+        "Everything, because it shares the parent's history",
+        "The tool results, but not the parent's messages",
+        "Nothing, unless the prompt says it",
+        "Whatever the parent's system prompt contains"
+      ],
+      "answer": 2,
+      "why": "A subagent that is not a fork starts fresh. It gets its own prompt and the Agent tool's prompt, not the parent's history, tool results or system prompt. “The only content you pass from parent to subagent is the Agent tool's prompt string”, so file paths and decisions go in the prompt.",
+      "slide": 5
+    },
+    {
+      "id": "sdk8-description",
+      "prompt": "You defined a log-searching subagent, but Claude keeps searching the logs itself. Which change fits the docs' advice?",
+      "options": [
+        "Give the subagent a much longer and more detailed system prompt",
+        "Say in its description when to use it",
+        "Raise the depth cap so it can nest further",
+        "Add more tools to its tool list"
+      ],
+      "answer": 1,
+      "why": "Claude chooses a subagent from the task and the subagent's description, so a clear, specific description is the fix, or naming the subagent in the prompt. The system prompt shapes the subagent once it runs, not whether it is chosen.",
+      "slide": 7
+    },
+    {
+      "id": "sdk8-concurrency",
+      "prompt": "The team set the concurrency cap to five, instead of the default. Five subagents are running, and Claude tries to start a sixth. What happens?",
+      "options": [
+        "The oldest running subagent is stopped to make room",
+        "It waits in a queue and starts on its own later",
+        "The whole query ends with an error result",
+        "It is refused, with a limit-reached result"
+      ],
+      "answer": 3,
+      "why": "At the concurrency cap Claude Code refuses to spawn another subagent and returns “Concurrent subagent limit reached”, until the running count drops below the limit. Claude receives that result.",
+      "slide": 8
+    },
+    {
+      "id": "sdk8-split",
+      "prompt": "Which way of splitting the investigation follows the principle?",
+      "options": [
+        "One subagent per service's logs, each returning a short summary",
+        "Triage, Investigator, Fixer and Reporter, each passing notes to the next",
+        "A manager subagent that supervises a second subagent",
+        "One subagent for each step of the runbook, in order"
+      ],
+      "answer": 0,
+      "why": "The principle splits where contexts can be separate. Six log searches are independent, and each gains from its own window. Splitting by job title or by sequential step cuts work that needs the same context.",
+      "slide": 3
+    },
+    {
+      "id": "sdk8-one-agent",
+      "prompt": "The assistant must roll back a config, restart the gateway, then check latency. Each step uses what the last one found. What does the deck suggest?",
+      "options": [
+        "Three subagents in parallel, one for each of the three steps",
+        "Three subagents, each given only the name of its own step",
+        "One agent, because each step needs the last one's result"
+      ],
+      "answer": 2,
+      "why": "Each step depends on the one before, so this is tightly coupled work. Our view: one agent in one context, with subagents kept for the independent search. Parallel subagents could not use results that do not exist yet.",
+      "slide": 12
+    }
+  ]
+}

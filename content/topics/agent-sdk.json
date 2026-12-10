@@ -5,6 +5,13 @@
   "summary": "Ten short parts on the ideas behind the Claude Agent SDK: when to build an agent, the loop, tools, control, context and production. Each part goes principle, rules, cases, then five questions.",
   "screen": "phone",
   "phases": [
-    { "title": "Should it act?", "items": ["agent-sdk-01-when-to-build"] }
+    {
+      "title": "Should it act?",
+      "items": ["agent-sdk-01-when-to-build"]
+    },
+    {
+      "title": "What does it know?",
+      "items": ["agent-sdk-08-subagents"]
+    }
   ]
 }
