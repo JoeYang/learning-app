@@ -1,5 +1,4 @@
 import type {
-  FeedEntry,
   Manifest,
   OwnerItem,
   StudyEvent,
@@ -33,12 +32,6 @@ export interface PendingVersion {
 export class FakeStore {
   /** The stored events, in any order: a read sorts them. */
   readonly events: StudyEvent[] = [];
-  feed: { version: number; entries: FeedEntry[] } = {
-    version: 0,
-    entries: [],
-  };
-  /** When a phone last fetched the feed. */
-  fetchedAt: string | null = null;
   readonly items = new Map<string, StoredItem>();
   readonly topics = new Map<string, StoredTopic>();
   /** Published and not yet confirmed, by `<id>/<version>`. */

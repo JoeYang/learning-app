@@ -81,7 +81,7 @@ export async function listItems(
 }
 
 /**
- * The `retire_item` tool: hides an item from the index and from the feed, and keeps its
+ * The `retire_item` tool: hides an item from the index, and keeps its
  * results. Retiring an item again gives the same answer. A later, higher version of the item
  * makes it live again.
  */
@@ -122,11 +122,11 @@ export async function retireItem(
     if (error instanceof StudyError && error.kind === "conflict") {
       throw new StudyError(
         "conflict",
-        "the feed or the topics changed while the item was being retired, so nothing was changed. Ask again.",
+        "the topics changed while the item was being retired, so nothing was changed. Ask again.",
         { status: 409 },
       );
     }
     throw error;
   }
-  return `Retired ${id}. It is hidden from the index and from the feed, and its results are kept. Publish a higher version of it to bring it back.`;
+  return `Retired ${id}. It is hidden from the index, and its results are kept. Publish a higher version of it to bring it back.`;
 }

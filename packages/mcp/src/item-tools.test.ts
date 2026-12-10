@@ -138,16 +138,6 @@ describe("retireItem", () => {
     expect(fake.store.items.get("java-observer-1")?.retiredAt).not.toBeNull();
   });
 
-  it("says that the item is out of the feed when the feed named it", async () => {
-    publish(quizManifest());
-    fake.store.feed = {
-      version: 1,
-      entries: [{ item: "java-observer-1", rank: 1, why: "x", warmup: [] }],
-    };
-    expect(await retireItem(client(), "java-observer-1")).toContain("feed");
-    expect(fake.store.feed.entries).toEqual([]);
-  });
-
   it("says no item <id> on a 404", async () => {
     const error = await failureOf(retireItem(client(), "no-such-item"));
     expect(error.kind).toBe("not-found");
@@ -168,7 +158,7 @@ describe("retireItem", () => {
     publish(quizManifest());
     fake.fail("/api/owner/retire", {
       status: 409,
-      body: { error: "the feed changed under the write" },
+      body: { error: "the topics changed under the write" },
     });
     const error = await failureOf(retireItem(client(), "java-observer-1"));
     expect(error.kind).toBe("conflict");

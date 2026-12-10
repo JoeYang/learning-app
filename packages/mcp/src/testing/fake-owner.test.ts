@@ -1,10 +1,7 @@
-import { createHash } from "node:crypto";
 import {
   OWNER_TOKEN_HEADER,
-  feedSchema,
   ownerItemsSchema,
   resultsPageSchema,
-  setFeedAnswerSchema,
   type StudyEvent,
 } from "@joes-learning-app/schema";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -35,20 +32,6 @@ const cookie = (): string =>
 function get(path: string): Promise<Response> {
   return fetch(`${fake.url}${path}`, {
     headers: { cookie: cookie(), [OWNER_TOKEN_HEADER]: fake.token },
-  });
-}
-
-function post(path: string, body: unknown): Promise<Response> {
-  const text = JSON.stringify(body);
-  return fetch(`${fake.url}${path}`, {
-    method: "POST",
-    headers: {
-      cookie: cookie(),
-      [OWNER_TOKEN_HEADER]: fake.token,
-      "content-type": "application/json",
-      "x-amz-content-sha256": createHash("sha256").update(text).digest("hex"),
-    },
-    body: text,
   });
 }
 
@@ -153,74 +136,6 @@ describe("GET /api/owner/results", () => {
       expect((await get(`/api/owner/results${query}`)).status).toBe(400);
     },
   );
-});
-
-describe("GET and POST /api/owner/feed", () => {
-  it("answers version 0 and no entries before a feed is set", async () => {
-    const feed = feedSchema.parse(await (await get("/api/owner/feed")).json());
-    expect(feed).toEqual({ version: 0, entries: [], lastFetchedAt: null });
-  });
-
-  it("answers the time a phone last fetched it", async () => {
-    fake.store.fetchedAt = minutesPast9(3);
-    const feed = feedSchema.parse(await (await get("/api/owner/feed")).json());
-    expect(feed.lastFetchedAt).toBe(minutesPast9(3));
-  });
-
-  it("stores a feed at the next version, and answers it", async () => {
-    publishAll();
-    const entries = [
-      {
-        item: "java-observer-1",
-        rank: 1,
-        why: "Start here.",
-        warmup: [{ item: "java-observer-deck", q: "obs-3" }],
-      },
-    ];
-    const answer = await post("/api/owner/feed", { version: 0, entries });
-    expect(answer.status).toBe(200);
-    expect(setFeedAnswerSchema.parse(await answer.json())).toEqual({
-      version: 1,
-    });
-    const feed = feedSchema.parse(await (await get("/api/owner/feed")).json());
-    expect(feed.version).toBe(1);
-    expect(feed.entries).toEqual(entries);
-  });
-
-  it("answers 409 with the current version when the version is old", async () => {
-    fake.store.feed = { version: 4, entries: [] };
-    const answer = await post("/api/owner/feed", { version: 2, entries: [] });
-    expect(answer.status).toBe(409);
-    expect(await answer.json()).toMatchObject({ version: 4 });
-  });
-
-  it("answers 400 and lists each entry that names an item or a question that is not there", async () => {
-    publishAll();
-    retire("java-observer-deck", minutesPast9(1));
-    const answer = await post("/api/owner/feed", {
-      version: 0,
-      entries: [
-        { item: "no-such-item", rank: 1, why: "x", warmup: [] },
-        {
-          item: "java-observer-1",
-          rank: 2,
-          why: "x",
-          warmup: [
-            { item: "java-observer-deck", q: "obs-3" },
-            { item: "java-observer-1b", q: "obs-3" },
-          ],
-        },
-      ],
-    });
-    expect(answer.status).toBe(400);
-    const body = (await answer.json()) as { problems: string[] };
-    expect(body.problems).toHaveLength(3);
-    expect(body.problems[0]).toContain("entries.0.item");
-  });
-
-  it("answers 400 to a body that is not a feed", async () => {
-    expect((await post("/api/owner/feed", { version: "x" })).status).toBe(400);
-  });
 });
 
 describe("GET /api/owner/items", () => {

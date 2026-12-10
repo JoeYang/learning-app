@@ -13,7 +13,7 @@ const origin = "http://127.0.0.1:4000";
 function post(
   body: string,
   headers: Record<string, string> = {},
-  path = "/api/owner/feed",
+  path = "/api/owner/retire",
 ): RecordedRequest {
   return {
     method: "POST",
