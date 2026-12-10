@@ -96,7 +96,7 @@ export interface OutboxStore {
   waitingDone(): Promise<readonly string[]>;
 }
 
-/** Why an item is not saved: the phone is full, the download failed, or the Save setting is on and it was not tapped. */
+/** Why an item is not saved: the phone is full, the download failed, or it was not downloaded (not tapped). */
 export type NotSavedReason = "storage-full" | "error" | "manual";
 
 /** Whether an item can be played with no network. */
@@ -104,9 +104,3 @@ export type SaveStatus =
   | { readonly state: "saved" }
   | { readonly state: "saving" }
   | { readonly state: "not-saved"; readonly reason: NotSavedReason };
-
-/** The settings of the offline layer. */
-export interface Settings {
-  /** Save the top 3 sessions at each open (true), or only the ones that the Save button was tapped for. */
-  readonly autoSave: boolean;
-}

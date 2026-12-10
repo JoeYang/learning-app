@@ -35,7 +35,7 @@ CloudFront has no single-page fallback: an unknown path is a 403 that shows the 
 | `#/` (or none)          | Home (`screens/Home.tsx`): the topics in progress, with Resume. See "Home".                                                                                                  |
 | `#/library`             | The Library: the topics, folded by screen, and Other. See "Library".                                                                                                         |
 | `#/topic/<topic>`       | A topic of the Library: its summary, Continue, and its phases and items. `<topic>` must be a slug. See "The topic page".                                                     |
-| `#/settings`            | Settings (`screens/Settings.tsx`): the auto-save switch, the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                   |
+| `#/settings`            | Settings (`screens/Settings.tsx`): the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                                         |
 | `#/progress`            | Progress: done counts from the server, scores from this phone. See "Progress".                                                                                               |
 | `#/start/<item>`        | Builds a session on the item from the index, saves it, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
 | `#/session`             | The current session, at the step where it is.                                                                                                                                |
@@ -270,7 +270,7 @@ The logic is in plain `.ts` modules, tested by Vitest in Node with no DOM librar
 
 **The files.** Only the file that a seeded manifest names is served: the id, the version and the entry in the address must all be the manifest's, in exactly three segments, so that `..`, an escaped slash and a bad `%` escape are a 404. The folder is resolved as publishing resolves it (`resolveItemFolder`), and the file is read with `readRegularFile`: a link is never followed and a named pipe is never waited for. A file that is gone is a 404; one that is there and cannot be read (a folder in its place, a link, a pipe, over 25 MiB) is a 500 that says why. The page is sent with `Content-Security-Policy: sandbox allow-scripts` and `Cache-Control: no-store`.
 
-**A saved copy is not shown again.** With auto-save on (the default, see [offline.md](offline.md)) the app keeps the entry file of an item in IndexedDB by id and version, and serves that copy before it asks the server. So a changed `index.html` with the same `version` does not show. Raise `version` in its `manifest.json` and reload, or delete the item's row from the `saved` store of the `study` database in the browser's developer tools (or clear the site data).
+**A saved copy is not shown again.** For an item that was downloaded (see [offline.md](offline.md)) the app keeps the entry file in IndexedDB by id and version, and serves that copy before it asks the server. So a changed `index.html` with the same `version` does not show. Raise `version` in its `manifest.json` and reload, or delete the item's row from the `saved` store of the `study` database in the browser's developer tools (or clear the site data).
 
 ## How to run the tests
 

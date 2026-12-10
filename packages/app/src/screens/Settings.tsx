@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
 import type { StorageInfo } from "../offline/create-offline";
-import { readSettings } from "../offline/settings";
 import { useSyncSnapshot } from "../offline/useSync";
 import { useServices } from "../services";
 import { appVersion } from "../version";
@@ -28,14 +27,13 @@ function storageWords(info: StorageInfo): string {
 }
 
 /**
- * The settings screen: the one switch of the offline layer. With auto-save on, each open with
- * signal saves the top 3 sessions; with it off, nothing is saved by itself. It also
- * says whether the phone promised to keep the saved data.
+ * The settings screen: the app version, and whether the phone promised to keep the saved data,
+ * with how much room it has used. Nothing is saved by itself: an item is saved when Download is
+ * tapped on it.
  */
 export function Settings() {
   const { offline } = useServices();
   const snapshot = useSyncSnapshot();
-  const [on, setOn] = useState(() => readSettings().autoSave);
   const [info, setInfo] = useState<StorageInfo | null>(null);
 
   useEffect(() => {
@@ -51,27 +49,6 @@ export function Settings() {
   return (
     <Screen title="Settings" bottom={<TabBar current="home" />}>
       <h1 className="pp-h pp-h--1">Settings</h1>
-      <section className="setting">
-        <label className="setting__row">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={on}
-            disabled={offline === undefined}
-            onChange={(event) => {
-              const next = event.target.checked;
-              setOn(next);
-              void offline?.setAutoSave(next);
-            }}
-          />
-          <span>Save the top 3 sessions each time the app opens</span>
-        </label>
-        <p className="setting__help">
-          {on
-            ? "When the app opens with signal, it saves the next 3 sessions, so they play with no signal."
-            : "Nothing is saved by itself."}
-        </p>
-      </section>
       <section className="setting">
         <h2 className="track__name">App version</h2>
         <p className="setting__help" data-testid="app-version">

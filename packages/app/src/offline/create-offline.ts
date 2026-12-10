@@ -14,9 +14,7 @@ import {
   pageStorage,
   readAdopted,
   readPicks,
-  readSettings,
   writeAdopted,
-  writeAutoSave,
   writePicks,
 } from "./settings";
 import { createSync, startSync, type Sync } from "./sync";
@@ -37,8 +35,6 @@ export interface StorageInfo {
 export interface Offline {
   readonly source: SavedContentSource;
   readonly sync: Sync;
-  /** Keeps the setting, and runs the round that saves or deletes by it. */
-  setAutoSave(on: boolean): Promise<void>;
   storage(): Promise<StorageInfo>;
   /** The items whose `done` waits in the outbox (`OutboxStore.waitingDone`). */
   waitingDone(): Promise<readonly string[]>;
@@ -138,7 +134,6 @@ export function createOffline(
     sender,
     session: () => store,
     settings: {
-      autoSave: () => readSettings(storage).autoSave,
       picks: () => readPicks(storage),
       setPicks: (picks) => writePicks(picks, storage),
       adopted: () => readAdopted(storage),
@@ -156,10 +151,6 @@ export function createOffline(
     sync,
     waitingDone: () => outbox.waitingDone(),
     sendOutbox: () => sender.send(),
-    setAutoSave(on) {
-      writeAutoSave(on, storage);
-      return sync.settingsChanged();
-    },
     async storage(): Promise<StorageInfo> {
       const api = "storage" in navigator ? navigator.storage : null;
       if (api === null) {
