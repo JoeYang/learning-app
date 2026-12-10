@@ -22,7 +22,7 @@ function parts(date: Date, timeZone: string | undefined) {
 }
 
 /**
- * The line under the feed:
+ * The line under the title of Home:
  *
  * - `Synced 08:12 · 3 waiting`, or `Synced 08:12` with nothing waiting;
  * - `Synced 2 Dec 08:12` when the last sync was on another day;
