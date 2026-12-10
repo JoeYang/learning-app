@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import {
   GetItemCommand,
   PutItemCommand,
@@ -33,7 +32,6 @@ import {
 } from "../dynamo-store";
 import type {
   EventsPage,
-  FeedSnapshot,
   ItemRecord,
   OwnerFeed,
   OwnerStore,
@@ -60,7 +58,7 @@ export interface OwnerClient {
   ): Promise<TransactWriteItemsCommandOutput>;
 }
 
-/** How many times a retire reads and writes again when the feed or the topics changed under it. */
+/** How many times a retire reads and writes again when the topics changed under it. */
 const retireTries = 3;
 
 /**
@@ -293,13 +291,9 @@ export class DynamoOwnerStore implements OwnerStore {
   }
 
   /**
-   * Marks the item retired and, when the feed names it (an entry of it, or a warm-up
-   * question from it), writes the feed without them at the next version. Both writes are
-   * one transaction, so that no phone can see the item gone from the feed and still in
-   * the index, or the other way round; and the feed is written only at the version that
-   * was read, so that a set feed that arrives meanwhile is not overwritten with a stale
-   * list. A lost race reads and writes again, up to 3 times in all, and then it is a
-   * `conflict`. A retired item that is retired again keeps the time it was first retired.
+   * Marks the item retired, and moves the topics revision on, in one transaction. A lost race
+   * reads and writes again, up to 3 times in all, and then it is a `conflict`. A retired item
+   * that is retired again changes nothing and keeps the time it was first retired.
    *
    * An item that a live topic lists is not retired: the answer names the topics. The topics
    * revision is read before the topics, and the write moves it on only if it is still that,
@@ -323,63 +317,35 @@ export class DynamoOwnerStore implements OwnerStore {
       if (heldBy.length > 0) {
         return { heldBy };
       }
-      const feed = await this.study.readFeed();
-      const entries = withoutItem(feed.entries, id);
-      const feedChanges = !isDeepStrictEqual(entries, feed.entries);
-      const retire = item.retired?.BOOL !== true;
-      if (!feedChanges && !retire) {
+      if (item.retired?.BOOL === true) {
         return "retired";
       }
       try {
-        await this.writeRetire(
-          id,
-          at,
-          retire,
-          feedChanges ? { feed, entries } : undefined,
-          revision,
-        );
+        await this.writeRetire(id, at, revision);
         return "retired";
       } catch (error) {
         if (!lostRace(error)) {
           throw fault(error);
         }
-        // The item, the feed or the topics are not as they were read: read them again.
+        // The item or the topics are not as they were read: read them again.
       }
     }
     return "conflict";
   }
 
   /**
-   * The writes of one retire, in one transaction: the item's mark and the feed, each when it
-   * is needed, and always the topics revision moved on from `revision`.
+   * The writes of one retire, in one transaction: the item's mark, and the topics revision
+   * moved on from `revision`.
    */
   private async writeRetire(
     id: string,
     at: string,
-    retire: boolean,
-    feed: { feed: FeedSnapshot; entries: FeedEntry[] } | undefined,
     revision: number,
   ): Promise<void> {
-    const mark = this.retiredMark("ITEM", id, at);
-    const rewrite = (change: { feed: FeedSnapshot; entries: FeedEntry[] }) => ({
-      TableName: this.table,
-      Item: {
-        pk: { S: "FEED" },
-        sk: { S: "current" },
-        version: { N: String(change.feed.version + 1) },
-        entries: { S: JSON.stringify(change.entries) },
-        updatedAt: { S: at },
-      },
-      ConditionExpression: "version = :expected",
-      ExpressionAttributeValues: {
-        ":expected": { N: String(change.feed.version) },
-      },
-    });
     await this.client.send(
       new TransactWriteItemsCommand({
         TransactItems: [
-          ...(retire ? [{ Update: mark }] : []),
-          ...(feed === undefined ? [] : [{ Put: rewrite(feed) }]),
+          { Update: this.retiredMark("ITEM", id, at) },
           { Put: revisionMove(this.table, revision, at) },
         ],
       }),
@@ -456,8 +422,8 @@ export class DynamoOwnerStore implements OwnerStore {
    * only if the topic is not retired yet, so that a topic retired again keeps the time it was
    * first retired, and the revision only if it is still the one read before the topic. When
    * the transaction is cancelled (another retire came first, or another write of the topics),
-   * it reads both again, up to 3 times in all, and then it is a `conflict`. No feed or item
-   * changes: a topic is not in the feed, and its items stay as they are.
+   * it reads both again, up to 3 times in all, and then it is a `conflict`. No item changes:
+   * its items stay as they are.
    */
   async retireTopic(id: string, at: string): Promise<RetireTopicResult> {
     for (let attempt = 0; attempt < retireTries; attempt++) {
@@ -553,16 +519,6 @@ export class DynamoOwnerStore implements OwnerStore {
       throw fault(error);
     }
   }
-}
-
-/** The feed's entries without the item's own, and without the warm-up questions that come from it. */
-function withoutItem(entries: readonly FeedEntry[], id: string): FeedEntry[] {
-  return entries
-    .filter((entry) => entry.item !== id)
-    .map((entry) => ({
-      ...entry,
-      warmup: entry.warmup.filter((question) => question.item !== id),
-    }));
 }
 
 /**
