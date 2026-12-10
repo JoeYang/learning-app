@@ -21,10 +21,18 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
-/** Starts the deck of "Design patterns", so that a session of it is in progress, and goes Home. */
+/**
+ * Starts the deck of "Design patterns", so that a session of it is in progress, and goes Home.
+ * It waits until the deck has reported its first slide and the session has saved it, so that
+ * a `progress` event always waits in the outbox when Home opens: without that wait, whether it
+ * was there depended on how fast the frame loaded.
+ */
 async function openDeckThenHome(page: Page) {
   await page.goto("/#/start/observer-deck");
   await expect(title(page)).toHaveText("The Observer pattern");
+  await expect
+    .poll(async () => (await readSession(page))?.state.progress)
+    .toEqual({ at: 1, of: 3 });
   await page.goto("/#/");
   await expect(homeTopics(page).first()).toContainText("Design patterns");
 }
@@ -135,7 +143,11 @@ test.describe("Discard", () => {
     page,
     context,
   }) => {
-    await mockApi(context, homeCatalog());
+    const api = await mockApi(context, homeCatalog());
+    // The site stores the deck's `progress`, which waits in the outbox, so Discard sends it
+    // before the reset. Left to the dev server (a 404) it is not sent, and Discard rightly says
+    // that answers not sent yet may count (an alert, not a status).
+    api.eventsStatus = 200;
     await openDeckThenHome(page);
     await page.locator("details.fold summary").click();
     await expect(
@@ -143,7 +155,13 @@ test.describe("Discard", () => {
     ).toBeDisabled();
     await discardOf(page, "Design patterns").click();
     await confirmIn(page, "Design patterns").click();
-    await expect(page.getByRole("status")).toContainText("was discarded");
+    await expect(page.getByRole("status")).toHaveText(
+      "Design patterns was discarded: it starts again from 0.",
+    );
+    expect(api.stored).toContainEqual({
+      type: "progress",
+      item: "observer-deck",
+    });
     await expect.poll(() => readSession(page)).toBeNull();
     // The topics load again: Design patterns is new now, and the fold is drawn anew, closed.
     const fold = page.locator("details.fold summary");
