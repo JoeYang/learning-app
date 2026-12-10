@@ -63,7 +63,7 @@ A field that is not in the table is refused. A quiz has no `entry`.
 | `why`     | **the reason** that is shown after the answer. Not blank, at most 500 characters           |
 | `slide`   | optional: the slide of a deck that teaches the question, a whole number, 1 or more         |
 
-Give `slide` to a question that a deck teaches. When the learner misses it, the done screen of the app links to that slide: "Look again: slide 4". A question with no `slide` shows its `why` only.
+Give `slide` to a question that a deck teaches. When the learner misses it, the done screen of the app links to that slide: "Look again: slide 4". A question with no `slide` shows its `why` only. In a narrated deck, which is built, give the question slide `teaches`, the heading of the slide that teaches it; the build writes the number ([kits.md](kits.md)).
 
 The checker words a missing or wrong key and a missing or blank `why` for an author, and names the question by its place and id: `manifest.json: question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.`
 

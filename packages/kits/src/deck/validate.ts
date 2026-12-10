@@ -3,7 +3,7 @@ import { narrationProblems, voiceProblems } from "../narration/rules";
 import { asRecord, list, text } from "../lenient";
 import { questionProblems, type QuestionEntry } from "../questions";
 import type { BuildProblem, DeckSource } from "../types";
-import { deckManifest } from "./manifest";
+import { deckManifest, teachingSlides } from "./manifest";
 import { visibleText } from "./markup";
 
 /** The most visible words on one slide; the voice carries the rest. Same limit as amanda-study. */
@@ -21,6 +21,8 @@ export const MAX_WORDS = 90;
  * - each question has 3 to 5 different options, an answer that is one of them, a `why` and a
  *   unique slug id, and from 3 questions the key does not show in its place or its length
  *   (see `questions.ts`);
+ * - a question that names the slide that teaches it (`teaches`) names exactly one teaching slide
+ *   before it;
  * - figures are numbered 1, 2, 3 in order;
  * - the engine is `polly` or `edge-tts`, and the voice is one of the voices of that engine
  *   (`SPEECH_VOICES` or `EDGE_TTS_VOICES`);
@@ -77,6 +79,19 @@ export function validateDeck(source: DeckSource): BuildProblem[] {
     }
     for (const m of body.matchAll(/<b>Figure (\d+)<\/b>/g)) {
       figures.push(Number(m[1]));
+    }
+    if (asked?.teaches !== undefined) {
+      const name = text(asked.teaches);
+      const found = teachingSlides(slides, index, name).length;
+      if (found !== 1) {
+        out.push({
+          where,
+          message:
+            found === 0
+              ? `teaches ${JSON.stringify(name)}, but no teaching slide before this question has that heading. Name the heading of a slide made with slide(), earlier in the deck.`
+              : `teaches ${JSON.stringify(name)}, but ${String(found)} teaching slides before this question have that heading. Give them different headings.`,
+        });
+      }
     }
     if (asked !== undefined) {
       entries.push({

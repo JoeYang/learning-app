@@ -47,6 +47,8 @@ export interface QuestionSource {
   why: string;
   layout: ChoiceLayout;
   beside: boolean | "wide";
+  /** The heading of the teaching slide that this question tests (see `questionSlide`). */
+  teaches?: string;
 }
 
 /** The opening slide: the title, the track and a short abstract. */
