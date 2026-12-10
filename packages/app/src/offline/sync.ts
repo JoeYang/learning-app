@@ -5,7 +5,11 @@ import { itemsToKeep } from "./keep";
 import type { OutboxSender } from "./outbox-sender";
 import type { PersistResult } from "./persist";
 import { saveRound } from "./saver";
-import type { OutboxStore, SaveStatus, SavedStore } from "./types";
+import type { OutboxStore, SaveStatus, SavedKey, SavedStore } from "./types";
+
+/** Whether the saved file is the one that the session in progress began with. */
+const isCurrent = (current: Manifest | null, key: SavedKey): boolean =>
+  current !== null && current.id === key.id && current.version === key.version;
 
 /** A round is skipped when the last one that reached the network began less than this ago. */
 export const MIN_ROUND_GAP_MS = 120_000;
@@ -66,6 +70,12 @@ export interface Sync {
   returned(): Promise<void>;
   /** Download was tapped for an item: keeps it among the downloads, and downloads it now. */
   download(manifest: Manifest): Promise<void>;
+  /**
+   * Remove was tapped for an item: takes it off the downloads and deletes its saved files, except
+   * those of the session in progress, which stay. It never touches the outbox. True when it
+   * worked; false when the phone would not (the item says so, and stays a download).
+   */
+  remove(manifest: Manifest): Promise<boolean>;
   /** Events were saved to the outbox: asks the sender for a send, and counts what waits. */
   queued(): void;
   snapshot(): SyncSnapshot;
@@ -113,7 +123,8 @@ export function createSync(deps: SyncDeps): Sync {
   };
   let running: Promise<void> | null = null;
   let lastOnlineRound: number | null = null;
-  // The items of the last index that a round read (a copy too), or null before any.
+  // The items of the last index that a round read (a copy too), or null before any. Remove
+  // works its statuses out from them.
   let indexItems: readonly Manifest[] | null = null;
   // Rounds and downloads run one at a time, in the order they were asked for.
   let queue: Promise<unknown> = Promise.resolve();
@@ -213,6 +224,39 @@ export function createSync(deps: SyncDeps): Sync {
     return all;
   }
 
+  /** The item of the session in progress, finished or not, or null. */
+  async function currentManifest(): Promise<Manifest | null> {
+    const session = await deps.session().catch(() => null);
+    return (await session?.peekCurrent().catch(() => null))?.manifest ?? null;
+  }
+
+  /**
+   * Works the downloads and the statuses out again from what is on the phone, after a Remove.
+   * The items in `failed` say that they could not be removed.
+   */
+  async function republish(failed: readonly string[]): Promise<void> {
+    const items = indexItems ?? [];
+    const picks = settings.picks() ?? [];
+    const keep = itemsToKeep({
+      items,
+      picks,
+      current: await currentManifest(),
+    });
+    const statuses = await localStatuses(items, keep);
+    for (const id of failed) statuses[id] = { state: "remove-failed" };
+    publish({
+      items: statuses,
+      downloaded: items.map((m) => m.id).filter((id) => picks.includes(id)),
+    });
+  }
+
+  /** Forgets why an item was not saved: it is not a download any more. */
+  function forget(ids: readonly string[]) {
+    const items = { ...state.items };
+    for (const id of ids) items[id] = { state: "not-saved", reason: "manual" };
+    publish({ items });
+  }
+
   async function round(): Promise<void> {
     publish({ running: true });
     const sending = sender.send().catch(() => undefined);
@@ -225,9 +269,7 @@ export function createSync(deps: SyncDeps): Sync {
       } catch {
         fetched = null;
       }
-      const session = await deps.session().catch(() => null);
-      const current =
-        (await session?.peekCurrent().catch(() => null))?.manifest ?? null;
+      const current = await currentManifest();
       if (fetched === null) return;
       const items = fetched.value.items.map((i) => i.manifest);
       indexItems = items;
@@ -310,6 +352,32 @@ export function createSync(deps: SyncDeps): Sync {
         }
         await round();
       }).catch(() => undefined),
+    remove: (manifest) =>
+      exclusive(async () => {
+        const current = await currentManifest();
+        let worked = true;
+        try {
+          // The saved items of a phone from before are adopted first: removing one item must not
+          // leave the others to be dropped as strays.
+          const picks = await downloads(indexItems);
+          for (const entry of await saved.listEntries()) {
+            if (entry.id !== manifest.id) continue;
+            // The session in progress keeps the file it began with.
+            if (isCurrent(current, entry)) continue;
+            await saved.deleteEntry(entry.id, entry.version);
+          }
+          // The files first: an item that is still a download is made whole by the next round,
+          // while a download that was dropped with its files left behind would be a stray file.
+          if (!settings.setPicks(picks.filter((id) => id !== manifest.id))) {
+            throw new Error("the downloads could not be kept");
+          }
+        } catch {
+          worked = false;
+        }
+        if (worked) forget([manifest.id]);
+        await republish(worked ? [] : [manifest.id]);
+        return worked;
+      }).catch(() => false),
     queued() {
       sender.kick();
       void refreshCounts();

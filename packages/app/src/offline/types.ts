@@ -99,8 +99,12 @@ export interface OutboxStore {
 /** Why an item is not saved: the phone is full, the download failed, or it was not downloaded (not tapped). */
 export type NotSavedReason = "storage-full" | "error" | "manual";
 
-/** Whether an item can be played with no network. */
+/**
+ * Whether an item can be played with no network. `remove-failed`: Remove was tapped and the phone
+ * would not take the item off; it is still a download, and the next round makes it whole.
+ */
 export type SaveStatus =
   | { readonly state: "saved" }
   | { readonly state: "saving" }
-  | { readonly state: "not-saved"; readonly reason: NotSavedReason };
+  | { readonly state: "not-saved"; readonly reason: NotSavedReason }
+  | { readonly state: "remove-failed" };
