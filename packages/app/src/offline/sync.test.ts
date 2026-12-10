@@ -1,12 +1,6 @@
-import type { Feed, ItemsIndex, Manifest } from "@joes-learning-app/schema";
+import type { ItemsIndex, Manifest } from "@joes-learning-app/schema";
 import { describe, expect, it, vi } from "vitest";
-import type { SavedContentSource } from "../content/saved-source";
-import {
-  ContentError,
-  type CatalogSource,
-  type EntryManifest,
-} from "../content/source";
-import type { SessionState } from "../session/types";
+import { ContentError, type EntryManifest } from "../content/source";
 import {
   deckManifest,
   listenManifest,
@@ -14,13 +8,7 @@ import {
   sessionState,
 } from "../testing/fixtures";
 import { eventN } from "../testing/idb";
-import {
-  blobOf,
-  feedOf,
-  indexOf,
-  memoryOutbox,
-  memorySaved,
-} from "../testing/offline";
+import { blobOf, indexOf, memoryOutbox, memorySaved } from "../testing/offline";
 import type { OutboxSender, SendResult } from "./outbox-sender";
 import type { PersistResult } from "./persist";
 import { MIN_ROUND_GAP_MS, createSync, startSync } from "./sync";
@@ -40,14 +28,7 @@ const manifestOf = (id: string): Manifest => {
   if (found === undefined) throw new Error(`no manifest ${id}`);
   return found;
 };
-const feed: Feed = feedOf(1, ["a", "b", "c", "d", "q"]);
-
-/** The catalog's answers, which the sync round never asks for. */
-const unusedAnswers: CatalogSource = {
-  items: () => Promise.reject(new Error("unused")),
-  topics: () => Promise.reject(new Error("unused")),
-  progress: () => Promise.reject(new Error("unused")),
-};
+/** The live items, in this order: decks a and b, listen c, deck d, quiz q. */
 const index: ItemsIndex = indexOf(manifests);
 
 function fakeSender() {
@@ -82,10 +63,14 @@ function setup(
     autoSave?: boolean;
     picks?: string[];
     current?: Manifest | null;
-    finished?: SessionState[];
     full?: (id: string) => boolean;
     persistResult?: PersistResult;
-    feedError?: Error;
+    /** The items index the network answers with. */
+    index?: ItemsIndex;
+    /** The index can be had neither from the network nor from the copy. */
+    itemsError?: Error;
+    /** The session store does not open. */
+    noSessionStore?: boolean;
   } = {},
 ) {
   const clock = { now: T0 };
@@ -98,18 +83,16 @@ function setup(
   const network = {
     entry: vi.fn((m: EntryManifest) => Promise.resolve(blobOf(m.id))),
   };
-  const source: SavedContentSource = {
-    feed: () =>
-      options.feedError === undefined
-        ? Promise.resolve(feed)
-        : Promise.reject(options.feedError),
-    items: () => Promise.resolve(index),
-    topics: () => Promise.reject(new Error("unused")),
-    progress: () => Promise.reject(new Error("unused")),
-    entry: () => Promise.reject(new Error("unused")),
-    servedFromCopy: () => flags.copy,
-    answers: unusedAnswers,
-  };
+  // Each answer says for itself whether the copy gave it, as the saved source's do.
+  const askIndex = vi.fn(() =>
+    options.itemsError === undefined
+      ? Promise.resolve({
+          value: options.index ?? index,
+          fromCopy: flags.copy,
+        })
+      : Promise.reject(options.itemsError),
+  );
+  const source = { answers: { items: askIndex } };
   const picks = { value: options.picks ?? [] };
   const autoSave = { value: options.autoSave ?? true };
   const persist = vi.fn(() =>
@@ -122,15 +105,16 @@ function setup(
     outbox: outbox.store,
     sender,
     session: () =>
-      Promise.resolve({
-        listFinished: () => Promise.resolve(options.finished ?? []),
-        peekCurrent: () =>
-          Promise.resolve(
-            options.current === undefined || options.current === null
-              ? null
-              : sessionState({ manifest: options.current }),
-          ),
-      }),
+      options.noSessionStore === true
+        ? Promise.reject(new Error("no store"))
+        : Promise.resolve({
+            peekCurrent: () =>
+              Promise.resolve(
+                options.current === undefined || options.current === null
+                  ? null
+                  : sessionState({ manifest: options.current }),
+              ),
+          }),
     settings: {
       autoSave: () => autoSave.value,
       picks: () => picks.value,
@@ -152,6 +136,7 @@ function setup(
     flags,
     picks,
     autoSave,
+    askIndex,
   };
 }
 
@@ -159,11 +144,12 @@ const ids = (store: ReturnType<typeof memorySaved>) =>
   [...store.entries.keys()].sort();
 
 describe("a round with signal", () => {
-  it("sends the outbox, saves the top 3 sessions and asks the phone to keep the storage", async () => {
-    const { sync, saved, sender, persist, network } = setup();
+  it("sends the outbox, saves the first 3 items of the index and asks the phone to keep the storage", async () => {
+    const { sync, saved, sender, persist, network, askIndex } = setup();
     await sync.start();
     expect(sender.sent).toBe(1);
-    // The top 3 are a, b and c. The quiz and the fourth deck are not kept.
+    expect(askIndex).toHaveBeenCalledTimes(1);
+    // The first 3 are a, b and c. The quiz and the fourth deck are not kept.
     expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
     expect(network.entry).toHaveBeenCalledTimes(3);
     expect(persist).toHaveBeenCalledTimes(1);
@@ -175,57 +161,18 @@ describe("a round with signal", () => {
     expect(sync.snapshot().running).toBe(false);
   });
 
-  it("orders the cards with the finished sessions: a finished item gives up its place", async () => {
-    const finished = [
-      sessionState({
-        manifest: manifestOf("a"),
-        finishedAt: "2026-12-05T07:00:00.000Z",
-        feedVersion: 1,
-        step: "done",
-        mainFinished: true,
-      }),
-    ];
-    const { sync, saved } = setup({ finished });
+  it("follows the order of the index, and saves a quiz in the first 3 with no download", async () => {
+    const { sync, saved, network } = setup({
+      index: indexOf(["q", "a", "b", "c"].map(manifestOf)),
+    });
     await sync.start();
-    expect(ids(saved)).toEqual(["b/1", "c/1", "d/1"]);
-  });
-
-  it("saves a quiz that is in the top 3 with no download", async () => {
-    const { saved, network } = setup({
-      finished: [],
-    });
-    // Make the quiz first in the feed.
-    const quizFirst = feedOf(1, ["q", "a", "b"]);
-    const again = createSync({
-      source: {
-        feed: () => Promise.resolve(quizFirst),
-        items: () => Promise.resolve(index),
-        topics: () => Promise.reject(new Error("unused")),
-        progress: () => Promise.reject(new Error("unused")),
-        entry: () => Promise.reject(new Error("unused")),
-        servedFromCopy: () => false,
-        answers: unusedAnswers,
-      },
-      network,
-      saved,
-      outbox: memoryOutbox().store,
-      sender: fakeSender(),
-      session: () =>
-        Promise.resolve({
-          listFinished: () => Promise.resolve([]),
-          peekCurrent: () => Promise.resolve(null),
-        }),
-      settings: {
-        autoSave: () => true,
-        picks: () => [],
-        setPicks: () => undefined,
-      },
-      persist: () => Promise.resolve("granted"),
-      now: () => T0,
-    });
-    await again.start();
-    expect(again.snapshot().items.q).toEqual({ state: "saved" });
+    expect(sync.snapshot().items.q).toEqual({ state: "saved" });
     expect(ids(saved)).toEqual(["a/1", "b/1"]);
+    expect(network.entry).toHaveBeenCalledTimes(2);
+    expect(sync.snapshot().items.c).toEqual({
+      state: "not-saved",
+      reason: "manual",
+    });
   });
 
   it("publishes the time of the last sync and what waits", async () => {
@@ -275,33 +222,8 @@ describe("a round with signal", () => {
   });
 
   it("does not fail when the session store cannot be read", async () => {
-    const { saved } = setup();
-    const broken = createSync({
-      ...{
-        source: {
-          feed: () => Promise.resolve(feed),
-          items: () => Promise.resolve(index),
-          topics: () => Promise.reject(new Error("unused")),
-          progress: () => Promise.reject(new Error("unused")),
-          entry: () => Promise.reject(new Error("unused")),
-          servedFromCopy: () => false,
-          answers: unusedAnswers,
-        },
-        network: { entry: (m: EntryManifest) => Promise.resolve(blobOf(m.id)) },
-        saved,
-        outbox: memoryOutbox().store,
-        sender: fakeSender(),
-        settings: {
-          autoSave: () => true,
-          picks: () => [],
-          setPicks: () => undefined,
-        },
-        persist: () => Promise.resolve("denied" as const),
-        now: () => T0,
-      },
-      session: () => Promise.reject(new Error("no store")),
-    });
-    await broken.start();
+    const { sync, saved } = setup({ noSessionStore: true });
+    await sync.start();
     expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
   });
 
@@ -313,7 +235,7 @@ describe("a round with signal", () => {
 });
 
 describe("the Save-button setting", () => {
-  it("saves nothing at open, and says each card is not saved", async () => {
+  it("saves nothing at open, and says each item is not saved", async () => {
     const { sync, saved, persist } = setup({ autoSave: false });
     await sync.start();
     expect(ids(saved)).toEqual([]);
@@ -375,7 +297,7 @@ describe("a round with no network", () => {
     });
   });
 
-  it("deletes nothing when it opens offline with an empty feed copy", async () => {
+  it("deletes nothing when it opens offline and the copy of the index answers", async () => {
     const { sync, saved, flags } = setup({ online: false });
     await saved.putEntry("a", 1, blobOf("a"));
     await saved.putEntry("zzz", 1, blobOf("z"));
@@ -398,7 +320,7 @@ describe("a round with no network", () => {
 
   it("does nothing, and does not throw, when there is no copy and no network", async () => {
     const { sync, saved, persist } = setup({
-      feedError: new ContentError("offline", "no connection"),
+      itemsError: new ContentError("offline", "no connection"),
     });
     await expect(sync.start()).resolves.toBeUndefined();
     expect(ids(saved)).toEqual([]);

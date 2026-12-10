@@ -80,11 +80,11 @@ The bottom bar is the tab bar (Home, Library, Progress, with the ids `home`, `li
 
 ## The feed
 
-The feed is on no screen now. `todayCards` (below) still picks what the offline layer saves; #35 takes it out.
+The feed is on no screen now, and nothing calls `todayCards` (below): the offline layer saves the first items of the index. #35 takes it out.
 
 **How cards drop off.** A session records the feed version it began under (`feedVersion` in the saved record: a number, or null for a record saved before T-12, which still loads; `SAVED_VERSION` stays 1). `todayCards` takes Claude's entries by rank, and leaves out an entry whose item is not in the index and one whose item has a finished session with the same `feedVersion` as the feed now. The positions close up. A new version of the feed brings the item back. The caveat: an item that Claude retires is gone from the index, so its entry is not shown, and a session of it still counts in the history. Retiring an item that the feed names also writes the feed at the next version (see `docs/api.md`, `POST /api/owner/retire`), so every card done under the old version comes back until Claude sets the feed again.
 
-**Today's cards for T-13.** `todayCards(feed, index, finished)` in `feed/today.ts` returns `Card[]` (`feed/card.ts`: `manifest`, `position`, `why`, `source` `"claude"` or `"app"`, `checkCount`, `minutes`). `minutes` is the manifest's minutes, plus 2 with a check (a quiz has none; the check has at most `CHECK_MAX` questions). T-13 reads it to know which items to save for offline use.
+**Today's cards for T-13.** `todayCards(feed, index, finished)` in `feed/today.ts` returns `Card[]` (`feed/card.ts`: `manifest`, `position`, `why`, `source` `"claude"` or `"app"`, `checkCount`, `minutes`). `minutes` is the manifest's minutes, plus 2 with a check (a quiz has none; the check has at most `CHECK_MAX` questions).
 
 ## The fallback rules
 
