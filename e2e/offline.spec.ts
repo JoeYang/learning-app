@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { bar, button, finishDeck, frame, option, title } from "./support/drive";
 import { readOutbox, readSavedIds } from "./support/idb";
 import {
@@ -11,18 +11,31 @@ import {
 /**
  * Saving for offline, the outbox and the status line (T-13). They run on the built app with a
  * fake of the site (port 5182). The items index of the catalog has four items: the quiz, the
- * deck, the listen and the hostile page, in that order, so auto-save keeps the first three. No
- * screen shows what is saved now (#39 brings that back), so the tests read the `saved` store: a
- * quiz has no file, so the first 3 save the deck and the listen.
+ * deck, the listen and the hostile page, in that order. Nothing is saved by itself: an item is
+ * saved when it was downloaded, which the tests record as the app does (`study.savedPicks`) until
+ * the screens have their Download buttons. They read the `saved` store: a quiz has no file.
  */
 
 const status = (page: Page) => page.locator(".sync-status");
 
-/** The files of the first 3 items of the index. */
+/** The files of the downloads: the deck and the listen. */
 const TOP_FILES = ["median-voter", "observer-deck"];
 
-/** The first open with signal: the first 3 items of the index are saved. */
+/** Records the downloads of the deck and the listen, before the page has run (once). */
+async function downloadDeckAndListen(context: BrowserContext) {
+  await context.addInitScript(() => {
+    if (localStorage.getItem("study.savedPicks") === null) {
+      localStorage.setItem(
+        "study.savedPicks",
+        JSON.stringify(["observer-deck", "median-voter"]),
+      );
+    }
+  });
+}
+
+/** The first open with signal: the downloads are saved. */
 async function openAndSave(page: Page) {
+  await downloadDeckAndListen(page.context());
   await page.goto("/");
   await expect.poll(() => readSavedIds(page)).toEqual(TOP_FILES);
   await waitForShell(page);
@@ -42,14 +55,14 @@ const wake = (page: Page) =>
   });
 
 test.describe("a session on a bad network", () => {
-  test("the first 3 are saved, a cut mid-session loses nothing, and the answers go once when the network returns", async ({
+  test("the downloads are saved, a cut mid-session loses nothing, and the answers go once when the network returns", async ({
     page,
     context,
     run,
   }) => {
     await openAndSave(page);
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
-    // The fourth item is outside the first 3: it is not saved.
+    // The fourth item was not downloaded: it is not saved.
     expect(await readSavedIds(page)).not.toContain("hostile-page");
 
     // Start the saved deck and open its deck, with signal.
@@ -108,6 +121,7 @@ test.describe("when it fails", () => {
   test("a phone with no room saves nothing, and the session plays online", async ({
     page,
   }) => {
+    await downloadDeckAndListen(page.context());
     await page.addInitScript(() => {
       const tries = window as unknown as { __quotaHits: number };
       tries.__quotaHits = 0;
@@ -177,36 +191,23 @@ test.describe("when it fails", () => {
   });
 });
 
-test.describe("the auto-save setting", () => {
-  test("with auto-save off nothing is saved", async ({ page }) => {
+test.describe("the auto-save setting of an older version", () => {
+  test("is ignored: nothing is saved by itself, whatever it says", async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("study.autoSave", "off");
+      localStorage.setItem("study.autoSave", "on");
     });
     await page.goto("/");
     await expect(status(page)).toHaveText(/^Synced \d\d:\d\d$/);
     expect(await readSavedIds(page)).toEqual([]);
   });
 
-  test("the switch on the Settings screen turns auto-save on, and the next round saves the first 3", async ({
+  test("is not on the Settings screen: there is no switch", async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      if (localStorage.getItem("study.autoSave") === null) {
-        localStorage.setItem("study.autoSave", "off");
-      }
-    });
     await page.goto("/#/settings");
-    const toggle = page.getByRole("switch", {
-      name: /Save the top 3 sessions/,
-    });
-    await expect(toggle).not.toBeChecked();
     await expect(page.getByTestId("app-version")).toHaveText("e2e-a");
-    await toggle.check();
-    await expect(toggle).toBeChecked();
-    expect(
-      await page.evaluate(() => localStorage.getItem("study.autoSave")),
-    ).toBe("on");
-    await page.goto("/#/");
-    await expect.poll(() => readSavedIds(page)).toEqual(TOP_FILES);
+    await expect(page.getByRole("switch")).toHaveCount(0);
   });
 });

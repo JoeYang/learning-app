@@ -1,19 +1,17 @@
-import type { Settings } from "./types";
-
 /**
- * The settings of the offline layer, kept in `localStorage`. A missing or throwing
- * `localStorage` (private browsing, a blocked page) is not an error: the defaults are used and
- * a change lasts until the page closes.
+ * What the offline layer keeps in `localStorage`: which items were downloaded. A missing or
+ * throwing `localStorage` (private browsing, a blocked page) is not an error: there is no record,
+ * and a change is reported as not kept.
+ *
+ * Older versions also kept `study.autoSave` there. Nothing reads or writes it now, and it is left
+ * where it is: an old stored setting is ignored.
  */
 
-const AUTO_SAVE_KEY = "study.autoSave";
 const PICKS_KEY = "study.savedPicks";
 const ADOPTED_KEY = "study.autoSaveAdopted";
 
 /** The part of `Storage` that is used. */
 export type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
-
-export const DEFAULT_SETTINGS: Settings = { autoSave: true };
 
 /** The `localStorage` of this page, or null when there is none or it will not be named. */
 export function pageStorage(): SettingsStorage | null {
@@ -46,25 +44,9 @@ function write(
   }
 }
 
-/** The settings. Auto-save is on unless it was turned off. */
-export function readSettings(
-  storage: SettingsStorage | null = pageStorage(),
-): Settings {
-  return { autoSave: read(storage, AUTO_SAVE_KEY) !== "off" };
-}
-
-/** Keeps the auto-save setting. False when it could not be kept. */
-export function writeAutoSave(
-  autoSave: boolean,
-  storage: SettingsStorage | null = pageStorage(),
-): boolean {
-  return write(storage, AUTO_SAVE_KEY, autoSave ? "on" : "off");
-}
-
 /**
- * The ids of the items that were downloaded (Download, once the Save button), or null when there
- * is no record of them: a phone that never kept any, one with no `localStorage`, or a damaged
- * record.
+ * The ids of the items that were downloaded, or null when there is no record of them: a phone
+ * that never kept any, one with no `localStorage`, or a damaged record.
  */
 export function readPicks(
   storage: SettingsStorage | null = pageStorage(),

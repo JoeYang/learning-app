@@ -19,8 +19,8 @@ export interface SyncSnapshot {
   /** Events the server refused. */
   readonly refused: number;
   readonly signedOut: boolean;
-  /** Whether the first items of the index are saved by themselves (true), or the picks (false). */
-  readonly autoSave: boolean;
+  /** The ids of the items of the index that were downloaded, in the order of the index. */
+  readonly downloaded: readonly string[];
   /** Each live item's save status, by id. An item that is not here has not been looked at yet. */
   readonly items: Readonly<Record<string, SaveStatus>>;
   /** A round is running. */
@@ -41,11 +41,12 @@ export interface SyncDeps {
   readonly sender: OutboxSender;
   /** The session store: the manifest of the session in progress. */
   readonly session: () => Promise<Pick<SessionStore, "peekCurrent">>;
+  /**
+   * The downloads, kept by the page: the ids of the items that Download was tapped for, or null
+   * when there is no record. `setPicks` says whether it could keep them.
+   */
   readonly settings: {
-    autoSave(): boolean;
-    /** The ids Download was tapped for, or null when there is no record. */
     picks(): string[] | null;
-    /** Keeps the downloads. False when the page could not keep them. */
     setPicks(picks: string[]): boolean;
     /** Whether the saved items of a phone from before were adopted as downloads. */
     adopted(): boolean;
@@ -65,8 +66,6 @@ export interface Sync {
   returned(): Promise<void>;
   /** Download was tapped for an item: keeps it among the downloads, and downloads it now. */
   download(manifest: Manifest): Promise<void>;
-  /** The settings changed (auto-save on or off): the round that follows saves or deletes by it. */
-  settingsChanged(): Promise<void>;
   /** Events were saved to the outbox: asks the sender for a send, and counts what waits. */
   queued(): void;
   snapshot(): SyncSnapshot;
@@ -78,18 +77,18 @@ export interface Sync {
  *
  * 1. sends the outbox;
  * 2. fetches the items index through the saved source, and picks what to keep from the live
- *    items, in the order of the index (`itemsToKeep`);
+ *    items, in the order of the index (`itemsToKeep`): the downloads and the session in progress;
  * 3. when the network answered, saves the kept items and deletes the others (`saveRound`) and
  *    asks the phone to keep the storage, and refreshes the copies of the topics and the
  *    progress (`refreshCopies`) in the meantime;
  * 4. publishes the time of the last sync, what waits, what was refused, whether the gate said
- *    no, and each live item's save status.
+ *    no, which items were downloaded, and each live item's save status.
  *
  * A round that finds no network (its own answer was the copy, or nothing answered) changes
  * nothing that is saved: it only works out each item's status from what is on the phone. One
  * round runs at a time (a download waits for the round that runs, and a round for a download),
  * and a round that began less than 2 minutes after the last one that reached the network is
- * skipped, unless something asked for it (Download, a change of the setting).
+ * skipped, unless something asked for it (Download).
  *
  * Adopting what is saved. Versions before this one saved items by themselves and kept no record of
  * which were downloads, and the keep rule that follows them keeps only the downloads. So before
@@ -108,7 +107,7 @@ export function createSync(deps: SyncDeps): Sync {
     waiting: 0,
     refused: 0,
     signedOut: false,
-    autoSave: settings.autoSave(),
+    downloaded: [],
     items: {},
     running: false,
   };
@@ -215,7 +214,7 @@ export function createSync(deps: SyncDeps): Sync {
   }
 
   async function round(): Promise<void> {
-    publish({ running: true, autoSave: settings.autoSave() });
+    publish({ running: true });
     const sending = sender.send().catch(() => undefined);
     let refreshing: Promise<boolean> = Promise.resolve(false);
     let reachedAt: number | null = null;
@@ -232,12 +231,9 @@ export function createSync(deps: SyncDeps): Sync {
       if (fetched === null) return;
       const items = fetched.value.items.map((i) => i.manifest);
       indexItems = items;
-      const keep = itemsToKeep({
-        items,
-        picks: await downloads(items),
-        autoSave: settings.autoSave(),
-        current,
-      });
+      const picks = await downloads(items);
+      // Auto-save is gone, so the first items of the index are never kept by themselves.
+      const keep = itemsToKeep({ items, picks, autoSave: false, current });
       let statuses: Record<string, SaveStatus>;
       if (fetched.fromCopy) {
         statuses = await localStatuses(items, keep);
@@ -259,7 +255,10 @@ export function createSync(deps: SyncDeps): Sync {
         }
         await deps.persist().catch(() => undefined);
       }
-      publish({ items: statuses });
+      publish({
+        items: statuses,
+        downloaded: items.map((m) => m.id).filter((id) => picks.includes(id)),
+      });
     } finally {
       await sending;
       // A round counts for the 2 minute gap when the topics and the progress were refreshed too:
@@ -270,14 +269,10 @@ export function createSync(deps: SyncDeps): Sync {
     }
   }
 
-  function run(force: boolean): Promise<void> {
+  function run(): Promise<void> {
     if (running !== null) return running;
     const started = exclusive(async () => {
-      if (
-        !force &&
-        lastOnlineRound !== null &&
-        now().getTime() - lastOnlineRound < gap
-      ) {
+      if (lastOnlineRound !== null && now().getTime() - lastOnlineRound < gap) {
         return;
       }
       await round();
@@ -295,8 +290,8 @@ export function createSync(deps: SyncDeps): Sync {
   });
 
   return {
-    start: () => run(false),
-    returned: () => run(false),
+    start: run,
+    returned: run,
     download: (manifest) =>
       exclusive(async () => {
         let picks: string[];
@@ -310,16 +305,12 @@ export function createSync(deps: SyncDeps): Sync {
           !picks.includes(manifest.id) &&
           !settings.setPicks([...picks, manifest.id])
         ) {
-          // The download could not be remembered: the next round would drop it.
+          // The download could not be remembered: it would be dropped by the next round.
           publishItem(manifest.id, { state: "not-saved", reason: "error" });
           return;
         }
         await round();
       }).catch(() => undefined),
-    settingsChanged: () => {
-      publish({ autoSave: settings.autoSave() });
-      return running === null ? run(true) : running.then(() => run(true));
-    },
     queued() {
       sender.kick();
       void refreshCounts();

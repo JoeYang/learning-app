@@ -11,7 +11,7 @@ import { useServices } from "../services";
  * - `Saved for offline`, or `Saving…` while it is downloaded;
  * - `Not saved: phone storage is full`, or `Not saved: the download failed`;
  * - `needs signal` when the item is not saved and the phone has no network;
- * - a `Save` button when auto-save is off, the item is not saved and there is a network.
+ * - a `Save` button when the item is not saved and there is a network.
  *
  * Nothing without an offline layer, or before the first sync round has looked at the item.
  */
@@ -37,7 +37,7 @@ export function OfflineBadge({ manifest }: { manifest: Manifest }) {
   const text = [words, needsSignal ? "needs signal" : null]
     .filter((part) => part !== null)
     .join(" · ");
-  const canSave = !snapshot.autoSave && !saved && !saving && online;
+  const canSave = !saved && !saving && online;
 
   return (
     <div className="offline-badge">

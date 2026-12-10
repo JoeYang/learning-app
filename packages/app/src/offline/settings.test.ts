@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
+import * as settings from "./settings";
 import {
-  DEFAULT_SETTINGS,
   readAdopted,
   readPicks,
-  readSettings,
   writeAdopted,
-  writeAutoSave,
   writePicks,
   type SettingsStorage,
 } from "./settings";
@@ -30,38 +28,7 @@ const throwing: SettingsStorage = {
   },
 };
 
-describe("auto-save", () => {
-  it("is on by default", () => {
-    expect(DEFAULT_SETTINGS.autoSave).toBe(true);
-    expect(readSettings(memory())).toEqual({ autoSave: true });
-  });
-
-  it("is kept when turned off, and when turned on again", () => {
-    const storage = memory();
-    expect(writeAutoSave(false, storage)).toBe(true);
-    expect(readSettings(storage)).toEqual({ autoSave: false });
-    expect(writeAutoSave(true, storage)).toBe(true);
-    expect(readSettings(storage)).toEqual({ autoSave: true });
-  });
-
-  it("falls back to on when there is no localStorage", () => {
-    expect(readSettings(null)).toEqual({ autoSave: true });
-    expect(writeAutoSave(false, null)).toBe(false);
-  });
-
-  it("falls back to on when localStorage throws, and says that it could not keep a change", () => {
-    expect(readSettings(throwing)).toEqual({ autoSave: true });
-    expect(writeAutoSave(false, throwing)).toBe(false);
-  });
-
-  it("reads any other value as on", () => {
-    const storage = memory();
-    storage.setItem("study.autoSave", "garbage");
-    expect(readSettings(storage)).toEqual({ autoSave: true });
-  });
-});
-
-describe("the picks of the Save button", () => {
+describe("the downloads", () => {
   it("have no record at first, and are kept", () => {
     const storage = memory();
     expect(readPicks(storage)).toBeNull();
@@ -69,7 +36,7 @@ describe("the picks of the Save button", () => {
     expect(readPicks(storage)).toEqual(["a", "b"]);
   });
 
-  it("keep an empty list as a record", () => {
+  it("keep an empty list as a record: nothing is downloaded, and that is known", () => {
     const storage = memory();
     expect(writePicks([], storage)).toBe(true);
     expect(readPicks(storage)).toEqual([]);
@@ -85,11 +52,35 @@ describe("the picks of the Save button", () => {
     expect(readPicks(storage)).toEqual(["a", "b"]);
   });
 
-  it("have no record when there is no localStorage or it throws", () => {
+  it("have no record when there is no localStorage or it throws, and say that a change was not kept", () => {
     expect(readPicks(null)).toBeNull();
     expect(readPicks(throwing)).toBeNull();
     expect(writePicks(["a"], null)).toBe(false);
     expect(writePicks(["a"], throwing)).toBe(false);
+  });
+});
+
+describe("the auto-save setting that older versions kept", () => {
+  it("is ignored: nothing reads it, whatever it says", () => {
+    for (const old of ["on", "off", "garbage"]) {
+      const storage = memory();
+      storage.setItem("study.autoSave", old);
+      expect(readPicks(storage)).toBeNull();
+      expect(writePicks(["a"], storage)).toBe(true);
+      expect(readPicks(storage)).toEqual(["a"]);
+      // It is not read, and it is not touched.
+      expect(storage.getItem("study.autoSave")).toBe(old);
+    }
+  });
+
+  it("has no reader or writer any more", () => {
+    expect(Object.keys(settings).sort()).toEqual([
+      "pageStorage",
+      "readAdopted",
+      "readPicks",
+      "writeAdopted",
+      "writePicks",
+    ]);
   });
 });
 
