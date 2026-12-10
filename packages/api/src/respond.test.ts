@@ -515,7 +515,7 @@ describe("a fault inside", () => {
 });
 
 describe("the API never answers 403, because the edge would swallow it", () => {
-  /** The study routes (events, feed, items) on a fake table, which `change` may break first. */
+  /** The study routes (events, items, topics, progress) on a fake table, which `change` may break first. */
   const study = (change: (table: FakeDynamo) => void = () => undefined) => {
     const table = new FakeDynamo("study-site");
     change(table);
@@ -531,12 +531,11 @@ describe("the API never answers 403, because the edge would swallow it", () => {
   const down = (table: FakeDynamo) => {
     table.failWith = new Error("connect ECONNREFUSED");
   };
-  const damagedFeed = (table: FakeDynamo) => {
-    table.rows.set("FEED|current", {
-      pk: { S: "FEED" },
-      sk: { S: "current" },
-      version: { N: "1" },
-      entries: { S: "{oops" },
+  const damagedRevision = (table: FakeDynamo) => {
+    table.rows.set("TOPICS|revision", {
+      pk: { S: "TOPICS" },
+      sk: { S: "revision" },
+      version: { S: "{oops" },
     });
   };
   const batch = (...events: unknown[]) => ({ body: { events } });
@@ -663,9 +662,7 @@ describe("the API never answers 403, because the edge would swallow it", () => {
       study(),
     ],
     ["a GET on the events", event("GET", "/api/events"), study()],
-    ["a POST on the feed", event("POST", "/api/feed", { body: {} }), study()],
     ["a PUT on the items", event("PUT", "/api/items"), study()],
-    ["the feed", event("GET", "/api/feed"), study()],
     ["the items", event("GET", "/api/items"), study()],
     ["the progress", event("GET", "/api/progress"), study()],
     [
@@ -694,13 +691,16 @@ describe("the API never answers 403, because the edge would swallow it", () => {
       event("POST", "/api/events", batch(answerInput())),
       study(down),
     ],
-    ["the feed when the store is down", event("GET", "/api/feed"), study(down)],
     [
       "the items when the store is down",
       event("GET", "/api/items"),
       study(down),
     ],
-    ["a feed that is damaged", event("GET", "/api/feed"), study(damagedFeed)],
+    [
+      "a reset when the topics revision is damaged",
+      event("POST", "/api/topics/reset", { body: { id: "t-1" } }),
+      study(damagedRevision),
+    ],
     // Faults.
     [
       "a route that throws",

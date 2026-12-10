@@ -461,7 +461,7 @@ export class DynamoStore implements StudyStore {
 
   /**
    * The topics revision, from `TOPICS revision`, or 0 when there is none yet. A revision that
-   * is not a whole number is damaged: a plain Error, so a 500, as a damaged feed is.
+   * is not a whole number is damaged: a plain Error, so a 500.
    */
   async topicsRevision(): Promise<number> {
     const row = await this.read("TOPICS", "revision");

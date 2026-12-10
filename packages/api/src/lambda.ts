@@ -71,7 +71,7 @@ interface Ready {
  * request and kept. When a variable is missing, or the settings cannot be read, every
  * request is a 503 that says only that the site is not ready; the next request tries again.
  *
- * Every address but /api/login goes to the study routes (events, feed, items), which keep
+ * Every address but /api/login goes to the study routes (events, items, topics, progress), which keep
  * their data on the same table, and every address under /api/owner/ to the owner routes,
  * which check the owner token first, unless `routes` is given.
  */
