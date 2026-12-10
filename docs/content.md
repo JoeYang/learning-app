@@ -72,7 +72,7 @@ npm run check-item content/java-ll-1-object-pool
 
 ## The Agent SDK course
 
-The topic `agent-sdk` (`content/topics/agent-sdk.json`, a phone topic) is a course of ten narrated decks on the ideas behind the Claude Agent SDK: concepts and principles, with almost no code. It is written one part at a time; the topic lists the parts that are written.
+The topic `agent-sdk` (`content/topics/agent-sdk.json`, a phone topic) is a course of ten narrated decks on the ideas behind the Claude Agent SDK: concepts and principles, with almost no code. All ten parts are written, about 8 to 9 minutes each; the topic lists them in four phases named by design questions (should it act, what can it touch, what does it know, can you trust it in production).
 
 **Every part has the same shape**, which the person asked for after the Java decks:
 
