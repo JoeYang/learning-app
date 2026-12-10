@@ -1,5 +1,4 @@
 import type {
-  Feed,
   ItemsIndex,
   Manifest,
   ProgressIndex,
@@ -44,12 +43,11 @@ export class ContentError extends Error {
 export type EntryManifest = Extract<Manifest, { entry: string }>;
 
 /**
- * Where the app gets its content: the feed, the items index, the live topics, the progress of
+ * Where the app gets its content: the items index, the live topics, the progress of
  * each item and the entry file of an item. The HTTP source reads them from the site. T-13 puts
  * saved items in front of it. Every call rejects with a `ContentError`.
  */
 export interface ContentSource {
-  feed(): Promise<Feed>;
   items(): Promise<ItemsIndex>;
   /** The live topics, `GET /api/topics`. */
   topics(): Promise<TopicsIndex>;

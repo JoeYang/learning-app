@@ -9,7 +9,7 @@ Out of scope: the API and the schemas. T-13 changes neither; the events route an
 | What                        | Kept in                                                     | By                                                              |
 | --------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
 | The app shell               | the Workbox precache (a Cache Storage cache)                | the service worker (`vite.config.ts`, `offline/register-sw.ts`) |
-| The feed and the index      | IndexedDB `study`, store `sync` (keys `feed`, `index`)      | the sync round (`offline/sync.ts`)                              |
+| The index                   | IndexedDB `study`, store `sync` (key `index`)               | the sync round (`offline/sync.ts`)                              |
 | The topics and the progress | IndexedDB `study`, store `sync` (keys `topics`, `progress`) | `withSaved`, each time they are read with signal                |
 | The entry files of items    | IndexedDB, store `saved`, key `[id, version]`               | `offline/saver.ts`                                              |
 | The answers not yet sent    | IndexedDB, store `outbox`                                   | the session player, then `offline/outbox-sender.ts`             |
@@ -17,7 +17,7 @@ Out of scope: the API and the schemas. T-13 changes neither; the events route an
 | Events the site refused     | IndexedDB, store `refused`                                  | `offline/idb-offline.ts`                                        |
 | Auto-save and the picks     | `localStorage`, `study.autoSave` and `study.savedPicks`     | `offline/settings.ts`                                           |
 
-The database is `study`, version 2 (a refactor commit first moved the opening into `store/db.ts`; version 1 had `sessions`, `meta` and `outbox`). An upgrade keeps everything.
+The database is `study`, version 2 (a refactor commit first moved the opening into `store/db.ts`; version 1 had `sessions`, `meta` and `outbox`). An upgrade keeps everything. A phone that ran the app before #35 also has the key `feed` in `sync`, its last copy of the feed: nothing reads or writes it now, and it stays where it is, so that no upgrade of the database is needed.
 
 A saved entry is kept as its bytes and its type (`{ id, version, bytes, type, savedAt }`), not as a `Blob`. WebKit, in a private or ephemeral browsing context (which is what a test browser is, and a phone in private browsing), refuses to store a `Blob` with `UnknownError: Error preparing Blob/File data to be stored in object store`. `getEntry` makes the `Blob` again. This was found by the e2e tests in WebKit; Chromium stores a `Blob` without complaint.
 
@@ -35,7 +35,7 @@ On each open with signal (and when the page returns to the front, at most once i
 2. The entry file of each is downloaded and stored. A quiz has no entry file: the saved index is enough, because its questions are in the manifest.
 3. Saved files that are no longer kept are deleted, after the downloads. The old version of an item whose new version could not be saved stays.
 
-`withSaved` (`content/saved-source.ts`) puts the copies in front of the network. It asks the network first, for the feed, the index, the topics and the progress alike, and keeps each answer as the copy. When the network fails with `offline`, `timeout` or `signed-out`, the copy answers, and the page knows that a copy answered: `answers` gives the index, the topics and the progress each with its own `fromCopy` (the catalog hook, which marks what it shows as the copy, and the sync round, which saves nothing from a copy). Each answer carries its own mark, so another call in between, such as the sync round's, cannot make a copy look fresh. The sync round fetches only the index: the copy of the topics and the progress is the one the catalog last read. A fault of the server (`status`), a record the schema refuses and a file that is too big are errors: they are shown, not hidden behind an old copy.
+`withSaved` (`content/saved-source.ts`) puts the copies in front of the network. It asks the network first, for the index, the topics and the progress alike, and keeps each answer as the copy. When the network fails with `offline`, `timeout` or `signed-out`, the copy answers, and the page knows that a copy answered: `answers` gives the index, the topics and the progress each with its own `fromCopy` (the catalog hook, which marks what it shows as the copy, and the sync round, which saves nothing from a copy). Each answer carries its own mark, so another call in between, such as the sync round's, cannot make a copy look fresh. The sync round fetches only the index: the copy of the topics and the progress is the one the catalog last read. A fault of the server (`status`), a record the schema refuses and a file that is too big are errors: they are shown, not hidden behind an old copy.
 
 **A phone with no room** answers `QuotaExceededError`. That item is `Not saved: phone storage is full`, and the round goes on. Any other failure is `Not saved: the download failed`. Either way the session still plays from the network.
 

@@ -20,8 +20,6 @@ function services(
 ): Services {
   return {
     source: {
-      // A session starts from the items index alone: the feed is never asked for.
-      feed: () => Promise.reject(new ContentError("offline", "not asked for")),
       items: () => Promise.resolve(index),
       topics: () => Promise.reject(new Error("not used")),
       progress: () => Promise.reject(new Error("not used")),
