@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ContentError, type ContentSource } from "../content/source";
 import { MemoryStore } from "../store/memory-store";
 import { deckManifest } from "../testing/fixtures";
-import { feedOf, indexOf, progressOf, topicsOf } from "../testing/offline";
+import { indexOf, progressOf, topicsOf } from "../testing/offline";
 import type { CatalogData } from "./catalog";
 import {
   catalogDeps,
@@ -104,7 +104,6 @@ describe("createCatalogLoader", () => {
 describe("catalogDeps: what the catalog reads from the services", () => {
   const a = deckManifest({ id: "a", title: "Item a" });
   const network: ContentSource = {
-    feed: () => Promise.resolve(feedOf(1, [])),
     items: () => Promise.resolve(indexOf([a])),
     topics: () => Promise.resolve(topicsOf([["t", ["a"]]])),
     progress: () => Promise.resolve({ progress: [] }),

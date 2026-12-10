@@ -1,10 +1,8 @@
 import {
   ITEM_MAX_BYTES,
-  feedSchema,
   itemsIndexSchema,
   progressIndexSchema,
   topicsIndexSchema,
-  type Feed,
   type ItemsIndex,
   type ProgressIndex,
   type TopicsIndex,
@@ -158,7 +156,6 @@ export function createHttpSource(
   }
 
   return {
-    feed: (): Promise<Feed> => json("/api/feed", "The feed", feedSchema),
     items: (): Promise<ItemsIndex> =>
       json("/api/items", "The list of items", itemsIndexSchema),
     topics: (): Promise<TopicsIndex> =>

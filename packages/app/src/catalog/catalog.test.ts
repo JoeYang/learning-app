@@ -13,13 +13,7 @@ import {
 import { MemoryStore } from "../store/memory-store";
 import type { SessionStore } from "../store/types";
 import { deckManifest, quizManifest, sessionState } from "../testing/fixtures";
-import {
-  feedOf,
-  indexOf,
-  memorySaved,
-  progressOf,
-  topicsOf,
-} from "../testing/offline";
+import { indexOf, memorySaved, progressOf, topicsOf } from "../testing/offline";
 import { loadCatalog, type CatalogRoute } from "./catalog";
 
 const NOW = new Date("2026-12-07T09:00:00.000Z");
@@ -39,7 +33,6 @@ interface Answers {
 /** The network: each route answers, unless `over` says otherwise. */
 function network(over: Partial<Answers> = {}): ContentSource {
   return {
-    feed: () => Promise.resolve(feedOf(1, [])),
     items: over.items ?? (() => Promise.resolve(items)),
     topics: over.topics ?? (() => Promise.resolve(topics)),
     progress: over.progress ?? (() => Promise.resolve(progress)),

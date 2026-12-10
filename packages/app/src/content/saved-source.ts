@@ -1,5 +1,4 @@
 import type {
-  Feed,
   ItemsIndex,
   ProgressIndex,
   TopicsIndex,
@@ -38,7 +37,7 @@ export interface SavedContentSource extends ContentSource {
 /**
  * Puts the phone's own copies in front of `network` (design 5.3).
  *
- * - `feed`, `items`, `topics` and `progress` ask the network first. A success is kept as the
+ * - `items`, `topics` and `progress` ask the network first. A success is kept as the
  *   copy, and the time is recorded as the last sync. When the network fails (offline, a timeout,
  *   signed out) the copy answers, if there is one; signed out also sets the flag. With no copy,
  *   the first error is thrown again.
@@ -100,14 +99,6 @@ export function withSaved(
   }
 
   const answers = {
-    feed: (): Promise<Answer<Feed>> =>
-      shared("feed", () =>
-        networkFirst(
-          () => network.feed(),
-          (feed) => store.putFeed(feed),
-          () => store.getFeed(),
-        ),
-      ),
     items: (): Promise<Answer<ItemsIndex>> =>
       shared("items", () =>
         networkFirst(
@@ -141,7 +132,6 @@ export function withSaved(
       topics: answers.topics,
       progress: answers.progress,
     },
-    feed: () => answers.feed().then(valueOf),
     items: () => answers.items().then(valueOf),
     topics: () => answers.topics().then(valueOf),
     progress: () => answers.progress().then(valueOf),

@@ -23,18 +23,6 @@ const json = (body: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
-const feed = {
-  version: 3,
-  lastFetchedAt: null,
-  entries: [
-    {
-      item: "observer-1",
-      rank: 1,
-      why: "Builds on Strategy.",
-      warmup: [{ item: "strategy-1", q: "s-1" }],
-    },
-  ],
-};
 const index = {
   items: [
     { manifest: deckManifest(), publishedAt: "2026-12-04T09:00:00.000Z" },
@@ -71,21 +59,14 @@ const deck = deckManifest() as EntryManifest;
 const listen = listenManifest({ version: 4 }) as EntryManifest;
 
 describe("the requests", () => {
-  it("asks GET /api/feed with same-origin credentials and a time limit", async () => {
-    const { fetchFn, calls } = fakeFetch(() => json(feed));
-    expect(await createHttpSource(fetchFn).feed()).toEqual(feed);
+  it("asks GET /api/items with same-origin credentials and a time limit, and parses the index with the schema", async () => {
+    const { fetchFn, calls } = fakeFetch(() => json(index));
+    expect(await createHttpSource(fetchFn).items()).toEqual(index);
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe("/api/feed");
+    expect(calls[0]?.url).toBe("/api/items");
     expect(calls[0]?.init.method ?? "GET").toBe("GET");
     expect(calls[0]?.init.credentials).toBe("same-origin");
     expect(calls[0]?.init.signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("asks GET /api/items and parses the index with the schema", async () => {
-    const { fetchFn, calls } = fakeFetch(() => json(index));
-    expect(await createHttpSource(fetchFn).items()).toEqual(index);
-    expect(calls[0]?.url).toBe("/api/items");
-    expect(calls[0]?.init.credentials).toBe("same-origin");
   });
 
   it("asks GET /api/topics and parses the topics with the schema", async () => {
@@ -213,7 +194,6 @@ describe("the size of an entry", () => {
 
 /** The calls that read JSON, then the entry, so that each failure is shown for each of them. */
 const jsonCalls = [
-  ["feed", (s: ReturnType<typeof createHttpSource>) => s.feed()],
   ["items", (s: ReturnType<typeof createHttpSource>) => s.items()],
   ["topics", (s: ReturnType<typeof createHttpSource>) => s.topics()],
   ["progress", (s: ReturnType<typeof createHttpSource>) => s.progress()],
@@ -338,7 +318,7 @@ describe.each(jsonCalls)(
     );
 
     it("is invalid when a record has an extra key", async () => {
-      const extra = { ...feed, ...index, ...topics, ...progress, extra: true };
+      const extra = { ...index, ...topics, ...progress, extra: true };
       await expect(fails(() => json(extra))).rejects.toMatchObject({
         kind: "invalid",
       });

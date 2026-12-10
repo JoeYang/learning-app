@@ -1,5 +1,4 @@
 import type {
-  Feed,
   ItemsIndex,
   ProgressIndex,
   TopicsIndex,
@@ -8,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import { deckManifest, quizManifest } from "../testing/fixtures";
 import {
   blobOf,
-  feedOf,
   indexOf,
   memorySaved,
   progressOf,
@@ -19,7 +17,6 @@ import { ContentError, type ContentSource, type EntryManifest } from "./source";
 import { withSaved } from "./saved-source";
 
 const NOW = new Date("2026-12-05T08:12:00.000Z");
-const feed = feedOf(2, ["observer-1"]);
 const index = indexOf([deckManifest(), quizManifest()]);
 const deck = deckManifest() as EntryManifest;
 const topics: TopicsIndex = { topics: [] };
@@ -28,19 +25,14 @@ const progress: ProgressIndex = { progress: [] };
 /** A source whose answers a test sets. A function is called each time; a value is the answer. */
 function fakeSource(
   over: Partial<{
-    feed: () => Promise<Feed>;
     items: () => Promise<ItemsIndex>;
     topics: () => Promise<TopicsIndex>;
     progress: () => Promise<ProgressIndex>;
     entry: () => Promise<Blob>;
   }> = {},
 ) {
-  const calls = { feed: 0, items: 0, topics: 0, progress: 0, entry: 0 };
+  const calls = { items: 0, topics: 0, progress: 0, entry: 0 };
   const source: ContentSource = {
-    feed: () => {
-      calls.feed += 1;
-      return (over.feed ?? (() => Promise.resolve(feed)))();
-    },
     items: () => {
       calls.items += 1;
       return (over.items ?? (() => Promise.resolve(index)))();
@@ -215,14 +207,12 @@ describe("the answers of the catalog", () => {
   });
 });
 
-describe("the feed and the items", () => {
+describe("the items", () => {
   it("come from the network, and the answer is kept as the copy with the time of the sync", async () => {
     const store = memorySaved();
     const { source } = fakeSource();
     const saved = withSaved(source, store, () => NOW);
-    expect(await saved.feed()).toEqual(feed);
     expect(await saved.items()).toEqual(index);
-    expect(store.state.feed).toEqual(feed);
     expect(store.state.index).toEqual(index);
     expect(store.state.sync).toEqual({
       lastSyncedAt: NOW.toISOString(),
@@ -234,11 +224,9 @@ describe("the feed and the items", () => {
     "come from the copy after a failure of kind %s",
     async (kind) => {
       const store = memorySaved();
-      store.state.feed = feedOf(1, ["old"]);
       store.state.index = indexOf([quizManifest()]);
-      const { source } = fakeSource({ feed: fail(kind), items: fail(kind) });
+      const { source } = fakeSource({ items: fail(kind) });
       const saved = withSaved(source, store, () => NOW);
-      expect(await saved.feed()).toEqual(store.state.feed);
       expect(await saved.items()).toEqual(store.state.index);
       expect(store.state.sync.lastSyncedAt).toBeNull();
       expect(store.state.sync.signedOut).toBe(false);
@@ -247,20 +235,20 @@ describe("the feed and the items", () => {
 
   it("come from the copy when signed out, and set the flag", async () => {
     const store = memorySaved();
-    store.state.feed = feedOf(1, ["old"]);
-    const { source } = fakeSource({ feed: fail("signed-out") });
+    store.state.index = indexOf([quizManifest()]);
+    const { source } = fakeSource({ items: fail("signed-out") });
     const saved = withSaved(source, store, () => NOW);
-    expect(await saved.feed()).toEqual(store.state.feed);
+    expect(await saved.items()).toEqual(store.state.index);
     expect(store.state.sync.signedOut).toBe(true);
   });
 
   it("throw the first error when there is no copy", async () => {
     const store = memorySaved();
     const first = new ContentError("offline", "no connection");
-    const { source } = fakeSource({ feed: () => Promise.reject(first) });
+    const { source } = fakeSource({ items: () => Promise.reject(first) });
     const saved = withSaved(source, store, () => NOW);
-    await expect(saved.feed()).rejects.toBe(first);
-    await expect(saved.items()).resolves.toEqual(index);
+    await expect(saved.items()).rejects.toBe(first);
+    await expect(saved.topics()).resolves.toEqual(topics);
   });
 
   it("throw a signed-out error when there is no copy, and still set the flag", async () => {
@@ -275,10 +263,10 @@ describe("the feed and the items", () => {
     "do not use the copy for a failure of kind %s",
     async (kind) => {
       const store = memorySaved();
-      store.state.feed = feedOf(1, ["old"]);
-      const { source } = fakeSource({ feed: fail(kind) });
+      store.state.index = indexOf([quizManifest()]);
+      const { source } = fakeSource({ items: fail(kind) });
       await expect(
-        withSaved(source, store, () => NOW).feed(),
+        withSaved(source, store, () => NOW).items(),
       ).rejects.toMatchObject({ kind });
     },
   );
@@ -287,35 +275,36 @@ describe("the feed and the items", () => {
     const store = memorySaved();
     store.state.sync = { lastSyncedAt: null, signedOut: true };
     const { source } = fakeSource();
-    await withSaved(source, store, () => NOW).feed();
+    await withSaved(source, store, () => NOW).items();
     expect(store.state.sync.signedOut).toBe(false);
   });
 
   it("still answer when the store cannot keep the copy or the time", async () => {
     const store = memorySaved();
-    store.broken.add("putFeed");
+    store.broken.add("putIndex");
     store.broken.add("setSync");
     const { source } = fakeSource();
-    expect(await withSaved(source, store, () => NOW).feed()).toEqual(feed);
+    expect(await withSaved(source, store, () => NOW).items()).toEqual(index);
   });
 
   it("throw the network's error when the copy cannot be read", async () => {
     const store = memorySaved();
-    store.broken.add("getFeed");
-    const { source } = fakeSource({ feed: fail("offline") });
+    store.broken.add("getIndex");
+    const { source } = fakeSource({ items: fail("offline") });
     await expect(
-      withSaved(source, store, () => NOW).feed(),
+      withSaved(source, store, () => NOW).items(),
     ).rejects.toMatchObject({ kind: "offline" });
   });
+
   it("share one request between two identical calls at once", async () => {
     const store = memorySaved();
     const { source, calls } = fakeSource();
     const saved = withSaved(source, store, () => NOW);
-    const [a, b] = await Promise.all([saved.feed(), saved.feed()]);
+    const [a, b] = await Promise.all([saved.items(), saved.items()]);
     expect(a).toBe(b);
-    expect(calls.feed).toBe(1);
-    await saved.feed();
-    expect(calls.feed).toBe(2);
+    expect(calls.items).toBe(1);
+    await saved.items();
+    expect(calls.items).toBe(2);
   });
 });
 
