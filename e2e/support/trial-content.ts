@@ -4,7 +4,7 @@ import { manifestSchema, type Manifest } from "@joes-learning-app/schema";
 import type { Catalog, FixtureItem } from "./catalog";
 
 /**
- * The five built sessions of the Java trial (`content/java-ll-<n>-<name>`), read from disk as
+ * The built sessions of the Java trial (`content/java-ll-<n>-<name>`), read from disk as
  * the site would serve them: the manifests at `/api/items`, and each deck at
  * `/items/<id>/<version>/<entry>`.
  */
@@ -17,17 +17,29 @@ export interface TrialSession {
   manifest: Manifest;
 }
 
-/** The ids of the built sessions of the trial, in order (their folders sort by their number). */
+/** The number of a session of the trial, from its folder name `java-ll-<n>-<name>`, or null. */
+function sessionNumber(name: string): number | null {
+  const found = /^java-ll-(\d+)-/.exec(name)?.[1];
+  return found === undefined ? null : Number(found);
+}
+
+/**
+ * The ids of the built sessions of the trial, in the order of their numbers (so 10 comes after
+ * 2). They must be numbered 1, 2, 3 and on, with no gap and no number twice.
+ */
 export function trialIds(): string[] {
-  const ids = readdirSync(CONTENT)
-    .filter((name) => /^java-ll-\d+-/.test(name))
-    .sort();
-  if (ids.length !== 5) {
+  const sessions = readdirSync(CONTENT).flatMap((name) => {
+    const n = sessionNumber(name);
+    return n === null ? [] : [{ name, n }];
+  });
+  sessions.sort((a, b) => a.n - b.n);
+  const numbers = sessions.map((s) => s.n);
+  if (numbers.length === 0 || numbers.some((n, place) => n !== place + 1)) {
     throw new Error(
-      `the trial has 5 built sessions, not ${String(ids.length)}`,
+      `the trial's sessions must be numbered 1 to n, not: ${numbers.join(", ")}`,
     );
   }
-  return ids;
+  return sessions.map((s) => s.name);
 }
 
 /** The built session of one id. A folder that is not built fails here, by name. */
