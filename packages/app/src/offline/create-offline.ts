@@ -138,9 +138,7 @@ export function createOffline(
     settings: {
       autoSave: () => readSettings(storage).autoSave,
       picks: () => readPicks(storage),
-      setPicks: (picks) => {
-        writePicks(picks, storage);
-      },
+      setPicks: (picks) => writePicks(picks, storage),
     },
     persist: () => requestPersist(navigator),
     now,

@@ -60,23 +60,27 @@ export function writeAutoSave(
   return write(storage, AUTO_SAVE_KEY, autoSave ? "on" : "off");
 }
 
-/** The ids of the items that the Save button was tapped for. A damaged record is no picks. */
+/**
+ * The ids of the items that were downloaded (Download, once the Save button), or null when there
+ * is no record of them: a phone that never kept any, one with no `localStorage`, or a damaged
+ * record.
+ */
 export function readPicks(
   storage: SettingsStorage | null = pageStorage(),
-): string[] {
+): string[] | null {
   const raw = read(storage, PICKS_KEY);
-  if (raw === null) return [];
+  if (raw === null) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed)
       ? parsed.filter((v): v is string => typeof v === "string")
-      : [];
+      : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-/** Keeps the picks. False when they could not be kept. */
+/** Keeps the picks, an empty list too. False when they could not be kept. */
 export function writePicks(
   picks: readonly string[],
   storage: SettingsStorage | null = pageStorage(),

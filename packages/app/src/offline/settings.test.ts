@@ -60,26 +60,32 @@ describe("auto-save", () => {
 });
 
 describe("the picks of the Save button", () => {
-  it("start empty, and are kept", () => {
+  it("have no record at first, and are kept", () => {
     const storage = memory();
-    expect(readPicks(storage)).toEqual([]);
+    expect(readPicks(storage)).toBeNull();
     expect(writePicks(["a", "b"], storage)).toBe(true);
     expect(readPicks(storage)).toEqual(["a", "b"]);
   });
 
-  it("read a damaged record as no picks, and keep only the strings of a list", () => {
+  it("keep an empty list as a record", () => {
+    const storage = memory();
+    expect(writePicks([], storage)).toBe(true);
+    expect(readPicks(storage)).toEqual([]);
+  });
+
+  it("read a damaged record as no record, and keep only the strings of a list", () => {
     const storage = memory();
     storage.setItem("study.savedPicks", "{not json");
-    expect(readPicks(storage)).toEqual([]);
+    expect(readPicks(storage)).toBeNull();
     storage.setItem("study.savedPicks", '{"a":1}');
-    expect(readPicks(storage)).toEqual([]);
+    expect(readPicks(storage)).toBeNull();
     storage.setItem("study.savedPicks", '["a",3,null,"b"]');
     expect(readPicks(storage)).toEqual(["a", "b"]);
   });
 
-  it("are none when there is no localStorage or it throws", () => {
-    expect(readPicks(null)).toEqual([]);
-    expect(readPicks(throwing)).toEqual([]);
+  it("have no record when there is no localStorage or it throws", () => {
+    expect(readPicks(null)).toBeNull();
+    expect(readPicks(throwing)).toBeNull();
     expect(writePicks(["a"], null)).toBe(false);
     expect(writePicks(["a"], throwing)).toBe(false);
   });

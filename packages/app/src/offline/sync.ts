@@ -43,8 +43,10 @@ export interface SyncDeps {
   readonly session: () => Promise<Pick<SessionStore, "peekCurrent">>;
   readonly settings: {
     autoSave(): boolean;
-    picks(): string[];
-    setPicks(picks: string[]): void;
+    /** The ids Download was tapped for, or null when there is no record. */
+    picks(): string[] | null;
+    /** Keeps the downloads. False when the page could not keep them. */
+    setPicks(picks: string[]): boolean;
   };
   readonly persist: () => Promise<PersistResult>;
   readonly now: () => Date;
@@ -57,8 +59,8 @@ export interface Sync {
   start(): Promise<void>;
   /** The page came back to the front: a round, unless the last one was under 2 minutes ago. */
   returned(): Promise<void>;
-  /** Save was tapped for an item: keeps it, and downloads it. */
-  saveItem(manifest: Manifest): Promise<void>;
+  /** Download was tapped for an item: keeps it among the downloads, and downloads it now. */
+  download(manifest: Manifest): Promise<void>;
   /** The settings changed (auto-save on or off): the round that follows saves or deletes by it. */
   settingsChanged(): Promise<void>;
   /** Events were saved to the outbox: asks the sender for a send, and counts what waits. */
@@ -81,8 +83,9 @@ export interface Sync {
  *
  * A round that finds no network (its own answer was the copy, or nothing answered) changes
  * nothing that is saved: it only works out each item's status from what is on the phone. One
- * round runs at a time, and a round that began less than 2 minutes after the last one that
- * reached the network is skipped, unless something asked for it (Save, a change of the setting).
+ * round runs at a time (a download waits for the round that runs, and a round for a download),
+ * and a round that began less than 2 minutes after the last one that reached the network is
+ * skipped, unless something asked for it (Download, a change of the setting).
  */
 export function createSync(deps: SyncDeps): Sync {
   const { source, saved, outbox, sender, settings, now } = deps;
@@ -99,6 +102,13 @@ export function createSync(deps: SyncDeps): Sync {
   };
   let running: Promise<void> | null = null;
   let lastOnlineRound: number | null = null;
+  // Rounds and downloads run one at a time, in the order they were asked for.
+  let queue: Promise<unknown> = Promise.resolve();
+  const exclusive = <T>(job: () => Promise<T>): Promise<T> => {
+    const done = queue.then(job);
+    queue = done.catch(() => undefined);
+    return done;
+  };
 
   const publish = (change: Partial<SyncSnapshot>) => {
     state = { ...state, ...change };
@@ -187,7 +197,7 @@ export function createSync(deps: SyncDeps): Sync {
       const items = fetched.value.items.map((i) => i.manifest);
       const keep = itemsToKeep({
         items,
-        picks: settings.picks(),
+        picks: settings.picks() ?? [],
         autoSave: settings.autoSave(),
         current,
       });
@@ -225,14 +235,16 @@ export function createSync(deps: SyncDeps): Sync {
 
   function run(force: boolean): Promise<void> {
     if (running !== null) return running;
-    if (
-      !force &&
-      lastOnlineRound !== null &&
-      now().getTime() - lastOnlineRound < gap
-    ) {
-      return Promise.resolve();
-    }
-    const started = round()
+    const started = exclusive(async () => {
+      if (
+        !force &&
+        lastOnlineRound !== null &&
+        now().getTime() - lastOnlineRound < gap
+      ) {
+        return;
+      }
+      await round();
+    })
       .catch(() => undefined)
       .finally(() => {
         running = null;
@@ -248,15 +260,19 @@ export function createSync(deps: SyncDeps): Sync {
   return {
     start: () => run(false),
     returned: () => run(false),
-    async saveItem(manifest) {
-      const picks = settings.picks();
-      if (!picks.includes(manifest.id)) {
-        settings.setPicks([...picks, manifest.id]);
-      }
-      // A round that is running began without this pick: wait for it, and run another.
-      if (running !== null) await running;
-      await run(true);
-    },
+    download: (manifest) =>
+      exclusive(async () => {
+        const picks = settings.picks() ?? [];
+        if (
+          !picks.includes(manifest.id) &&
+          !settings.setPicks([...picks, manifest.id])
+        ) {
+          // The download could not be remembered: the next round would drop it.
+          publishItem(manifest.id, { state: "not-saved", reason: "error" });
+          return;
+        }
+        await round();
+      }).catch(() => undefined),
     settingsChanged: () => {
       publish({ autoSave: settings.autoSave() });
       return running === null ? run(true) : running.then(() => run(true));
