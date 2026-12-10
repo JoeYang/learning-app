@@ -64,3 +64,25 @@ npm run check-item content/java-ll-1-object-pool
 ```
 
 `--voice` is not needed: the source names the voice. To hear the other voice, set `voice: "en-GB-ThomasNeural"` in `content/src/java-ll/common.ts` and build to another `--out` folder.
+
+## The Agent SDK course
+
+The topic `agent-sdk` (`content/topics/agent-sdk.json`, a phone topic) is a course of ten narrated decks on the ideas behind the Claude Agent SDK: concepts and principles, with almost no code. It is written one part at a time; the topic lists the parts that are written.
+
+**Every part has the same shape**, which the person asked for after the Java decks:
+
+1. **Principle**: why the idea exists, the reasoning (about 2 slides).
+2. **Rules**: how to understand the idea and how to use it (about 5 slides).
+3. **Cases**: precedents and worked examples (about 3 slides). One running example, an on-call assistant that triages an alert, grows through all ten parts.
+4. **Five questions**, after all the teaching. Each tests a rule or a case of this deck, and names its slide with `teaches`, so the app links a miss to "Look again: slide N". There is no warm-up question, and no question on anything the deck does not teach.
+
+The step is part of the heading of each teaching slide ("Rules · The ladder"), made by the helpers `principle`, `rule` and `example` of `content/src/agent-sdk/common.ts`, which also holds the track name, the engine (`edge-tts`) and the voice (`en-GB-RyanNeural`). `heading(step, title)` gives the heading for a question's `teaches`.
+
+| #   | Id                           | Subject                                   |
+| --- | ---------------------------- | ----------------------------------------- |
+| 1   | `agent-sdk-01-when-to-build` | When to build an agent, and how to choose |
+
+Where things live:
+
+- `content/src/agent-sdk-<nn>-<name>.ts` is the source of a part.
+- `content/src/agent-sdk/sources.md` is the fact ledger: every fact on a slide, with the quote and the page it comes from. A fact with no row does not go on a slide. Before a part is shown, a second agent checks it against the ledger and the live pages.

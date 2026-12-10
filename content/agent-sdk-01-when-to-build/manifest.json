@@ -1,0 +1,75 @@
+{
+  "id": "agent-sdk-01-when-to-build",
+  "version": 1,
+  "title": "When to build an agent",
+  "track": "The Claude Agent SDK",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk1-next-step",
+      "prompt": "A script asks the model to classify an alert, then code runs the matching runbook, step by step. Who picks the next step, and what is it?",
+      "options": [
+        "The model, so it is an agent",
+        "Your code, so it is a workflow",
+        "The runbook, so it is neither one",
+        "The alert, so it is an agent"
+      ],
+      "answer": 1,
+      "why": "The model only classifies. What happens next is fixed in code, so your code picks each step: a workflow, “orchestrated through predefined code paths”.",
+      "slide": 4
+    },
+    {
+      "id": "sdk1-simplest",
+      "prompt": "A one-call summariser handles all 100 test alerts well. A teammate wants to make it an agent, to be safe. What does the principle say?",
+      "options": [
+        "Make it an agent, since agents can handle more cases",
+        "Make it a workflow first, as a step towards an agent",
+        "Keep the one call; no evidence says change helps"
+      ],
+      "answer": 2,
+      "why": "Add complexity only when it demonstrably improves outcomes. Agentic systems often trade latency and cost for better performance; with nothing failing, there is nothing to buy.",
+      "slide": 3
+    },
+    {
+      "id": "sdk1-shape",
+      "prompt": "One model drafts a post-incident report. A second checks it against the timeline and sends it back with notes until it passes. Which shape is this?",
+      "options": [
+        "Prompt chaining",
+        "Orchestrator-workers",
+        "Parallelization",
+        "Evaluator-optimizer"
+      ],
+      "answer": 3,
+      "why": "One model generates, another evaluates and sends feedback, in a loop: evaluator-optimizer. It is still a workflow, because that loop is fixed in your code.",
+      "slide": 6
+    },
+    {
+      "id": "sdk1-fit",
+      "prompt": "Which of these jobs is the best fit for an agent?",
+      "options": [
+        "Turning each alert into a one-line summary",
+        "Rotating logs when a disk passes 90 percent",
+        "Finding why latency rose when no runbook matches",
+        "Routing each alert to its team by the service name"
+      ],
+      "answer": 2,
+      "why": "Only the investigation is open-ended: no one can predict how many steps it takes. The other three follow a known path, so a call or a workflow is cheaper and easier to test.",
+      "slide": 7
+    },
+    {
+      "id": "sdk1-build",
+      "prompt": "Commands must run only on your own machines, and you would rather not run the agent loop yourself. Which way to build fits?",
+      "options": [
+        "The Agent SDK is the only choice",
+        "Managed Agents, with a sandbox you host",
+        "Managed Agents, in Anthropic's cloud sandbox",
+        "The Messages API, with your own loop"
+      ],
+      "answer": 1,
+      "why": "Managed Agents runs the loop for you, and its tools can run in a sandbox you host. The Agent SDK also runs commands on your machines, but then you run the loop as well.",
+      "slide": 8
+    }
+  ]
+}
