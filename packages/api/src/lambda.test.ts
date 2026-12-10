@@ -193,8 +193,6 @@ describe("the handler", () => {
     expect(
       [...dynamo.rows.keys()].filter((key) => key.startsWith("EVENT|")),
     ).toHaveLength(1);
-    const feed = await handle(event("GET", "/api/feed"));
-    expect(JSON.parse(feed.body)).toMatchObject({ version: 0, entries: [] });
     const items = await handle(event("GET", "/api/items"));
     expect([items.statusCode, JSON.parse(items.body)]).toEqual([
       200,
@@ -228,10 +226,10 @@ describe("the handler", () => {
   it("keeps the same table and the same clients for the gate and the study routes", async () => {
     const { handle, dynamo, makeClients } = setup();
     await handle(logIn("blue42"));
-    await handle(event("GET", "/api/feed"));
+    await handle(event("GET", "/api/items"));
     expect(makeClients).toHaveBeenCalledOnce();
     expect(dynamo.sent).toContain("UpdateItemCommand");
-    expect(dynamo.sent).toContain("PutItemCommand");
+    expect(dynamo.sent).toContain("QueryCommand");
   });
 
   it("answers a fault of a route with a 500, not a 503", async () => {
@@ -506,7 +504,7 @@ describe("the handler: the owner routes", () => {
     expect(out.statusCode).toBe(503);
     expect(out.body).toContain("owner token");
     expect((await handle(logIn("blue42"))).statusCode).toBe(200);
-    expect((await handle(event("GET", "/api/feed"))).statusCode).toBe(200);
+    expect((await handle(event("GET", "/api/items"))).statusCode).toBe(200);
     expect(log).toHaveBeenCalled();
   });
 

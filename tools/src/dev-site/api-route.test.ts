@@ -80,10 +80,10 @@ describe("handleApi: the routes answer", () => {
     expect((await get("/api/items")).json()).toEqual({ items: [] });
   });
 
-  it("answers the feed with no entries at version 0, and takes the query string for what it is", async () => {
-    const reply = await get("/api/feed?now=1");
+  it("takes the query string for what it is, and not for part of the address", async () => {
+    const reply = await get("/api/items?now=1");
     expect(reply.status).toBe(200);
-    expect(reply.json()).toMatchObject({ version: 0, entries: [] });
+    expect(reply.json()).toEqual({ items: [] });
   });
 
   it("answers 404 for an address that is not a route, and for the owner's routes", async () => {

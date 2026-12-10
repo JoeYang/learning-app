@@ -139,12 +139,9 @@ describe("createDevSite: the index", () => {
     expect(lines).toEqual([]);
   });
 
-  it("answers the feed at version 0, so that the app's own order shows", async () => {
+  it("answers 404 for the retired /api/feed, as for any address that is not a route", async () => {
     const site = await start();
-    expect((await site.get("/api/feed")).json()).toMatchObject({
-      version: 0,
-      entries: [],
-    });
+    expect((await site.get("/api/feed")).status).toBe(404);
   });
 });
 

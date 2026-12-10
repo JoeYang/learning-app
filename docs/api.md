@@ -1,13 +1,12 @@
 # The API routes
 
-Six routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, reads the feed, the index of items, the live topics and the progress of each item, and resets a topic. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, reset a topic, and make speech. They are [further down](#the-owner-routes).
+Five routes in `packages/api` carry what the app needs between the phone and Claude (design 5.3 and 5.5): the phone sends its answers, reads the index of items, the live topics and the progress of each item, and resets a topic. They sit behind the login gate ([gate.md](gate.md)). The routes under `/api/owner/` are Claude's: they read results, set the feed, publish and retire items and topics, reset a topic, and make speech. They are [further down](#the-owner-routes).
 
 ```
 phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /api/login ──► the gate
                                                    │ every other address
                                                    ▼
                                            createRoutes() ── POST /api/events       ─► events.ts   ─┐
-                                                          ── GET  /api/feed         ─► feed.ts     ─┤
                                                           ── GET  /api/items        ─► items.ts    ─┤
                                                           ── GET  /api/topics       ─► topics.ts   ─┼─► StudyStore ─► DynamoDB
                                                           ── GET  /api/progress     ─► progress.ts ─┤   (dynamo-store.ts)
@@ -19,7 +18,6 @@ phone ──► CloudFront (signed cookies) ──► Lambda: respond() ── /
 | Route               | Method | What it does                                                                                |
 | ------------------- | ------ | ------------------------------------------------------------------------------------------- |
 | `/api/events`       | POST   | Stores a batch of events, each once, by its id. Adds the server's time to each.             |
-| `/api/feed`         | GET    | Answers the feed with its version, and records the time of the fetch.                       |
 | `/api/items`        | GET    | Answers the published items that are not retired.                                           |
 | `/api/topics`       | GET    | Answers the published topics that are not retired.                                          |
 | `/api/progress`     | GET    | Answers the progress of each item since its latest reset.                                   |
@@ -83,20 +81,9 @@ An event is refused when it is not a valid input (a missing or wrong field, an u
 | 400 or 415                            | Does not send the same request again: it will be refused again. This is a fault of the phone. Keep the events and send batches of at most 100.                         |
 | HTML, or a redirect to the login page | The phone is signed out. Show the login page and keep the outbox.                                                                                                      |
 
-## `GET /api/feed`
+## The old `GET /api/feed`
 
-No body. The time of this fetch is recorded first, then the feed is read.
-
-| Status | When                                                  | Body                                                                            |
-| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 200    | always, when the store works                          | `{"version": <n>, "entries": [...], "lastFetchedAt": "<time>"}`                 |
-| 405    | the method is not GET                                 | `{"error": "this address takes GET only"}`                                      |
-| 500    | the stored feed is damaged, or a fault inside         | `{"error": "something went wrong here; try again in a moment"}`                 |
-| 503    | the store cannot be reached; or the site is not ready | `{"error": "the study data cannot be reached just now; try again in a moment"}` |
-
-The 200 body is a `Feed` (`feedSchema`). Before Claude has set a feed it is `{"version": 0, "entries": [], "lastFetchedAt": "<now>"}`. `lastFetchedAt` is the time of this very fetch, the same time that was recorded. Entries are in the order Claude set.
-
-The record of the fetch holds only the latest time: a request whose clock is older than the one recorded changes nothing.
+The ranked feed was retired (#36), after the app stopped reading it (#35). The address is no route now: it is a 404 (`{"error": "no such address"}`) like any other that is not a route, whatever the method. Stored feed records stay in the table, untouched; nothing reads or writes them.
 
 ## `GET /api/items`
 

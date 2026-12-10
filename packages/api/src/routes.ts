@@ -1,5 +1,4 @@
 import { postEvents } from "./events";
-import { getFeed } from "./feed";
 import { getItems } from "./items";
 import { isOwnerPath } from "./owner/router";
 import { getProgress } from "./progress";
@@ -44,7 +43,6 @@ function only(
  * | Address           | Method | What                                                     |
  * | ----------------- | ------ | -------------------------------------------------------- |
  * | /api/events       | POST   | store a batch of events, each once                       |
- * | /api/feed         | GET    | the feed with its version; records the time of the fetch |
  * | /api/items        | GET    | the index of published items                             |
  * | /api/topics       | GET    | the live topics                                          |
  * | /api/progress     | GET    | the progress of each item, since its latest reset        |
@@ -65,10 +63,6 @@ export function createRoutes({ store, now, log, owner }: RoutesDeps): Routes {
       case "/api/events":
         return only("POST", request, () =>
           postEvents(request, { store, now: clock, log: write }),
-        );
-      case "/api/feed":
-        return only("GET", request, () =>
-          getFeed({ store, now: clock, log: write }),
         );
       case "/api/items":
         return only("GET", request, () => getItems({ store, log: write }));

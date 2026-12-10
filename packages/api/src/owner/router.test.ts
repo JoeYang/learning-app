@@ -177,7 +177,7 @@ describe("the owner routes, end to end through the gate", () => {
 
   it("does not touch the phone's routes: they need no token", async () => {
     const s = ownerSite();
-    for (const path of ["/api/feed", "/api/items", "/api/topics"]) {
+    for (const path of ["/api/items", "/api/topics", "/api/progress"]) {
       const out = await owner(s, "GET", path, { token: null });
       expect(out.status).toBe(200);
     }
@@ -190,7 +190,7 @@ describe("the owner routes, end to end through the gate", () => {
     for (const path of [
       "/api/owner",
       "/api/ownerx",
-      "/api/feed",
+      "/api/items",
       "/API/OWNER/feed",
       "api/owner/feed",
       "",

@@ -2,7 +2,6 @@ import { createHash, generateKeyPairSync } from "node:crypto";
 import {
   MAX_BATCH_EVENTS,
   eventBatchAnswerSchema,
-  feedSchema,
   itemsIndexSchema,
   progressIndexSchema,
   resetTopicAnswerSchema,
@@ -15,12 +14,7 @@ import { createRoutes } from "./routes";
 import { FakeDynamo } from "./testing/fake-dynamo";
 import { MemoryTries } from "./testing/memory-tries";
 import { quickHash } from "./testing/quick-hash";
-import {
-  answerInput,
-  sampleEntry,
-  sampleManifest,
-  sampleTopic,
-} from "./testing/sample";
+import { answerInput, sampleManifest, sampleTopic } from "./testing/sample";
 import { statuses, type Request, type Settings } from "./types";
 
 const table = "study-site";
@@ -121,24 +115,6 @@ describe("the routes, end to end through the gate", () => {
     expect(eventRows(fake)).toHaveLength(8);
   });
 
-  it("GET /api/feed answers the feed, version 0 before one is set", async () => {
-    const { fake, deps } = setup();
-    const empty = await send(deps, "GET", "/api/feed");
-    expect(feedSchema.parse(empty.body)).toEqual({
-      version: 0,
-      entries: [],
-      lastFetchedAt: "2026-12-12T06:30:00.000Z",
-    });
-    fake.rows.set("FEED|current", {
-      pk: { S: "FEED" },
-      sk: { S: "current" },
-      version: { N: "9" },
-      entries: { S: JSON.stringify([sampleEntry("a-1", 1)]) },
-    });
-    const set = await send(deps, "GET", "/api/feed");
-    expect(feedSchema.parse(set.body).version).toBe(9);
-  });
-
   it("GET /api/items answers the published items", async () => {
     const { fake, deps } = setup();
     fake.rows.set("ITEM|a-1", {
@@ -224,7 +200,6 @@ describe("the routes, end to end through the gate", () => {
   it("gives every answer the gate's headers: JSON, not cached, not sniffed", async () => {
     const { deps } = setup();
     for (const [method, path] of [
-      ["GET", "/api/feed"],
       ["GET", "/api/items"],
       ["GET", "/api/topics"],
       ["GET", "/api/progress"],
@@ -245,8 +220,6 @@ describe("the routes: other methods and other addresses", () => {
     ["/api/events", "GET", "POST"],
     ["/api/events", "PUT", "POST"],
     ["/api/events", "DELETE", "POST"],
-    ["/api/feed", "POST", "GET"],
-    ["/api/feed", "DELETE", "GET"],
     ["/api/items", "POST", "GET"],
     ["/api/items", "PUT", "GET"],
     ["/api/items", "HEAD", "GET"],
@@ -274,7 +247,6 @@ describe("the routes: other methods and other addresses", () => {
     "/api",
     "/api/events/",
     "/api/Events",
-    "/api/feed/1",
     "/api/items/a-1",
     "/api/topics/t-1",
     "/api/Topics",
@@ -325,7 +297,7 @@ describe("the routes: the addresses of the owner", () => {
   it("sends every address under /api/owner/ to the owner routes, whatever the method", async () => {
     const { seen, routes } = withOwner();
     for (const path of [
-      "/api/owner/feed",
+      "/api/owner/results",
       "/api/owner/",
       "/api/owner/nope",
       "/api/owner/publish/confirm",
@@ -343,20 +315,22 @@ describe("the routes: the addresses of the owner", () => {
     for (const path of [
       "/api/owner",
       "/api/ownerx",
-      "/api/Owner/feed",
-      "/api/feed",
+      "/api/Owner/results",
+      "/api/items",
     ]) {
       await routes(request(path));
     }
     expect(seen).toEqual([]);
     expect((await routes(request("/api/owner"))).status).toBe(404);
-    expect((await routes(request("/api/feed"))).status).toBe(200);
+    expect((await routes(request("/api/items"))).status).toBe(200);
   });
 
   it("answers 404 for an owner address when there are no owner routes, and touches nothing", async () => {
     const { fake, deps } = setup();
     for (const method of ["GET", "POST"]) {
-      const answer = await send(deps, method, "/api/owner/feed", { body: {} });
+      const answer = await send(deps, method, "/api/owner/results", {
+        body: {},
+      });
       expect([answer.status, answer.body]).toEqual([
         404,
         { error: "no such address" },
@@ -461,7 +435,6 @@ describe("the routes when the store fails", () => {
 
   it.each([
     ["POST", "/api/events", { body: { events: [answerInput()] } }],
-    ["GET", "/api/feed", {}],
     ["GET", "/api/items", {}],
     ["GET", "/api/topics", {}],
     ["GET", "/api/progress", {}],
@@ -478,15 +451,16 @@ describe("the routes when the store fails", () => {
     );
   });
 
-  it("answers a plain 500, which shows nothing, for a feed that is damaged", async () => {
+  it("answers a plain 500, which shows nothing, for a topics revision that is damaged", async () => {
     const { fake, deps, log } = setup();
-    fake.rows.set("FEED|current", {
-      pk: { S: "FEED" },
-      sk: { S: "current" },
-      version: { N: "2" },
-      entries: { S: "secret-text{" },
+    fake.rows.set("TOPICS|revision", {
+      pk: { S: "TOPICS" },
+      sk: { S: "revision" },
+      version: { S: "secret-text{" },
     });
-    const answer = await send(deps, "GET", "/api/feed");
+    const answer = await send(deps, "POST", "/api/topics/reset", {
+      body: { id: "t-1" },
+    });
     expect(answer.status).toBe(500);
     expect(JSON.stringify(answer.body)).not.toContain("secret-text");
     expect(log).toHaveBeenCalledOnce();
@@ -499,9 +473,6 @@ describe("the routes when the store fails", () => {
       ["POST", "/api/events", { body: { events: [] } }, false],
       ["POST", "/api/events", { body: { events: [answerInput()] } }, true],
       ["GET", "/api/events", {}, false],
-      ["GET", "/api/feed", {}, false],
-      ["GET", "/api/feed", {}, true],
-      ["POST", "/api/feed", { body: {} }, false],
       ["GET", "/api/items", {}, false],
       ["GET", "/api/items", {}, true],
       ["DELETE", "/api/items", {}, false],
