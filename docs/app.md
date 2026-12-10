@@ -35,7 +35,7 @@ CloudFront has no single-page fallback: an unknown path is a 403 that shows the 
 | `#/` (or none)          | Home (`screens/Home.tsx`): the topics in progress, with Resume. See "Home".                                                                                                  |
 | `#/library`             | The Library: the topics, folded by screen, and Other. See "Library".                                                                                                         |
 | `#/topic/<topic>`       | A topic of the Library: its summary, Continue, and its phases and items. `<topic>` must be a slug. See "The topic page".                                                     |
-| `#/settings`            | Settings (`screens/Settings.tsx`): the app version and the storage state, reached by the gear on Home. See [offline.md](offline.md).                                         |
+| `#/settings`            | Settings (`screens/Settings.tsx`): the app version, the storage state with Remove all saved items next to it, reached by the gear on Home. See [offline.md](offline.md).     |
 | `#/progress`            | Progress: done counts from the server, scores from this phone. See "Progress".                                                                                               |
 | `#/start/<item>`        | Builds a session on the item from the index, saves it, and replaces the hash with `#/session`, so that a reload does not start it again. `<item>` must be a slug (`slugId`). |
 | `#/session`             | The current session, at the step where it is.                                                                                                                                |
