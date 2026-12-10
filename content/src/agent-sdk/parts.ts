@@ -1,5 +1,6 @@
 import type { DeckSource } from "@joes-learning-app/kits";
 import part01 from "../agent-sdk-01-when-to-build";
+import part02 from "../agent-sdk-02-the-loop";
 import part05 from "../agent-sdk-05-permissions";
 import part06 from "../agent-sdk-06-hooks";
 import part07 from "../agent-sdk-07-context";
@@ -10,6 +11,7 @@ import part10 from "../agent-sdk-10-production";
 /** The parts of the Agent SDK course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
   part01,
+  part02,
   part05,
   part06,
   part07,

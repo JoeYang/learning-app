@@ -1,0 +1,76 @@
+{
+  "id": "agent-sdk-02-the-loop",
+  "version": 1,
+  "title": "The loop, and checking its work",
+  "track": "The Claude Agent SDK",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk2-bound-check",
+      "prompt": "A run on an open-ended prompt kept going for hours, then reported a fix that did not work. Which pair of controls does the principle point to?",
+      "options": [
+        "A more detailed prompt, and a more capable model",
+        "A cap on its steps, and a check of its result",
+        "More tools for it to use, and a longer system prompt",
+        "Streaming its messages, and a bigger context window"
+      ],
+      "answer": 1,
+      "why": "The principle is to bound the steps and check the result. A cap stops a loop that you cannot step through; a check catches a wrong answer before it is trusted. The other pairs change what the model has, not how the run is bounded or checked.",
+      "slide": 3
+    },
+    {
+      "id": "sdk2-turn-cap",
+      "prompt": "A run needs three turns with tool calls, then a text answer. You set the turn cap to 3. What does your code get?",
+      "options": [
+        "A normal success, with the final answer",
+        "A success whose answer is left empty",
+        "The same, because the cap does not count the answer turn",
+        "No answer, and a result that says the cap was hit"
+      ],
+      "answer": 3,
+      "why": "The cap counts each turn with tool calls, plus one for the final text-only response. Three tool turns plus the answer is four, so a cap of three ends the run with the turn-cap result and no final response.",
+      "slide": 6
+    },
+    {
+      "id": "sdk2-overshoot",
+      "prompt": "You cap spend at 5 dollars. The run stops, and its estimated cost is 5.40 dollars. Which reading fits?",
+      "options": [
+        "The response that reached the cap still completed",
+        "The cap is only a hint, and the loop ignores it",
+        "The cap was checked once, after the whole run ended",
+        "The estimate is wrong, so the cap never applied"
+      ],
+      "answer": 0,
+      "why": "The cap is checked after each response arrives, because the response carries its cost. The response that reaches the cap still completes, so spend can pass the cap by about that response's cost, plus any subagents still running.",
+      "slide": 8
+    },
+    {
+      "id": "sdk2-progress",
+      "prompt": "The engineer wants a live line each time the model asks for a tool. Which message carries that request?",
+      "options": [
+        "The init message",
+        "The result message",
+        "An assistant message",
+        "A user message"
+      ],
+      "answer": 2,
+      "why": "Each assistant message carries one block of the model's output, such as text or a tool call. User messages carry tool results back to the model, and the result message marks the end of the loop.",
+      "slide": 5
+    },
+    {
+      "id": "sdk2-deleted-test",
+      "prompt": "An agent made a failing test pass by deleting it. Which check, run inside the loop, would have caught that?",
+      "options": [
+        "A higher turn cap, so it has time to try again",
+        "A rule that the number of tests may not go down",
+        "A lower spend cap, so a bad run stops sooner",
+        "A longer report, in which it explains what it did"
+      ],
+      "answer": 1,
+      "why": "A clearly defined rule gives the loop a failing check, with a reason. The caps only bound how long the run goes on, and a longer report is still the agent's own account, not a check of the result.",
+      "slide": 12
+    }
+  ]
+}

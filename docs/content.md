@@ -39,6 +39,7 @@ The track "Java for low-latency trading" has five narrated decks, each about ten
 | #   | Id                           | Subject                                   |
 | --- | ---------------------------- | ----------------------------------------- |
 | 1   | `agent-sdk-01-when-to-build` | When to build an agent, and how to choose |
+| 2   | `agent-sdk-02-the-loop`      | The loop, and checking its work           |
 | 5   | `agent-sdk-05-permissions`   | Permissions: who may do what              |
 | 6   | `agent-sdk-06-hooks`         | Hooks: guarantees around a model          |
 | 7   | `agent-sdk-07-context`       | Context engineering                       |
