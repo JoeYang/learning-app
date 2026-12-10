@@ -90,27 +90,27 @@ describe("the server", () => {
   });
 
   it("keeps no socket for a next request, so that a test never sends on the old socket of a port that was freed", async () => {
-    const answer = await fetch(`${fake.url}/api/owner/feed`);
+    const answer = await fetch(`${fake.url}/api/owner/items`);
     expect(answer.headers.get("connection")).toBe("close");
-    const edge = await signedIn("/api/owner/feed");
+    const edge = await signedIn("/api/owner/items");
     expect(edge.headers.get("connection")).toBe("close");
   });
 
   it("records every request, also the ones that it refuses", async () => {
-    await fetch(`${fake.url}/api/owner/feed?x=1`);
-    await signedIn("/api/owner/feed");
+    await fetch(`${fake.url}/api/owner/items?x=1`);
+    await signedIn("/api/owner/items");
     expect(fake.requests.map((r) => [r.method, r.path])).toEqual([
-      ["GET", "/api/owner/feed"],
-      ["GET", "/api/owner/feed"],
+      ["GET", "/api/owner/items"],
+      ["GET", "/api/owner/items"],
     ]);
     expect(fake.requests[0]?.query).toEqual({ x: "1" });
-    expect(fake.requestsTo("/api/owner/feed")).toHaveLength(2);
+    expect(fake.requestsTo("/api/owner/items")).toHaveLength(2);
   });
 });
 
 describe("the edge", () => {
   it("answers a request with no cookies with the login page and a 403", async () => {
-    const answer = await fetch(`${fake.url}/api/owner/feed`);
+    const answer = await fetch(`${fake.url}/api/owner/items`);
     expect(answer.status).toBe(403);
     expect(answer.headers.get("content-type")).toBe("text/html");
     expect(await answer.text()).toContain("<form>");
@@ -119,7 +119,7 @@ describe("the edge", () => {
   it("can show the login page with a 200 instead, as an edge may", async () => {
     await fake.stop();
     fake = await FakeApi.start({ edgeStatus: 200 });
-    const answer = await fetch(`${fake.url}/api/owner/feed`);
+    const answer = await fetch(`${fake.url}/api/owner/items`);
     expect(answer.status).toBe(200);
     expect(answer.headers.get("content-type")).toBe("text/html");
   });
@@ -129,7 +129,7 @@ describe("the edge", () => {
   });
 
   it("shows the login page to a POST that has no body hash, as the Lambda URL does", async () => {
-    const answer = await owner("/api/owner/feed", {
+    const answer = await owner("/api/owner/retire", {
       method: "POST",
       body: "{}",
       headers: { "x-amz-content-sha256": undefined },
@@ -287,10 +287,10 @@ describe("the login", () => {
 
 describe("the owner token and the rules of a POST", () => {
   it("answers 401 to a missing or wrong token", async () => {
-    const without = await owner("/api/owner/feed", {
+    const without = await owner("/api/owner/items", {
       headers: { [OWNER_TOKEN_HEADER]: undefined },
     });
-    const wrong = await owner("/api/owner/feed", {
+    const wrong = await owner("/api/owner/items", {
       headers: { [OWNER_TOKEN_HEADER]: "wrong" },
     });
     expect([without.status, wrong.status]).toEqual([401, 401]);
@@ -298,7 +298,7 @@ describe("the owner token and the rules of a POST", () => {
 
   it("applies the rules of a POST after the token", async () => {
     const post = (headers: Record<string, string>) =>
-      owner("/api/owner/feed", { method: "POST", body: "{}", headers });
+      owner("/api/owner/retire", { method: "POST", body: "{}", headers });
     expect((await post({ "content-type": "text/plain" })).status).toBe(415);
     expect((await post({ origin: "https://other.example" })).status).toBe(400);
     expect(

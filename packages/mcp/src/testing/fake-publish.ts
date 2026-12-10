@@ -114,13 +114,6 @@ function retire(fake: FakeApi, request: RecordedRequest): Answer {
     return say(404, `there is no item ${id}`);
   }
   item.retiredAt ??= fake.now().toISOString();
-  const { version, entries } = fake.store.feed;
-  const kept = entries.filter(
-    (entry) => entry.item !== id && entry.warmup.every((w) => w.item !== id),
-  );
-  if (kept.length !== entries.length) {
-    fake.store.feed = { version: version + 1, entries: kept };
-  }
   return { status: 200, body: { id, retired: true } };
 }
 

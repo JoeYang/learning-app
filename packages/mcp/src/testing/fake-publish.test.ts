@@ -201,15 +201,6 @@ describe("POST /api/owner/retire", () => {
     expect(fake.store.items.get("java-observer-1")?.retiredAt).not.toBeNull();
   });
 
-  it("takes the item out of the feed, at the next version", async () => {
-    fake.store.feed = {
-      version: 2,
-      entries: [{ item: "java-observer-1", rank: 1, why: "x", warmup: [] }],
-    };
-    await post("/api/owner/retire", { id: "java-observer-1" });
-    expect(fake.store.feed).toEqual({ version: 3, entries: [] });
-  });
-
   it("answers 404 for an item that is not there, and 400 for a bad body", async () => {
     expect((await post("/api/owner/retire", { id: "nope" })).status).toBe(404);
     expect((await post("/api/owner/retire", { id: 3 })).status).toBe(400);

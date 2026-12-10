@@ -59,7 +59,7 @@ export class FakeApi {
   readonly token = randomBytes(32).toString("base64url");
   /** The passcode that the fake's login accepts. */
   readonly passcode = randomBytes(9).toString("base64url");
-  /** What the site holds: events, the feed and the items. A test sets it up and reads it. */
+  /** What the site holds: events, the items and the topics. A test sets it up and reads it. */
   readonly store = new FakeStore();
   /** The S3 form that a publish hands out: a server of its own, started with `uploads: true`. */
   readonly uploads = new FakeUploads(this.store);
