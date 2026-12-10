@@ -2,7 +2,7 @@
  * Every status the API may answer with. 403 is not one of them: CloudFront turns a
  * 403 into the login page, so a 403 from the API would show a person the login page
  * in place of the reason. A refused owner token is a 401 for the same reason. 409 is for
- * a write that the stored state refuses: an old feed version, or an old item version.
+ * a write that the stored state refuses: an old item version, or a topics revision that moved.
  */
 export const statuses = [
   200, 400, 401, 404, 405, 409, 415, 429, 500, 503,

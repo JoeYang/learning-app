@@ -51,30 +51,30 @@ const transaction = (...keys: [string, string][]) =>
 describe("FakeDynamo: GetItem and PutItem", () => {
   it("gives back what was put, and nothing for a key that is not there", async () => {
     const table = new FakeDynamo();
-    await table.send(put("FEED", "current", { note: "x" }));
-    expect((await table.send(get("FEED", "current"))).Item).toEqual({
-      ...key("FEED", "current"),
+    await table.send(put("NOTE", "current", { note: "x" }));
+    expect((await table.send(get("NOTE", "current"))).Item).toEqual({
+      ...key("NOTE", "current"),
       note: { S: "x" },
     });
-    expect((await table.send(get("FEED", "other"))).Item).toBeUndefined();
+    expect((await table.send(get("NOTE", "other"))).Item).toBeUndefined();
   });
 
   it("keeps its own copy, so a caller cannot change a stored item", async () => {
     const table = new FakeDynamo();
-    const command = put("FEED", "current", { note: "x" });
+    const command = put("NOTE", "current", { note: "x" });
     await table.send(command);
-    const item = (await table.send(get("FEED", "current"))).Item;
+    const item = (await table.send(get("NOTE", "current"))).Item;
     if (item) {
       item.note = { S: "changed" };
     }
-    expect((await table.send(get("FEED", "current"))).Item?.note).toEqual({
+    expect((await table.send(get("NOTE", "current"))).Item?.note).toEqual({
       S: "x",
     });
   });
 
   it("refuses a read that is not consistent: the store must ask for one", async () => {
     const table = new FakeDynamo();
-    await expect(table.send(get("FEED", "current", false))).rejects.toThrow(
+    await expect(table.send(get("NOTE", "current", false))).rejects.toThrow(
       /ConsistentRead/,
     );
     await expect(
@@ -95,26 +95,6 @@ describe("FakeDynamo: GetItem and PutItem", () => {
     await expect(table.send(guarded)).rejects.toBeInstanceOf(
       ConditionalCheckFailedException,
     );
-  });
-
-  it("puts a fetch time only when it is newer than the one there", async () => {
-    const table = new FakeDynamo();
-    const fetched = (at: string) =>
-      new PutItemCommand({
-        TableName: "t",
-        Item: { ...key("FEED", "fetched"), fetchedAt: { S: at } },
-        ConditionExpression:
-          "attribute_not_exists(fetchedAt) OR fetchedAt < :at",
-        ExpressionAttributeValues: { ":at": { S: at } },
-      });
-    await table.send(fetched("2026-12-04T08:00:00.000Z"));
-    await table.send(fetched("2026-12-04T09:00:00.000Z"));
-    await expect(
-      table.send(fetched("2026-12-04T08:30:00.000Z")),
-    ).rejects.toBeInstanceOf(ConditionalCheckFailedException);
-    expect((await table.send(get("FEED", "fetched"))).Item?.fetchedAt).toEqual({
-      S: "2026-12-04T09:00:00.000Z",
-    });
   });
 
   it("does not know a condition it was not taught, and says so", async () => {
@@ -261,25 +241,27 @@ const retire = (
   });
 
 describe("FakeDynamo: the conditions of the owner store", () => {
-  const feed = "version = :expected";
+  const revision = "version = :expected";
   const item = "attribute_not_exists(pk) OR version < :version";
 
-  it("replaces a feed only at the version that was read", async () => {
+  it("replaces a record only at the version that was read", async () => {
     const table = new FakeDynamo();
-    await table.send(numbered("FEED", "current", 3));
+    await table.send(numbered("TOPICS", "revision", 3));
     await expect(
-      table.send(putIf("FEED", "current", 4, feed, { ":expected": 2 })),
+      table.send(putIf("TOPICS", "revision", 4, revision, { ":expected": 2 })),
     ).rejects.toBeInstanceOf(ConditionalCheckFailedException);
-    await table.send(putIf("FEED", "current", 4, feed, { ":expected": 3 }));
-    expect((await table.send(get("FEED", "current"))).Item?.version?.N).toBe(
+    await table.send(
+      putIf("TOPICS", "revision", 4, revision, { ":expected": 3 }),
+    );
+    expect((await table.send(get("TOPICS", "revision"))).Item?.version?.N).toBe(
       "4",
     );
   });
 
-  it("refuses to replace a feed that is not there, because it has no version to equal", async () => {
+  it("refuses to replace a record that is not there, because it has no version to equal", async () => {
     const table = new FakeDynamo();
     await expect(
-      table.send(putIf("FEED", "current", 1, feed, { ":expected": 0 })),
+      table.send(putIf("TOPICS", "revision", 1, revision, { ":expected": 0 })),
     ).rejects.toBeInstanceOf(ConditionalCheckFailedException);
   });
 
@@ -404,7 +386,7 @@ describe("FakeDynamo: a Query with a lower bound", () => {
 });
 
 describe("FakeDynamo: a transaction with an update", () => {
-  const retireAndPut = (feedVersion: number, expected: number) =>
+  const retireAndPut = (revision: number, expected: number) =>
     new TransactWriteItemsCommand({
       TransactItems: [
         {
@@ -423,8 +405,8 @@ describe("FakeDynamo: a transaction with an update", () => {
           Put: {
             TableName: "t",
             Item: {
-              ...key("FEED", "current"),
-              version: { N: String(feedVersion) },
+              ...key("TOPICS", "revision"),
+              version: { N: String(revision) },
             },
             ConditionExpression: "version = :expected",
             ExpressionAttributeValues: { ":expected": { N: String(expected) } },
@@ -436,10 +418,10 @@ describe("FakeDynamo: a transaction with an update", () => {
   it("writes the update and the put together", async () => {
     const table = new FakeDynamo("t");
     await table.send(put("ITEM", "a"));
-    await table.send(numbered("FEED", "current", 3));
+    await table.send(numbered("TOPICS", "revision", 3));
     await table.send(retireAndPut(4, 3));
     expect((await table.send(get("ITEM", "a"))).Item?.retired?.BOOL).toBe(true);
-    expect((await table.send(get("FEED", "current"))).Item?.version?.N).toBe(
+    expect((await table.send(get("TOPICS", "revision"))).Item?.version?.N).toBe(
       "4",
     );
   });
@@ -447,7 +429,7 @@ describe("FakeDynamo: a transaction with an update", () => {
   it("writes neither when the put's condition fails, and says which failed", async () => {
     const table = new FakeDynamo("t");
     await table.send(put("ITEM", "a"));
-    await table.send(numbered("FEED", "current", 3));
+    await table.send(numbered("TOPICS", "revision", 3));
     const error = await table
       .send(retireAndPut(8, 7))
       .catch((caught: unknown) => caught);
@@ -460,11 +442,11 @@ describe("FakeDynamo: a transaction with an update", () => {
 
   it("writes neither when the item to retire is not there", async () => {
     const table = new FakeDynamo("t");
-    await table.send(numbered("FEED", "current", 3));
+    await table.send(numbered("TOPICS", "revision", 3));
     await expect(table.send(retireAndPut(4, 3))).rejects.toBeInstanceOf(
       TransactionCanceledException,
     );
-    expect((await table.send(get("FEED", "current"))).Item?.version?.N).toBe(
+    expect((await table.send(get("TOPICS", "revision"))).Item?.version?.N).toBe(
       "3",
     );
   });

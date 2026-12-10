@@ -73,7 +73,7 @@ describe("GET /api/topics", () => {
     expect(idsOf((await get()).body)).toEqual(["b-1", "c-1"]);
   });
 
-  it("lists every topic when they come in pages, and no item, feed or event", async () => {
+  it("lists every topic when they come in pages, and no item or event", async () => {
     const { fake, get } = setup();
     fake.pageSize = 2;
     for (const id of ["a-1", "b-1", "c-1", "d-1", "e-1"]) {
