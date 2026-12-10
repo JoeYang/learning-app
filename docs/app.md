@@ -49,7 +49,7 @@ A session is **one item**, then its **check**, then the done screen (Figure 1). 
 
 **Plan** (`newSession`):
 
-- `newSession(itemId, index, feedVersion, now, newId)` starts at the main step. It reads no history. `startSession` (`session/start.ts`) reads only the items index: it asks for no feed, and passes null as the feed version.
+- `newSession(itemId, index, now, newId)` starts at the main step. It reads no history. `startSession` (`session/start.ts`) reads only the items index: it asks for no feed.
 - The main item is the manifest of the items index. It is copied into the state, so that a resume needs no index.
 - The check is chosen when the main step ends (`pickCheck`): at most 3 of the item's questions. First those missed in the main step (the first answer to them was not right), then those not asked, then the rest, each group in the order of the manifest. A quiz has no check step, and neither has an item with no questions.
 
@@ -82,7 +82,7 @@ The bottom bar is the tab bar (Home, Library, Progress, with the ids `home`, `li
 
 Until #35 the app had a feed: cards that Claude ranked, with the app's own order (the fallback rules in `feed/fallback.ts`) when Claude had set none. #35 took it out of the app. Home, the Library and Progress are on the topic model, Start next comes from the topic of the item, and the sync round keeps items of the index ([offline.md](offline.md)). The app makes no feed request. The server keeps `GET /api/feed` until #36.
 
-A session still records a feed version (`feedVersion` in the saved record: null for a session started now, a number for one started under the feed, or none for a record saved before T-12, which still loads; `SAVED_VERSION` stays 1). Nothing reads it.
+A session records no feed version now. A record saved before #35 may hold one (`feedVersion`: a number, null, or no key for a record saved before T-12): it still loads, and the version is dropped (see "The saved session and the outbox").
 
 ## The done screen
 
@@ -217,7 +217,7 @@ When the frame has loaded, the app posts it `{ bridge: 1, type: "start", at, the
 - A save writes the state, the id of the current session and its new events in **one transaction**, so the state and the queue never disagree. A put that throws aborts the whole save. Events are written with `put` by id, so an event is in the outbox once, however often it is saved.
 - Every call waits for the one before it (50 quick saves leave the last one stored). A failed call changes nothing and does not stop the next.
 - A record that fails `session/saved.ts` is **dropped**, with a note that says why: an unknown format version (the app says which it found and which it reads) or a damaged record (the first wrong field). It is deleted, so the note is shown once.
-- **Sessions saved before warm-ups were taken out** still load, and `SAVED_VERSION` stays 1. `session/saved.ts` reads a record in the warm-up step as the main step, at its first place. It tolerates the two fields the old state had: `warmup` (the questions, checked as they were, then dropped: `SessionState` has none) and `feedVersion` (kept). The answers stay, warm-up answers too (the step `warmup` stays in `ANSWER_STEPS`, and `LIMITS.warmupMax` in the limit on answers); the done screen and Progress do not count them. A record that is damaged is still dropped, an old one too. `testing/old-saved.ts` holds records as the app saved them on 6 Dec 2026, and the tests read them.
+- **Sessions saved before warm-ups were taken out** still load, and `SAVED_VERSION` stays 1. `session/saved.ts` reads a record in the warm-up step as the main step, at its first place. It tolerates the two fields the old state had: `warmup` (the questions, checked as they were, then dropped: `SessionState` has none) and `feedVersion` (checked as it was, then dropped since #35, which took the feed out: a session in progress resumes, and its next save writes none). The answers stay, warm-up answers too (the step `warmup` stays in `ANSWER_STEPS`, and `LIMITS.warmupMax` in the limit on answers); the done screen and Progress do not count them. A record that is damaged is still dropped, an old one too. `testing/old-saved.ts` holds records as the app saved them on 6 Dec 2026, and one as it saved them on 10 Dec 2026 (no warm-up, a feed version), and the tests read them.
 - A finished session (`finishedAt` set) stays in `sessions` as history, and `listFinished` returns it, newest first. `clearCurrent` forgets which session is current. A session that was not finished is discarded with it. `clearCurrentIf(id)` does the same in the same transaction only when the current session is `id`, and says whether it did: a session that took its place meanwhile stays (Discard on Home uses it). The outbox is never touched by a clear.
 - When IndexedDB is missing or will not open, `store/open-store.ts` falls back to `store/memory-store.ts`: the session runs, `store.persistent` is false, and the screens say "This session is not saved on this phone." A save that fails at run time says the same, and the session goes on in memory. A session that could not be saved when it was started is handed to the session screen in memory (`services.handoff`).
 - Any failure is a `StoreError` with a kind: `open`, `read`, `write` or `quota`.

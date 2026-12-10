@@ -20,7 +20,7 @@ export async function startSession(
   let planned;
   try {
     const index = await services.source.items();
-    planned = newSession(itemId, index, null, services.now(), services.newId);
+    planned = newSession(itemId, index, services.now(), services.newId);
   } catch (error) {
     return {
       ok: false,

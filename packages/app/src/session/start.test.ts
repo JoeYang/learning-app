@@ -60,7 +60,6 @@ describe("startSession", () => {
         manifest: quizManifest(),
         step: "done",
         finishedAt: "2026-12-04T10:00:00.000Z",
-        feedVersion: 1,
       }),
       [],
     );
@@ -137,6 +136,6 @@ describe("startSession", () => {
 
   it("records no feed version in the state", async () => {
     const result = await startSession(services(), "observer-1");
-    expect(result.ok && result.state.feedVersion).toBeNull();
+    expect(result.ok && "feedVersion" in result.state).toBe(false);
   });
 });

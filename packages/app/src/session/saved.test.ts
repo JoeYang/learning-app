@@ -126,7 +126,7 @@ describe("the warm-up fields of a record", () => {
   });
 });
 
-describe("the feed version of a record", () => {
+describe("the feed version of a record, from before the feed was taken out", () => {
   const withKey = (value: unknown) => {
     const { state } = toSaved(sessionState());
     return parseSaved({
@@ -135,17 +135,12 @@ describe("the feed version of a record", () => {
     });
   };
 
-  it("loads as null when the record has no feedVersion key", () => {
-    const state = Object.fromEntries(
-      Object.entries(sessionState()).filter(([key]) => key !== "feedVersion"),
-    );
-    const result = parseSaved({ version: SAVED_VERSION, state });
-    expect(result.ok && result.state.feedVersion).toBeNull();
+  it.each([null, 0, 7])("is read and dropped when it is %j", (value) => {
+    expect(withKey(value)).toEqual({ ok: true, state: sessionState() });
   });
 
-  it("keeps a number through a round trip", () => {
-    const state = sessionState({ step: "main", feedVersion: 7 });
-    expect(parseSaved(toSaved(state))).toEqual({ ok: true, state });
+  it("is not written: a saved state has none", () => {
+    expect("feedVersion" in toSaved(sessionState()).state).toBe(false);
   });
 
   it.each([-1, 1.5, "3"])("is damaged when it is %j", (value) => {
