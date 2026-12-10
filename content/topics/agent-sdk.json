@@ -12,6 +12,10 @@
     {
       "title": "What does it know?",
       "items": ["agent-sdk-08-subagents", "agent-sdk-09-sessions"]
+    },
+    {
+      "title": "Can you trust it in production?",
+      "items": ["agent-sdk-10-production"]
     }
   ]
 }
