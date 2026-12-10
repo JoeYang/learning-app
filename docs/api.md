@@ -153,23 +153,23 @@ A topic of more than 33 items cannot be reset: one DynamoDB transaction holds 10
 
 ## The owner routes
 
-Claude's side (the MCP server, see [mcp.md](mcp.md)) reads results, sets the feed, and publishes content and topics through the routes under `/api/owner/` (design 5.4). It signs in once with the passcode, as the phone does, so every request passes the cookie gate; and each request also carries the owner token, which the Lambda checks. With the token, Claude needs no AWS keys and no MFA code day to day, and the token can do nothing to the infrastructure.
+Claude's side (the MCP server, see [mcp.md](mcp.md)) reads results, and publishes content and topics through the routes under `/api/owner/` (design 5.4). It signs in once with the passcode, as the phone does, so every request passes the cookie gate; and each request also carries the owner token, which the Lambda checks. With the token, Claude needs no AWS keys and no MFA code day to day, and the token can do nothing to the infrastructure.
 
 ```
 Claude's MCP ──► CloudFront (signed cookies) ──► Lambda: respond() ── POST rules (gate.md)
-                                                         │ /api/owner/*
-                                                         ▼
-                                       owner/router.ts: checkOwner() ── 401, 429 or 503 ── stop
-                                                         │ token is right
-         ┌──────────┬──────────┬──────────┬──────────┬───┴──────┬───────────┬───────────┐
-         ▼          ▼          ▼          ▼          ▼          ▼           ▼           ▼
-     results.ts  feed.ts    items.ts   publish.ts  retire.ts  topics.ts   speech.ts  (404 / 405)
-         │          │          │       │      │       │          │           │
-         └──────────┴──────────┴───────┤      │       │          │           └─► Polly (polly.ts)
-                       OwnerStore ◄────┴──────┼───────┴──────────┘
-                (dynamo-owner-store.ts)       └─► Uploads (s3-uploads.ts) ─► S3 items/<id>/<version>/
-                           │
-                        DynamoDB
+                                              │ /api/owner/*
+                                              ▼
+                            owner/router.ts: checkOwner() ── 401, 429 or 503 ── stop
+                                              │ token is right
+         ┌──────────┬──────────┬──────────┬───┴──────┬───────────┬───────────┐
+         ▼          ▼          ▼          ▼          ▼           ▼           ▼
+     results.ts  items.ts   publish.ts  retire.ts  topics.ts   speech.ts  (404 / 405)
+         │          │       │      │       │          │           │
+         └──────────┴───────┤      │       │          │           └─► Polly (polly.ts)
+            OwnerStore ◄────┴──────┼───────┴──────────┘
+     (dynamo-owner-store.ts)       └─► Uploads (s3-uploads.ts) ─► S3 items/<id>/<version>/
+                │
+             DynamoDB
 ```
 
 Every request needs the header `x-owner-token`, and every POST needs `x-amz-content-sha256` and the other rules of the gate ([gate.md](gate.md)). The token is checked first, before the address or the method, so a request that has no right token cannot find out what exists. **No answer is a 403**: a wrong or missing token is a 401. See [gate.md](gate.md#the-owner-token) for the token, its limits and its log lines.
@@ -177,7 +177,6 @@ Every request needs the header `x-owner-token`, and every POST needs `x-amz-cont
 | Route                        | Method | What it does                                                                               | Schemas (docs/schema.md)                              |
 | ---------------------------- | ------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | `/api/owner/results`         | GET    | The events received since a time, in pages of at most 500.                                 | `resultsQuerySchema`, `resultsPageSchema`             |
-| `/api/owner/feed`            | GET    | The feed as the phone gets it, and when a phone last fetched it. Records no fetch.         | `feedSchema`                                          |
 | `/api/owner/items`           | GET    | Every item, retired ones too, with four times and the scores. `?track=` filters.           | `ownerItemsQuerySchema`, `ownerItemsSchema`           |
 | `/api/owner/publish`         | POST   | Checks a manifest, writes it to S3 and hands out an upload form for the entry file.        | `publishInputSchema`, `publishAnswerSchema`           |
 | `/api/owner/publish/confirm` | POST   | Makes an uploaded version live. The only call that changes what is live.                   | `confirmInputSchema`, `confirmAnswerSchema`           |
@@ -198,9 +197,9 @@ The answer is `{"events": [...], "next": "<cursor>" | null}`: stored events with
 
 An event that is stored after a page was read is in a later page, because its `received` is later; but two Lambdas' clocks differ a little, so a client that wants every event starts its next read some minutes before the last `received` it saw and drops the ids it has (the MCP server does this, 15 minutes before: see [mcp.md](mcp.md#how-sync_results-works)). A damaged event is logged by its key and left out.
 
-### `GET /api/owner/feed`
+### The old `/api/owner/feed`
 
-Answers `{"version": <n>, "entries": [...], "lastFetchedAt": "<time>" | null}`: version 0 and no entries before a feed is set. It reads and records nothing. Claude cannot set the feed any more (#36): the POST that did is gone.
+The feed was retired (#36): `GET` and `POST /api/owner/feed` are no routes now. With the right token they are a 404 (`{"error": "no such address"}`) like any other address under `/api/owner/`; without it, the 401 still comes first. Stored feed records stay in the table, untouched.
 
 ### `GET /api/owner/items`
 

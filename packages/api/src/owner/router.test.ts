@@ -3,7 +3,6 @@ import {
   MANIFEST_MAX_BYTES,
   TOPIC_MAX_BYTES,
   confirmAnswerSchema,
-  feedSchema,
   ownerItemsSchema,
   publishAnswerSchema,
   resultsPageSchema,
@@ -68,9 +67,6 @@ describe("the owner routes, end to end through the gate", () => {
     const results = await owner(s, "GET", "/api/owner/results");
     expect(results.status).toBe(200);
     expect(resultsPageSchema.parse(results.body).events).toHaveLength(1);
-
-    const feed0 = await owner(s, "GET", "/api/owner/feed");
-    expect(feedSchema.parse(feed0.body).version).toBe(0);
 
     const published = await owner(s, "POST", "/api/owner/publish", {
       body: { manifest },
@@ -159,7 +155,7 @@ describe("the owner routes, end to end through the gate", () => {
 
   it("answers with the headers of every answer: JSON, not cached, not sniffed", async () => {
     const s = ownerSite();
-    const out = await owner(s, "GET", "/api/owner/feed");
+    const out = await owner(s, "GET", "/api/owner/results");
     expect(out.headers).toEqual({
       "content-type": "application/json",
       "cache-control": "no-store",
@@ -177,14 +173,14 @@ describe("the owner routes, end to end through the gate", () => {
   });
 
   it("sends every address under /api/owner/ to the owner routes, and only those", () => {
-    expect(isOwnerPath("/api/owner/feed")).toBe(true);
+    expect(isOwnerPath("/api/owner/results")).toBe(true);
     expect(isOwnerPath("/api/owner/")).toBe(true);
     for (const path of [
       "/api/owner",
       "/api/ownerx",
       "/api/items",
-      "/API/OWNER/feed",
-      "api/owner/feed",
+      "/API/OWNER/results",
+      "api/owner/results",
       "",
     ]) {
       expect(isOwnerPath(path)).toBe(false);
@@ -309,16 +305,16 @@ describe("the owner token, on a route that reads and on a route that writes", ()
     ).toBe(401);
     expect((await owner(s, "GET", "/api/owner/nope")).status).toBe(404);
     expect((await owner(s, "GET", "/api/owner/")).status).toBe(404);
-    expect((await owner(s, "GET", "/api/owner/feed/")).status).toBe(404);
-    expect((await owner(s, "GET", "/api/owner/FEED")).status).toBe(404);
+    expect((await owner(s, "GET", "/api/owner/results/")).status).toBe(404);
+    expect((await owner(s, "GET", "/api/owner/RESULTS")).status).toBe(404);
   });
 
   it("checks the token before the method: a wrong method is a 401 without the token, a 405 with it", async () => {
     const s = ownerSite();
     expect(
-      (await owner(s, "DELETE", "/api/owner/feed", { token: null })).status,
+      (await owner(s, "DELETE", "/api/owner/results", { token: null })).status,
     ).toBe(401);
-    expect((await owner(s, "DELETE", "/api/owner/feed")).status).toBe(405);
+    expect((await owner(s, "DELETE", "/api/owner/results")).status).toBe(405);
   });
 });
 
@@ -330,8 +326,8 @@ describe("the methods of the owner routes", () => {
     ["GET", "/api/owner/publish/confirm", "POST"],
     ["GET", "/api/owner/retire", "POST"],
     ["GET", "/api/owner/speech", "POST"],
-    ["DELETE", "/api/owner/feed", "GET"],
-    ["PUT", "/api/owner/feed", "GET"],
+    ["DELETE", "/api/owner/results", "GET"],
+    ["PUT", "/api/owner/results", "GET"],
   ])(
     "answers a %s to %s with a 405 that names what it takes",
     async (method, path, takes) => {

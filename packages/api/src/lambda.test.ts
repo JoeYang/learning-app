@@ -390,15 +390,11 @@ describe("the handler: the owner routes", () => {
     entry: "index.html",
   };
 
-  it("serves GET /api/owner/feed to the right token, with the same clients as the gate", async () => {
+  it("serves GET /api/owner/items to the right token, with the same clients as the gate", async () => {
     const { handle, makeClients } = setup();
-    const out = await handle(owner("GET", "/api/owner/feed"));
+    const out = await handle(owner("GET", "/api/owner/items"));
     expect(out.statusCode).toBe(200);
-    expect(JSON.parse(out.body)).toEqual({
-      version: 0,
-      entries: [],
-      lastFetchedAt: null,
-    });
+    expect(JSON.parse(out.body)).toEqual({ items: [] });
     await handle(logIn("blue42"));
     expect(makeClients).toHaveBeenCalledOnce();
   });
@@ -406,7 +402,7 @@ describe("the handler: the owner routes", () => {
   it("refuses a missing or a wrong token with a 401 that is never a 403, and counts it", async () => {
     const { handle, dynamo } = setup();
     for (const token of [null, "wrong"]) {
-      const out = await handle(owner("GET", "/api/owner/feed", { token }));
+      const out = await handle(owner("GET", "/api/owner/items", { token }));
       expect(out.statusCode).toBe(401);
       expect(out.body).not.toContain(ownerToken);
     }
@@ -431,7 +427,7 @@ describe("the handler: the owner routes", () => {
     );
   });
 
-  it("sends the feed's token check before an address that does not exist: a 401, then a 404", async () => {
+  it("sends the token check before an address that does not exist: a 401, then a 404", async () => {
     const { handle } = setup();
     expect(
       (await handle(owner("GET", "/api/owner/nope", { token: null })))
@@ -481,7 +477,7 @@ describe("the handler: the owner routes", () => {
     expect(errorOf(publish.body)).not.toContain("too large");
     for (const path of [
       "/api/owner/retire",
-      "/api/owner/feed",
+      "/api/owner/speech",
       "/api/owner/publish/confirm",
     ]) {
       const out = await handle(owner("POST", path, { text: big }));
@@ -500,7 +496,7 @@ describe("the handler: the owner routes", () => {
   it("is a 503 for every owner route when no owner token is set, and the login still works", async () => {
     const { handle, ssm, log } = setup();
     ssm.values.delete("/study-site/owner-token-hash");
-    const out = await handle(owner("GET", "/api/owner/feed"));
+    const out = await handle(owner("GET", "/api/owner/items"));
     expect(out.statusCode).toBe(503);
     expect(out.body).toContain("owner token");
     expect((await handle(logIn("blue42"))).statusCode).toBe(200);
@@ -511,7 +507,7 @@ describe("the handler: the owner routes", () => {
   it("is a 503 for the owner and fine for the login when the stored hash is damaged, and logs it without the value", async () => {
     const { handle, ssm, log } = setup();
     ssm.values.set("/study-site/owner-token-hash", "not a hash at all");
-    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+    expect((await handle(owner("GET", "/api/owner/items"))).statusCode).toBe(
       503,
     );
     expect((await handle(logIn("blue42"))).statusCode).toBe(200);
@@ -533,7 +529,7 @@ describe("the handler: the owner routes", () => {
       now: () => clock,
       log,
     });
-    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+    expect((await handle(owner("GET", "/api/owner/items"))).statusCode).toBe(
       200,
     );
     const next = "the-new-owner-token";
@@ -542,19 +538,19 @@ describe("the handler: the owner routes", () => {
       createHash("sha256").update(next).digest("hex"),
     );
     clock = new Date(now.getTime() + 299_000);
-    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+    expect((await handle(owner("GET", "/api/owner/items"))).statusCode).toBe(
       200,
     );
     expect(
-      (await handle(owner("GET", "/api/owner/feed", { token: next })))
+      (await handle(owner("GET", "/api/owner/items", { token: next })))
         .statusCode,
     ).toBe(401);
     clock = new Date(now.getTime() + 301_000);
     expect(
-      (await handle(owner("GET", "/api/owner/feed", { token: next })))
+      (await handle(owner("GET", "/api/owner/items", { token: next })))
         .statusCode,
     ).toBe(200);
-    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+    expect((await handle(owner("GET", "/api/owner/items"))).statusCode).toBe(
       401,
     );
   });
@@ -573,7 +569,7 @@ describe("the handler: the owner routes", () => {
     );
     expect(speech.statusCode).toBe(503);
     expect(speech.body).toContain("speech");
-    expect((await handle(owner("GET", "/api/owner/feed"))).statusCode).toBe(
+    expect((await handle(owner("GET", "/api/owner/items"))).statusCode).toBe(
       200,
     );
   });
@@ -581,7 +577,7 @@ describe("the handler: the owner routes", () => {
   it("writes one line for a refused token with no fault after it, and never the token", async () => {
     const { handle, log } = setup();
     await handle(
-      owner("GET", "/api/owner/feed", { token: "a-wrong-token-text" }),
+      owner("GET", "/api/owner/items", { token: "a-wrong-token-text" }),
     );
     const call = log.mock.calls.find((c) => String(c[0]).includes("refused"));
     expect(call?.[1]).toBeUndefined();

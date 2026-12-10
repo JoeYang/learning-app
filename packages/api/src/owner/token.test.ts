@@ -37,7 +37,7 @@ const settings = (over: Partial<Settings> = {}): Settings => ({
 
 function request(
   headers: Record<string, string> = {},
-  path = "/api/owner/feed",
+  path = "/api/owner/items",
   address = "203.0.113.7",
 ): Request {
   return {
