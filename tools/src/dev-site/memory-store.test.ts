@@ -78,20 +78,6 @@ describe("MemoryStore: events", () => {
   });
 });
 
-describe("MemoryStore: the feed", () => {
-  it("has no feed set: version 0 and no entries, so that the app's own order shows", async () => {
-    const store = new MemoryStore();
-    expect(await store.readFeed()).toEqual({ version: 0, entries: [] });
-  });
-
-  it("notes the time of the last fetch, and has none before one", async () => {
-    const store = new MemoryStore();
-    expect(store.lastFetchedAt()).toBeNull();
-    await store.recordFetch("2026-12-07T09:00:00.000Z");
-    expect(store.lastFetchedAt()).toBe("2026-12-07T09:00:00.000Z");
-  });
-});
-
 describe("MemoryStore: items", () => {
   it("lists nothing before it is given any", async () => {
     expect(await new MemoryStore().listItems()).toEqual([]);

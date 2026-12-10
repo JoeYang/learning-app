@@ -13,7 +13,6 @@ import {
 } from "@aws-sdk/client-dynamodb";
 import {
   RESET_ITEMS_MAX,
-  feedSchema,
   itemsIndexEntrySchema,
   progressEntrySchema,
   topicsIndexEntrySchema,
@@ -24,7 +23,6 @@ import {
 } from "@joes-learning-app/schema";
 import {
   StoreError,
-  type FeedSnapshot,
   type PutEventResult,
   type ResetTopicResult,
   type StudyStore,
@@ -42,9 +40,6 @@ export interface StoreClient {
     command: TransactWriteItemsCommand,
   ): Promise<TransactWriteItemsCommandOutput>;
 }
-
-/** The feed as the table keeps it: the list and its version. The fetch time is kept apart. */
-const feedSnapshotSchema = feedSchema.pick({ version: true, entries: true });
 
 export type Row = Record<string, AttributeValue>;
 
@@ -89,7 +84,7 @@ export function lostRace(error: unknown): boolean {
 
 /**
  * The put that moves the topics revision on from `expected`, only if it is still that: the
- * first one only if there is none, as the first feed is written. Every write that depends on
+ * first one only if there is none. Every write that depends on
  * what the topics list puts it in its transaction.
  */
 export function revisionMove(table: string, expected: number, at: string) {
@@ -232,15 +227,12 @@ function sameEvent(text: string | undefined, event: StudyEvent): boolean {
  * and `resetAt` (the server's time of the latest reset, there once the item was reset). A done
  * updates it in the event's own transaction, and a reset in the reset's.
  *
- * `FEED current` holds `version` (a number) and `entries` (the list as JSON). The owner
- * writes it. `FEED fetched` holds `fetchedAt`, the latest time a phone fetched the feed.
- * It is a different item, so a phone's fetch can never race with the owner setting the feed.
  * `ITEM <id>` holds `manifest` (JSON), `publishedAt`, and `retired` (true once retired).
  * `TOPIC <id>` holds `topic` (JSON), `publishedAt`, and `retired` in the same way.
  *
  * Every read is consistent, because a resend must see the write that came just before.
- * A fault of the table is a StoreError. A stored feed or item that is damaged is not: a
- * feed is a plain Error, so a 500, and an item is logged by id and left out.
+ * A fault of the table is a StoreError. A stored item that is damaged is not: it is logged
+ * by id and left out.
  */
 export class DynamoStore implements StudyStore {
   constructor(
@@ -388,59 +380,6 @@ export class DynamoStore implements StudyStore {
       );
     }
     return sameEvent(held.event?.S, event) ? "already" : "conflict";
-  }
-
-  async readFeed(): Promise<FeedSnapshot> {
-    const row = await this.read("FEED", "current");
-    if (row === undefined) {
-      return { version: 0, entries: [] };
-    }
-    let entries: unknown;
-    try {
-      entries = JSON.parse(row.entries?.S ?? "");
-    } catch (error) {
-      throw new Error("the stored feed is damaged", { cause: error });
-    }
-    const feed = feedSnapshotSchema.safeParse({
-      version: Number(row.version?.N),
-      entries,
-    });
-    if (!feed.success) {
-      throw new Error("the stored feed is not a valid feed", {
-        cause: feed.error,
-      });
-    }
-    return feed.data;
-  }
-
-  /**
-   * Keeps the latest time only: a write of an older time, or of the same time, is
-   * refused by its condition, and that is not a fault.
-   */
-  async recordFetch(at: string): Promise<void> {
-    try {
-      await this.client.send(
-        new PutItemCommand({
-          TableName: this.table,
-          Item: {
-            pk: { S: "FEED" },
-            sk: { S: "fetched" },
-            fetchedAt: { S: at },
-          },
-          ConditionExpression:
-            "attribute_not_exists(fetchedAt) OR fetchedAt < :at",
-          ExpressionAttributeValues: { ":at": { S: at } },
-        }),
-      );
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.name === "ConditionalCheckFailedException"
-      ) {
-        return;
-      }
-      throw fault(error);
-    }
   }
 
   async listItems(): Promise<ItemsIndexEntry[]> {
