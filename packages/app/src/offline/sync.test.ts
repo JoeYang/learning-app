@@ -72,6 +72,10 @@ function setup(
     picks?: string[] | null;
     /** The page cannot keep the downloads (no localStorage). */
     picksNotKept?: boolean;
+    /** The saved items of a phone from before were adopted already. By default they were. */
+    adopted?: boolean;
+    /** The page cannot keep that they were adopted. */
+    adoptedNotKept?: boolean;
     /** What the network does for the entry file of an item. */
     entry?: (manifest: EntryManifest) => Promise<Blob>;
     current?: Manifest | null;
@@ -81,6 +85,8 @@ function setup(
     index?: ItemsIndex;
     /** The index can be had neither from the network nor from the copy. */
     itemsError?: Error;
+    /** The same, but it can be turned off: see `flags.indexDown`. */
+    indexDown?: boolean;
     /** The topics, or the progress, cannot be had: the route fails with this. */
     topicsError?: Error;
     progressError?: Error;
@@ -94,7 +100,10 @@ function setup(
   );
   const outbox = memoryOutbox();
   const sender = fakeSender();
-  const flags = { copy: options.online === false };
+  const flags = {
+    copy: options.online === false,
+    indexDown: options.indexDown === true,
+  };
   const network = {
     entry: vi.fn(
       options.entry ?? ((m: EntryManifest) => Promise.resolve(blobOf(m.id))),
@@ -102,12 +111,14 @@ function setup(
   };
   // Each answer says for itself whether the copy gave it, as the saved source's do.
   const askIndex = vi.fn(() =>
-    options.itemsError === undefined
+    options.itemsError === undefined && !flags.indexDown
       ? Promise.resolve({
           value: options.index ?? index,
           fromCopy: flags.copy,
         })
-      : Promise.reject(options.itemsError),
+      : Promise.reject(
+          options.itemsError ?? new ContentError("offline", "no connection"),
+        ),
   );
   // The topics and the progress are asked the same way, each with its own mark.
   const flagsFor = { topics: false, progress: false };
@@ -130,7 +141,11 @@ function setup(
   const source = {
     answers: { items: askIndex, topics: askTopics, progress: askProgress },
   };
-  const picks = { value: options.picks ?? [], writes: 0 };
+  const picks = {
+    value: options.picks === undefined ? [] : options.picks,
+    writes: 0,
+  };
+  const adoption = { done: options.adopted ?? true, writes: 0 };
   const autoSave = { value: options.autoSave ?? true };
   const persist = vi.fn(() =>
     Promise.resolve(options.persistResult ?? "granted"),
@@ -161,6 +176,13 @@ function setup(
         picks.value = next;
         return true;
       },
+      adopted: () => adoption.done,
+      setAdopted: () => {
+        adoption.writes += 1;
+        if (options.adoptedNotKept === true) return false;
+        adoption.done = true;
+        return true;
+      },
     },
     persist,
     now: () => clock.now,
@@ -176,6 +198,7 @@ function setup(
     flags,
     flagsFor,
     picks,
+    adoption,
     autoSave,
     askIndex,
     askTopics,
@@ -546,6 +569,142 @@ describe("download", () => {
     await Promise.all([first, second]);
     expect(sender.sent).toBe(2);
     expect(ids(saved)).toEqual(["b/1"]);
+  });
+});
+
+describe("the saved items of a phone from before", () => {
+  // The Save-button mode keeps only the downloads, so that a file that was not adopted is deleted.
+  const phone = (options: Parameters<typeof setup>[0] = {}) =>
+    setup({ autoSave: false, adopted: false, picks: null, ...options });
+  const savedBefore = async (store: ReturnType<typeof memorySaved>) => {
+    for (const id of ["a", "b", "c"]) await store.putEntry(id, 1, blobOf(id));
+  };
+
+  it("are adopted as downloads at the first round with signal: nothing saved is deleted", async () => {
+    const { sync, saved, picks, adoption, network } = phone();
+    await savedBefore(saved);
+    await sync.start();
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    expect(picks.value).toEqual(["a", "b", "c"]);
+    expect(adoption.done).toBe(true);
+    expect(network.entry).not.toHaveBeenCalled();
+  });
+
+  it("are adopted next to a record of downloads that is there already", async () => {
+    const { sync, saved, picks } = phone({ picks: ["d", "a"] });
+    await savedBefore(saved);
+    await sync.start();
+    expect(picks.value).toEqual(["d", "a", "b", "c"]);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1", "d/1"]);
+  });
+
+  it("adopt only the items that the index has", async () => {
+    const { sync, saved, picks } = phone();
+    await savedBefore(saved);
+    await saved.putEntry("retired", 1, blobOf("retired"));
+    await sync.start();
+    expect(picks.value).toEqual(["a", "b", "c"]);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+  });
+
+  it("are adopted once: a later round adopts nothing, and deletes a file that nothing downloaded", async () => {
+    const { sync, saved, picks, adoption, clock } = phone();
+    await savedBefore(saved);
+    await sync.start();
+    expect(picks.writes).toBe(1);
+    expect(adoption.writes).toBe(1);
+    await saved.putEntry("d", 1, blobOf("d"));
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(picks.writes).toBe(1);
+    expect(adoption.writes).toBe(1);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+  });
+
+  it("are not adopted again when the record says they were: only the downloads are kept", async () => {
+    const { sync, saved, picks, adoption } = phone({
+      adopted: true,
+      picks: ["b"],
+    });
+    await savedBefore(saved);
+    await sync.start();
+    expect(picks.writes).toBe(0);
+    expect(adoption.writes).toBe(0);
+    expect(ids(saved)).toEqual(["b/1"]);
+  });
+
+  it("are adopted at a round that the copy of the index answers: no signal, and nothing is deleted", async () => {
+    const { sync, saved, picks, adoption } = phone({ online: false });
+    await savedBefore(saved);
+    await sync.start();
+    expect(picks.value).toEqual(["a", "b", "c"]);
+    expect(adoption.done).toBe(true);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    expect(sync.snapshot().items.a).toEqual({ state: "saved" });
+  });
+
+  it("leave no record of downloads, and set the flag, when nothing is saved", async () => {
+    const { sync, picks, adoption } = phone();
+    await sync.start();
+    expect(picks.value).toBeNull();
+    expect(adoption.done).toBe(true);
+  });
+
+  it("are adopted before Download adds an item: the first round had no signal, and Download loses nothing", async () => {
+    const { sync, saved, picks, flags } = phone({ online: false });
+    await savedBefore(saved);
+    await sync.start();
+    flags.copy = false;
+    await sync.download(manifestOf("d"));
+    expect(picks.value).toEqual(["a", "b", "c", "d"]);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1", "d/1"]);
+  });
+
+  it("are adopted at the next round when Download came before any index was known: nothing is deleted before", async () => {
+    const { sync, saved, picks, flags, clock } = phone({ indexDown: true });
+    await savedBefore(saved);
+    await sync.start();
+    await sync.download(manifestOf("d"));
+    // No index: no round could say what to keep, so nothing was deleted, and only d is recorded.
+    expect(picks.value).toEqual(["d"]);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    flags.indexDown = false;
+    clock.now = new Date(T0.getTime() + MIN_ROUND_GAP_MS);
+    await sync.returned();
+    expect(picks.value).toEqual(["d", "a", "b", "c"]);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1", "d/1"]);
+  });
+
+  it("are adopted again by the next change when the page could not keep that they were", async () => {
+    const { sync, saved, picks, adoption } = phone({ adoptedNotKept: true });
+    await savedBefore(saved);
+    await sync.start();
+    expect(adoption.done).toBe(false);
+    await sync.download(manifestOf("d"));
+    // The download tried once before it, and once more in its own round.
+    expect(adoption.writes).toBe(3);
+    expect(picks.value).toEqual(["a", "b", "c", "d"]);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1", "d/1"]);
+  });
+
+  it("are still kept for the round when the page cannot keep the downloads, and the flag is not set", async () => {
+    const { sync, saved, adoption } = phone({ picksNotKept: true });
+    await savedBefore(saved);
+    await sync.start();
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    expect(adoption.done).toBe(false);
+  });
+
+  it("stop the round, delete nothing and set no flag when the saved list cannot be read", async () => {
+    const { sync, saved, picks, adoption } = phone();
+    await savedBefore(saved);
+    saved.broken.add("listEntries");
+    await sync.start();
+    saved.broken.delete("listEntries");
+    expect(picks.value).toBeNull();
+    expect(adoption.done).toBe(false);
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    expect(sync.snapshot().running).toBe(false);
   });
 });
 

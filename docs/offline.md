@@ -6,16 +6,16 @@ Out of scope: the API and the schemas. T-13 changes neither; the events route an
 
 ## What is kept, and where
 
-| What                        | Kept in                                                     | By                                                                   |
-| --------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
-| The app shell               | the Workbox precache (a Cache Storage cache)                | the service worker (`vite.config.ts`, `offline/register-sw.ts`)      |
-| The index                   | IndexedDB `study`, store `sync` (key `index`)               | the sync round (`offline/sync.ts`)                                   |
-| The topics and the progress | IndexedDB `study`, store `sync` (keys `topics`, `progress`) | `withSaved`, each time they are read with signal, and the sync round |
-| The entry files of items    | IndexedDB, store `saved`, key `[id, version]`               | `offline/saver.ts`                                                   |
-| The answers not yet sent    | IndexedDB, store `outbox`                                   | the session player, then `offline/outbox-sender.ts`                  |
-| The last sync, signed out   | IndexedDB, store `sync`, key `state`                        | `offline/sync.ts`                                                    |
-| Events the site refused     | IndexedDB, store `refused`                                  | `offline/idb-offline.ts`                                             |
-| Auto-save and the picks     | `localStorage`, `study.autoSave` and `study.savedPicks`     | `offline/settings.ts`                                                |
+| What                        | Kept in                                                                          | By                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| The app shell               | the Workbox precache (a Cache Storage cache)                                     | the service worker (`vite.config.ts`, `offline/register-sw.ts`)      |
+| The index                   | IndexedDB `study`, store `sync` (key `index`)                                    | the sync round (`offline/sync.ts`)                                   |
+| The topics and the progress | IndexedDB `study`, store `sync` (keys `topics`, `progress`)                      | `withSaved`, each time they are read with signal, and the sync round |
+| The entry files of items    | IndexedDB, store `saved`, key `[id, version]`                                    | `offline/saver.ts`                                                   |
+| The answers not yet sent    | IndexedDB, store `outbox`                                                        | the session player, then `offline/outbox-sender.ts`                  |
+| The last sync, signed out   | IndexedDB, store `sync`, key `state`                                             | `offline/sync.ts`                                                    |
+| Events the site refused     | IndexedDB, store `refused`                                                       | `offline/idb-offline.ts`                                             |
+| Auto-save and the picks     | `localStorage`, `study.autoSave`, `study.savedPicks` and `study.autoSaveAdopted` | `offline/settings.ts`                                                |
 
 The database is `study`, version 2 (a refactor commit first moved the opening into `store/db.ts`; version 1 had `sessions`, `meta` and `outbox`). An upgrade keeps everything. A phone that ran the app before #35 also has the key `feed` in `sync`, its last copy of the feed: nothing reads or writes it now, and it stays where it is, so that no upgrade of the database is needed.
 
@@ -40,6 +40,8 @@ On each open with signal (and when the page returns to the front, at most once i
 **A phone with no room** answers `QuotaExceededError`. That item is `Not saved: phone storage is full`, and the round goes on. Any other failure is `Not saved: the download failed`. Either way the session still plays from the network.
 
 **The setting.** Settings (`#/settings`, the gear on Home) has one switch: "Save the top 3 sessions each time the app opens" (on: the first 3 items of the index, see above). Off, nothing is saved by itself. An item can be saved by hand: `sync.download(manifest)` adds it to the downloads (`study.savedPicks`) and runs a round at once, so that it is saved even less than 2 minutes after the last one. A later round keeps it, and downloads it again if the first try failed. If the page cannot keep the downloads (no `localStorage`), the item says `Not saved: the download failed` and nothing is downloaded, because the next round would drop it. A download with no signal is kept, and made at the next round with signal. Rounds and downloads run one at a time, in the order they were asked for. No screen has a Download button yet (the Library and the topic page get it with `OfflineBadge`).
+
+**Adopting what is saved.** Versions before this one saved items by themselves and kept no record of which were downloads, and the keep rule that is coming keeps only the downloads. So that no saved item is lost, the sync adopts them first. Before any change of the downloads (a round, with signal or without, and Download), while `study.autoSaveAdopted` is not set, every saved item that the index has becomes a download, next to the ones that are recorded, and the flag is set. It is once, and it is its own flag: a phone that already has downloads can still have saved items that nothing recorded (it had picks, with auto-save on). A phone that had no record gets one only if something was adopted. A saved list that cannot be read stops the change and sets nothing. With no index, known or copied, there is nothing to adopt against: the flag stays unset and the next round with an index adopts, and a round with no index deletes nothing. If the page cannot keep the downloads or the flag, the saved items are still kept for that change and the next change tries again. A phone that did not save by itself has the same items adopted (the saved items of an index item are what it downloaded).
 
 **`navigator.storage.persist()`** is asked for after each round that saves, and its answer is shown on Settings with the usage and the quota from `estimate()`. A browser with none, or a refusal, is not an error.
 
