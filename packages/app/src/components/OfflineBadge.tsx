@@ -26,6 +26,7 @@ export function OfflineBadge({ manifest }: { manifest: Manifest }) {
   const view = badgeView({
     status: snapshot.items[manifest.id],
     downloaded: snapshot.downloaded.includes(manifest.id),
+    inSession: snapshot.session === manifest.id,
     online,
   });
   if (view === null) return null;

@@ -6,6 +6,8 @@ export interface BadgeInput {
   readonly status: SaveStatus | undefined;
   /** The item was downloaded (it is among the downloads). */
   readonly downloaded: boolean;
+  /** The item is the one that the session in progress began with: its file is kept for it. */
+  readonly inSession: boolean;
   /** Whether the browser thinks it has a network. */
   readonly online: boolean;
 }
@@ -25,9 +27,9 @@ export interface BadgeView {
  * The offline mark of an item (design 5.3): whether it can be played with no network, and the
  * button for it. Null before the first round has looked at the item.
  *
- * - Saved: `Saved for offline` with Remove when it was downloaded; `Kept while its session is
- *   open` with no button when it is only the file of the session in progress (Remove already
- *   dropped it from the downloads).
+ * - Saved: `Saved for offline` with Remove when it was downloaded, or when nothing else keeps it;
+ *   `Kept while its session is open` with no button when it is not a download and it is the item
+ *   of the session in progress (Remove already dropped it from the downloads).
  * - `Saving…` with no button.
  * - Not saved: why (`Not saved: phone storage is full`, `Not saved: the download failed`), and
  *   `needs signal` when there is no network. Download when there is a network; Remove too when it
@@ -37,19 +39,20 @@ export interface BadgeView {
 export function badgeView({
   status,
   downloaded,
+  inSession,
   online,
 }: BadgeInput): BadgeView | null {
   if (status === undefined) return null;
   switch (status.state) {
-    case "saved":
+    case "saved": {
+      const kept = !downloaded && inSession;
       return {
-        text: downloaded
-          ? "Saved for offline"
-          : "Kept while its session is open",
+        text: kept ? "Kept while its session is open" : "Saved for offline",
         saved: true,
         download: false,
-        remove: downloaded,
+        remove: !kept,
       };
+    }
     case "saving":
       return { text: "Saving…", saved: false, download: false, remove: false };
     case "remove-failed":

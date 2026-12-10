@@ -788,6 +788,21 @@ describe("remove", () => {
     expect(sync.snapshot().items.b).toEqual({ state: "saved" });
   });
 
+  it("publishes the item of the session in progress, so that its mark can say it is kept", async () => {
+    const { sync, session } = await downloaded({ current: manifestOf("b") });
+    expect(sync.snapshot().session).toBe("b");
+    await sync.remove(manifestOf("b"));
+    expect(sync.snapshot().session).toBe("b");
+    session.current = null;
+    await sync.remove(manifestOf("c"));
+    expect(sync.snapshot().session).toBeNull();
+  });
+
+  it("publishes no session when none is in progress", async () => {
+    const { sync } = await downloaded();
+    expect(sync.snapshot().session).toBeNull();
+  });
+
   it("keeps the files of a finished session left on its done screen too", async () => {
     const { sync, saved } = await downloaded({
       current: manifestOf("b"),

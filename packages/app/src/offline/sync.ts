@@ -25,6 +25,11 @@ export interface SyncSnapshot {
   readonly signedOut: boolean;
   /** The ids of the items of the index that were downloaded, in the order of the index. */
   readonly downloaded: readonly string[];
+  /**
+   * The id of the item that the session in progress began with, a finished one on its done screen
+   * too: its file is kept for it, whether it was downloaded or not. Null when there is none.
+   */
+  readonly session: string | null;
   /** Each live item's save status, by id. An item that is not here has not been looked at yet. */
   readonly items: Readonly<Record<string, SaveStatus>>;
   /** A round is running. */
@@ -130,6 +135,7 @@ export function createSync(deps: SyncDeps): Sync {
     refused: 0,
     signedOut: false,
     downloaded: [],
+    session: null,
     items: {},
     running: false,
   };
@@ -249,16 +255,14 @@ export function createSync(deps: SyncDeps): Sync {
   async function republish(failed: readonly string[]): Promise<void> {
     const items = indexItems ?? [];
     const picks = settings.picks() ?? [];
-    const keep = itemsToKeep({
-      items,
-      picks,
-      current: await currentManifest(),
-    });
+    const current = await currentManifest();
+    const keep = itemsToKeep({ items, picks, current });
     const statuses = await localStatuses(items, keep);
     for (const id of failed) statuses[id] = { state: "remove-failed" };
     publish({
       items: statuses,
       downloaded: items.map((m) => m.id).filter((id) => picks.includes(id)),
+      session: current?.id ?? null,
     });
   }
 
@@ -311,6 +315,7 @@ export function createSync(deps: SyncDeps): Sync {
       publish({
         items: statuses,
         downloaded: items.map((m) => m.id).filter((id) => picks.includes(id)),
+        session: current?.id ?? null,
       });
     } finally {
       await sending;
