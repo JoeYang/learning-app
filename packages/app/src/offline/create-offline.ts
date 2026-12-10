@@ -12,8 +12,10 @@ import {
 import { requestPersist } from "./persist";
 import {
   pageStorage,
+  readAdopted,
   readPicks,
   readSettings,
+  writeAdopted,
   writeAutoSave,
   writePicks,
 } from "./settings";
@@ -139,6 +141,8 @@ export function createOffline(
       autoSave: () => readSettings(storage).autoSave,
       picks: () => readPicks(storage),
       setPicks: (picks) => writePicks(picks, storage),
+      adopted: () => readAdopted(storage),
+      setAdopted: () => writeAdopted(storage),
     },
     persist: () => requestPersist(navigator),
     now,

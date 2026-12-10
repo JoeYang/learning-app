@@ -8,6 +8,7 @@ import type { Settings } from "./types";
 
 const AUTO_SAVE_KEY = "study.autoSave";
 const PICKS_KEY = "study.savedPicks";
+const ADOPTED_KEY = "study.autoSaveAdopted";
 
 /** The part of `Storage` that is used. */
 export type SettingsStorage = Pick<Storage, "getItem" | "setItem">;
@@ -86,4 +87,22 @@ export function writePicks(
   storage: SettingsStorage | null = pageStorage(),
 ): boolean {
   return write(storage, PICKS_KEY, JSON.stringify(picks));
+}
+
+/**
+ * Whether the saved items of a phone from before were adopted as downloads (see `createSync`).
+ * It is its own record, and not whether the downloads exist, because a phone that already has
+ * downloads can still have items that auto-save saved.
+ */
+export function readAdopted(
+  storage: SettingsStorage | null = pageStorage(),
+): boolean {
+  return read(storage, ADOPTED_KEY) === "yes";
+}
+
+/** Keeps that they were. False when it could not be kept. */
+export function writeAdopted(
+  storage: SettingsStorage | null = pageStorage(),
+): boolean {
+  return write(storage, ADOPTED_KEY, "yes");
 }

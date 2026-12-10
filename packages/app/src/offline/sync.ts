@@ -47,6 +47,10 @@ export interface SyncDeps {
     picks(): string[] | null;
     /** Keeps the downloads. False when the page could not keep them. */
     setPicks(picks: string[]): boolean;
+    /** Whether the saved items of a phone from before were adopted as downloads. */
+    adopted(): boolean;
+    /** Keeps that they were. False when the page could not keep it. */
+    setAdopted(): boolean;
   };
   readonly persist: () => Promise<PersistResult>;
   readonly now: () => Date;
@@ -86,6 +90,14 @@ export interface Sync {
  * round runs at a time (a download waits for the round that runs, and a round for a download),
  * and a round that began less than 2 minutes after the last one that reached the network is
  * skipped, unless something asked for it (Download, a change of the setting).
+ *
+ * Adopting what is saved. Versions before this one saved items by themselves and kept no record of
+ * which were downloads, and the keep rule that follows them keeps only the downloads. So before
+ * any change of the downloads (a round, with or without signal, and Download), while
+ * `settings.adopted()` is false, every saved item that the index has becomes a download next to the
+ * ones that are recorded, and the flag is set. It is once, and it is its own flag, because a phone
+ * that already has downloads can still have saved items that nothing recorded. Without an index
+ * there is nothing to adopt against: the flag is left, and the next round with an index adopts.
  */
 export function createSync(deps: SyncDeps): Sync {
   const { source, saved, outbox, sender, settings, now } = deps;
@@ -102,6 +114,8 @@ export function createSync(deps: SyncDeps): Sync {
   };
   let running: Promise<void> | null = null;
   let lastOnlineRound: number | null = null;
+  // The items of the last index that a round read (a copy too), or null before any.
+  let indexItems: readonly Manifest[] | null = null;
   // Rounds and downloads run one at a time, in the order they were asked for.
   let queue: Promise<unknown> = Promise.resolve();
   const exclusive = <T>(job: () => Promise<T>): Promise<T> => {
@@ -178,6 +192,28 @@ export function createSync(deps: SyncDeps): Sync {
     return both.every(Boolean);
   }
 
+  /**
+   * The downloads, once the saved items of a phone from before are in them: the record, and (until
+   * the flag says it was done) every saved item that `items` has. `items` is null when no index is
+   * known. A saved list that cannot be read rejects, and nothing is changed on a guess.
+   */
+  async function downloads(
+    items: readonly Manifest[] | null,
+  ): Promise<string[]> {
+    const record = settings.picks() ?? [];
+    if (items === null || settings.adopted()) return record;
+    const have = new Set((await saved.listEntries()).map((e) => e.id));
+    const adopted = items
+      .map((m) => m.id)
+      .filter((id) => have.has(id) && !record.includes(id));
+    const all = [...record, ...adopted];
+    // When the downloads cannot be kept, they are still the ones for this change, and the flag
+    // stays unset, so that the next change tries again.
+    if (adopted.length > 0 && !settings.setPicks(all)) return all;
+    settings.setAdopted();
+    return all;
+  }
+
   async function round(): Promise<void> {
     publish({ running: true, autoSave: settings.autoSave() });
     const sending = sender.send().catch(() => undefined);
@@ -195,9 +231,10 @@ export function createSync(deps: SyncDeps): Sync {
         (await session?.peekCurrent().catch(() => null))?.manifest ?? null;
       if (fetched === null) return;
       const items = fetched.value.items.map((i) => i.manifest);
+      indexItems = items;
       const keep = itemsToKeep({
         items,
-        picks: settings.picks() ?? [],
+        picks: await downloads(items),
         autoSave: settings.autoSave(),
         current,
       });
@@ -262,7 +299,13 @@ export function createSync(deps: SyncDeps): Sync {
     returned: () => run(false),
     download: (manifest) =>
       exclusive(async () => {
-        const picks = settings.picks() ?? [];
+        let picks: string[];
+        try {
+          picks = await downloads(indexItems);
+        } catch {
+          publishItem(manifest.id, { state: "not-saved", reason: "error" });
+          return;
+        }
         if (
           !picks.includes(manifest.id) &&
           !settings.setPicks([...picks, manifest.id])

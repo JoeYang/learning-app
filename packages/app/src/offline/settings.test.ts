@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SETTINGS,
+  readAdopted,
   readPicks,
   readSettings,
+  writeAdopted,
   writeAutoSave,
   writePicks,
   type SettingsStorage,
@@ -88,5 +90,28 @@ describe("the picks of the Save button", () => {
     expect(readPicks(throwing)).toBeNull();
     expect(writePicks(["a"], null)).toBe(false);
     expect(writePicks(["a"], throwing)).toBe(false);
+  });
+});
+
+describe("the record that the saved items were adopted", () => {
+  it("is not there at first, and is kept", () => {
+    const storage = memory();
+    expect(readAdopted(storage)).toBe(false);
+    expect(writeAdopted(storage)).toBe(true);
+    expect(readAdopted(storage)).toBe(true);
+    expect(storage.getItem("study.autoSaveAdopted")).toBe("yes");
+  });
+
+  it("is not the auto-save setting: that key is not read for it", () => {
+    const storage = memory();
+    storage.setItem("study.autoSave", "yes");
+    expect(readAdopted(storage)).toBe(false);
+  });
+
+  it("is not there when there is no localStorage or it throws, and says that it was not kept", () => {
+    expect(readAdopted(null)).toBe(false);
+    expect(readAdopted(throwing)).toBe(false);
+    expect(writeAdopted(null)).toBe(false);
+    expect(writeAdopted(throwing)).toBe(false);
   });
 });
