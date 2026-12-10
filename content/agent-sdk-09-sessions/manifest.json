@@ -1,0 +1,75 @@
+{
+  "id": "agent-sdk-09-sessions",
+  "version": 1,
+  "title": "Sessions, state and output",
+  "track": "The Claude Agent SDK",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "sdk9-resume-by-id",
+      "prompt": "An engineer must return to their own incident session, which is not the most recent one in the directory. Which option does that?",
+      "options": [
+        "Continue, which finds the most recent session",
+        "Resume, with the session ID that was kept",
+        "Fork the most recent session into a new copy",
+        "A new query, with the notes pasted in"
+      ],
+      "answer": 1,
+      "why": "Resume takes a specific session ID, so it is how you return to a session that is not the most recent. Continue would find the latest one, and a fork starts a new session from a copy.",
+      "slide": 4
+    },
+    {
+      "id": "sdk9-new-host",
+      "prompt": "The team attached a session store to the assistant. The container that ran last night's investigation was replaced, and the session file lived only inside it. What lets a new container resume that session?",
+      "options": [
+        "Resume by session ID alone, with no store attached",
+        "Continue, which looks on the new container's own disk",
+        "Nothing can be done once the local file is lost",
+        "Resume by session ID, with the same store attached"
+      ],
+      "answer": 3,
+      "why": "A session store mirrors transcripts to your own backend, so another host can resume them. The ID alone does not help: the session file still needs to exist on the machine that resumes, and continue only looks on local disk.",
+      "slide": 5
+    },
+    {
+      "id": "sdk9-success-no-answer",
+      "prompt": "A run asked for structured output ends with the result subtype success, but no structured answer is attached. What should your code do?",
+      "options": [
+        "Treat it as a failure, not an answer",
+        "Trust success, and read the last assistant message instead",
+        "Resume the session with an empty prompt",
+        "Rewind the files and run it again"
+      ],
+      "answer": 0,
+      "why": "A success subtype doesn't by itself mean the run produced an answer. A result with no structured output is a failure to handle, not data to use.",
+      "slide": 8
+    },
+    {
+      "id": "sdk9-rewind",
+      "prompt": "Checkpointing is on. The agent creates report.md and edits notes.md, both with Write or Edit tools. A subagent edits config.yml, which the main conversation never edited. After a rewind, what is true?",
+      "options": [
+        "All three files are restored, and the conversation is kept",
+        "report.md stays, and the other two are restored",
+        "report.md is deleted, notes.md is restored, config.yml stays",
+        "Only notes.md is restored, and the conversation is rewound too"
+      ],
+      "answer": 2,
+      "why": "A rewind deletes files the agent created and restores the ones it modified with these tools. A subagent's edits are not undone, except in files the main conversation had already edited. The conversation is never rewound.",
+      "slide": 9
+    },
+    {
+      "id": "sdk9-fork-files",
+      "prompt": "The team forks the incident session twice, to try two fixes. Both forks edit files in the same directory. What is true of those edits?",
+      "options": [
+        "Each fork edits only its own private copy of the files",
+        "The edits are real, visible to every session there",
+        "The original session undoes them as soon as it resumes"
+      ],
+      "answer": 1,
+      "why": "A fork branches the conversation history, not the filesystem. Edits a forked agent makes are real and visible to any session working in the same directory.",
+      "slide": 11
+    }
+  ]
+}

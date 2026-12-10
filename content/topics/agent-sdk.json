@@ -11,7 +11,7 @@
     },
     {
       "title": "What does it know?",
-      "items": ["agent-sdk-08-subagents"]
+      "items": ["agent-sdk-08-subagents", "agent-sdk-09-sessions"]
     }
   ]
 }
