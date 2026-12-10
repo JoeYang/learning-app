@@ -2,7 +2,7 @@ import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
-import { useCatalog } from "../feed/useCatalog";
+import { useCatalog } from "../catalog/useCatalog";
 import { libraryHash } from "../route";
 import { itemTag } from "../topics/item-link";
 import { pageTitle, topicPageView } from "../topics/topic-page";

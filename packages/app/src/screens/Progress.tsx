@@ -2,9 +2,13 @@ import { CopyNote } from "../components/CopyNote";
 import { LoadError } from "../components/LoadError";
 import { Screen } from "../components/Screen";
 import { TabBar } from "../components/TabBar";
-import { progressView, topicKey, type ProgressSummary } from "../feed/progress";
-import { useCatalog } from "../feed/useCatalog";
-import { useFinished } from "../feed/useFinished";
+import {
+  progressView,
+  topicKey,
+  type ProgressSummary,
+} from "../catalog/progress";
+import { useCatalog } from "../catalog/useCatalog";
+import { useFinished } from "../catalog/useFinished";
 
 const RATING_LABEL = {
   "too-easy": "too easy",

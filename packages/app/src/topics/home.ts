@@ -1,5 +1,5 @@
 import type { Screen } from "@joes-learning-app/schema";
-import type { CatalogData } from "../feed/catalog";
+import type { CatalogData } from "../catalog/catalog";
 import type { SessionState } from "../session/types";
 import { linkOf } from "./item-link";
 import { countOf } from "./library";

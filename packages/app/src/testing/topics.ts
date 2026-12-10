@@ -3,7 +3,7 @@ import type {
   Screen,
   TopicsIndexEntry,
 } from "@joes-learning-app/schema";
-import type { CatalogData } from "../feed/catalog";
+import type { CatalogData } from "../catalog/catalog";
 import { buildCatalog } from "../topics/model";
 import type { CatalogInput } from "../topics/types";
 import { deckManifest, sessionState } from "./fixtures";

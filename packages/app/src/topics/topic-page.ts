@@ -1,4 +1,4 @@
-import type { CatalogData } from "../feed/catalog";
+import type { CatalogData } from "../catalog/catalog";
 import { linkOf } from "./item-link";
 import { countOf } from "./library";
 import { continueTarget } from "./model";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ContentError } from "../content/source";
-import type { CatalogData } from "../feed/catalog";
+import type { CatalogData } from "../catalog/catalog";
 import {
   doneOnServer,
   halfFinished,

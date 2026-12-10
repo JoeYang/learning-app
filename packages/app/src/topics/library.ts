@@ -1,5 +1,5 @@
 import type { Screen } from "@joes-learning-app/schema";
-import type { CatalogData } from "../feed/catalog";
+import type { CatalogData } from "../catalog/catalog";
 import { linkOf } from "./item-link";
 import { isFolded } from "./screen";
 import type { CatalogTopic } from "./types";
