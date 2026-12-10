@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type {
-  FeedSnapshot,
   PutEventResult,
   ResetTopicResult,
   StudyStore,
@@ -25,14 +24,12 @@ function withoutReceived(event: StudyEvent): unknown {
  * The study store of the dev site (`npm run dev`): everything in memory, nothing on disk and
  * nothing on AWS. It is what `DynamoStore` is on the site, so that the study routes run as
  * they do there. Events stay until the server stops, and the progress is counted from them.
- * The feed is never set (version 0, no entries), so the app shows its own order. The items and
- * the topics are whatever the seed last gave (`setItems`, `setTopics`).
+ * The items and the topics are whatever the seed last gave (`setItems`, `setTopics`).
  */
 export class MemoryStore implements StudyStore {
   private readonly stored = new Map<string, StudyEvent>();
   private items: readonly ItemsIndexEntry[] = [];
   private topics: readonly TopicsIndexEntry[] = [];
-  private fetchedAt: string | null = null;
 
   putEvent(event: StudyEvent): Promise<PutEventResult> {
     const held = this.stored.get(event.id);
@@ -45,20 +42,6 @@ export class MemoryStore implements StudyStore {
         ? "already"
         : "conflict",
     );
-  }
-
-  readFeed(): Promise<FeedSnapshot> {
-    return Promise.resolve({ version: 0, entries: [] });
-  }
-
-  recordFetch(at: string): Promise<void> {
-    this.fetchedAt = at;
-    return Promise.resolve();
-  }
-
-  /** When the feed was last fetched, or null when it has not been. */
-  lastFetchedAt(): string | null {
-    return this.fetchedAt;
   }
 
   listItems(): Promise<ItemsIndexEntry[]> {
