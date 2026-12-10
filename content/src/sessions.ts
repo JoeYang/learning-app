@@ -12,8 +12,7 @@ export interface Session {
   check: string;
 }
 
-/** The sessions of the trial, in order. The feed (`java-ll.feed.json`) lists the same ones. */
-/** The sessions of the trial, in order. The feed (`java-ll.feed.json`) lists the same ones. */
+/** The sessions of the trial, in order. */
 export const SESSIONS: readonly Session[] = [
   { source: objectPool, check: "lowlatency.pool.Check" },
   { source: flyweightCodec, check: "lowlatency.codec.Check" },

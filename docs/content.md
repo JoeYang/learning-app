@@ -34,7 +34,7 @@ content/
 
 ## The Java track: five sessions
 
-The track "Java for low-latency trading" has five narrated decks, each about ten minutes with five self-marking questions. The feed names warm-up questions from the sessions before them for sessions 2 to 5, but the app no longer asks warm-ups: a session is the deck, then its check.
+The track "Java for low-latency trading" has five narrated decks, each about ten minutes with five self-marking questions. The app asks no warm-up questions: a session is the deck, then its check.
 
 | #   | Id                          | Subject                                            | Java and check class                               |
 | --- | --------------------------- | -------------------------------------------------- | -------------------------------------------------- |
@@ -48,14 +48,12 @@ Where things live:
 
 - `content/src/java-ll-<n>-<name>.ts` is the source of a deck. `content/src/java-ll/common.ts` holds the track name, the engine (`edge-tts`), the voice (`en-GB-RyanNeural`) and `javaSnippet`.
 - `content/src/sessions.ts` lists the sessions in order, each with its check class.
-- `content/src/java-ll.feed.json` is the feed (`set_feed` takes its `entries`): session 1 has no warm-up, and each later session lists 2 or 3, from earlier sessions. The app ignores them.
 
 The snippet rule: code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)), at most 16 lines and 60 columns, and in practice at most 12 lines, which is what fits a phone slide with nothing else on it. So a slide cannot show code that does not compile.
 
 The tests, all in `content/test` and run by `npm test`:
 
 - `sessions.test.ts` validates each deck, checks its engine and voice, the question rules and the snippet rule, builds it silently and runs `checkItem`. It then compiles the Java tree and runs every check class.
-- `feed.test.ts` checks the feed against the schema and the sessions.
 - `built.test.ts` checks the five ids, and for each built folder that exists: the manifest matches the source (so a stale build fails), 4 or more questions with key and why, 8 to 12 minutes, the page under `ITEM_MAX_BYTES`, and the narration by `edge-tts` with `en-GB-RyanNeural`. A folder that is not built is skipped by name.
 
 To build a deck, with `uv` installed and the network available (the text of the slides goes to Microsoft's speech service):
