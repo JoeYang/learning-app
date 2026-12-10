@@ -20,27 +20,25 @@ Rules that hold for every record:
 
 ## Limits (`LIMITS`)
 
-| Key              | Value | Used for                               |
-| ---------------- | ----- | -------------------------------------- |
-| `slug`           | 64    | an item id, a question id              |
-| `entry`          | 100   | the entry file name                    |
-| `title`          | 120   | the item title                         |
-| `track`          | 60    | the track name                         |
-| `prompt`         | 500   | a question prompt                      |
-| `option`         | 200   | one answer option                      |
-| `why`            | 500   | the reason shown after an answer       |
-| `optionsMin`     | 2     | the fewest options in a question       |
-| `optionsMax`     | 6     | the most options in a question         |
-| `questionsMax`   | 30    | the most questions in an item          |
-| `minutesMin`     | 1     | the shortest item, in minutes          |
-| `minutesMax`     | 60    | the longest item, in minutes           |
-| `feedWhy`        | 280   | the reason on a feed entry             |
-| `warmupMax`      | 5     | the most warm-up questions on an entry |
-| `feedEntriesMax` | 50    | the most entries in the feed           |
-| `chaptersMax`    | 100   | the most chapters in a listen          |
-| `summary`        | 500   | the summary of a topic                 |
-| `phasesMax`      | 20    | the most phases in a topic             |
-| `phaseItemsMax`  | 50    | the most item ids in one phase         |
+| Key             | Value | Used for                                                                            |
+| --------------- | ----- | ----------------------------------------------------------------------------------- |
+| `slug`          | 64    | an item id, a question id                                                           |
+| `entry`         | 100   | the entry file name                                                                 |
+| `title`         | 120   | the item title                                                                      |
+| `track`         | 60    | the track name                                                                      |
+| `prompt`        | 500   | a question prompt                                                                   |
+| `option`        | 200   | one answer option                                                                   |
+| `why`           | 500   | the reason shown after an answer                                                    |
+| `optionsMin`    | 2     | the fewest options in a question                                                    |
+| `optionsMax`    | 6     | the most options in a question                                                      |
+| `questionsMax`  | 30    | the most questions in an item                                                       |
+| `minutesMin`    | 1     | the shortest item, in minutes                                                       |
+| `minutesMax`    | 60    | the longest item, in minutes                                                        |
+| `warmupMax`     | 5     | the most warm-up answers in a session that was saved before warm-ups were taken out |
+| `chaptersMax`   | 100   | the most chapters in a listen                                                       |
+| `summary`       | 500   | the summary of a topic                                                              |
+| `phasesMax`     | 20    | the most phases in a topic                                                          |
+| `phaseItemsMax` | 50    | the most item ids in one phase                                                      |
 
 ## File size limits (`src/common.ts`)
 
@@ -173,30 +171,13 @@ Fields, in both:
 
 **Reset (stored only).** A `reset` is in `studyEventSchema` and not in `studyEventInputSchema`, so a phone, and so an outbox, can never send one: as input its `type` is refused, with or without `received`. The server writes it to say that the progress of its `item` starts again, one for each item of a topic that the person discards. Its `data` is `{}`: no keys. Fields, strictness and the `received` rule are those of every stored event. The events before it stay as history: the schema only gives the kind, and what a reset does to the counts is for the API.
 
-## Feed (`src/feed.ts`)
+## The feed, retired
 
-The feed is the ranked list of sessions that Claude sets and the phone shows. `feedSchema` checks the whole list; `feedEntrySchema` checks one card. Types: `Feed`, `FeedEntry`.
-
-| Field           | Rule                                                                                                                                                  |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`       | A whole number, 0 or more. The schema only checks the number; the API compares versions.                                                              |
-| `entries`       | A list of entries, at most 50. It may be empty. No two entries have the same `rank`, and no two have the same `item` (refused on the `entries` path). |
-| `lastFetchedAt` | A `utcTimestamp`, or `null` when no phone has fetched the feed yet. The key is always present.                                                        |
-
-An entry:
-
-| Field    | Rule                                                                                                                                                                                         |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `item`   | A `slugId`: the item to study.                                                                                                                                                               |
-| `rank`   | A whole number, 1 or more. Ranks need not be next to each other.                                                                                                                             |
-| `why`    | The reason shown on the card: not blank, at most 280.                                                                                                                                        |
-| `warmup` | At most 5 warm-up questions, each `{ item, q }` with both a `slugId`: the question `q` of an earlier item. It may be empty. None may come from the entry's own `item` (refused on `warmup`). |
-
-Every object is strict: an unknown key is refused.
+The feed (`feedSchema`, `feedEntrySchema`, `setFeedInputSchema` and `setFeedAnswerSchema`) was taken out of this package in #36: the app stopped reading it in #35, and Claude no longer sets it. Records that were stored under it stay in the table, and nothing reads them (api.md).
 
 ## API shapes (`src/api.ts`)
 
-The shapes that the phone and the API pass to each other. The routes are in [api.md](api.md). They are here so that the API, the outbox and the feed screen use one definition.
+The shapes that the phone and the API pass to each other. The routes are in [api.md](api.md). They are here so that the API and the outbox use one definition.
 
 | Name                     | Checks                                                           | Types              |
 | ------------------------ | ---------------------------------------------------------------- | ------------------ |
@@ -258,8 +239,6 @@ The shapes that Claude and the owner API pass to each other (design 5.4). The ro
 | `resultsQuerySchema`      | The query of `GET /api/owner/results`: `since` (a `utcTimestamp`) and `after` (a cursor), both optional.                                                                           | `ResultsQuery`                            |
 | `resultsCursorSchema`     | A cursor: the sort key of a stored event, `<received>#<id>`, as an earlier page gave it.                                                                                           |                                           |
 | `resultsPageSchema`       | One page of results: `{ events, next }`. `events` are stored events (with `received`), at most 500. `next` is a cursor or null.                                                    | `ResultsPage`                             |
-| `setFeedInputSchema`      | What sets the feed: `{ version, entries }`, the `version` and `entries` of `feedSchema`, so the rules of the feed apply.                                                           | `SetFeedInput`                            |
-| `setFeedAnswerSchema`     | The answer: `{ version }`, the new version, 1 or more.                                                                                                                             | `SetFeedAnswer`                           |
 | `ownerItemSchema`         | One item with its times and scores (below). `ownerItemsSchema` is `{ items: [...] }`, and `ownerItemsQuerySchema` is the query of the list: `track`, optional, 1 to 60 characters. | `OwnerItem`, `OwnerItems`                 |
 | `publishInputSchema`      | What starts a publish: `{ manifest }`, checked with `manifestSchema`.                                                                                                              | `PublishInput`                            |
 | `publishAnswerSchema`     | The answer: `{ upload, expiresAt }`. `upload` is `{ url, fields }`, the S3 form, or null for a quiz, which has no entry file.                                                      | `PublishAnswer`                           |
@@ -278,8 +257,6 @@ Four constants sit beside them.
 | `SPEECH_VOICES`      | `Olivia`, `Joanna`, `Matthew`, `Amy`, `Bianca`, `Adriano` | the voices a speech request may name: neural English and Italian voices. The first is the default. |
 
 **The owner item.** `{ id, version, title, track, kind, retired, publishedAt, retiredAt, firstStudiedAt, lastStudiedAt, resetAt, scores }`. `version` is the live version. The five times are the server's times: `publishedAt` is when the live version went live, `retiredAt` is when it was retired (null while it is live; `retired` and `retiredAt` must agree, or the item is refused on `retiredAt`), `firstStudiedAt` and `lastStudiedAt` are the `received` of the first and the last event of the item that is not a reset, of any version (null when there is none), and `resetAt` is the `received` of its latest reset (null when it was never reset). `scores` counts events: `answers`, `correct`, `firstTryCorrect` (right at the first try), `sessions` (different sessions), `done`, `lastRating` (the latest rating event, or null) and `resets` (every reset of the item). `correct` is at most `answers` and `firstTryCorrect` is at most `correct`. `resets` is 0 exactly when `resetAt` is null, or the item is refused on `resetAt`.
-
-**The feed input.** `version` is the version Claude read last. The API sets the new feed one above it, and refuses the write when the stored version is another (api.md).
 
 ## Using it from another package
 

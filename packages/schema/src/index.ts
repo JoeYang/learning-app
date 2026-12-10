@@ -43,8 +43,6 @@ export {
 export type { StudyEvent, StudyEventInput } from "./event";
 export { SCREENS, phaseSchema, topicSchema } from "./topic";
 export type { Phase, Screen, Topic } from "./topic";
-export { feedEntrySchema, feedSchema } from "./feed";
-export type { Feed, FeedEntry } from "./feed";
 export {
   MAX_BATCH_EVENTS,
   REFUSED_ID_MAX,
@@ -94,8 +92,6 @@ export {
   resultsQuerySchema,
   retireAnswerSchema,
   retireInputSchema,
-  setFeedAnswerSchema,
-  setFeedInputSchema,
   speechAnswerSchema,
   speechInputSchema,
 } from "./owner";
@@ -112,8 +108,6 @@ export type {
   ResultsQuery,
   RetireAnswer,
   RetireInput,
-  SetFeedAnswer,
-  SetFeedInput,
   SpeechAnswer,
   SpeechInput,
 } from "./owner";
