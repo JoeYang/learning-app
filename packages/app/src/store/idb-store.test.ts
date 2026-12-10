@@ -6,6 +6,7 @@ import {
   savedFinished,
   savedInMain,
   savedInWarmup,
+  savedWithFeedVersion,
 } from "../testing/old-saved";
 import { eventN, indexNames, rawAll, rawPut } from "../testing/idb";
 import { toSaved } from "../session/saved";
@@ -395,5 +396,42 @@ describe("sessions saved before warm-ups were taken out", () => {
     const loaded = await store.loadCurrent();
     expect(loaded.state).toBeNull();
     expect(loaded.dropped).toMatch(/^damaged: state\.index/);
+  });
+});
+
+describe("a session saved before the feed was taken out", () => {
+  it("is still the current session: it loads where it stopped, and is not dropped", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(factory, "sessions", savedWithFeedVersion(), OLD_ID);
+    await rawPut(factory, "meta", OLD_ID, "current");
+    expect(await store.peekCurrent()).toMatchObject({ id: OLD_ID });
+    const loaded = await store.loadCurrent();
+    expect(loaded.dropped).toBeNull();
+    expect(loaded.state).toMatchObject({
+      id: OLD_ID,
+      step: "main",
+      progress: { at: 4, of: 12 },
+      finishedAt: null,
+      rev: 5,
+    });
+  });
+
+  it("resumes: its next step is saved over it, with no feed version, and it stays current", async () => {
+    const { factory, store } = await fresh();
+    await rawPut(factory, "sessions", savedWithFeedVersion(), OLD_ID);
+    await rawPut(factory, "meta", OLD_ID, "current");
+    const { state } = await store.loadCurrent();
+    if (state === null) throw new Error("the session did not load");
+    await store.save({ ...state, progress: { at: 5, of: 12 }, rev: 6 }, []);
+    const again = await openIdbStore(factory);
+    expect((await again.loadCurrent()).state).toMatchObject({
+      id: OLD_ID,
+      progress: { at: 5, of: 12 },
+      rev: 6,
+    });
+    const raw = await rawAll(factory, "sessions");
+    expect(raw.keys).toEqual([OLD_ID]);
+    const record = raw.values[0] as { state: object };
+    expect("feedVersion" in record.state).toBe(false);
   });
 });

@@ -42,7 +42,7 @@ export interface SessionProgress {
 
 /**
  * Everything a session needs to go on after the page was closed. It holds the manifest of the
- * main item, so that a resume needs no feed and keeps the version the session began with.
+ * main item, so that a resume needs no index and keeps the version the session began with.
  * `rev` goes up by one at each change, so a store can tell which of two copies is newer.
  */
 export interface SessionState {
@@ -69,11 +69,6 @@ export interface SessionState {
   /** An ISO time, set when the session reaches the done screen. */
   readonly finishedAt: string | null;
   readonly rev: number;
-  /**
-   * The feed version the session started under, null for a session saved before T-12. An item
-   * done under the current feed version drops off the feed.
-   */
-  readonly feedVersion: number | null;
 }
 
 /** What can happen to a session. `reduce` in `machine.ts` turns each into a new state and events. */

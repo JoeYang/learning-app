@@ -1,9 +1,10 @@
 /**
  * Records of sessions as the app saved them on 6 Dec 2026, before warm-ups were taken out:
- * format version 1, with `warmup` and `feedVersion` in the state. They are written out by hand
- * and never built from `SessionState`, so that a change of that type cannot change them. The
- * tests that read them say what a phone with such a session still gets. Each call returns a
- * new copy, which a test may change.
+ * format version 1, with `warmup` and `feedVersion` in the state; and one as it saved them on
+ * 10 Dec 2026, before the feed was taken out (#35): no `warmup`, a `feedVersion`. They are
+ * written out by hand and never built from `SessionState`, so that a change of that type cannot
+ * change them. The tests that read them say what a phone with such a session still gets. Each
+ * call returns a new copy, which a test may change.
  */
 
 export const OLD_ID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b";
@@ -118,3 +119,20 @@ export const savedFinished = () =>
     finishedAt: "2026-12-05T09:13:00.000Z",
     rev: 9,
   });
+
+/**
+ * In the deck at slide 4 of 12, with its first question answered, as the app saved it on
+ * 10 Dec 2026: no warm-up, and the version of the feed it started under. The current session of
+ * a phone that updates to the app without the feed.
+ */
+export function savedWithFeedVersion() {
+  const saved = record({
+    answers: [answer("main", "observer-1", "q-1", 0, true)],
+    progress: { at: 4, of: 12 },
+    startedAt: "2026-12-10T08:00:00.000Z",
+    rev: 5,
+    feedVersion: 2,
+  });
+  delete (saved.state as { warmup?: unknown }).warmup;
+  return saved;
+}

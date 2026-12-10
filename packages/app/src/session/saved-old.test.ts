@@ -4,6 +4,7 @@ import {
   savedFinished,
   savedInMain,
   savedInWarmup,
+  savedWithFeedVersion,
 } from "../testing/old-saved";
 import { parseSaved } from "./saved";
 
@@ -60,15 +61,15 @@ describe("a session saved before warm-ups were taken out", () => {
     },
   );
 
-  it("keeps the deck at its slide, and the answers that were given, with their feed version", () => {
+  it("keeps the deck at its slide, and the answers that were given, and drops its feed version", () => {
     const result = parseSaved(savedInMain());
     expect(result.ok && result.state).toMatchObject({
       step: "main",
       index: 0,
       progress: { at: 2, of: 12 },
       rev: 6,
-      feedVersion: 3,
     });
+    expect(result.ok && "feedVersion" in result.state).toBe(false);
     expect(result.ok && result.state.manifest.id).toBe("observer-1");
     expect(result.ok && result.state.answers.map((a) => a.q)).toEqual([
       "w-1",
@@ -95,7 +96,40 @@ describe("a session saved before warm-ups were taken out", () => {
     const record = savedInMain();
     delete (record.state as { feedVersion?: number }).feedVersion;
     const result = parseSaved(record);
-    expect(result.ok && result.state.feedVersion).toBeNull();
+    expect(result.ok).toBe(true);
+    expect(result.ok && "feedVersion" in result.state).toBe(false);
+  });
+});
+
+describe("a session saved before the feed was taken out", () => {
+  it("loads in progress, at its slide, with its answer, and drops its feed version", () => {
+    const result = parseSaved(savedWithFeedVersion());
+    expect(result.ok && result.state).toMatchObject({
+      id: OLD_ID,
+      step: "main",
+      index: 0,
+      progress: { at: 4, of: 12 },
+      finishedAt: null,
+      rev: 5,
+    });
+    expect(result.ok && result.state.answers.map((a) => a.q)).toEqual(["q-1"]);
+    expect(result.ok && "feedVersion" in result.state).toBe(false);
+  });
+
+  it("loads after a trip through JSON", () => {
+    const viaJson: unknown = JSON.parse(JSON.stringify(savedWithFeedVersion()));
+    expect(parseSaved(viaJson).ok).toBe(true);
+  });
+
+  it("is damaged, not read, when its feed version is not a whole number of 0 or more", () => {
+    for (const feedVersion of [-1, 1.5, "2"]) {
+      const record = savedWithFeedVersion();
+      const result = parseSaved({
+        ...record,
+        state: { ...record.state, feedVersion },
+      });
+      expect(result).toMatchObject({ ok: false });
+    }
   });
 });
 

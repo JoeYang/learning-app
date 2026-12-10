@@ -68,7 +68,9 @@ const stateSchema: z.ZodType<SessionState> = z
     startedAt: utcTimestamp,
     finishedAt: utcTimestamp.nullable(),
     rev: z.int().min(0),
-    feedVersion: z.int().min(0).nullable().default(null),
+    // Tolerated, for a session saved before the feed was taken out (#35), or none for one saved
+    // before T-12: it is checked as it was, and dropped, because the state has no feed version.
+    feedVersion: z.int().min(0).nullable().optional(),
   })
   .superRefine((s, ctx) => {
     const fail = (path: string, message: string) => {
@@ -106,12 +108,13 @@ const stateSchema: z.ZodType<SessionState> = z
     }
   })
   // A session has no warm-up now: its questions are dropped, and one that stopped in a warm-up
-  // resumes at its main item.
+  // resumes at its main item. It has no feed version either: that is dropped too.
   .transform((s): SessionState => {
     const { step } = s;
-    const state: SessionState & { warmup?: unknown } =
+    const state: SessionState & { warmup?: unknown; feedVersion?: unknown } =
       step === "warmup" ? { ...s, step: "main", index: 0 } : { ...s, step };
     delete state.warmup;
+    delete state.feedVersion;
     return state;
   });
 

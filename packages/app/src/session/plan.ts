@@ -13,15 +13,14 @@ export type NewSession =
     };
 
 /**
- * Makes the state of a new session on `itemId`, from the index (the manifests) and the version
- * of the feed it starts under. The session starts at the main step: it has no warm-up. The
- * main manifest is copied into the state, so a resume needs neither the feed nor the index,
- * and keeps the version it began with. An item that is not in the index is `not-found`.
+ * Makes the state of a new session on `itemId`, from the index (the manifests). The session
+ * starts at the main step: it has no warm-up. The main manifest is copied into the state, so a
+ * resume needs no index, and keeps the version it began with. An item that is not in the index
+ * is `not-found`.
  */
 export function newSession(
   itemId: string,
   index: ItemsIndex,
-  feedVersion: number | null,
   now: Date,
   newId: () => string = () => crypto.randomUUID(),
 ): NewSession {
@@ -49,7 +48,6 @@ export function newSession(
       startedAt: now.toISOString(),
       finishedAt: null,
       rev: 0,
-      feedVersion,
     },
   };
 }

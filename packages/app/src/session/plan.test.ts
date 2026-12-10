@@ -24,12 +24,8 @@ const published = (...manifests: Manifest[]): ItemsIndex => ({
 const strategy = quizManifest(); // id strategy-quiz, questions s-1 s-2 s-3
 const deck = deckManifest(); // id observer-1, questions q-1 q-2 q-3
 
-function start(
-  item: string,
-  index: ItemsIndex,
-  feedVersion: number | null = 1,
-) {
-  const result = newSession(item, index, feedVersion, NOW, newId);
+function start(item: string, index: ItemsIndex) {
+  const result = newSession(item, index, NOW, newId);
   if (!result.ok) throw new Error(`not started: ${result.message}`);
   return result.state;
 }
@@ -50,12 +46,8 @@ describe("newSession: the main item", () => {
       rating: null,
       finishedAt: null,
       rev: 0,
-      feedVersion: 1,
     });
-  });
-
-  it("records the version of the feed it started under", () => {
-    expect(start("observer-1", published(deck), 9).feedVersion).toBe(9);
+    expect("feedVersion" in state).toBe(false);
   });
 
   it("gives each session a new id from the id maker", () => {
@@ -63,7 +55,6 @@ describe("newSession: the main item", () => {
     const result = newSession(
       "observer-1",
       published(deck),
-      1,
       NOW,
       () => `00000000-0000-4000-8000-00000000000${String((n += 1))}`,
     );
@@ -73,13 +64,13 @@ describe("newSession: the main item", () => {
   });
 
   it("is not-found for an item that the index does not have", () => {
-    const result = newSession("nope", published(deck), 1, NOW, newId);
+    const result = newSession("nope", published(deck), NOW, newId);
     expect(result).toMatchObject({ ok: false, kind: "not-found" });
     expect(!result.ok && result.message).toContain("nope");
   });
 
   it("is not-found for an empty index", () => {
-    expect(newSession("observer-1", published(), 1, NOW, newId)).toMatchObject({
+    expect(newSession("observer-1", published(), NOW, newId)).toMatchObject({
       ok: false,
       kind: "not-found",
     });
