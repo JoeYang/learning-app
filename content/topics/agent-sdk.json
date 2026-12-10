@@ -10,6 +10,10 @@
       "items": ["agent-sdk-01-when-to-build"]
     },
     {
+      "title": "What can it touch?",
+      "items": ["agent-sdk-05-permissions"]
+    },
+    {
       "title": "What does it know?",
       "items": ["agent-sdk-08-subagents", "agent-sdk-09-sessions"]
     },
