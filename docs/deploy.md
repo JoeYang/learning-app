@@ -20,7 +20,7 @@ iPhone ── HTTPS ──► CloudFront ── signed cookies? ── no ──
         │              │                       │
         ▼              ▼                       ▼
    S3 (private)     Lambda (packages/api) ◄─────┘
-                       ├──► DynamoDB   the gate's wrong tries, events, feed, items
+                       ├──► DynamoDB   the gate's wrong tries, events, items, topics
                        ├──► Parameter Store   passcode hash, owner token hash, signing key, site
                        ├──► S3   items/ (read and write, owner API only)
                        └──► Polly   speech (owner API only)
@@ -92,6 +92,12 @@ Only `y` or `yes` applies. Any other answer, an empty line, or the end of input 
 The other actions: `publish` (steps 6 and 7 only), `set-passcode FILE`, `new-keys` and `new-owner-token`. Each takes `--dry-run`. `npm run deploy -- --help` lists them.
 
 Exit codes: 0 done, 1 stopped (`Stopped: ...` on stderr), 2 the command line cannot be run.
+
+## The order of a deploy that takes a route away
+
+One deploy puts the Lambda (step 2) and the app (step 6) on the site together, but a phone keeps the app it has cached until it opens the new one. An old app that is still cached calls a route that the new Lambda no longer has. So a route goes in two deploys: first the app that no longer calls it, then, **only after the phone shows that app build**, the server that no longer has the route.
+
+The feed went this way (#36). The app build of #35 does not call `/api/feed`; the server of #36 has no feed route, no feed tool and no feed schema. **Deploy #36 only after the phone shows the app build of #35.** Before that, an old app that asks for `/api/feed` gets a 404 (`no such address`). The feed records that are stored stay in DynamoDB: there is no migration and no delete.
 
 ## The passcode
 

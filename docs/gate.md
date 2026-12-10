@@ -34,7 +34,7 @@ phone ── HTTPS ──► CloudFront ── has the login cookies? ── no 
 | `settings.ts`     | Reads the passcode hash, the signing key and the site from Parameter Store.                                                                                                                     |
 | `types.ts`        | `Status`, `Answer`, `Request`, `Routes`, `Tries`, `Settings`. `testing/` holds fakes for tests only.                                                                                            |
 
-Other addresses go to `deps.routes` (404 when there are none). `lambda.ts` gives it the study routes of [api.md](api.md): events in, feed and items out. Later tickets add routes there; they do not touch the gate.
+Other addresses go to `deps.routes` (404 when there are none). `lambda.ts` gives it the study routes of [api.md](api.md): events in, and items, topics and progress out. Later tickets add routes there; they do not touch the gate.
 
 ## The rules
 
