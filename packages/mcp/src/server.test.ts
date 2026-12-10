@@ -10,17 +10,15 @@ const world = useWorld();
 const connect = useServer(world);
 
 describe("the tools", () => {
-  it("are nine, each with a title, a description and an input schema", async () => {
+  it("are seven, each with a title, a description and an input schema", async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "get_feed",
       "list_items",
       "list_topics",
       "publish_item",
       "publish_topic",
       "retire_item",
       "retire_topic",
-      "set_feed",
       "sync_results",
     ]);
     for (const tool of tools) {
@@ -40,9 +38,7 @@ describe("the tools", () => {
     );
     expect(hints).toEqual({
       sync_results: [false, false],
-      get_feed: [true, false],
       list_items: [true, false],
-      set_feed: [false, true],
       publish_item: [false, false],
       retire_item: [false, true],
       list_topics: [true, false],
@@ -55,11 +51,6 @@ describe("the tools", () => {
     const { tools } = await (await connect()).listTools();
     const input = (name: string) =>
       tools.find((tool) => tool.name === name)?.inputSchema;
-    expect(Object.keys(input("set_feed")?.properties ?? {})).toEqual([
-      "version",
-      "entries",
-    ]);
-    expect(input("set_feed")?.required).toEqual(["version", "entries"]);
     expect(Object.keys(input("list_items")?.properties ?? {})).toEqual([
       "track",
     ]);
@@ -85,28 +76,6 @@ describe("each tool works against the fake site", () => {
     expect(second.text).toContain("0 new events");
     const text = await readFile(world.repo.paths.resultsFile, "utf8");
     expect(text.split("\n").filter(Boolean)).toHaveLength(1);
-  });
-
-  it("get_feed and set_feed read and replace the feed", async () => {
-    const { fake, repo } = world;
-    const manifest = quizManifest();
-    await repo.addItem(manifest);
-    fake.store.items.set(manifest.id, {
-      manifest,
-      publishedAt: minutesPast9(0),
-      retiredAt: null,
-    });
-    const client = await connect();
-    expect((await call(client, "get_feed")).text).toContain("version 0");
-    const entries = [
-      { item: "java-observer-1", rank: 1, why: "Start here.", warmup: [] },
-    ];
-    const set = await call(client, "set_feed", { version: 0, entries });
-    expect(set.isError).toBe(false);
-    expect(set.text).toContain("version 1");
-    expect((await call(client, "get_feed")).text).toContain(
-      "1. java-observer-1: Start here.",
-    );
   });
 
   it("list_items lists what is published, and a track keeps some", async () => {
