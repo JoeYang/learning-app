@@ -29,10 +29,11 @@ export interface SyncSnapshot {
 
 export interface SyncDeps {
   /**
-   * The content source with the saved copies in front: its items index, the answer with whether
-   * the copy gave it. Each answer says it for itself, so another call cannot change it.
+   * The content source with the saved copies in front: the items index, the topics and the
+   * progress, each answer with whether the copy gave it. Each answer says it for itself, so
+   * another call cannot change it. Asking is what refreshes the copy.
    */
-  readonly source: { readonly answers: Pick<CatalogSource, "items"> };
+  readonly source: { readonly answers: CatalogSource };
   /** The plain network source, where the files are downloaded from. */
   readonly network: Pick<ContentSource, "entry">;
   readonly saved: SavedStore;
@@ -73,7 +74,8 @@ export interface Sync {
  * 2. fetches the items index through the saved source, and picks what to keep from the live
  *    items, in the order of the index (`itemsToKeep`);
  * 3. when the network answered, saves the kept items and deletes the others (`saveRound`) and
- *    asks the phone to keep the storage;
+ *    asks the phone to keep the storage, and refreshes the copies of the topics and the
+ *    progress (`refreshCopies`) in the meantime;
  * 4. publishes the time of the last sync, what waits, what was refused, whether the gate said
  *    no, and each live item's save status.
  *
@@ -150,9 +152,27 @@ export function createSync(deps: SyncDeps): Sync {
     return out;
   }
 
+  /**
+   * Asks for the topics and the progress, so that their copies are as new as the index's: a
+   * phone that reads them with no signal then sees the items that the index has under their
+   * topics. The progress waits for the outbox to be sent, so that a `done` that was just sent
+   * is in it. True when both answers were fresh (not the copy), and false when one failed.
+   */
+  async function refreshCopies(sending: Promise<unknown>): Promise<boolean> {
+    const fresh = (answer: Answer<unknown>) => !answer.fromCopy;
+    const topics = source.answers.topics().then(fresh, () => false);
+    const progress = sending
+      .then(() => source.answers.progress())
+      .then(fresh, () => false);
+    const both = await Promise.all([topics, progress]);
+    return both.every(Boolean);
+  }
+
   async function round(): Promise<void> {
     publish({ running: true, autoSave: settings.autoSave() });
     const sending = sender.send().catch(() => undefined);
+    let refreshing: Promise<boolean> = Promise.resolve(false);
+    let reachedAt: number | null = null;
     try {
       let fetched: Answer<ItemsIndex> | null;
       try {
@@ -175,7 +195,8 @@ export function createSync(deps: SyncDeps): Sync {
       if (fetched.fromCopy) {
         statuses = await localStatuses(items, keep);
       } else {
-        lastOnlineRound = now().getTime();
+        reachedAt = now().getTime();
+        refreshing = refreshCopies(sending);
         const result = await saveRound({
           source: deps.network,
           store: saved,
@@ -194,6 +215,9 @@ export function createSync(deps: SyncDeps): Sync {
       publish({ items: statuses });
     } finally {
       await sending;
+      // A round counts for the 2 minute gap when the topics and the progress were refreshed too:
+      // after one that was not, the next trigger runs again.
+      if (reachedAt !== null && (await refreshing)) lastOnlineRound = reachedAt;
       await refreshCounts();
       publish({ running: false });
     }

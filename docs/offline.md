@@ -6,16 +6,16 @@ Out of scope: the API and the schemas. T-13 changes neither; the events route an
 
 ## What is kept, and where
 
-| What                        | Kept in                                                     | By                                                              |
-| --------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
-| The app shell               | the Workbox precache (a Cache Storage cache)                | the service worker (`vite.config.ts`, `offline/register-sw.ts`) |
-| The index                   | IndexedDB `study`, store `sync` (key `index`)               | the sync round (`offline/sync.ts`)                              |
-| The topics and the progress | IndexedDB `study`, store `sync` (keys `topics`, `progress`) | `withSaved`, each time they are read with signal                |
-| The entry files of items    | IndexedDB, store `saved`, key `[id, version]`               | `offline/saver.ts`                                              |
-| The answers not yet sent    | IndexedDB, store `outbox`                                   | the session player, then `offline/outbox-sender.ts`             |
-| The last sync, signed out   | IndexedDB, store `sync`, key `state`                        | `offline/sync.ts`                                               |
-| Events the site refused     | IndexedDB, store `refused`                                  | `offline/idb-offline.ts`                                        |
-| Auto-save and the picks     | `localStorage`, `study.autoSave` and `study.savedPicks`     | `offline/settings.ts`                                           |
+| What                        | Kept in                                                     | By                                                                   |
+| --------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| The app shell               | the Workbox precache (a Cache Storage cache)                | the service worker (`vite.config.ts`, `offline/register-sw.ts`)      |
+| The index                   | IndexedDB `study`, store `sync` (key `index`)               | the sync round (`offline/sync.ts`)                                   |
+| The topics and the progress | IndexedDB `study`, store `sync` (keys `topics`, `progress`) | `withSaved`, each time they are read with signal, and the sync round |
+| The entry files of items    | IndexedDB, store `saved`, key `[id, version]`               | `offline/saver.ts`                                                   |
+| The answers not yet sent    | IndexedDB, store `outbox`                                   | the session player, then `offline/outbox-sender.ts`                  |
+| The last sync, signed out   | IndexedDB, store `sync`, key `state`                        | `offline/sync.ts`                                                    |
+| Events the site refused     | IndexedDB, store `refused`                                  | `offline/idb-offline.ts`                                             |
+| Auto-save and the picks     | `localStorage`, `study.autoSave` and `study.savedPicks`     | `offline/settings.ts`                                                |
 
 The database is `study`, version 2 (a refactor commit first moved the opening into `store/db.ts`; version 1 had `sessions`, `meta` and `outbox`). An upgrade keeps everything. A phone that ran the app before #35 also has the key `feed` in `sync`, its last copy of the feed: nothing reads or writes it now, and it stays where it is, so that no upgrade of the database is needed.
 
@@ -35,7 +35,7 @@ On each open with signal (and when the page returns to the front, at most once i
 2. The entry file of each is downloaded and stored. A quiz has no entry file: the saved index is enough, because its questions are in the manifest.
 3. Saved files that are no longer kept are deleted, after the downloads. The old version of an item whose new version could not be saved stays.
 
-`withSaved` (`content/saved-source.ts`) puts the copies in front of the network. It asks the network first, for the index, the topics and the progress alike, and keeps each answer as the copy. When the network fails with `offline`, `timeout` or `signed-out`, the copy answers, and the page knows that a copy answered: `answers` gives the index, the topics and the progress each with its own `fromCopy` (the catalog hook, which marks what it shows as the copy, and the sync round, which saves nothing from a copy). Each answer carries its own mark, so another call in between, such as the sync round's, cannot make a copy look fresh. The sync round fetches only the index: the copy of the topics and the progress is the one the catalog last read. A fault of the server (`status`), a record the schema refuses and a file that is too big are errors: they are shown, not hidden behind an old copy.
+`withSaved` (`content/saved-source.ts`) puts the copies in front of the network. It asks the network first, for the index, the topics and the progress alike, and keeps each answer as the copy. When the network fails with `offline`, `timeout` or `signed-out`, the copy answers, and the page knows that a copy answered: `answers` gives the index, the topics and the progress each with its own `fromCopy` (the catalog hook, which marks what it shows as the copy, and the sync round, which saves nothing from a copy). Each answer carries its own mark, so another call in between, such as the sync round's, cannot make a copy look fresh. The sync round asks for all three: the index first, then the topics and the progress, so that the three copies age together (a phone that never opened a topic screen with signal still has topics offline, and an item that the index has is not shown under "Other" for want of a newer topics copy). It asks for the progress only after the outbox was sent, so that a `done` that was just sent is in it. A round whose topics or progress did not come fresh (the copy answered, or the route failed) does not count for the 2 minute gap, and the saving it did stays: the next trigger runs again. A fault of the server (`status`), a record the schema refuses and a file that is too big are errors: they are shown, not hidden behind an old copy.
 
 **A phone with no room** answers `QuotaExceededError`. That item is `Not saved: phone storage is full`, and the round goes on. Any other failure is `Not saved: the download failed`. Either way the session still plays from the network.
 

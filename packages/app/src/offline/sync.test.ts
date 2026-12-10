@@ -8,7 +8,14 @@ import {
   sessionState,
 } from "../testing/fixtures";
 import { eventN } from "../testing/idb";
-import { blobOf, indexOf, memoryOutbox, memorySaved } from "../testing/offline";
+import {
+  blobOf,
+  indexOf,
+  memoryOutbox,
+  memorySaved,
+  progressOf,
+  topicsOf,
+} from "../testing/offline";
 import type { OutboxSender, SendResult } from "./outbox-sender";
 import type { PersistResult } from "./persist";
 import { MIN_ROUND_GAP_MS, createSync, startSync } from "./sync";
@@ -69,6 +76,9 @@ function setup(
     index?: ItemsIndex;
     /** The index can be had neither from the network nor from the copy. */
     itemsError?: Error;
+    /** The topics, or the progress, cannot be had: the route fails with this. */
+    topicsError?: Error;
+    progressError?: Error;
     /** The session store does not open. */
     noSessionStore?: boolean;
   } = {},
@@ -92,7 +102,27 @@ function setup(
         })
       : Promise.reject(options.itemsError),
   );
-  const source = { answers: { items: askIndex } };
+  // The topics and the progress are asked the same way, each with its own mark.
+  const flagsFor = { topics: false, progress: false };
+  const askTopics = vi.fn(() =>
+    options.topicsError === undefined
+      ? Promise.resolve({
+          value: topicsOf([["t", ["a", "b"]]]),
+          fromCopy: flags.copy || flagsFor.topics,
+        })
+      : Promise.reject(options.topicsError),
+  );
+  const askProgress = vi.fn(() =>
+    options.progressError === undefined
+      ? Promise.resolve({
+          value: progressOf(["a"]),
+          fromCopy: flags.copy || flagsFor.progress,
+        })
+      : Promise.reject(options.progressError),
+  );
+  const source = {
+    answers: { items: askIndex, topics: askTopics, progress: askProgress },
+  };
   const picks = { value: options.picks ?? [] };
   const autoSave = { value: options.autoSave ?? true };
   const persist = vi.fn(() =>
@@ -134,9 +164,12 @@ function setup(
     persist,
     clock,
     flags,
+    flagsFor,
     picks,
     autoSave,
     askIndex,
+    askTopics,
+    askProgress,
   };
 }
 
@@ -231,6 +264,89 @@ describe("a round with signal", () => {
     const { sync, persist } = setup();
     persist.mockRejectedValueOnce(new Error("no"));
     await expect(sync.start()).resolves.toBeUndefined();
+  });
+});
+
+describe("the copies of the topics and the progress", () => {
+  it("are asked for in a round that reached the network, so that the three copies age together", async () => {
+    const { sync, askIndex, askTopics, askProgress } = setup();
+    await sync.start();
+    expect(askIndex).toHaveBeenCalledTimes(1);
+    expect(askTopics).toHaveBeenCalledTimes(1);
+    expect(askProgress).toHaveBeenCalledTimes(1);
+  });
+
+  it("are not asked for when the index came from the copy: there is no network", async () => {
+    const { sync, askTopics, askProgress } = setup({ online: false });
+    await sync.start();
+    expect(askTopics).not.toHaveBeenCalled();
+    expect(askProgress).not.toHaveBeenCalled();
+  });
+
+  it("ask for the progress only after the outbox was sent, so that a done that waits is in it", async () => {
+    const { sync, sender, askProgress, askTopics } = setup();
+    let release: (result: SendResult) => void = () => undefined;
+    sender.send.mockImplementationOnce(
+      () =>
+        new Promise<SendResult>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const round = sync.start();
+    await vi.waitFor(() => {
+      expect(askTopics).toHaveBeenCalled();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(askProgress).not.toHaveBeenCalled();
+    release("sent");
+    await round;
+    expect(askProgress).toHaveBeenCalledTimes(1);
+  });
+
+  it("do not stop the saving when a route fails, and the next trigger is not skipped", async () => {
+    const { sync, saved, sender, clock } = setup({
+      topicsError: new ContentError("status", "the site is down", {
+        status: 503,
+      }),
+    });
+    await sync.start();
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    expect(sync.snapshot().running).toBe(false);
+    clock.now = new Date(T0.getTime() + 1000);
+    await sync.returned();
+    expect(sender.sent).toBe(2);
+  });
+
+  it("do not stop the round when the progress fails", async () => {
+    const { sync, saved, sender, clock } = setup({
+      progressError: new ContentError("signed-out", "sign in again"),
+    });
+    await sync.start();
+    expect(ids(saved)).toEqual(["a/1", "b/1", "c/1"]);
+    clock.now = new Date(T0.getTime() + 1000);
+    await sync.returned();
+    expect(sender.sent).toBe(2);
+  });
+
+  it("make a round that did not refresh them one that did not reach the network: it is not counted for the 2 minute gap", async () => {
+    const { sync, sender, clock, flagsFor } = setup();
+    flagsFor.topics = true;
+    await sync.start();
+    clock.now = new Date(T0.getTime() + 1000);
+    await sync.returned();
+    expect(sender.sent).toBe(2);
+    flagsFor.topics = false;
+    flagsFor.progress = true;
+    clock.now = new Date(T0.getTime() + 2000);
+    await sync.returned();
+    expect(sender.sent).toBe(3);
+    flagsFor.progress = false;
+    clock.now = new Date(T0.getTime() + 3000);
+    await sync.returned();
+    expect(sender.sent).toBe(4);
+    clock.now = new Date(T0.getTime() + 4000);
+    await sync.returned();
+    expect(sender.sent).toBe(4);
   });
 });
 
