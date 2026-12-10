@@ -12,18 +12,44 @@ export const DECK_ENTRY = "index.html";
  */
 export function deckQuestions(source: DeckSource): Question[] {
   const out: Question[] = [];
-  for (const raw of list(source.slides)) {
+  const slides = list(source.slides);
+  slides.forEach((raw, index) => {
     const slide = asRecord(raw);
-    if (slide.kind !== "question") continue;
+    if (slide.kind !== "question") return;
     const q = asRecord(slide.question);
+    const teacher =
+      q.teaches === undefined
+        ? []
+        : teachingSlides(slides, index, text(q.teaches));
     out.push({
       id: q.id as string,
       prompt: visibleText(text(q.stem)),
       options: list(q.options).map((option) => visibleText(text(option))),
       answer: q.answer as number,
       why: visibleText(text(q.why)),
+      ...(teacher.length === 1 ? { slide: teacher[0] } : {}),
     });
-  }
+  });
+  return out;
+}
+
+/**
+ * The numbers, from 1 with the title slide, of the teaching slides before slide `before` (an
+ * index from 0) whose heading is `heading`. A question that names its teacher must match exactly
+ * one; `validateDeck` refuses none or several, and the manifest then gives no `slide`.
+ */
+export function teachingSlides(
+  slides: readonly unknown[],
+  before: number,
+  heading: string,
+): number[] {
+  const out: number[] = [];
+  slides.slice(0, before).forEach((raw, index) => {
+    const slide = asRecord(raw);
+    if (slide.kind === "content" && text(slide.heading) === heading) {
+      out.push(index + 1);
+    }
+  });
   return out;
 }
 

@@ -483,3 +483,66 @@ describe("validateDeck: the manifest that the deck would make", () => {
     expect(new Set(found.map((p) => p.message)).size).toBe(3);
   });
 });
+
+describe("validateDeck: the slide that a question names as its teacher", () => {
+  const taught = (
+    teaches: string,
+    extra: SlideSource[] = [],
+  ): SlideSource[] => [
+    titleSlide("A short deck.", "Welcome to the deck."),
+    slide("The rule", "<p>Some words.</p>", "Here is the rule."),
+    ...extra,
+    ask(1, { teaches }),
+    ask(2),
+    ask(3),
+  ];
+
+  it("passes a question that names a teaching slide before it", () => {
+    expect(validateDeck(deck(taught("The rule")))).toEqual([]);
+  });
+
+  it("refuses a heading that no slide before the question has, and names the slide", () => {
+    expect(validateDeck(deck(taught("No such slide")))).toEqual([
+      {
+        where: "slide 3",
+        message:
+          'teaches "No such slide", but no teaching slide before this question has that heading. Name the heading of a slide made with slide(), earlier in the deck.',
+      },
+    ]);
+  });
+
+  it("refuses a teaching slide that comes after the question", () => {
+    const slides: SlideSource[] = [
+      titleSlide("A short deck.", "Welcome to the deck."),
+      ask(1, { teaches: "Later" }),
+      slide("Later", "<p>Some words.</p>", "Here it is."),
+      ask(2),
+      ask(3),
+    ];
+    expect(validateDeck(deck(slides)).map((p) => p.where)).toEqual(["slide 2"]);
+  });
+
+  it("refuses a heading that two teaching slides share, since the link would be a guess", () => {
+    const found = validateDeck(
+      deck(taught("The rule", [slide("The rule", "<p>More.</p>", "More.")])),
+    );
+    expect(found).toEqual([
+      {
+        where: "slide 4",
+        message:
+          'teaches "The rule", but 2 teaching slides before this question have that heading. Give them different headings.',
+      },
+    ]);
+  });
+
+  it("refuses the heading of a question slide: only a teaching slide teaches", () => {
+    const slides: SlideSource[] = [
+      titleSlide("A short deck.", "Welcome to the deck."),
+      slide("The rule", "<p>Some words.</p>", "Here is the rule."),
+      ask(1),
+      ask(2, { teaches: "Question 1" }),
+      ask(3),
+    ];
+    expect(validateDeck(deck(slides)).map((p) => p.where)).toEqual(["slide 4"]);
+  });
+});

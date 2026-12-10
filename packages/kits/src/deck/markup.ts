@@ -58,6 +58,12 @@ export interface QuestionSlideSpec {
   say: string;
   /** A figure (markup), above the question or beside it. */
   figure?: string;
+  /**
+   * The heading of the teaching slide (made with `slide`) that this question tests. It must come
+   * before the question, and no other teaching slide may share its heading. The manifest gets
+   * that slide's number as the question's `slide`, so the app can say "Look again: slide 4".
+   */
+  teaches?: string;
   layout?: ChoiceLayout;
   /** `true` puts an upright figure to the left of the question; `"wide"` gives it half the slide. */
   beside?: boolean | "wide";
@@ -95,6 +101,7 @@ export function questionSlide(spec: QuestionSlideSpec): QuestionSlideSource {
       why: spec.why,
       layout: layout ?? "stacked",
       beside: beside ?? false,
+      ...(spec.teaches === undefined ? {} : { teaches: spec.teaches }),
     },
   };
 }
