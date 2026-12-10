@@ -46,6 +46,8 @@ export interface RunControl {
 export function seedOf(catalog: Catalog): Seed {
   return {
     index: catalog.index,
+    topics: catalog.topics,
+    progress: catalog.progress,
     items: catalog.items.flatMap(({ manifest, entry }) =>
       entry === null || !("entry" in manifest)
         ? []
