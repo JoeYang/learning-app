@@ -81,7 +81,7 @@ The topic `agent-sdk` (`content/topics/agent-sdk.json`, a phone topic) is a cour
 3. **Cases**: precedents and worked examples (about 3 slides). One running example, an on-call assistant that triages an alert, grows through all ten parts.
 4. **Five questions**, after all the teaching. Each tests a rule or a case of this deck, and names its slide with `teaches`, so the app links a miss to "Look again: slide N". There is no warm-up question, and no question on anything the deck does not teach.
 
-The step is part of the heading of each teaching slide ("Rules · The ladder"), made by the helpers `principle`, `rule` and `example` of `content/src/agent-sdk/common.ts`, which also holds the track name, the engine (`edge-tts`) and the voice (`en-GB-RyanNeural`). `heading(step, title)` gives the heading for a question's `teaches`.
+The step is part of the heading of each teaching slide ("Rules · The ladder"), made by the helpers `principle`, `rule` and `example` of `content/src/course/steps.ts`, which also holds the engine (`edge-tts`) and the voice (`en-GB-RyanNeural`). Every course shares that file; `content/src/agent-sdk/common.ts` passes it on and adds the track name. `heading(step, title)` gives the heading for a question's `teaches`.
 
 | #   | Id                           | Subject                                   |
 | --- | ---------------------------- | ----------------------------------------- |
@@ -92,4 +92,4 @@ Where things live:
 - `content/src/agent-sdk-<nn>-<name>.ts` is the source of a part; `content/src/agent-sdk/parts.ts` lists the written parts in order.
 - `content/src/agent-sdk/sources.md` (Part 1) and `sources-<nn>-<mm>.md` (the parts written together) are the fact ledger: every fact on a slide, with the quote and the page it comes from. A fact with no row does not go on a slide. Before a part is shown, a second agent checks it against the ledger and the live pages.
 
-`agent-sdk.test.ts` checks, for each part: the deck validates; its id, track and voice; it opens with its title and asks nothing before it teaches; its teaching slides go principle, rules, cases, with each step present; it ends with exactly five questions, each with `teaches`; the topic lists the parts in order. For a built folder: it matches its source, every question has its `slide`, and it is at most 10 minutes.
+`content/test/course-shape.ts` holds the checks of a course as `describeCourse`, so that every course is held to the same shape, and `agent-sdk.test.ts` runs them for this one. For each part: the deck validates; its id, track and voice; it opens with its title and asks nothing before it teaches; its teaching slides go principle, rules, cases, with each step present; it ends with exactly five questions, each with `teaches`; the topic lists the parts in order. For a built folder: it matches its source, every question has its `slide`, and it is at most 10 minutes.
