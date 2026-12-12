@@ -1,0 +1,13 @@
+{
+  "id": "trading-algos",
+  "version": 1,
+  "title": "Trading algorithms: what should the order do?",
+  "summary": "Fourteen short sessions on how trading algorithms think: why a big order needs one, how execution algorithms work it, how strategies trade for profit, and how you know an algo works and stays inside the rules. Each session goes principle, rules, cases, then five questions.",
+  "screen": "phone",
+  "phases": [
+    {
+      "title": "How do you trade for profit?",
+      "items": ["trading-algos-10-arbitrage"]
+    }
+  ]
+}

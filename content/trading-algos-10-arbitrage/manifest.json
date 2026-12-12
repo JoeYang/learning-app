@@ -1,0 +1,75 @@
+{
+  "id": "trading-algos-10-arbitrage",
+  "version": 1,
+  "title": "Arbitrage: one thing, two prices",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta10-fund-above-basket",
+      "prompt": "On a calm day, a fund's unit trades 15 cents above the price of the shares it holds. All costs together are 5 cents. Which trade is the arbitrage?",
+      "options": [
+        "Buy the fund, sell the shares",
+        "Sell the fund, buy shares",
+        "Buy both, and wait"
+      ],
+      "answer": 1,
+      "why": "The fund is the dear leg, so you sell it. The shares behind it are the cheap leg, so you buy them. The gap of 15 cents, less 5 cents of costs, leaves 10 cents a unit.",
+      "slide": 4
+    },
+    {
+      "id": "ta10-one-leg-slips",
+      "prompt": "A fund unit is 15 cents above its shares, and costs are 5 cents. You buy the shares first. Before the unit sells, the market falls and the unit's bid is 15 cents lower. What do you keep a unit?",
+      "options": [
+        "Keep 10 cents",
+        "Keep 5 cents",
+        "Lose 5 cents",
+        "Lose 15 cents"
+      ],
+      "answer": 2,
+      "why": "Each cent of fall comes off the 10 cents you expected to keep. A fall of 15 turns a gain of 10 into a loss of 5. Legging risk: until both legs fill, you hold a bet on the market.",
+      "slide": 10
+    },
+    {
+      "id": "ta10-gap-widens",
+      "prompt": "ACME is usually 7 cents above BETA. At a 20 cent gap you sell ACME and buy BETA. The gap then grows to 28 cents. Where does the pair trade stand?",
+      "options": [
+        "Down 8 cents a pair",
+        "Up 13 cents a pair",
+        "Up 8 cents a pair",
+        "Down 21 cents a pair"
+      ],
+      "answer": 0,
+      "why": "You are paid the change in the gap. It went from 20 to 28 against you: down 8 cents a pair, with the bet still open. The usual gap of 7 only matters if the gap returns to it.",
+      "slide": 7
+    },
+    {
+      "id": "ta10-count-costs",
+      "prompt": "A fund unit is 13 cents above its shares, at prices you can really trade. Fees: 3 cents on the fund, 4 on the shares, 2 for the swap. What do you keep a unit?",
+      "options": [
+        "13 cents",
+        "9 cents",
+        "6 cents",
+        "4 cents"
+      ],
+      "answer": 3,
+      "why": "Fees on every leg and the swap add up to 3 + 4 + 2 = 9 cents. Thirteen less nine leaves 4 cents. Counting only some of the legs gives a wrong, flattering answer.",
+      "slide": 8
+    },
+    {
+      "id": "ta10-august-2007",
+      "prompt": "Many funds hold the same long-short trade, and one must unwind it fast. By the slide's reading of August 2007, what happens first to the others?",
+      "options": [
+        "Their fees rise",
+        "Their gap closes",
+        "Their gap widens",
+        "Nothing: they are hedged"
+      ],
+      "answer": 2,
+      "why": "Unwinding a long-short trade sells the longs and buys back the shorts, which moves prices against everyone holding a similar trade: their gap widens. Khandani and Lo's tentative hypothesis is that such an unwind began the losses of August 2007.",
+      "slide": 11
+    }
+  ]
+}
