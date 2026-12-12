@@ -1,5 +1,6 @@
 import type { DeckSource } from "@joes-learning-app/kits";
 import part10 from "../trading-algos-10-arbitrage";
+import part11 from "../trading-algos-11-signals";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
-export const PARTS: readonly DeckSource[] = [part10];
+export const PARTS: readonly DeckSource[] = [part10, part11];
