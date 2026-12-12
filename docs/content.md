@@ -93,3 +93,18 @@ Where things live:
 - `content/src/agent-sdk/sources.md` (Part 1) and `sources-<nn>-<mm>.md` (the parts written together) are the fact ledger: every fact on a slide, with the quote and the page it comes from. A fact with no row does not go on a slide. Before a part is shown, a second agent checks it against the ledger and the live pages.
 
 `content/test/course-shape.ts` holds the checks of a course as `describeCourse`, so that every course is held to the same shape, and `agent-sdk.test.ts` runs them for this one. For each part: the deck validates; its id, track and voice; it opens with its title and asks nothing before it teaches; its teaching slides go principle, rules, cases, with each step present; it ends with exactly five questions, each with `teaches`; the topic lists the parts in order. For a built folder: it matches its source, every question has its `slide`, and it is at most 10 minutes.
+
+## The trading algorithms course
+
+The topic `trading-algos` (`content/topics/trading-algos.json`, a phone topic) is a course of narrated decks on how trading algorithms think: why a big order needs one, how execution algorithms work it, how strategies trade for profit, and how you know an algo works and stays inside the rules. 1 of its 14 sessions are written so far; the table lists them.
+
+Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `trading-algos.test.ts` runs `describeCourse` on it. The maths is arithmetic only, and a session has at most one short block of pseudo-code. One running example runs through all the sessions: a parent order to buy 400,000 shares of ACME, a made-up stock.
+
+| #   | Id                           | Subject                          |
+| --- | ---------------------------- | -------------------------------- |
+| 10  | `trading-algos-10-arbitrage` | Arbitrage: one thing, two prices |
+
+Where things live:
+
+- `content/src/trading-algos-<nn>-<name>.ts` is the source of a session; `content/src/trading-algos/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
+- `content/src/trading-algos/sources-<nn>-<mm>.md` are the fact ledgers. A statement on a slide is one of three kinds: a sourced fact (a number, a date, a name, what happened in an incident), with its quote and its source; common practice, which carries no specific number or name; or the course's own story and view, which the slide marks ("Suppose", "A rule of thumb of ours"). Before a session is shown, a second agent checks it against the ledger and the sources.
