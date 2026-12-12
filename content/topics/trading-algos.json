@@ -6,6 +6,10 @@
   "screen": "phone",
   "phases": [
     {
+      "title": "Why does an order need an algorithm?",
+      "items": ["trading-algos-01-the-problem"]
+    },
+    {
       "title": "How do you trade for profit?",
       "items": ["trading-algos-10-arbitrage", "trading-algos-11-signals"]
     }
