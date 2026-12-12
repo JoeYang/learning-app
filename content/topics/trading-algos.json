@@ -7,7 +7,7 @@
   "phases": [
     {
       "title": "How do you trade for profit?",
-      "items": ["trading-algos-10-arbitrage"]
+      "items": ["trading-algos-10-arbitrage", "trading-algos-11-signals"]
     }
   ]
 }

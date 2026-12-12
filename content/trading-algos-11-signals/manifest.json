@@ -1,0 +1,74 @@
+{
+  "id": "trading-algos-11-signals",
+  "version": 1,
+  "title": "Signals: momentum and mean reversion",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta11-opposite-bets",
+      "prompt": "A trend-following rule and a mean-reversion rule watch one stock, and each reads a rise as its signal. The stock rises 4 percent today. What do they do?",
+      "options": [
+        "Both buy",
+        "Both sell",
+        "Trend buys, reversion sells",
+        "Reversion buys, and trend sells"
+      ],
+      "answer": 2,
+      "why": "Trend following bets that the move goes on, so it buys the rise. Mean reversion bets that the move reverses, so it sells what rose, expecting a fall back toward the average.",
+      "slide": 4
+    },
+    {
+      "id": "ta11-strong-signal",
+      "prompt": "A rule buys a fixed 10,000 ACME on every buy signal, weak or strong. Which of the three steps does it lack?",
+      "options": [
+        "Size",
+        "Signal",
+        "Limits"
+      ],
+      "answer": 0,
+      "why": "A fixed 10,000 ignores how strong the signal is. The size step turns strength into a number of shares: more for a strong signal, fewer for a weak one. The signal step only says which way and how strongly.",
+      "slide": 6
+    },
+    {
+      "id": "ta11-after-costs",
+      "prompt": "A rule earns 4 cents a share on each round trip, before costs. It makes 50 round trips a year, on 10,000 shares. A round trip costs 3 cents a share. What does it keep in a year?",
+      "options": [
+        "$20,000",
+        "$5,000",
+        "$15,000",
+        "Nothing"
+      ],
+      "answer": 1,
+      "why": "Before costs: 50 round trips at 4 cents on 10,000 shares is $20,000. Costs: 50 round trips at 3 cents on 10,000 shares is $15,000. It keeps $5,000, which is 1 cent a share a round trip.",
+      "slide": 10
+    },
+    {
+      "id": "ta11-crowded-signal",
+      "prompt": "As other firms copy a rule, its edge before costs falls to 3 cents a round trip. A round trip costs 3 cents. Which is true?",
+      "options": [
+        "It keeps 3 cents a round trip",
+        "It keeps 6 cents a round trip",
+        "Its edge before costs is gone",
+        "It pays nothing after costs"
+      ],
+      "answer": 3,
+      "why": "The edge before costs is still 3 cents, so the rule still points the right way on average. But the 3 cent round trip cost takes all of it. A signal can stop paying while it still works.",
+      "slide": 11
+    },
+    {
+      "id": "ta11-capacity",
+      "prompt": "A rule's edge is 5 cents a share. Costs are 3 cents at 10,000 shares, 4 at 30,000, and 6 at 50,000. Which of these sizes earns the most?",
+      "options": [
+        "50,000 shares",
+        "10,000 shares",
+        "30,000 shares"
+      ],
+      "answer": 2,
+      "why": "Profit is what you keep a share times the shares. At 10,000 shares: 2 cents, $200. At 30,000: 1 cent, $300. At 50,000: it loses 1 cent a share, $500. Profit peaks before capacity.",
+      "slide": 8
+    }
+  ]
+}
