@@ -1,0 +1,75 @@
+{
+  "id": "trading-algos-02-order-book",
+  "version": 1,
+  "title": "The order book",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta2-resting-limit",
+      "prompt": "ACME shows a bid of 49.99 and an offer of 50.01. You send a limit order to buy 1,000 at 49.98. What happens at once?",
+      "options": [
+        "It trades at 50.01, the best offer",
+        "It trades at 49.98, its own price",
+        "It waits in the book",
+        "It is turned away: the price is too low"
+      ],
+      "answer": 2,
+      "why": "No one is selling at 49.98 or lower, so nothing trades. A limit order that cannot trade rests in the book, behind the bids at 49.99, until a seller comes down to its price.",
+      "slide": 4
+    },
+    {
+      "id": "ta2-four-thousand",
+      "prompt": "ACME's offers are 2,000 shares at 50.01, 2,000 at 50.02, then 3,000 at 50.03. A market order buys 4,000 shares. What average price does it pay?",
+      "options": [
+        "50.01",
+        "50.015",
+        "50.02",
+        "50.03"
+      ],
+      "answer": 1,
+      "why": "It takes 2,000 at 50.01 and 2,000 at 50.02: $100,020 plus $100,040 is $200,060. Divided by 4,000 shares, the average is 50.015, not the last price it reached.",
+      "slide": 9
+    },
+    {
+      "id": "ta2-behind-the-front",
+      "prompt": "On a market with price-time priority, two buy limits rest at the same price: another buyer's for 3,000 shares first, then yours for 2,000. A seller sells 3,500 shares at that price. How many shares do you get?",
+      "options": [
+        "500",
+        "1,400",
+        "1,750",
+        "2,000"
+      ],
+      "answer": 0,
+      "why": "The earlier order is filled first, in full: 3,000 shares. Only 500 are left for you. Sharing the 3,500 in proportion would give 1,400, but that is not how price-time priority works.",
+      "slide": 6
+    },
+    {
+      "id": "ta2-aggressive",
+      "prompt": "ACME shows a bid of 49.99 and an offer of 50.01. Which of these limit orders is aggressive?",
+      "options": [
+        "Buy at 49.99",
+        "Sell at 50.02",
+        "Buy at 50.01",
+        "Sell at 50.01"
+      ],
+      "answer": 2,
+      "why": "A buy at 50.01 meets the best offer and trades at once: it takes. The other three join a queue and wait. A sell at 50.01 joins the offers, and a buy at 49.99 joins the bids.",
+      "slide": 7
+    },
+    {
+      "id": "ta2-equal-spreads",
+      "prompt": "Two moments in ACME both show a spread of 2 cents. At one, thousands of shares wait at each price. At the other, only hundreds. You must buy 5,000 shares at market. Which is right?",
+      "options": [
+        "Both cost about the same",
+        "The thin moment costs more",
+        "The deep moment costs more"
+      ],
+      "answer": 1,
+      "why": "The spread prices only the first shares. A market buy of 5,000 shares has to walk further up a thin book, so its average price is higher, as in the 50.076 against 50.018 of the case.",
+      "slide": 11
+    }
+  ]
+}

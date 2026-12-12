@@ -7,7 +7,7 @@
   "phases": [
     {
       "title": "Why does an order need an algorithm?",
-      "items": ["trading-algos-01-the-problem"]
+      "items": ["trading-algos-01-the-problem", "trading-algos-02-order-book"]
     },
     {
       "title": "How do you trade for profit?",
