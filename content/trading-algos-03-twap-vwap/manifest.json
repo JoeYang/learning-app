@@ -1,0 +1,75 @@
+{
+  "id": "trading-algos-03-twap-vwap",
+  "version": 1,
+  "title": "TWAP and VWAP: trade on a schedule",
+  "track": "Trading algorithms",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta3-quiet-middle",
+      "prompt": "The desk has no view on ACME's price. A trader suggests buying the whole order in the quiet middle of the day, when few others compete for shares. What does the principle say?",
+      "options": [
+        "Do it: with few others trading, you get a better price",
+        "Do not: in a quiet market, your order stands out",
+        "Do it: a quiet market moves less, so impact is lower"
+      ],
+      "answer": 1,
+      "why": "With no view on price, trade when everyone else trades. In a quiet moment the same shares are a bigger part of the market's trading, so they stand out and push the price.",
+      "slide": 3
+    },
+    {
+      "id": "ta3-vwap-number",
+      "prompt": "In ACME, 1,000 shares trade at 50.00 and 4,000 shares trade at 50.50. What is the VWAP?",
+      "options": [
+        "50.10",
+        "50.25",
+        "50.40",
+        "50.50"
+      ],
+      "answer": 2,
+      "why": "Money: $50,000 plus $202,000 is $252,000, over 5,000 shares: 50.40. The plain average of the two prices, 50.25, ignores that four times as many shares traded at 50.50.",
+      "slide": 6
+    },
+    {
+      "id": "ta3-auction-price",
+      "prompt": "ACME's closing auction trades at 50.02. Your market-on-close buy of 20,000 shares and another firm's market-on-close buy of 30,000 shares both fill. At what price does each trade?",
+      "options": [
+        "Both at 50.02",
+        "Yours at 50.02, theirs a cent higher",
+        "Each at the price when it was sent",
+        "Both at the day's VWAP"
+      ],
+      "answer": 0,
+      "why": "An auction collects orders and trades them all at one price. Every order that fills in it gets the auction price, whatever its size, and whenever it was sent.",
+      "slide": 7
+    },
+    {
+      "id": "ta3-news-day",
+      "prompt": "ACME climbs during the first tenth, then holds the higher price. Half the day's volume trades in that tenth. A VWAP plan built on the usual curve buys only 64,000 shares in it. What follows?",
+      "options": [
+        "It tracks VWAP just as well",
+        "It stops after the first tenth",
+        "Too much early, so it pays below VWAP",
+        "Too little early, so above VWAP"
+      ],
+      "answer": 3,
+      "why": "The plan buys its usual share early, when the market traded far more, and leaves most of the order for later at the higher price. So it pays above VWAP, as in the 50.92 against 50.75 of the case.",
+      "slide": 11
+    },
+    {
+      "id": "ta3-vary-the-sends",
+      "prompt": "A TWAP sends exactly 1,000 shares at the start of every minute, and a fast trader buys just ahead of each send. Which change helps most?",
+      "options": [
+        "Send 1,000 every ten seconds",
+        "Vary each size and gap",
+        "Send 2,000 every two minutes",
+        "Use a wider band"
+      ],
+      "answer": 1,
+      "why": "The trouble is the pattern. Faster or bigger sends at exact times are still a pattern. Varying each size and gap around the plan keeps the total and hides the pattern.",
+      "slide": 9
+    }
+  ]
+}

@@ -10,6 +10,10 @@
       "items": ["trading-algos-01-the-problem", "trading-algos-02-order-book"]
     },
     {
+      "title": "How do you work a big order?",
+      "items": ["trading-algos-03-twap-vwap"]
+    },
+    {
       "title": "How do you trade for profit?",
       "items": ["trading-algos-10-arbitrage", "trading-algos-11-signals"]
     }
