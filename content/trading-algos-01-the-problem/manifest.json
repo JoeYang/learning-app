@@ -1,0 +1,73 @@
+{
+  "id": "trading-algos-01-the-problem",
+  "version": 1,
+  "title": "The problem an algo solves",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta1-two-buyers",
+      "prompt": "Two buyers, each alone against ACME's normal book: one wants 100 shares, the other 400,000. Which pays the higher average price per share?",
+      "options": [
+        "The 400,000-share buyer",
+        "The 100-share buyer",
+        "Neither: the price is the same"
+      ],
+      "answer": 0,
+      "why": "The big buyer uses up the cheapest shares and keeps going, so each next lot costs more and the average rises. The 100-share buyer is filled from the best price on offer.",
+      "slide": 2
+    },
+    {
+      "id": "ta1-never-bought",
+      "prompt": "The desk gets only 250,000 of its 400,000 shares and stops. ACME then rises 60 cents. The 150,000 shares never bought each missed 60 cents. Which cost is that?",
+      "options": [
+        "The spread",
+        "Impact from its own order",
+        "Timing risk",
+        "Opportunity cost"
+      ],
+      "answer": 3,
+      "why": "Opportunity cost is the part never filled: here 150,000 shares times 60 cents, $90,000 of gain missed. Timing risk is the chance of a move while you work, before you know which way it goes.",
+      "slide": 6
+    },
+    {
+      "id": "ta1-average-trader",
+      "prompt": "A fund's goal is to pay no more than the average price per share paid in ACME today. Which benchmark is that, and how does it shape the plan?",
+      "options": [
+        "Arrival price: lean toward the start",
+        "The close: trade only near the end",
+        "VWAP: trade through the day"
+      ],
+      "answer": 2,
+      "why": "VWAP is the day's average price, weighted by shares traded. To pay about that, the order has to trade through the day, as the market does. The arrival price leans toward the start, and the close toward the end.",
+      "slide": 7
+    },
+    {
+      "id": "ta1-half-order",
+      "prompt": "A smaller order of 200,000 ACME shares goes out at once, in five lots of 40,000 at 50.02, 50.04, 50.06, 50.08 and 50.10. The arrival price was 50.00. What did it cost against the arrival price?",
+      "options": [
+        "$6,000",
+        "$12,000",
+        "$22,000",
+        "$44,000"
+      ],
+      "answer": 1,
+      "why": "The five lots average 50.06: 6 cents a share over arrival, times 200,000 shares, is $12,000. Half the shares cost well under half of $44,000, because the dearest lots are the ones you do not buy.",
+      "slide": 9
+    },
+    {
+      "id": "ta1-which-day",
+      "prompt": "A desk must buy 400,000 ACME. It can send the order all at once, or work it over the day. On which day does working it over the day cost more than sending it all at once?",
+      "options": [
+        "ACME falls 40 cents",
+        "ACME stays flat",
+        "ACME rises 40 cents"
+      ],
+      "answer": 2,
+      "why": "For a buy, a rising price makes the slices dearer: $96,000 against $44,000 all at once. On a flat day the slices cost only $8,000, and on a falling day they earn a gain.",
+      "slide": 11
+    }
+  ]
+}
