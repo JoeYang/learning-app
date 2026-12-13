@@ -124,24 +124,25 @@ Where things live:
 
 ## The trading system controls course
 
-The topic `trading-controls` (`content/topics/trading-controls.json`, a phone topic) is a course of narrated decks on the controls that keep an automated trading system from doing harm: how systems fail, the checks and limits on orders, the kill switch, state, data and releases, and the safeguards of exchanges and regulators. 12 of its 13 sessions are written so far; the table lists them.
+The topic `trading-controls` (`content/topics/trading-controls.json`, a phone topic) is a course of narrated decks on the controls that keep an automated trading system from doing harm: how systems fail, the checks and limits on orders, the kill switch, state, data and releases, and the safeguards of exchanges and regulators. All 13 sessions are written.
 
 Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `trading-controls.test.ts` runs `describeCourse` on it. The maths is arithmetic only, and a session has at most one short block of pseudo-code. One running example runs through all the sessions, "the bad morning": a new release sends orders for ACME, a made-up stock, in a loop at the open. Real incidents are the precedents, and each belongs to one session.
 
-| #   | Id                                     | Subject                       |
-| --- | -------------------------------------- | ----------------------------- |
-| 1   | `trading-controls-01-why-controls`     | Why controls exist            |
-| 2   | `trading-controls-02-how-systems-fail` | How trading systems fail      |
-| 3   | `trading-controls-03-order-checks`     | Checks on each order          |
-| 4   | `trading-controls-04-sum-limits`       | Limits on the sum             |
-| 5   | `trading-controls-05-speed-limits`     | Limits on speed               |
-| 6   | `trading-controls-06-kill-switch`      | The kill switch               |
-| 7   | `trading-controls-07-own-state`        | Knowing your own state        |
-| 8   | `trading-controls-08-inputs`           | Trusting the inputs           |
-| 9   | `trading-controls-09-change`           | Change is the biggest risk    |
-| 10  | `trading-controls-10-watching`         | Watching: alerts and people   |
-| 11  | `trading-controls-11-exchange`         | The exchange's own safeguards |
-| 12  | `trading-controls-12-rule-book`        | The rule book                 |
+| #   | Id                                     | Subject                                  |
+| --- | -------------------------------------- | ---------------------------------------- |
+| 1   | `trading-controls-01-why-controls`     | Why controls exist                       |
+| 2   | `trading-controls-02-how-systems-fail` | How trading systems fail                 |
+| 3   | `trading-controls-03-order-checks`     | Checks on each order                     |
+| 4   | `trading-controls-04-sum-limits`       | Limits on the sum                        |
+| 5   | `trading-controls-05-speed-limits`     | Limits on speed                          |
+| 6   | `trading-controls-06-kill-switch`      | The kill switch                          |
+| 7   | `trading-controls-07-own-state`        | Knowing your own state                   |
+| 8   | `trading-controls-08-inputs`           | Trusting the inputs                      |
+| 9   | `trading-controls-09-change`           | Change is the biggest risk               |
+| 10  | `trading-controls-10-watching`         | Watching: alerts and people              |
+| 11  | `trading-controls-11-exchange`         | The exchange's own safeguards            |
+| 12  | `trading-controls-12-rule-book`        | The rule book                            |
+| 13  | `trading-controls-13-design-review`    | Design review: the bad morning, replayed |
 
 Where things live:
 

@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-13-design-review",
+  "version": 1,
+  "title": "Design review: the bad morning, replayed",
+  "track": "Trading system controls",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc13-shared-cause",
+      "prompt": "A desk keeps its position limit in the same config file as its algo, and ships both in one release. The release breaks the algo's settings. What does the design review say about the limit?",
+      "options": [
+        "It is safe: a limit is a separate control",
+        "It is safe, if the algo logs every order",
+        "It may fail too: one shared cause",
+        "It only matters when the exchange pauses"
+      ],
+      "answer": 2,
+      "why": "A layer is a second chance only if it shares no cause with the first. One file, one release: the same fault can break the algo and the limit together.",
+      "slide": 6
+    },
+    {
+      "id": "tc13-first-catch",
+      "prompt": "A quoting engine keeps quoting from a price feed that stopped an hour ago. It still sends about 2 orders a second. By our map, which control catches it first?",
+      "options": [
+        "Checks on the price's age",
+        "A rate limit, 10 a second",
+        "A position limit, 50,000",
+        "The daily loss limit, $100,000"
+      ],
+      "answer": 0,
+      "why": "Stale data has input checks first, and the position limit behind. The engine's rate is normal, so the rate limit stays quiet, and the loss limit comes late.",
+      "slide": 5
+    },
+    {
+      "id": "tc13-burst-refused",
+      "prompt": "A rate limit rejects orders above 10 in a second. A real news burst sends 12 in one second. What does the limit do?",
+      "options": [
+        "Refuses all 12 orders",
+        "Nothing: it counts a whole minute",
+        "Kills the engine at once",
+        "Refuses two good orders"
+      ],
+      "answer": 3,
+      "why": "Orders 11 and 12 are over the limit, so two good orders are refused. That is a price of the control: a trade refused.",
+      "slide": 11
+    },
+    {
+      "id": "tc13-reject-only",
+      "prompt": "The rate limit only rejects above 10 a second, and the faulty engine keeps sending 40. The position limit is 50,000 shares, at 500 an order. When does the position limit trip?",
+      "options": [
+        "At 0.25 seconds",
+        "At 2.5 seconds",
+        "At about 10 seconds",
+        "At 50 seconds"
+      ],
+      "answer": 2,
+      "why": "Ten orders a second pass, 500 shares each. The 100 orders that make 50,000 shares take 10 seconds. At 2.5 seconds the position limit would trip on its own, and 0.25 seconds is the rate limit.",
+      "slide": 9
+    },
+    {
+      "id": "tc13-loss-limit",
+      "prompt": "The gateway's limits are gone, and the buying lifts ACME's price. What does a $100,000 loss limit, counted at the market price, do meanwhile?",
+      "options": [
+        "Fires after 50 seconds",
+        "Stays quiet: the shares held gain",
+        "Fires on every order",
+        "Fires when the exchange pause starts"
+      ],
+      "answer": 1,
+      "why": "A loss limit counts losses. While the buying lifts the price, the shares already held are worth more, so it shows a gain and stays quiet. It would fire only if the price fell back.",
+      "slide": 10
+    }
+  ]
+}
