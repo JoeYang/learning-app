@@ -7,7 +7,10 @@
   "phases": [
     {
       "title": "Where does the time go?",
-      "items": ["java-low-latency-01-latency-distribution"]
+      "items": [
+        "java-low-latency-01-latency-distribution",
+        "java-low-latency-02-mechanical-sympathy"
+      ]
     }
   ]
 }
