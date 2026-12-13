@@ -124,7 +124,7 @@ Where things live:
 
 ## The trading system controls course
 
-The topic `trading-controls` (`content/topics/trading-controls.json`, a phone topic) is a course of narrated decks on the controls that keep an automated trading system from doing harm: how systems fail, the checks and limits on orders, the kill switch, state, data and releases, and the safeguards of exchanges and regulators. 11 of its 13 sessions are written so far; the table lists them.
+The topic `trading-controls` (`content/topics/trading-controls.json`, a phone topic) is a course of narrated decks on the controls that keep an automated trading system from doing harm: how systems fail, the checks and limits on orders, the kill switch, state, data and releases, and the safeguards of exchanges and regulators. 12 of its 13 sessions are written so far; the table lists them.
 
 Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `trading-controls.test.ts` runs `describeCourse` on it. The maths is arithmetic only, and a session has at most one short block of pseudo-code. One running example runs through all the sessions, "the bad morning": a new release sends orders for ACME, a made-up stock, in a loop at the open. Real incidents are the precedents, and each belongs to one session.
 
@@ -141,6 +141,7 @@ Every session has the shape of a course, as "The Agent SDK course" describes it:
 | 9   | `trading-controls-09-change`           | Change is the biggest risk    |
 | 10  | `trading-controls-10-watching`         | Watching: alerts and people   |
 | 11  | `trading-controls-11-exchange`         | The exchange's own safeguards |
+| 12  | `trading-controls-12-rule-book`        | The rule book                 |
 
 Where things live:
 

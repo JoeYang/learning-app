@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-12-rule-book",
+  "version": 1,
+  "title": "The rule book",
+  "track": "Trading system controls",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc12-whoever-wrote-it",
+      "prompt": "An EU investment firm buys a trading algo from a vendor. The vendor's code sends bad orders. Under RTS 6, Article 4, whose duties are they?",
+      "options": [
+        "The vendor's, since it wrote the code",
+        "The firm's: it stays responsible",
+        "The venue's, since it took the orders",
+        "Nobody's until a court decides"
+      ],
+      "answer": 1,
+      "why": "Article 4 says the firm “shall remain fully responsible for its obligations” when it buys or outsources software. The firm answers for every order, whoever wrote the algo.",
+      "slide": 3
+    },
+    {
+      "id": "tc12-own-the-limits",
+      "prompt": "A US broker gives a trading firm, not a broker-dealer, market access. The firm's credit limits sit in its own platform, and the firm can edit them. May they stay there under Rule 15c3-5?",
+      "options": [
+        "No: the broker must hold them",
+        "Yes: the firm knows its own trading best",
+        "Yes, if a written contract allows it",
+        "No: only the exchange may hold them"
+      ],
+      "answer": 0,
+      "why": "The controls must be under the broker's “direct and exclusive control”. The contract exception covers only some regulatory controls, and only for a customer that is a registered broker or dealer.",
+      "slide": 5
+    },
+    {
+      "id": "tc12-kill-reach",
+      "prompt": "A firm's kill button blocks new orders at its own gateway, but cannot cancel orders already resting at the exchange. Does it meet RTS 6, Article 12?",
+      "options": [
+        "Yes: blocking new orders is enough here",
+        "No: it must also close the position out",
+        "No: it must reach every venue it uses",
+        "Yes: the exchange cancels them itself"
+      ],
+      "answer": 2,
+      "why": "Article 12 asks for the ability to cancel “any or all of its unexecuted orders submitted to any or all trading venues”. Orders already resting at the exchange are unexecuted orders submitted to a venue. Closing the position is a separate decision.",
+      "slide": 8
+    },
+    {
+      "id": "tc12-stress-test",
+      "prompt": "Suppose a firm's highest message rate in the last six months, sent and received, was 6 a second. Under RTS 6, Article 10, how fast must the yearly stress test send?",
+      "options": [
+        "3 messages a second",
+        "6 messages a second",
+        "8 messages a second",
+        "12 messages a second"
+      ],
+      "answer": 3,
+      "why": "Article 10 sets the test at the highest number of messages in the previous six months, “multiplied by two”: twice 6 is 12 a second, not 6 plus 2, and not half.",
+      "slide": 9
+    },
+    {
+      "id": "tc12-wedbush-settings",
+      "prompt": "A US broker's sponsored customer leases a platform that holds the regulatory risk settings. The customer can revise them; the broker can only view them. As in Wedbush, which duty does that break?",
+      "options": [
+        "The yearly chief executive certificate",
+        "The written description of controls",
+        "Direct and exclusive control",
+        "The EU kill function"
+      ],
+      "answer": 2,
+      "why": "Wedbush admitted it “did not have exclusive control over some of the regulatory risk settings” because “customers had access to set and revise the risk settings”. That breaks the duty of direct and exclusive control, rule 15c3-5(d).",
+      "slide": 12
+    }
+  ]
+}
