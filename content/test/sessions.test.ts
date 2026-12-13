@@ -155,7 +155,7 @@ describe("the Java of the sessions", () => {
     await compiled.dispose();
   });
 
-  it("compiles with javac --release 21 -Xlint:all -Werror", () => {
+  it("compiles with javac --release 25 -Xlint:all -Werror", () => {
     expect(compiled.files.length).toBeGreaterThan(0);
   });
 

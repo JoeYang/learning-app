@@ -49,25 +49,25 @@ afterEach(async () => {
 });
 
 describe("findJdk", () => {
-  it("finds a JDK of 21 or newer on this machine (a machine with none fails here)", async () => {
+  it("finds a JDK of 25 or newer on this machine (a machine with none fails here)", async () => {
     const jdk = await findJdk();
-    expect(jdk.major).toBeGreaterThanOrEqual(21);
+    expect(jdk.major).toBeGreaterThanOrEqual(25);
     expect(jdk.javac).toMatch(/javac$/);
   });
 
   it("reads the major version of old and new version lines", () => {
-    expect(majorOf("javac 21.0.3")).toBe(21);
+    expect(majorOf("javac 25.0.1")).toBe(25);
     expect(majorOf("javac 25")).toBe(25);
     expect(majorOf("javac 1.8.0_292")).toBe(8);
     expect(majorOf("nonsense")).toBeUndefined();
   });
 
-  it("fails with a message that names JDK 21 when javac is missing", async () => {
+  it("fails with a message that names JDK 25 when javac is missing", async () => {
     const empty = join(dir, "empty");
     await mkdir(empty);
     const run = findJdk({ PATH: empty, JAVA_HOME: join(dir, "nowhere") });
     await expect(run).rejects.toBeInstanceOf(JavaError);
-    await expect(run).rejects.toThrow(/javac was not found.*JDK 21 or newer/);
+    await expect(run).rejects.toThrow(/javac was not found.*JDK 25 or newer/);
   });
 
   async function fakeJdk(version: string): Promise<string> {
@@ -79,10 +79,16 @@ describe("findJdk", () => {
     return home;
   }
 
-  it("fails with a message that names JDK 21 when javac is too old", async () => {
+  it("fails with a message that names JDK 25 when javac is too old", async () => {
     const home = await fakeJdk("17.0.2");
     const run = findJdk({ JAVA_HOME: home, PATH: "" });
-    await expect(run).rejects.toThrow(/is JDK 17.*needs JDK 21 or newer/);
+    await expect(run).rejects.toThrow(/is JDK 17.*needs JDK 25 or newer/);
+  });
+
+  it("fails when javac is the release before: JDK 21 is too old now", async () => {
+    const home = await fakeJdk("21.0.3");
+    const run = findJdk({ JAVA_HOME: home, PATH: "" });
+    await expect(run).rejects.toThrow(/is JDK 21.*needs JDK 25 or newer/);
   });
 
   it("fails when javac prints something that is not a version", async () => {
@@ -92,15 +98,15 @@ describe("findJdk", () => {
     await writeFile(script, "#!/bin/sh\necho hello\n");
     await chmod(script, 0o755);
     await expect(findJdk({ JAVA_HOME: home, PATH: "" })).rejects.toThrow(
-      /not a javac version.*JDK 21/,
+      /not a javac version.*JDK 25/,
     );
   });
 
   it("takes JAVA_HOME before the PATH", async () => {
-    const home = await fakeJdk("21.0.1");
+    const home = await fakeJdk("25.0.1");
     const jdk = await findJdk({ JAVA_HOME: home, PATH: "/usr/bin" });
     expect(jdk.javac).toBe(join(home, "bin", "javac"));
-    expect(jdk.major).toBe(21);
+    expect(jdk.major).toBe(25);
   });
 });
 

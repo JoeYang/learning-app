@@ -4,7 +4,7 @@ This page is about the folder `content/`: what is in it, how it is tested, and w
 
 ## Prerequisites
 
-- **JDK 21 or newer.** The content tests compile and run the Java that the decks show. `javac` is found in `JAVA_HOME/bin` first, then on the `PATH`. A machine with no JDK, or a JDK older than 21, **fails** the content tests with a message that names JDK 21. They never skip.
+- **JDK 25 or newer.** The content tests compile and run the Java that the decks show. `javac` is found in `JAVA_HOME/bin` first, then on the `PATH`. A machine with no JDK, or a JDK older than 25, **fails** the content tests with a message that names JDK 25. They never skip.
 - **uv**, for narrating a deck with the `edge-tts` engine (see [content-format.md](content-format.md)). It is needed only to build, not to test.
 
 ## The layout
@@ -26,8 +26,8 @@ content/
 
 `content/test/javac.ts` is the harness.
 
-- `findJdk()` finds `javac` and needs major version 21 or newer.
-- `compileTree(folder)` compiles every `.java` file under a folder with `javac --release 21 -Xlint:all -Werror` into a temp folder. A warning is an error, so a deprecated call fails. A failure throws the compiler's own message, which names the file and the line.
+- `findJdk()` finds `javac` and needs major version 25 or newer.
+- `compileTree(folder)` compiles every `.java` file under a folder with `javac --release 25 -Xlint:all -Werror` into a temp folder. A warning is an error, so a deprecated call fails. A failure throws the compiler's own message, which names the file and the line.
 - `runMain(classes, className, { timeoutMs })` runs a class. An exit code other than 0 is reported with the output, and a class that does not end within the timeout is killed and reported.
 
 `content/test/javac.test.ts` tests the harness on fixtures in a temp folder.
