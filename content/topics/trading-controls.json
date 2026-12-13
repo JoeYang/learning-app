@@ -14,7 +14,10 @@
     },
     {
       "title": "What stops a bad order?",
-      "items": ["trading-controls-03-order-checks"]
+      "items": [
+        "trading-controls-03-order-checks",
+        "trading-controls-04-sum-limits"
+      ]
     }
   ]
 }
