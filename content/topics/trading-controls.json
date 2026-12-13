@@ -20,6 +20,10 @@
         "trading-controls-05-speed-limits",
         "trading-controls-06-kill-switch"
       ]
+    },
+    {
+      "title": "What if the system itself is wrong?",
+      "items": ["trading-controls-07-own-state"]
     }
   ]
 }

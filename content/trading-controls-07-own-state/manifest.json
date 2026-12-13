@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-07-own-state",
+  "version": 1,
+  "title": "Knowing your own state",
+  "track": "Trading system controls",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc7-worse-case",
+      "prompt": "The engine's books say it is flat in ACME. The drop copy says it is long 10,000 shares. Which does the risk limit use?",
+      "options": [
+        "Flat, since the books are the engine's own",
+        "Long 10,000, the worse case",
+        "Long 5,000, the middle of the two",
+        "Neither, since two views cannot be compared"
+      ],
+      "answer": 1,
+      "why": "Where the views may differ, assume the worse case: the larger position is the one that can hurt. The drop copy is the independent view. A limit that trusted the engine's own books would see no risk at all.",
+      "slide": 3
+    },
+    {
+      "id": "tc7-timeout",
+      "prompt": "The engine is flat in ACME and sends a buy of 1,000 shares. Thirty seconds pass with no reply of any kind. How does it hold the order?",
+      "options": [
+        "Rejected, so it is safe to send again",
+        "Cancelled, so it can leave the books",
+        "Working, so it only needs to wait",
+        "Unknown, so count it as traded"
+      ],
+      "answer": 3,
+      "why": "A timeout means you do not know. The order may have filled, with the report lost. Hold it as unknown, count it as traded for the limits because a buy adds to the position, and ask the exchange for its status.",
+      "slide": 5
+    },
+    {
+      "id": "tc7-same-id",
+      "prompt": "The link dropped after the engine sent a buy of 2,000 ACME shares, and it must resend. The exchange refuses ids it has already seen today. Which resend avoids a second order?",
+      "options": [
+        "The same id as the first send",
+        "A fresh id, so the order looks clean",
+        "A fresh id, with half the size",
+        "A fresh id, after waiting a minute"
+      ],
+      "answer": 0,
+      "why": "A resend with the same id is recognised as the same order, and refused if the first one arrived. A fresh id looks like a new order, and the exchange accepts it.",
+      "slide": 6
+    },
+    {
+      "id": "tc7-blind-books",
+      "prompt": "A position limit reads the engine's own books. A fault stops the engine recording its fills, and ACME buys keep filling. What does the limit see?",
+      "options": [
+        "The true position, so it trips on time",
+        "A conflict, so it halts the engine",
+        "A flat position, so it never trips",
+        "A growing position, so it trips late"
+      ],
+      "answer": 2,
+      "why": "The limit counts what the books record, and the books record no fills, so it sees a flat position. Only a copy of the fills from outside the engine, the drop copy, shows the true position.",
+      "slide": 9
+    },
+    {
+      "id": "tc7-facebook",
+      "prompt": "A firm, flat in Facebook, sent a marketable buy before the IPO cross and has no confirmation. For its limits, the order is...",
+      "options": [
+        "Not traded, since nothing came back",
+        "Traded, until it is told otherwise",
+        "Cancelled, since the cross ran late",
+        "Half filled, as a middle case"
+      ],
+      "answer": 1,
+      "why": "Until you know, assume the worse case. A marketable buy that adds to the position may well have filled, so the limits should count it as traded until the exchange says what happened.",
+      "slide": 11
+    }
+  ]
+}
