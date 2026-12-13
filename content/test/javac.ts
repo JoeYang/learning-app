@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 /** The oldest JDK that the content is written for, and the `--release` it is compiled with. */
-export const JDK_MAJOR = 21;
+export const JDK_MAJOR = 25;
 
 /** The JDK that was found: the two programs, and its major version. */
 export interface Jdk {
@@ -63,7 +63,7 @@ function run(
   });
 }
 
-/** `javac 21.0.3` is 21, and `javac 1.8.0_292` is 8. */
+/** `javac 25.0.1` is 25, and `javac 1.8.0_292` is 8. */
 export function majorOf(versionLine: string): number | undefined {
   const match = /javac\s+(\d+)(?:\.(\d+))?/.exec(versionLine);
   if (match === null) return undefined;
@@ -87,7 +87,7 @@ function candidates(
 
 /**
  * Finds `javac` (`JAVA_HOME/bin` first, then the `PATH`) and the `java` beside it, and needs a
- * major version of `JDK_MAJOR` (21) or newer. It throws a `JavaError` that names JDK 21 when there
+ * major version of `JDK_MAJOR` (25) or newer. It throws a `JavaError` that names JDK 25 when there
  * is none or it is too old. There is no skip: a machine with no JDK fails the tests.
  */
 export async function findJdk(
@@ -139,7 +139,7 @@ export async function javaFiles(root: string): Promise<string[]> {
 }
 
 /**
- * Compiles every `.java` file under `root` with `javac --release 21 -Xlint:all -Werror` into a
+ * Compiles every `.java` file under `root` with `javac --release 25 -Xlint:all -Werror` into a
  * new temp folder. A warning is an error, so a deprecated call fails. A failure throws a
  * `JavaError` with the compiler's own message, which names the file and the line. The temp folder
  * is removed on a failure; on success the caller calls `dispose()`.

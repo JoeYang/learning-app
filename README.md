@@ -31,7 +31,7 @@ npm ci
 npx playwright install chromium webkit
 ```
 
-You also need a JDK 21 or newer, because the content tests compile and run the Java of the decks, and [uv](https://docs.astral.sh/uv/) to narrate a deck with the `edge-tts` engine (build only, not test).
+You also need a JDK 25 or newer, because the content tests compile and run the Java of the decks, and [uv](https://docs.astral.sh/uv/) to narrate a deck with the `edge-tts` engine (build only, not test).
 
 `nvm install` reads `.nvmrc` (Node 26, the newest LTS that AWS Lambda runs). WebKit on Linux needs system libraries: see [docs/dependencies.md](docs/dependencies.md).
 
