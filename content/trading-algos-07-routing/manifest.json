@@ -1,0 +1,76 @@
+{
+  "id": "trading-algos-07-routing",
+  "version": 1,
+  "title": "Finding liquidity: routing and dark pools",
+  "track": "Trading algorithms",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta7-quiet-probes",
+      "prompt": "A router posts small displayed buy orders on three lit exchanges for a few seconds, hoping sellers will meet them. None fill, and all are cancelled. What may that have cost?",
+      "options": [
+        "Nothing, since unfilled orders are never seen",
+        "The spread on each exchange",
+        "The rebate on each exchange",
+        "A hint that a buyer is about"
+      ],
+      "answer": 3,
+      "why": "Displayed orders are seen by everyone. Each one told the market that someone wants ACME, even with no fill. The spread and the rebate are paid only when a trade happens.",
+      "slide": 3
+    },
+    {
+      "id": "ta7-minimum-fill",
+      "prompt": "One seller rests 1,500 ACME in a pool, with a minimum fill of 1,000 shares. No one else is selling. You send a 200-share probe. What happens?",
+      "options": [
+        "It fills all 200 shares",
+        "It fills 1,000 shares",
+        "It does not fill",
+        "It fills 1,500 shares"
+      ],
+      "answer": 2,
+      "why": "The pool trades only if the match is at least the minimum. A 200-share order is below 1,000, so it does not fill, and it shows you nothing about the seller.",
+      "slide": 7
+    },
+    {
+      "id": "ta7-trade-through",
+      "prompt": "A US stock, in regular hours. Exchange B shows its best displayed offer, 50.00. Exchange A executes a buy at 50.01. No exception applies, and the order protection rule is in force. What does the rule require of exchange A?",
+      "options": [
+        "Written policies to prevent it",
+        "Nothing: the buyer chose A",
+        "To fill every buy at the best price",
+        "To pay exchange B a fee"
+      ],
+      "answer": 0,
+      "why": "A buy at 50.01 while B shows 50.00 is a trade-through. The rule makes each trading center keep written policies reasonably designed to prevent them, with exceptions. It does not promise every order the best price. In June 2026 the SEC proposed to rescind it.",
+      "slide": 5
+    },
+    {
+      "id": "ta7-fee-gap",
+      "prompt": "Both exchanges offer ACME at 50.01. A charges takers 0.25 cent a share, B charges 0.05 cent. You buy 2,000 shares. How much cheaper is B?",
+      "options": [
+        "40 cents",
+        "4 dollars",
+        "40 dollars",
+        "400 dollars"
+      ],
+      "answer": 1,
+      "why": "The fees differ by 0.20 cent a share. On 2,000 shares that is 400 cents, which is 4 dollars. Same displayed price, but B costs less after fees.",
+      "slide": 6
+    },
+    {
+      "id": "ta7-gone-quote",
+      "prompt": "A router sends buy legs to A and B at once, each with a limit of 50.02. Both offers were 50.01. A fills. Before the B leg arrives, B's offer moves to 50.03. What happens when the B leg arrives?",
+      "options": [
+        "It fills at 50.01",
+        "It fills at 50.02",
+        "It does not fill",
+        "It fills at 50.03"
+      ],
+      "answer": 2,
+      "why": "The limit is 50.02, and B now offers at 50.03. A buy with that limit cannot take it, so the leg does not fill. A limit on each leg caps what a moved quote can cost.",
+      "slide": 10
+    }
+  ]
+}
