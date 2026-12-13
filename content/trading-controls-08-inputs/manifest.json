@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-08-inputs",
+  "version": 1,
+  "title": "Trusting the inputs",
+  "track": "Trading system controls",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc8-late-feed",
+      "prompt": "ACME's price arrives now, but the exchange stamped it 5 seconds ago. The staleness limit is 2 seconds, and the clocks agree. Is the price stale?",
+      "options": [
+        "No, since it only just arrived",
+        "Not until it is 10 seconds old",
+        "Yes: age runs from the stamp",
+        "Only if the price has also changed"
+      ],
+      "answer": 2,
+      "why": "Age is the clock now minus the exchange's stamp, not the arrival time. A late feed delivers old prices that look new, so this price is 5 seconds old, over the 2-second limit.",
+      "slide": 4
+    },
+    {
+      "id": "tc8-crossed",
+      "prompt": "In continuous trading on one exchange, ACME's book shows a best bid of 50.10 and a best offer of 50.05. What should a quoting engine do?",
+      "options": [
+        "Stop quoting, and flag the data",
+        "Quote the middle, 50.075",
+        "Buy at 50.05 and sell at 50.10",
+        "Trust the bid, and ignore the offer"
+      ],
+      "answer": 0,
+      "why": "Outside an auction a bid above the offer cannot be real, so the data is wrong or old. Do not trade it and do not guess which side is right: flag it and stop quoting.",
+      "slide": 5
+    },
+    {
+      "id": "tc8-jump",
+      "prompt": "ACME's price jumps from 50.00 to 40.00 in one update, with no news in sight. What does the input check do?",
+      "options": [
+        "Quote around 40.00, the new price",
+        "Average it with 50.00, and carry on",
+        "Buy at once, since it looks cheap",
+        "Hold it, and have it checked"
+      ],
+      "answer": 3,
+      "why": "A 20 percent move between two updates is beyond what the check allows, and bad ticks are likelier than news. Hold the price and ask a second source or a person. Do not trade through it.",
+      "slide": 6
+    },
+    {
+      "id": "tc8-quoting-blind",
+      "prompt": "The quoting engine's feed stops at 9:45:00. Its stale-price limit is 2 seconds. When does it pull its quotes?",
+      "options": [
+        "When the market starts to fall",
+        "Two seconds on, at 9:45:02",
+        "When the 50,000-share limit trips",
+        "When the feed comes back"
+      ],
+      "answer": 1,
+      "why": "The stale-price check pulls the quotes at 9:45:02, when the last price is two seconds old. Only the fills in that one second after the drop are lost, not the 50,000 shares (about 100,000 dollars) taken before the position limit trips.",
+      "slide": 10
+    },
+    {
+      "id": "tc8-sip",
+      "prompt": "On 22 August 2013 the consolidated quote feed for Nasdaq-listed stocks stopped, while the trade feeds kept working. What does Nasdaq's alert say happened to trading?",
+      "options": [
+        "Trading went on, using trade prices",
+        "Only stocks with stale quotes were halted",
+        "A halt of all Nasdaq-listed stocks",
+        "The exchange closed for the day"
+      ],
+      "answer": 2,
+      "why": "Nasdaq's alert says every participant approved a regulatory halt for all trading in Nasdaq-listed securities. Quoting and trading resumed at 15:25 the same day, so the exchange did not close.",
+      "slide": 11
+    }
+  ]
+}
