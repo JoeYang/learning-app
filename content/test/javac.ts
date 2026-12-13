@@ -2,7 +2,14 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import {
+  basename,
+  delimiter,
+  isAbsolute,
+  join,
+  relative,
+  sep,
+} from "node:path";
 
 /** The oldest JDK that the content is written for, and the `--release` it is compiled with. */
 export const JDK_MAJOR = 25;
@@ -136,6 +143,29 @@ export async function javaFiles(root: string): Promise<string[]> {
   };
   await walk(root);
   return out.sort();
+}
+
+/**
+ * The classes that check a tree: one for every file named `Check.java` among `files`, named by
+ * its path under `root`, so `lowlatency/pool/Check.java` is `lowlatency.pool.Check`. The order is
+ * the order of `files`. A `Check.java` that is not under `root`, or that is in no package, throws
+ * a `JavaError`: no class name could run it.
+ */
+export function checkClasses(root: string, files: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const file of files) {
+    if (basename(file) !== "Check.java") continue;
+    const path = relative(root, file);
+    if (path.startsWith("..") || isAbsolute(path)) {
+      throw new JavaError(`${file} is not under ${root}`);
+    }
+    const parts = path.slice(0, -".java".length).split(sep);
+    if (parts.length < 2) {
+      throw new JavaError(`${file} has no package, so no class name runs it`);
+    }
+    out.push(parts.join("."));
+  }
+  return out;
 }
 
 /**

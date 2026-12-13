@@ -30,7 +30,11 @@ content/
 - `compileTree(folder)` compiles every `.java` file under a folder with `javac --release 25 -Xlint:all -Werror` into a temp folder. A warning is an error, so a deprecated call fails. A failure throws the compiler's own message, which names the file and the line.
 - `runMain(classes, className, { timeoutMs })` runs a class. An exit code other than 0 is reported with the output, and a class that does not end within the timeout is killed and reported.
 
+- `checkClasses(root, files)` names the class of every file `Check.java` by its path under the root: `lowlatency/pool/Check.java` is `lowlatency.pool.Check`. A `Check.java` outside the root, or in no package, is an error.
+
 `content/test/javac.test.ts` tests the harness on fixtures in a temp folder.
+
+`content/test/java-tree.test.ts` tests the Java by itself: it compiles the whole of `content/src/java`, and runs every class named `Check` that `checkClasses` finds. So a package is tested from the commit that adds it, with no list to keep, and a tree with no `Check` fails. `content/src/course/java.ts` holds `JAVA_ROOT` and `javaSnippet` for every course.
 
 ## The Java track: five sessions
 
@@ -51,14 +55,14 @@ The track "Java for low-latency trading" has five narrated decks, each about ten
 
 Where things live:
 
-- `content/src/java-ll-<n>-<name>.ts` is the source of a deck. `content/src/java-ll/common.ts` holds the track name, the engine (`edge-tts`), the voice (`en-GB-RyanNeural`) and `javaSnippet`.
+- `content/src/java-ll-<n>-<name>.ts` is the source of a deck. `content/src/java-ll/common.ts` holds the track name, the engine (`edge-tts`) and the voice (`en-GB-RyanNeural`), and passes on `javaSnippet` from `content/src/course/java.ts`.
 - `content/src/sessions.ts` lists the sessions in order, each with its check class.
 
 The snippet rule: code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)), at most 16 lines and 60 columns, and in practice at most 12 lines, which is what fits a phone slide with nothing else on it. So a slide cannot show code that does not compile.
 
 The tests, all in `content/test` and run by `npm test`:
 
-- `sessions.test.ts` validates each deck, checks its engine and voice, the question rules and the snippet rule, builds it silently and runs `checkItem`. It then compiles the Java tree and runs every check class.
+- `sessions.test.ts` validates each deck, checks its engine and voice, the question rules and the snippet rule, builds it silently and runs `checkItem`. The Java itself is tested by `java-tree.test.ts`.
 - `built.test.ts` checks the five ids, and for each built folder that exists: the manifest matches the source (so a stale build fails), 4 or more questions with key and why, 8 to 12 minutes, the page under `ITEM_MAX_BYTES`, and the narration by `edge-tts` with `en-GB-RyanNeural`. A folder that is not built is skipped by name.
 
 To build a deck, with `uv` installed and the network available (the text of the slides goes to Microsoft's speech service):

@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { silentSpeaker } from "../../packages/kits/src/narration/silent";
 import { JAVA_ROOT } from "../src/java-ll/common";
 import { SESSIONS } from "../src/sessions";
-import { compileTree, javaFiles, runMain, type Compiled } from "./javac";
+import { javaFiles } from "./javac";
 
 /** The most lines and the most columns of code on one slide. */
 const MAX_LINES = 16;
@@ -145,25 +145,3 @@ describe.each(SESSIONS.map((s) => [s.source.id, s.source] as const))(
     });
   },
 );
-
-describe("the Java of the sessions", () => {
-  let compiled: Compiled;
-  beforeAll(async () => {
-    compiled = await compileTree(JAVA_ROOT);
-  });
-  afterAll(async () => {
-    await compiled.dispose();
-  });
-
-  it("compiles with javac --release 25 -Xlint:all -Werror", () => {
-    expect(compiled.files.length).toBeGreaterThan(0);
-  });
-
-  it.each(SESSIONS.map((s) => [s.check] as const))(
-    "%s runs and passes",
-    async (check) => {
-      const ran = await runMain(compiled.classes, check);
-      expect(ran.stdout).toMatch(/: ok/);
-    },
-  );
-});
