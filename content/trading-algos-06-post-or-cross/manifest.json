@@ -1,0 +1,75 @@
+{
+  "id": "trading-algos-06-post-or-cross",
+  "version": 1,
+  "title": "Placing the child order: post or cross?",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta6-spread-saved",
+      "prompt": "ACME bid 49.98, offer 50.02. A posted buy of 3,000 shares fills at 49.98. How much less than crossing at once did it pay?",
+      "options": [
+        "Nothing",
+        "$60",
+        "$120",
+        "$240"
+      ],
+      "answer": 2,
+      "why": "Crossing pays 50.02 and posting pays 49.98: 4 cents a share less. Four cents on 3,000 shares is 120 dollars, if the order fills.",
+      "slide": 2
+    },
+    {
+      "id": "ta6-ten-orders",
+      "prompt": "Suppose ten buys of 2,000 again, but each move is 6 cents: five posted fills at 49.99, five chased at 50.07. What is posting's average cost against 50.00?",
+      "options": [
+        "1 cent",
+        "3 cents",
+        "4 cents",
+        "7 cents"
+      ],
+      "answer": 1,
+      "why": "Each fill at 49.99 is 1 cent under 50.00, and each chase at 50.07 is 7 cents over. Five fills at 1 under and five chases at 7 over add to 30 over ten orders: 3 cents on average. Crossing every time would cost 1 cent.",
+      "slide": 10
+    },
+    {
+      "id": "ta6-behind-schedule",
+      "prompt": "An ACME buy is 20,000 shares behind, with 5 minutes to a deadline it must meet. About 1,000 shares a minute sell into our bid, and 8,000 queue ahead of us. Best move?",
+      "options": [
+        "Cross for the shares behind",
+        "Keep posting to save the spread",
+        "Cancel and re-post to move up",
+        "Peg at the midpoint and wait"
+      ],
+      "answer": 0,
+      "why": "8,000 ahead at 1,000 a minute is 8 minutes, longer than the 5 left. Even with no queue, 1,000 a minute for 5 minutes fills only 5,000 of the 20,000. A deadline and a long queue both say cross. Re-posting would send us to the back.",
+      "slide": 5
+    },
+    {
+      "id": "ta6-lose-place",
+      "prompt": "On most markets: our ACME buy at 49.99 has 500 shares ahead of it. We cancel it and enter the same order again. Where does it sit?",
+      "options": [
+        "Where it was, 500 ahead",
+        "At the back of the queue",
+        "At the front, as the newest"
+      ],
+      "answer": 1,
+      "why": "A new order gets a new time, so it joins the back of the queue behind everything resting at 49.99. Cancel and replace loses your place.",
+      "slide": 8
+    },
+    {
+      "id": "ta6-thin-peg",
+      "prompt": "A buy is pegged to the ACME midpoint. Bid 49.95, offer 50.05, midpoint 50.00. A small buy takes the offer; the next offer is 50.21, the bid unchanged. Where is the peg now?",
+      "options": [
+        "50.00",
+        "50.05",
+        "50.08",
+        "50.21"
+      ],
+      "answer": 2,
+      "why": "The midpoint is halfway between the bid 49.95 and the new offer 50.21: 50.08. The peg follows the quote up, and a limit price would have stopped it.",
+      "slide": 11
+    }
+  ]
+}
