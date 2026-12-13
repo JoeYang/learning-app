@@ -11,7 +11,11 @@
     },
     {
       "title": "How do you work a big order?",
-      "items": ["trading-algos-03-twap-vwap", "trading-algos-04-participation"]
+      "items": [
+        "trading-algos-03-twap-vwap",
+        "trading-algos-04-participation",
+        "trading-algos-05-shortfall"
+      ]
     },
     {
       "title": "How do you trade for profit?",
