@@ -27,6 +27,10 @@
         "trading-algos-10-arbitrage",
         "trading-algos-11-signals"
       ]
+    },
+    {
+      "title": "How do you know it works, and that it is allowed?",
+      "items": ["trading-algos-12-backtests"]
     }
   ]
 }
