@@ -121,3 +121,18 @@ Where things live:
 
 - `content/src/trading-algos-<nn>-<name>.ts` is the source of a session; `content/src/trading-algos/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
 - `content/src/trading-algos/sources-<nn>-<mm>.md` are the fact ledgers. A statement on a slide is one of three kinds: a sourced fact (a number, a date, a name, what happened in an incident), with its quote and its source; common practice, which carries no specific number or name; or the course's own story and view, which the slide marks ("Suppose", "A rule of thumb of ours"). Before a session is shown, a second agent checks it against the ledger and the sources.
+
+## The trading system controls course
+
+The topic `trading-controls` (`content/topics/trading-controls.json`, a phone topic) is a course of narrated decks on the controls that keep an automated trading system from doing harm: how systems fail, the checks and limits on orders, the kill switch, state, data and releases, and the safeguards of exchanges and regulators. 1 of its 13 sessions are written so far; the table lists them.
+
+Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `trading-controls.test.ts` runs `describeCourse` on it. The maths is arithmetic only, and a session has at most one short block of pseudo-code. One running example runs through all the sessions, "the bad morning": a new release sends orders for ACME, a made-up stock, in a loop at the open. Real incidents are the precedents, and each belongs to one session.
+
+| #   | Id                                 | Subject            |
+| --- | ---------------------------------- | ------------------ |
+| 1   | `trading-controls-01-why-controls` | Why controls exist |
+
+Where things live:
+
+- `content/src/trading-controls-<nn>-<name>.ts` is the source of a session; `content/src/trading-controls/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
+- `content/src/trading-controls/sources-<nn>-<mm>.md` are the fact ledgers. A statement on a slide is one of three kinds: a sourced fact (a number, a date, a name, what happened in an incident), with its quote and its source; common practice, which carries no specific number or name; or the course's own story and view, which the slide marks ("Suppose", "A rule of thumb of ours"). Before a session is shown, a second agent checks it against the ledger and the sources.

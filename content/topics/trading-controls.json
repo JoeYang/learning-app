@@ -1,0 +1,13 @@
+{
+  "id": "trading-controls",
+  "version": 1,
+  "title": "Trading system controls: what stops it doing harm?",
+  "summary": "Thirteen short sessions on the controls that keep an automated trading system safe: how systems fail, the checks and limits on orders, the kill switch, state, data and releases, and the safeguards of exchanges and regulators. Each session goes principle, rules, cases, then five questions.",
+  "screen": "phone",
+  "phases": [
+    {
+      "title": "What can go wrong?",
+      "items": ["trading-controls-01-why-controls"]
+    }
+  ]
+}
