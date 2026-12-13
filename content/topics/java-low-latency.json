@@ -1,0 +1,13 @@
+{
+  "id": "java-low-latency",
+  "version": 1,
+  "title": "Java for low-latency trading: how is it built to be fast?",
+  "summary": "Thirteen short sessions on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, and proving the whole path. Each session goes principle, rules, cases, then five questions.",
+  "screen": "phone",
+  "phases": [
+    {
+      "title": "Where does the time go?",
+      "items": ["java-low-latency-01-latency-distribution"]
+    }
+  ]
+}

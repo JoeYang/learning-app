@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-01-latency-distribution",
+  "version": 1,
+  "title": "Latency is a distribution",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl1-read-the-chart",
+      "prompt": "A day's report: mean 12 µs, p50 9, p99 40, p99.9 900, worst 3,000. The budget is 20 µs at p99.9. Does it hold?",
+      "options": [
+        "Yes: the mean is 12",
+        "Yes: the median is 9",
+        "No: p99.9 is 900",
+        "No: only the worst is over"
+      ],
+      "answer": 2,
+      "why": "The budget is set at p99.9, and the report gives 900 µs there: 45 times over. The mean and the median are blind to the tail. The p99 of 40 is already over 20 too, so the worst is not the only number out.",
+      "slide": 4
+    },
+    {
+      "id": "jl1-stages-clean",
+      "prompt": "Every stage meets its budget at p99.9. The stage budgets add to 20 µs. Can the whole path still miss 20 µs at p99.9?",
+      "options": [
+        "No: the stages add up to 20",
+        "Yes: tails hit other orders",
+        "No: p99.9 cannot be exceeded",
+        "Only if a stage is mismeasured"
+      ],
+      "answer": 1,
+      "why": "Percentiles do not add. If stage A is slow for one order in 1,000 and stage B for a different one, each is clean at p99.9, but two orders in 1,000 are slow on the path. So measure the whole path as well as each stage.",
+      "slide": 5
+    },
+    {
+      "id": "jl1-load-test",
+      "prompt": "A load test sends a request, waits for the reply, then sends the next. The system freezes for a second. What does it record?",
+      "options": [
+        "One slow sample",
+        "A second of slow samples",
+        "Nothing: the test crashes",
+        "The freeze in every percentile"
+      ],
+      "answer": 0,
+      "why": "The test waits, so it sends nothing during the freeze. It records the one request that was in flight, and the requests that should have been sent in that second are never measured. That is coordinated omission.",
+      "slide": 6
+    },
+    {
+      "id": "jl1-late-send",
+      "prompt": "Tick 4 was due at 400 µs. It was sent at 1,320 µs, after a stall, and its reply came at 1,340 µs. What latency do you record?",
+      "options": [
+        "1,340 µs",
+        "20 µs",
+        "1,320 µs",
+        "940 µs"
+      ],
+      "answer": 3,
+      "why": "Measure from when the work was due: 1,340 minus 400 is 940 µs. The 20 µs is the time since it was sent, which hides the stall. The other two are not durations of this tick.",
+      "slide": 7
+    },
+    {
+      "id": "jl1-read-the-counts",
+      "prompt": "A histogram holds 1,000 samples: 600 at 1 µs, 300 at 2, 90 at 5, 9 at 50 and one at 900. What is p99.9?",
+      "options": [
+        "900 µs",
+        "5 µs",
+        "50 µs",
+        "2 µs"
+      ],
+      "answer": 2,
+      "why": "p99.9 of 1,000 samples is rank 999. The running counts are 600, 900, 990 and 999, so the 999th sample is at 50 µs. The 900 µs is only the worst, and 5 µs is p99.",
+      "slide": 8
+    }
+  ]
+}
