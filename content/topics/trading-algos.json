@@ -21,7 +21,11 @@
     },
     {
       "title": "How do you trade for profit?",
-      "items": ["trading-algos-10-arbitrage", "trading-algos-11-signals"]
+      "items": [
+        "trading-algos-08-market-making",
+        "trading-algos-10-arbitrage",
+        "trading-algos-11-signals"
+      ]
     }
   ]
 }
