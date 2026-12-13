@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-02-how-systems-fail",
+  "version": 1,
+  "title": "How trading systems fail",
+  "track": "Trading system controls",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc2-which-field",
+      "prompt": "A trader means to buy 500 ACME at $50.00. The order sent says sell 500 ACME at $50.00. Which field is wrong?",
+      "options": [
+        "Price",
+        "Size",
+        "Side",
+        "Symbol"
+      ],
+      "answer": 2,
+      "why": "The side: sell, not buy. Price, size and symbol match what was meant. The system sees a valid order; it is wrong only against what the trader meant.",
+      "slide": 4
+    },
+    {
+      "id": "tc2-link-drop",
+      "prompt": "A link drops just after an order for 500 ACME. The system resends it, but the first copy had arrived. Which shape is this?",
+      "options": [
+        "The runaway loop",
+        "A duplicate",
+        "A wrong order",
+        "Stale data"
+      ],
+      "answer": 1,
+      "why": "One order went out twice, and neither copy is wrong alone: a duplicate. A runaway loop keeps sending new orders and does not stop when they fill.",
+      "slide": 6
+    },
+    {
+      "id": "tc2-frozen-feed",
+      "prompt": "ACME's feed froze at $50.00 at 9:31. At 9:40 ACME trades at $45.00, and an algo still prices off $50.00. Which shape names the cause?",
+      "options": [
+        "Wrong or stale data",
+        "The wrong order, in price",
+        "A bad release of the algo",
+        "A duplicate of the old price"
+      ],
+      "answer": 0,
+      "why": "The algo is not broken; its input is old. The orders it sends are wrong because the data is: wrong or stale data names the cause.",
+      "slide": 7
+    },
+    {
+      "id": "tc2-mizuho-total",
+      "prompt": "Mizuho's trader meant 1 share at 610,000 yen but sent 610,000 shares at 1 yen. What does price times quantity give for the order sent?",
+      "options": [
+        "1 yen, almost nothing",
+        "610,000 times too high",
+        "41 times too high",
+        "The same as meant"
+      ],
+      "answer": 3,
+      "why": "610,000 shares at 1 yen is 610,000 yen, and 1 share at 610,000 yen is 610,000 yen too. A swap keeps the total, so a check on total value sees nothing wrong.",
+      "slide": 10
+    },
+    {
+      "id": "tc2-count-wrong",
+      "prompt": "In the bad morning every order is 500 shares, the size the algo should send. Which shape is it?",
+      "options": [
+        "The wrong order: the size",
+        "The duplicate: one order resent",
+        "A runaway loop: it never stops",
+        "Stale data: an old price"
+      ],
+      "answer": 2,
+      "why": "No single order is wrong. The count is: 40 orders a second, and no stop when they fill. That is a runaway loop.",
+      "slide": 12
+    }
+  ]
+}
