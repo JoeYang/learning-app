@@ -1,0 +1,75 @@
+{
+  "id": "trading-algos-04-participation",
+  "version": 1,
+  "title": "Participation: follow the volume",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta4-ceiling",
+      "prompt": "An ACME order is behind its plan. Target ten percent, ceiling twenty percent. This minute, 10,000 shares trade. The most we may buy this minute?",
+      "options": [
+        "500",
+        "1,000",
+        "2,000",
+        "10,000"
+      ],
+      "answer": 2,
+      "why": "Behind its plan, the rate rises toward the ceiling, and never past it. Twenty percent of 10,000 shares is 2,000.",
+      "slide": 4
+    },
+    {
+      "id": "ta4-count",
+      "prompt": "Our rule: ten percent of OTHER people's trades only. Others have traded 3,000,000 ACME shares. How many have we bought?",
+      "options": [
+        "30,000",
+        "300,000",
+        "333,333",
+        "400,000"
+      ],
+      "answer": 1,
+      "why": "Counting others only, ten percent of 3,000,000 is 300,000. Had our own trades counted too, it would be 333,333, as one share in ten of all trades would be ours.",
+      "slide": 5
+    },
+    {
+      "id": "ta4-limit",
+      "prompt": "An ACME buy follows ten percent of volume, with a limit of 50.30. News lifts the price to 50.45 and triples the volume. What should it do?",
+      "options": [
+        "Buy three times as fast, to finish early",
+        "Keep buying at ten percent",
+        "Raise its own limit to 50.45",
+        "Stop, and wait"
+      ],
+      "answer": 3,
+      "why": "A limit price means never pay more than this. At 50.45 the market is through the limit of 50.30, so the algorithm stops and waits. Tripled volume does not change that.",
+      "slide": 6
+    },
+    {
+      "id": "ta4-quiet-day",
+      "prompt": "Buy 400,000 ACME at ten percent of others' volume. On a quieter day, others trade only 3,000,000 shares by the close. How many are still unbought?",
+      "options": [
+        "100,000",
+        "None",
+        "300,000",
+        "400,000"
+      ],
+      "answer": 0,
+      "why": "Ten percent of 3,000,000 is 300,000, so 100,000 are left. Participation follows the volume, so a quieter day can leave the order unfinished. The time limit says what then.",
+      "slide": 9
+    },
+    {
+      "id": "ta4-hot-potato",
+      "prompt": "On 6 May 2010, in 15 seconds, HFTs traded over 27,000 contracts while buying only about 200 net. What does it show about an algorithm that speeds up as volume rises?",
+      "options": [
+        "It is safe: more volume means more buyers",
+        "It can sell faster with few new buyers",
+        "It follows volume too slowly to matter"
+      ],
+      "answer": 1,
+      "why": "About half the volume was HFTs passing the same contracts back and forth, not new buyers. An algorithm that raises its rate with volume can then sell faster into a market with no more demand.",
+      "slide": 11
+    }
+  ]
+}
