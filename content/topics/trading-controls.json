@@ -11,6 +11,10 @@
         "trading-controls-01-why-controls",
         "trading-controls-02-how-systems-fail"
       ]
+    },
+    {
+      "title": "What stops a bad order?",
+      "items": ["trading-controls-03-order-checks"]
     }
   ]
 }
