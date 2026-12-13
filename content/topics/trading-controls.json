@@ -26,7 +26,8 @@
       "items": [
         "trading-controls-07-own-state",
         "trading-controls-08-inputs",
-        "trading-controls-09-change"
+        "trading-controls-09-change",
+        "trading-controls-10-watching"
       ]
     }
   ]
