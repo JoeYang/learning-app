@@ -32,7 +32,11 @@
     },
     {
       "title": "Who else is watching?",
-      "items": ["trading-controls-11-exchange", "trading-controls-12-rule-book"]
+      "items": [
+        "trading-controls-11-exchange",
+        "trading-controls-12-rule-book",
+        "trading-controls-13-design-review"
+      ]
     }
   ]
 }

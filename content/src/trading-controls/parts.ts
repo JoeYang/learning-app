@@ -11,6 +11,7 @@ import part09 from "../trading-controls-09-change";
 import part10 from "../trading-controls-10-watching";
 import part11 from "../trading-controls-11-exchange";
 import part12 from "../trading-controls-12-rule-book";
+import part13 from "../trading-controls-13-design-review";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -26,4 +27,5 @@ export const PARTS: readonly DeckSource[] = [
   part10,
   part11,
   part12,
+  part13,
 ];
