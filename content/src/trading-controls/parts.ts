@@ -6,6 +6,7 @@ import part04 from "../trading-controls-04-sum-limits";
 import part05 from "../trading-controls-05-speed-limits";
 import part06 from "../trading-controls-06-kill-switch";
 import part07 from "../trading-controls-07-own-state";
+import part08 from "../trading-controls-08-inputs";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -16,4 +17,5 @@ export const PARTS: readonly DeckSource[] = [
   part05,
   part06,
   part07,
+  part08,
 ];
