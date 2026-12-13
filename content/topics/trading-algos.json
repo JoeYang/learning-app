@@ -15,7 +15,8 @@
         "trading-algos-03-twap-vwap",
         "trading-algos-04-participation",
         "trading-algos-05-shortfall",
-        "trading-algos-06-post-or-cross"
+        "trading-algos-06-post-or-cross",
+        "trading-algos-07-routing"
       ]
     },
     {
