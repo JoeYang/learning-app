@@ -17,7 +17,8 @@
       "items": [
         "trading-controls-03-order-checks",
         "trading-controls-04-sum-limits",
-        "trading-controls-05-speed-limits"
+        "trading-controls-05-speed-limits",
+        "trading-controls-06-kill-switch"
       ]
     }
   ]
