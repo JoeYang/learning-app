@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-03-order-checks",
+  "version": 1,
+  "title": "Checks on each order",
+  "track": "Trading system controls",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc3-collar-reject",
+      "prompt": "A collar of 5 percent around a reference price of $50.00 rejects any price outside its band. Which of these orders does it reject?",
+      "options": [
+        "Sell at $48.00",
+        "Buy at $53.00",
+        "Buy at $52.00",
+        "Sell at $50.50"
+      ],
+      "answer": 1,
+      "why": "The band is $47.50 to $52.50. A buy at $53.00 is above it, so it is rejected. A sell at $48.00, a buy at $52.00 and a sell at $50.50 are all inside the band.",
+      "slide": 4
+    },
+    {
+      "id": "tc3-price-typo",
+      "prompt": "Caps: 5,000 shares and $250,000 an order. A trader means 4,000 ACME at $50.00 but types $500.00. Which cap stops the order?",
+      "options": [
+        "The size cap alone",
+        "Both caps together",
+        "Neither cap",
+        "The value cap"
+      ],
+      "answer": 3,
+      "why": "4,000 shares is under the 5,000 size cap. But 4,000 shares at $500.00 is $2,000,000, over the $250,000 value cap. Only the value cap stops it.",
+      "slide": 5
+    },
+    {
+      "id": "tc3-frozen-reference",
+      "prompt": "A 5 percent collar uses a reference price that froze at $50.00. ACME now trades at $44.00. A buy at $52.00 arrives. What does the check do?",
+      "options": [
+        "Accepts it: inside the stale collar",
+        "Rejects it: far above the market",
+        "Rejects it: the collar follows the market",
+        "Accepts it: $52.00 is a fair price"
+      ],
+      "answer": 0,
+      "why": "The collar still runs from $47.50 to $52.50, so $52.00 passes, though it is about 18 percent over the market. The stale reference made the check wrong.",
+      "slide": 8
+    },
+    {
+      "id": "tc3-one-order-at-a-time",
+      "prompt": "In the bad morning, every order meets all the checks of this session. Why can none of them stop it?",
+      "options": [
+        "The orders are priced outside the collar",
+        "ACME is missing from the trader's list",
+        "They read one order, not the total",
+        "The size cap is set at only 50 shares"
+      ],
+      "answer": 2,
+      "why": "Each order is 500 shares and $25,000, a market order in an allowed symbol. Suppose the collar moves with the last trade. Every check passes it. A check that reads one order cannot see the sum of 2,400 of them.",
+      "slide": 9
+    },
+    {
+      "id": "tc3-missing-block",
+      "prompt": "The FCA's final notice names the main missing control, one that would have cancelled the whole basket. Which one?",
+      "options": [
+        "A soft warning on every order item",
+        "A price collar on every order item",
+        "A hard block on the basket total",
+        "A cap on orders each second"
+      ],
+      "answer": 2,
+      "why": "The notice says: “The main absence was a notional basket-level limit in the form of a hard block”. It would have cancelled all the orders. The New York desk had one; the desk in this case did not.",
+      "slide": 11
+    }
+  ]
+}
