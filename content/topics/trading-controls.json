@@ -29,6 +29,10 @@
         "trading-controls-09-change",
         "trading-controls-10-watching"
       ]
+    },
+    {
+      "title": "Who else is watching?",
+      "items": ["trading-controls-11-exchange"]
     }
   ]
 }
