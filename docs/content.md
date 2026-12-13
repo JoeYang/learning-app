@@ -155,13 +155,14 @@ Where things live:
 
 ## The Java course
 
-The topic `java-low-latency` (`content/topics/java-low-latency.json`, a phone topic) is a course of narrated decks on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, and proving the whole path. It is written for Java 25. 1 of its 13 sessions are written so far; the table lists them.
+The topic `java-low-latency` (`content/topics/java-low-latency.json`, a phone topic) is a course of narrated decks on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, and proving the whole path. It is written for Java 25. 2 of its 13 sessions are written so far; the table lists them.
 
 Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `java-low-latency.test.ts` runs `describeCourse` on it, and `describeSnippets` with the limits of a phone: a block of code is 12 lines of 36 columns at most, and a deck shows two blocks at most. One running example runs through all the sessions: the path of a market-data tick through the algo engine and the gateway to an order on the wire, with a made-up budget of 20 microseconds that every session charges its idea against.
 
 | #   | Id                                         | Subject                   |
 | --- | ------------------------------------------ | ------------------------- |
 | 1   | `java-low-latency-01-latency-distribution` | Latency is a distribution |
+| 2   | `java-low-latency-02-mechanical-sympathy`  | Mechanical sympathy       |
 
 Where things live:
 
