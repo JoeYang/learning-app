@@ -152,3 +152,19 @@ Where things live:
 
 - `content/src/trading-controls-<nn>-<name>.ts` is the source of a session; `content/src/trading-controls/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
 - `content/src/trading-controls/sources-<nn>-<mm>.md` are the fact ledgers. A statement on a slide is one of three kinds: a sourced fact (a number, a date, a name, what happened in an incident), with its quote and its source; common practice, which carries no specific number or name; or the course's own story and view, which the slide marks ("Suppose", "A rule of thumb of ours"). Before a session is shown, a second agent checks it against the ledger and the sources.
+
+## The Java course
+
+The topic `java-low-latency` (`content/topics/java-low-latency.json`, a phone topic) is a course of narrated decks on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, and proving the whole path. It is written for Java 25. 1 of its 13 sessions are written so far; the table lists them.
+
+Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `java-low-latency.test.ts` runs `describeCourse` on it, and `describeSnippets` with the limits of a phone: a block of code is 12 lines of 36 columns at most, and a deck shows two blocks at most. One running example runs through all the sessions: the path of a market-data tick through the algo engine and the gateway to an order on the wire, with a made-up budget of 20 microseconds that every session charges its idea against.
+
+| #   | Id                                         | Subject                   |
+| --- | ------------------------------------------ | ------------------------- |
+| 1   | `java-low-latency-01-latency-distribution` | Latency is a distribution |
+
+Where things live:
+
+- `content/src/java-low-latency-<nn>-<name>.ts` is the source of a session; `content/src/java-low-latency/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
+- `content/src/java/lowlatency/<package>/` is the Java of one session: the classes whose `// snippet:` regions its slides show, and a `Check` that runs every behaviour the slides state about the code. It uses the JDK alone, with no library.
+- `content/src/java-low-latency/sources-<nn>-<mm>.md` are the fact ledgers. A statement on a slide is one of three kinds: a sourced fact (what a Java release does, a JEP, a library's design, a measured number), with its quote and its source; common practice, which carries no specific number, version or name; or the course's own story and view, which the slide marks ("Suppose", "Our guidance"). Before a session is shown, a second agent checks it against the ledger, the sources and the running Java.
