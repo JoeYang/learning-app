@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-11-exchange",
+  "version": 1,
+  "title": "The exchange's own safeguards",
+  "track": "Trading system controls",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc11-drop-own-limit",
+      "prompt": "A desk plans to drop its own position limit, because the exchange's price bands and pauses will stop any runaway algo. What is the flaw?",
+      "options": [
+        "They only work after the close",
+        "They watch prices, not your holding",
+        "They switch off in fast markets",
+        "They apply only to market makers"
+      ],
+      "answer": 1,
+      "why": "The exchange's automatic safeguards watch prices in the market: the bands, the pauses, the index. None of them knows your position or your loss, so your own limits stay.",
+      "slide": 2
+    },
+    {
+      "id": "tc11-top-band",
+      "prompt": "ACME is a top-tier stock with a reference price of 50 dollars and a 5% band. What is the highest price at which it can trade?",
+      "options": [
+        "$55.00",
+        "$50.50",
+        "$52.50",
+        "$52.00"
+      ],
+      "answer": 2,
+      "why": "The band is 5% of the reference price either side: 5% of 50 dollars is 2.50, so the upper band is 52.50. Trades outside the bands are prevented.",
+      "slide": 4
+    },
+    {
+      "id": "tc11-pause-clock",
+      "prompt": "ACME's national best bid reaches its upper band at 9:40:00 and stays there, and nothing clears it. When does the pause start, and how long is it at first?",
+      "options": [
+        "9:40:00, for 15 minutes",
+        "9:45:00, for 5 minutes",
+        "9:40:15, to the close",
+        "9:40:15, for 5 minutes"
+      ],
+      "answer": 3,
+      "why": "The stock is in a limit state at 9:40:00. If it is not out within 15 seconds, the primary exchange declares a pause: at 9:40:15, for five minutes, which may be extended by five more.",
+      "slide": 5
+    },
+    {
+      "id": "tc11-bad-price",
+      "prompt": "In normal hours a bug sells ACME at 48 dollars off exchange, and the trade is reported to FINRA. The price bands are 47.50 to 52.50. Can the firm get the trade cancelled as clearly erroneous?",
+      "options": [
+        "Yes, because it was a bug",
+        "Yes, if the firm asks fast",
+        "Yes, FINRA reviews every loss",
+        "No, it is inside the bands"
+      ],
+      "answer": 3,
+      "why": "The bands are 47.50 to 52.50, so 48 is inside them. In normal hours, a trade in an LULD stock is not reviewable under FINRA Rule 11892 unless it is on a short list, such as a trade outside the bands from a systems issue.",
+      "slide": 9
+    },
+    {
+      "id": "tc11-only-stubs",
+      "prompt": "It is 6 May 2010, before price bands existed. The only bids left on a stock are stub quotes at one cent. A market sell order reaches the exchange. What happens?",
+      "options": [
+        "It trades at one cent",
+        "It waits for a better bid",
+        "The exchange rejects it",
+        "It trades at the last price"
+      ],
+      "answer": 0,
+      "why": "A market order takes the best price available, whatever it is. The staff report says that if the only liquidity available is a stub quote, the market order will execute against that price.",
+      "slide": 10
+    }
+  ]
+}
