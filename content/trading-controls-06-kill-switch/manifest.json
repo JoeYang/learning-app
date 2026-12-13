@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-06-kill-switch",
+  "version": 1,
+  "title": "The kill switch",
+  "track": "Trading system controls",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc6-which-level",
+      "prompt": "Logs show clearly that only strategy 3, of the desk's five, sends the runaway orders. The strategies share no code. By our guidance, what do you pull?",
+      "options": [
+        "The whole firm",
+        "Strategy 3 only",
+        "The whole desk",
+        "Nothing: wait and watch"
+      ],
+      "answer": 1,
+      "why": "Pull the smallest level that surely holds the fault. Here the logs and the lack of shared code show where it is, so a bigger kill would only cost the other four strategies their trading.",
+      "slide": 4
+    },
+    {
+      "id": "tc6-open-orders",
+      "prompt": "A kill blocks new orders but cancels nothing. Thirty orders are open at the exchange. What happens to them?",
+      "options": [
+        "The gateway cancels them",
+        "The exchange rejects them",
+        "They are frozen until the restart",
+        "They stay open and can fill"
+      ],
+      "answer": 3,
+      "why": "Blocking new orders does nothing to orders already at the exchange. Only a cancel removes them, which is why a kill blocks first and cancels second.",
+      "slide": 5
+    },
+    {
+      "id": "tc6-the-position",
+      "prompt": "After a kill, the desk is long 80,000 shares. By our guidance, what should the kill switch do about them?",
+      "options": [
+        "Sell them all at the market",
+        "Sell them in slices, by itself",
+        "Nothing: a person decides",
+        "Hold them and restart"
+      ],
+      "answer": 2,
+      "why": "Closing the position is a separate decision. A kill stops the harm growing; by our guidance, whether to sell now, sell slowly or hold is for a person, not for a system that may still be faulty.",
+      "slide": 6
+    },
+    {
+      "id": "tc6-power-cut",
+      "prompt": "At 10:00 the server that holds a firm's session with the exchange loses power, with 100 orders open. The session has cancel on disconnect turned on. What happens to the open orders?",
+      "options": [
+        "The exchange cancels all 100 of them",
+        "They stay open until the server restarts",
+        "The exchange fills them at once",
+        "They stay open until the end of the day"
+      ],
+      "answer": 0,
+      "why": "Cancel on disconnect makes the exchange cancel the session's open orders when it sees the session drop. It covers a dead system. It does not help when the system is alive and wrong.",
+      "slide": 7
+    },
+    {
+      "id": "tc6-cancel-failed",
+      "prompt": "Mizuho's cancels were sent while executions were being processed, and the exchange did not accept them. What does that show about a kill switch?",
+      "options": [
+        "Never rely on cancels in a kill switch",
+        "A cancel that was sent has worked",
+        "Confirm each cancel from the replies",
+        "Only the exchange was to blame"
+      ],
+      "answer": 2,
+      "why": "Mizuho sent cancels, and the order was not cancelled, because the exchange's system did not process them. A kill must check from the exchange's replies that each cancel worked. The exchange also said the direct cause of the price volatility was Mizuho's erroneous order.",
+      "slide": 11
+    }
+  ]
+}

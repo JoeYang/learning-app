@@ -4,6 +4,7 @@ import part02 from "../trading-controls-02-how-systems-fail";
 import part03 from "../trading-controls-03-order-checks";
 import part04 from "../trading-controls-04-sum-limits";
 import part05 from "../trading-controls-05-speed-limits";
+import part06 from "../trading-controls-06-kill-switch";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -12,4 +13,5 @@ export const PARTS: readonly DeckSource[] = [
   part03,
   part04,
   part05,
+  part06,
 ];
