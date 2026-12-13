@@ -7,7 +7,10 @@
   "phases": [
     {
       "title": "What can go wrong?",
-      "items": ["trading-controls-01-why-controls"]
+      "items": [
+        "trading-controls-01-why-controls",
+        "trading-controls-02-how-systems-fail"
+      ]
     }
   ]
 }
