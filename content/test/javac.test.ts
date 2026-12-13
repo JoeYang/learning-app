@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   JavaError,
+  checkClasses,
   compileTree,
   findJdk,
   javaFiles,
@@ -177,6 +178,46 @@ describe("compileTree", () => {
       "a/A.java",
       "b/B.java",
     ]);
+  });
+});
+
+describe("checkClasses", () => {
+  it("names the class of every Check.java by its path, in order", () => {
+    const root = join(dir, "java");
+    const files = [
+      join(root, "lowlatency", "pool", "Check.java"),
+      join(root, "lowlatency", "pool", "ObjectPool.java"),
+      join(root, "lowlatency", "ring", "Check.java"),
+    ];
+    expect(checkClasses(root, files)).toEqual([
+      "lowlatency.pool.Check",
+      "lowlatency.ring.Check",
+    ]);
+  });
+
+  it("finds none in a tree that has no Check, and none in no files", () => {
+    const root = join(dir, "java");
+    expect(checkClasses(root, [join(root, "a", "Other.java")])).toEqual([]);
+    expect(checkClasses(root, [])).toEqual([]);
+  });
+
+  it("does not take a file whose name only ends in Check", () => {
+    const root = join(dir, "java");
+    expect(checkClasses(root, [join(root, "a", "SpotCheck.java")])).toEqual([]);
+  });
+
+  it("refuses a Check.java that is not under the root", () => {
+    const root = join(dir, "java");
+    expect(() =>
+      checkClasses(root, [join(dir, "other", "Check.java")]),
+    ).toThrow(/is not under/);
+  });
+
+  it("refuses a Check.java in no package, which no class name can reach", () => {
+    const root = join(dir, "java");
+    expect(() => checkClasses(root, [join(root, "Check.java")])).toThrow(
+      /has no package/,
+    );
   });
 });
 
