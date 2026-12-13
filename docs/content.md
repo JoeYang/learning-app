@@ -58,11 +58,11 @@ Where things live:
 - `content/src/java-ll-<n>-<name>.ts` is the source of a deck. `content/src/java-ll/common.ts` holds the track name, the engine (`edge-tts`) and the voice (`en-GB-RyanNeural`), and passes on `javaSnippet` from `content/src/course/java.ts`.
 - `content/src/sessions.ts` lists the sessions in order, each with its check class.
 
-The snippet rule: code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)), at most 16 lines and 60 columns, and in practice at most 12 lines, which is what fits a phone slide with nothing else on it. So a slide cannot show code that does not compile.
+The snippet rule: code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)). There is no `<code>` outside a block, and no Java punctuation in the words of a slide or a question. So a slide cannot show code that does not compile. `content/test/snippet-rule.ts` holds the rule: `snippetProblems(deck, regions, limits)` lists what breaks it, and `describeSnippets(decks, limits)` tests some decks against the regions of `content/src/java`. A course gives its own limits: the most lines of a block, the most columns of a line, and the most blocks in a deck. The five example decks allow 16 lines of 60 columns. `snippet-rule.test.ts` tests the rule on made-up decks, each way of breaking it included.
 
 The tests, all in `content/test` and run by `npm test`:
 
-- `sessions.test.ts` validates each deck, checks its engine and voice, the question rules and the snippet rule, builds it silently and runs `checkItem`. The Java itself is tested by `java-tree.test.ts`.
+- `sessions.test.ts` validates each deck, checks its engine and voice and the question rules, builds it silently and runs `checkItem`, and runs `describeSnippets` on the five decks. The Java itself is tested by `java-tree.test.ts`.
 - `built.test.ts` checks the five ids, and for each built folder that exists: the manifest matches the source (so a stale build fails), 4 or more questions with key and why, 8 to 12 minutes, the page under `ITEM_MAX_BYTES`, and the narration by `edge-tts` with `en-GB-RyanNeural`. A folder that is not built is skipped by name.
 
 To build a deck, with `uv` installed and the network available (the text of the slides goes to Microsoft's speech service):
