@@ -96,7 +96,7 @@ Where things live:
 
 ## The trading algorithms course
 
-The topic `trading-algos` (`content/topics/trading-algos.json`, a phone topic) is a course of narrated decks on how trading algorithms think: why a big order needs one, how execution algorithms work it, how strategies trade for profit, and how you know an algo works and stays inside the rules. 11 of its 14 sessions are written so far; the table lists them.
+The topic `trading-algos` (`content/topics/trading-algos.json`, a phone topic) is a course of narrated decks on how trading algorithms think: why a big order needs one, how execution algorithms work it, how strategies trade for profit, and how you know an algo works and stays inside the rules. 12 of its 14 sessions are written so far; the table lists them.
 
 Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `trading-algos.test.ts` runs `describeCourse` on it. The maths is arithmetic only, and a session has at most one short block of pseudo-code. One running example runs through all the sessions: a parent order to buy 400,000 shares of ACME, a made-up stock.
 
@@ -113,6 +113,7 @@ Every session has the shape of a course, as "The Agent SDK course" describes it:
 | 9   | `trading-algos-09-speed`         | Why speed pays                              |
 | 10  | `trading-algos-10-arbitrage`     | Arbitrage: one thing, two prices            |
 | 11  | `trading-algos-11-signals`       | Signals: momentum and mean reversion        |
+| 12  | `trading-algos-12-backtests`     | Backtests, and how they lie                 |
 
 Where things live:
 

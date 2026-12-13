@@ -1,0 +1,76 @@
+{
+  "id": "trading-algos-12-backtests",
+  "version": 1,
+  "title": "Backtests, and how they lie",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta12-hypothesis",
+      "prompt": "A researcher tuned an ACME rule on five years of data and shows you a strong backtest of the same five years. Under the principle, what is it?",
+      "options": [
+        "A hypothesis to be tested",
+        "Proof the rule has a real edge",
+        "Proof the rule will fail live",
+        "A forecast of next year's profit"
+      ],
+      "answer": 0,
+      "why": "The rule was tuned until it looked good on those years, so the result is a claim about the past. It earns belief only from data it never saw, and then from small real trading.",
+      "slide": 3
+    },
+    {
+      "id": "ta12-lookahead",
+      "prompt": "A backtest buys ACME at 10:00 when the day's closing price is above the day's opening price. What is wrong with it?",
+      "options": [
+        "It trades too rarely to be tested",
+        "It never pays the spread",
+        "It uses a price from later",
+        "It tests only stocks that survived"
+      ],
+      "answer": 2,
+      "why": "The close does not exist at 10:00. A rule that reads it is using the future: look-ahead. For every input, ask whether it could have been read at that moment.",
+      "slide": 4
+    },
+    {
+      "id": "ta12-survivors",
+      "prompt": "A rule that buys stocks after a big fall is tested on 20 years of the stocks listed today. Which way is the result most likely wrong?",
+      "options": [
+        "Too bad: it ignores the big winners",
+        "Too good: failed stocks are missing",
+        "Too bad: it pays the spread twice",
+        "It is right: today's list is the market"
+      ],
+      "answer": 1,
+      "why": "Stocks that fell all the way to nothing were removed from today's list, so the rule never meets its worst buys. The result is too good. Ask of the data where the ones that died are.",
+      "slide": 5
+    },
+    {
+      "id": "ta12-mid-price",
+      "prompt": "A rule earns 1 cent a share a round trip at the mid. It trades 2,000 shares, 50 times a day. Live, it pays 1 cent above the mid to buy and gets 1 cent below the mid to sell. What is a day?",
+      "options": [
+        "Loses 2,000 dollars",
+        "Gains 1,000 dollars",
+        "Breaks even",
+        "Loses 1,000 dollars"
+      ],
+      "answer": 3,
+      "why": "Each share earns 1 cent and gives up 1 cent on each leg: 1 earned, 2 paid, so 1 cent lost a share. On 2,000 shares that is 20 dollars a trip, and 1,000 dollars over 50 trips.",
+      "slide": 10
+    },
+    {
+      "id": "ta12-held-back",
+      "prompt": "A rule is tuned on years 1 to 4 and tested on year 5, and does badly. The researcher changes it and tests year 5 again, until it does well. What is wrong?",
+      "options": [
+        "Year 5 should be used for tuning too",
+        "Year 5 is no longer held back",
+        "Years 1 to 4 should be tested again",
+        "Nothing: it now works out of sample"
+      ],
+      "answer": 1,
+      "why": "Once the researcher looks at year 5 and changes the rule, year 5 is part of the tuning. It is no longer data the rule never saw, so the good result proves nothing.",
+      "slide": 9
+    }
+  ]
+}
