@@ -23,7 +23,11 @@
     },
     {
       "title": "What if the system itself is wrong?",
-      "items": ["trading-controls-07-own-state", "trading-controls-08-inputs"]
+      "items": [
+        "trading-controls-07-own-state",
+        "trading-controls-08-inputs",
+        "trading-controls-09-change"
+      ]
     }
   ]
 }
