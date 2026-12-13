@@ -30,7 +30,7 @@
     },
     {
       "title": "How do you know it works, and that it is allowed?",
-      "items": ["trading-algos-12-backtests"]
+      "items": ["trading-algos-12-backtests", "trading-algos-13-measuring"]
     }
   ]
 }

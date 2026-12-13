@@ -11,6 +11,7 @@ import part09 from "../trading-algos-09-speed";
 import part10 from "../trading-algos-10-arbitrage";
 import part11 from "../trading-algos-11-signals";
 import part12 from "../trading-algos-12-backtests";
+import part13 from "../trading-algos-13-measuring";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -26,4 +27,5 @@ export const PARTS: readonly DeckSource[] = [
   part10,
   part11,
   part12,
+  part13,
 ];

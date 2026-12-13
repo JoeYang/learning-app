@@ -1,0 +1,76 @@
+{
+  "id": "trading-algos-13-measuring",
+  "version": 1,
+  "title": "Measuring execution",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta13-arrival-cost",
+      "prompt": "An algo buys 400,000 ACME. The arrival price was 50.00 and its average price is 50.03. What is the slippage against arrival?",
+      "options": [
+        "12,000 dollars saved",
+        "1,200 dollars of cost",
+        "12,000 dollars of cost",
+        "120,000 dollars of cost"
+      ],
+      "answer": 2,
+      "why": "For a buy, slippage is the average price paid minus the arrival price: 3 cents a share. Times 400,000 shares is 12,000 dollars of cost.",
+      "slide": 4
+    },
+    {
+      "id": "ta13-beat-vwap",
+      "prompt": "An algo traded 60 percent of the day's volume, and says it beat the day's VWAP by 1 cent. Why is that weak evidence?",
+      "options": [
+        "Its trades are most of the VWAP",
+        "VWAP only works for sell orders",
+        "One cent is too small to matter",
+        "VWAP leaves out the biggest trades"
+      ],
+      "answer": 0,
+      "why": "The VWAP includes the algo's own trades. When it is most of the volume, the VWAP is mostly its own price, so beating it says little. Read it beside the arrival price.",
+      "slide": 5
+    },
+    {
+      "id": "ta13-reversion",
+      "prompt": "After an algo's last fill, ACME had risen 6 cents. An hour later, 5 of those cents have come back. What does the reversion rule suggest?",
+      "options": [
+        "The rise was news that held",
+        "The algo bought too slowly",
+        "The fill rate was too low",
+        "Most of the rise was its own impact"
+      ],
+      "answer": 3,
+      "why": "The part of a move that comes back after you finish was your own temporary impact. Five of the six cents came back, so most of the rise was the algo pushing the price.",
+      "slide": 6
+    },
+    {
+      "id": "ta13-two-brokers",
+      "prompt": "Broker B is cheaper among small orders and among large orders, yet A has the lower average. Why?",
+      "options": [
+        "B charges fees that A does not",
+        "A did mostly the small orders",
+        "Averages are always misleading",
+        "A's large orders were the cheapest"
+      ],
+      "answer": 1,
+      "why": "Nine of A's ten orders were small and easy, nine of B's were large and hard. The overall average measured the mix of orders, so compare inside each size bucket.",
+      "slide": 10
+    },
+    {
+      "id": "ta13-unfilled",
+      "prompt": "An algo reports 0.5 cent of slippage. It filled 300,000 of 400,000 shares and stopped as the price rose. What must be reported beside it?",
+      "options": [
+        "The day's highest and lowest prices",
+        "The closing price of ACME that day",
+        "The fill rate: how much traded",
+        "The name of the broker who traded"
+      ],
+      "answer": 2,
+      "why": "Slippage covers only the shares that filled. The 100,000 left undone are still wanted and now cost more, so the fill rate must be reported beside the slippage.",
+      "slide": 8
+    }
+  ]
+}
