@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-05-speed-limits",
+  "version": 1,
+  "title": "Limits on speed",
+  "track": "Trading system controls",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc5-other-strategy",
+      "prompt": "Another strategy normally sends 6 orders a second. By our rule of thumb, what rate limit do you set?",
+      "options": [
+        "6 a second",
+        "30 a second",
+        "12 a second",
+        "300 a second"
+      ],
+      "answer": 1,
+      "why": "Our rule of thumb is about five times the normal rate: 5 times 6 is 30. The same as normal would block every small burst, and 300 would let a fault run 50 times faster than usual.",
+      "slide": 4
+    },
+    {
+      "id": "tc5-slicer-or-fault",
+      "prompt": "A slicing algo sends the same 500-share buy twice a second all morning. A fault sends it 40 times a second. How should a duplicate check treat them?",
+      "options": [
+        "Block both, because both repeat",
+        "Allow both, because each order is valid",
+        "Flag only the fault, because of its rate",
+        "Flag only the slicer, because it ran longer"
+      ],
+      "answer": 2,
+      "why": "Repeats are judged by rate, never by one repeat. Two a second is a normal slicer; forty a second is a loop. Blocking both would stop good trading; allowing both would see nothing.",
+      "slide": 5
+    },
+    {
+      "id": "tc5-no-fills",
+      "prompt": "A quoting engine always sends about 40 orders a second, so its rate looks normal. Each order is cancelled before the next is sent, and the prices differ. This morning it gets no fills at all. Which control sees it?",
+      "options": [
+        "The rate limit",
+        "The duplicate-order check",
+        "The position limit",
+        "Sent against filled"
+      ],
+      "answer": 3,
+      "why": "The rate is normal and the orders differ, so the first two stay quiet. With no fills and one order open at a time, the worst-case position does not grow, so the position limit stays quiet. Only the ratio of orders to fills has changed.",
+      "slide": 6
+    },
+    {
+      "id": "tc5-still-sending",
+      "prompt": "A strategy is over its rate limit and every order is rejected. The faulty engine keeps sending 40 a second. Which answer ends the fault?",
+      "options": [
+        "Stop the strategy",
+        "Reject more orders",
+        "Slow down further",
+        "Raise the limit"
+      ],
+      "answer": 0,
+      "why": "Rejecting and slowing leave the engine running, and the faulty engine keeps sending. A stop cuts the strategy off until a person restarts it. Raising the limit would let more orders through.",
+      "slide": 7
+    },
+    {
+      "id": "tc5-cme-line",
+      "prompt": "CME rejects a session's new orders above 1,500 messages in three seconds. Would that catch the bad morning's 40 orders a second?",
+      "options": [
+        "Yes: after one second",
+        "Yes: the exchange closes the session",
+        "No: 120 messages is far under 1,500",
+        "No: those limits apply to cancels only"
+      ],
+      "answer": 2,
+      "why": "40 orders a second is 120 in three seconds, far under the 1,500 reject line. Such a limit protects the market, so a firm needs its own, lower limit.",
+      "slide": 11
+    }
+  ]
+}
