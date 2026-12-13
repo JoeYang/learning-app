@@ -1,0 +1,76 @@
+{
+  "id": "trading-controls-09-change",
+  "version": 1,
+  "title": "Change is the biggest risk",
+  "track": "Trading system controls",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc9-large-order",
+      "prompt": "A desk will release new algo code before Monday's open. Which plan treats the release like a large order?",
+      "options": [
+        "Every server at once, so they all match",
+        "A lab test only, then the full limits live",
+        "One server, low limits, a way back ready",
+        "Friday night, with the review left to Monday"
+      ],
+      "answer": 2,
+      "why": "A large order gets four questions: how big, who approved it, how fast does it go in, and how do I cancel it. A release gets the same four: start small, a second person, stages, and a way back.",
+      "slide": 3
+    },
+    {
+      "id": "tc9-reused-flag",
+      "prompt": "A new feature needs a switch. An old switch, peg, is unused, but its old code is still on the servers. What does the rule say?",
+      "options": [
+        "Delete the old code and add a new flag",
+        "Reuse peg, since the switch is already wired in",
+        "Reuse peg, and add a comment about the change",
+        "Keep the old code, in case it is needed again"
+      ],
+      "answer": 0,
+      "why": "Dead code is still code something can run, so delete it. And a new meaning gets a new flag: reuse an old one, and any copy of the old code reads it with its old meaning.",
+      "slide": 5
+    },
+    {
+      "id": "tc9-way-back",
+      "prompt": "A release misbehaved at 9:31, and trading is already stopped. Going back means old code on every server, while today's new flag stays switched on. What must be checked before the rollback?",
+      "options": [
+        "Which server was the first to fail",
+        "Whether going back is quicker than fixing it",
+        "Whether the exchange is still open",
+        "What the old code does with today's flag"
+      ],
+      "answer": 3,
+      "why": "Going back is itself a change. The old version has never run with today's settings and flags, so check what it does with them before you put it on a live system.",
+      "slide": 8
+    },
+    {
+      "id": "tc9-start-small",
+      "prompt": "The release's first day has a 5,000-share position limit, a tenth of normal. The fault sends 500-share buys, 40 a second. When does the limit trip?",
+      "options": [
+        "After 100 orders, in two and a half seconds",
+        "After 10 orders, in a quarter of a second",
+        "After 10 orders, in two and a half seconds",
+        "After 40 orders, in one full second"
+      ],
+      "answer": 1,
+      "why": "5,000 shares at 500 a time is 10 orders. At 40 orders a second, 10 orders take a quarter of a second, with 250,000 dollars held. The normal 50,000-share limit would take 100 orders and 2.5 seconds.",
+      "slide": 9
+    },
+    {
+      "id": "tc9-fix-worse",
+      "prompt": "In the SEC's order, one of Knight's attempts to fix the problem was to uninstall the new code from the seven servers that had it. What did that do?",
+      "options": [
+        "It woke Power Peg on those servers too",
+        "It stopped the orders within a minute",
+        "It changed nothing, as the fault was on one server",
+        "It moved the fault to the exchange's systems"
+      ],
+      "answer": 0,
+      "why": "The order says the action worsened the problem: with the new code gone, more incoming parent orders activated the Power Peg code that was still present on those servers.",
+      "slide": 11
+    }
+  ]
+}
