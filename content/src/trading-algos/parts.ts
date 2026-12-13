@@ -3,6 +3,7 @@ import part01 from "../trading-algos-01-the-problem";
 import part02 from "../trading-algos-02-order-book";
 import part03 from "../trading-algos-03-twap-vwap";
 import part04 from "../trading-algos-04-participation";
+import part05 from "../trading-algos-05-shortfall";
 import part10 from "../trading-algos-10-arbitrage";
 import part11 from "../trading-algos-11-signals";
 
@@ -12,6 +13,7 @@ export const PARTS: readonly DeckSource[] = [
   part02,
   part03,
   part04,
+  part05,
   part10,
   part11,
 ];

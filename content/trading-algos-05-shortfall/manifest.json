@@ -1,0 +1,75 @@
+{
+  "id": "trading-algos-05-shortfall",
+  "version": 1,
+  "title": "Implementation shortfall: how urgent is it?",
+  "track": "Trading algorithms",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "ta5-paid-vs-decided",
+      "prompt": "The manager decided to buy ACME at 50.00. We bought 80,000 shares at an average of 50.05. What is the shortfall on those shares?",
+      "options": [
+        "$400",
+        "$800",
+        "$4,000",
+        "$40,000"
+      ],
+      "answer": 2,
+      "why": "The gap between the average price and the decision price is 5 cents. Five cents times 80,000 shares is 4,000 dollars.",
+      "slide": 4
+    },
+    {
+      "id": "ta5-speed-up",
+      "prompt": "A manager expects ACME to jump on news at 2 p.m., and wants shares before it. The order is 40,000 shares, one percent of the day. Which urgency fits?",
+      "options": [
+        "Low: spread it over the day",
+        "High: finish before 2 p.m.",
+        "Low: trade only after the news",
+        "None: wait until the news is out"
+      ],
+      "answer": 1,
+      "why": "News is due and the order is small against volume, so impact is cheap and waiting is dear. Front-load: do the order early.",
+      "slide": 5
+    },
+    {
+      "id": "ta5-slow-down",
+      "prompt": "A fund must buy 1,200,000 ACME shares, 30 percent of a normal day, to rebalance. It has no view on the price. Which urgency fits?",
+      "options": [
+        "Low: spread it out",
+        "High: finish in the first hour",
+        "High: finish before lunch"
+      ],
+      "answer": 0,
+      "why": "The order is large against volume and there is no view, so waiting costs no edge. Giving up speed cuts impact.",
+      "slide": 6
+    },
+    {
+      "id": "ta5-fades-by-noon",
+      "prompt": "The manager's idea fades by noon, but a VWAP algorithm spreads the order to the close. What is wrong with the setup?",
+      "options": [
+        "The algorithm trades too fast",
+        "Nothing: it tracks VWAP well",
+        "The benchmark does not fit",
+        "Its price limit is too wide"
+      ],
+      "answer": 2,
+      "why": "VWAP spreads buying past the life of the idea: shortfall of 140,000 dollars against 80,000 for a one-hour plan. The algorithm did its job; the benchmark did not fit the reason.",
+      "slide": 11
+    },
+    {
+      "id": "ta5-dial",
+      "prompt": "A desk doubles the speed of the ACME order, to carry less price risk. Which cost goes up?",
+      "options": [
+        "Timing risk: the price drifts",
+        "Impact: we push the price",
+        "The part never filled, left behind",
+        "Nothing: speed costs us nothing"
+      ],
+      "answer": 1,
+      "why": "Trading fast pays impact, as our own buying pushes the price up. Trading slowly takes timing risk. Urgency is the dial between them.",
+      "slide": 3
+    }
+  ]
+}
