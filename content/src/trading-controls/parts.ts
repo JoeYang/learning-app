@@ -8,6 +8,7 @@ import part06 from "../trading-controls-06-kill-switch";
 import part07 from "../trading-controls-07-own-state";
 import part08 from "../trading-controls-08-inputs";
 import part09 from "../trading-controls-09-change";
+import part10 from "../trading-controls-10-watching";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -20,4 +21,5 @@ export const PARTS: readonly DeckSource[] = [
   part07,
   part08,
   part09,
+  part10,
 ];

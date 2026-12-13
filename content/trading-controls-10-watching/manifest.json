@@ -1,0 +1,75 @@
+{
+  "id": "trading-controls-10-watching",
+  "version": 1,
+  "title": "Watching: alerts and people",
+  "track": "Trading system controls",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "tc10-not-allowed",
+      "prompt": "An alert reaches the support analyst within a second, and they understand it at once. But only the desk head may stop trading, and the head cannot be reached. Which test fails?",
+      "options": [
+        "It never reaches anyone on shift",
+        "It cannot be read in a few seconds",
+        "The analyst may not act on it"
+      ],
+      "answer": 2,
+      "why": "The alert reached a person, and they understood it, so two tests passed. The third failed: the person who saw it was not allowed to stop trading. Decide who may stop, in advance.",
+      "slide": 3
+    },
+    {
+      "id": "tc10-which-number",
+      "prompt": "A buy-only algo keeps buying ACME at a flat 50 dollars. Every order fills, as on a normal morning. Which number shows the fault?",
+      "options": [
+        "Position",
+        "Profit and loss",
+        "Reject rate",
+        "Fill rate"
+      ],
+      "answer": 0,
+      "why": "A flat price leaves profit and loss flat. Fills and rejects look normal. Only the position grows.",
+      "slide": 4
+    },
+    {
+      "id": "tc10-daily-alert",
+      "prompt": "An alert fires about forty times a day. It has never needed any action, and the team has stopped reading it. By our guidance, what should happen to it?",
+      "options": [
+        "Send it to the whole trading desk",
+        "Make it louder and more urgent",
+        "Add a second alert beside it",
+        "Make it a report, or delete it"
+      ],
+      "answer": 3,
+      "why": "An alert that fires daily and needs no action teaches people to ignore alerts, including the one that matters. Keep few alerts, each with an owner and a next step. The rest become reports.",
+      "slide": 5
+    },
+    {
+      "id": "tc10-cost-of-asking",
+      "prompt": "In the bad morning, ACME is bought at 1 million dollars a second. The alert reaches the person within seconds, but they must ask the desk head first, and press stop 40 seconds after the first order. How much has the desk bought?",
+      "options": [
+        "4 million dollars",
+        "40 million dollars",
+        "80 million dollars",
+        "400 million dollars"
+      ],
+      "answer": 1,
+      "why": "The buying runs at 1 million dollars a second, 20,000 shares at 50 dollars. Forty seconds is 40 million dollars. Each second spent asking for permission is paid for in the market.",
+      "slide": 9
+    },
+    {
+      "id": "tc10-the-popup",
+      "prompt": "Citi's pop-up mixed 711 hard and soft warnings in one list, 18 lines visible at a time. Which rule of this session did that screen break?",
+      "options": [
+        "Decide who may stop trading, in advance",
+        "Run drills on the night and the holiday",
+        "The worst first, not buried in a list",
+        "Watch the fill rate against its normal"
+      ],
+      "answer": 2,
+      "why": "The FCA's notice says the 711 messages were listed in a single alert where only the first 18 lines were immediately visible. A screen for a person with seconds puts the worst first, and does not bury it in a list.",
+      "slide": 6
+    }
+  ]
+}
