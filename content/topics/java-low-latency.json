@@ -44,7 +44,8 @@
       "title": "What do everyday tools cost on the path?",
       "items": [
         "java-low-latency-14-hashmap",
-        "java-low-latency-15-hidden-allocations"
+        "java-low-latency-15-hidden-allocations",
+        "java-low-latency-16-primitive-maps"
       ]
     }
   ]
