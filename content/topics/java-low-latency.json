@@ -36,7 +36,8 @@
       "title": "How do you build and prove the whole path?",
       "items": [
         "java-low-latency-11-network",
-        "java-low-latency-12-deterministic-core"
+        "java-low-latency-12-deterministic-core",
+        "java-low-latency-13-proving-it"
       ]
     }
   ]
