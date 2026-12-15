@@ -30,7 +30,7 @@
     },
     {
       "title": "How do you keep the JVM predictable?",
-      "items": ["java-low-latency-09-jit"]
+      "items": ["java-low-latency-09-jit", "java-low-latency-10-pauses"]
     }
   ]
 }
