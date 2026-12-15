@@ -24,7 +24,8 @@
       "title": "How do threads share work without waiting?",
       "items": [
         "java-low-latency-06-ordering",
-        "java-low-latency-07-one-writer"
+        "java-low-latency-07-one-writer",
+        "java-low-latency-08-cores"
       ]
     }
   ]
