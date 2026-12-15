@@ -31,6 +31,10 @@
     {
       "title": "How do you keep the JVM predictable?",
       "items": ["java-low-latency-09-jit", "java-low-latency-10-pauses"]
+    },
+    {
+      "title": "How do you build and prove the whole path?",
+      "items": ["java-low-latency-11-network"]
     }
   ]
 }
