@@ -48,6 +48,11 @@ public final class Check {
         paddingIsNotPartOfASymbol();
         symbolsGetTheirNumbersBeforeTheOpen();
         aViewIsNotAString();
+        numbersAreReadWhereTheyLie();
+        bothWaysReadTheSameLine();
+        badLinesAreRefused();
+        onlyTheTextWayAllocates();
+        aDoubleCannotHoldMostPrices();
         System.out.println("symbols: ok");
     }
 
@@ -160,5 +165,68 @@ public final class Check {
             }
             throw new AssertionError("a part from " + part[0] + " to " + part[1]);
         }
+    }
+
+    static void numbersAreReadWhereTheyLie() {
+        String line = new String(LINE, StandardCharsets.US_ASCII);
+        int from = line.indexOf("38=") + 3;
+        expect(Integer.parseInt(line, from, from + 5, 10) == 500, "the JDK reads a range");
+        expect(Digits.whole(LINE, from, from + 5) == 500, "and so do we, from the bytes");
+        String nines = "9".repeat(18);
+        expect(Digits.whole(ascii(nines), 0, 18) == 999_999_999_999_999_999L, "18 digits fit");
+        expect(Digits.whole(ascii(nines + "9"), 0, 19) == Digits.BAD, "19 may not");
+        String whole = "9".repeat(14);
+        expect(Digits.price4(ascii(whole), 0, 14) == 999_999_999_999_990_000L, "14 and 4 decimals");
+        expect(Digits.price4(ascii(whole + "9"), 0, 15) == Digits.BAD, "15 may not");
+        String[] good = {"45.6700", "45.67", "45", "0.0001", "00045.670000", "45."};
+        long[] want = {456_700, 456_700, 450_000, 1, 456_700, 450_000};
+        for (int i = 0; i < good.length; i++) {
+            expect(Digits.price4(ascii(good[i]), 0, good[i].length()) == want[i], good[i]);
+        }
+        for (String bad : new String[] {"", ".", "45.67001", "4x.10", "45.6x", "-1", "45.67.1",
+            "1234567890123456789"}) {
+            expect(Digits.price4(ascii(bad), 0, bad.length()) == Digits.BAD, "refused: " + bad);
+        }
+    }
+
+    static void bothWaysReadTheSameLine() {
+        Line text = new Line();
+        Line bytes = new Line();
+        text.readAsText(LINE, Map.of("BHP.AX", 0));
+        expect(bytes.readInPlace(LINE, new Symbols(List.of("BHP.AX"))), "a good line");
+        expect(text.symbol == 0 && bytes.symbol == 0, "the symbol is number 0");
+        expect(text.price == 456_700 && bytes.price == 456_700, "45.67 is 456,700");
+        expect(text.qty == 500 && bytes.qty == 500, "the quantity");
+        expect(text.orderId == 1_000_012_345L && bytes.orderId == text.orderId, "our own id");
+    }
+
+    static void badLinesAreRefused() {
+        Symbols symbols = new Symbols(List.of("BHP.AX"));
+        for (String bad : new String[] {"", "55", "55=", "55=RIO.AX|38=5|44=1|11=1",
+            "55=BHP.AX|38=5|44=1|11=1|5x=0", "0g=BHP.AX|38=5|44=1|11=1", "55xBHP.AX|38=5|44=1|11=1", "55=BHP.AX|38=5x|44=1|11=1",
+            "55=BHP.AX|38=5|44=1.x|11=1", "55=BHP.AX|38=5|44=1"}) {
+            expect(!new Line().readInPlace(ascii(bad), symbols), "refused: " + bad);
+        }
+    }
+
+    static void onlyTheTextWayAllocates() {
+        Line line = new Line();
+        Map<String, Integer> map = Map.of("BHP.AX", 0);
+        Symbols symbols = new Symbols(List.of("BHP.AX"));
+        double text = each(() -> {
+            line.readAsText(LINE, map);
+            return line;
+        });
+        double bytes = each(() -> {
+            line.readInPlace(LINE, symbols);
+            return line;
+        });
+        expect(text > 400, "cut up as text: " + text);
+        expect(bytes < 1, "read in place: " + bytes);
+    }
+
+    static void aDoubleCannotHoldMostPrices() {
+        expect(0.1 + 0.2 != 0.3, "0.1 and 0.2 do not make 0.3");
+        expect(1_000 + 2_000 == 3_000, "ten-thousandths do");
     }
 }
