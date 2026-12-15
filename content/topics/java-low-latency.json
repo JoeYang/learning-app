@@ -2,7 +2,7 @@
   "id": "java-low-latency",
   "version": 2,
   "title": "Java for low-latency trading: how is it built to be fast?",
-  "summary": "Eighteen short sessions on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, proving the whole path, what everyday tools such as a hash map cost on it, and how to store orders, prices and symbols. Each session goes principle, rules, cases, then five questions.",
+  "summary": "Nineteen short sessions on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, proving the whole path, what everyday tools such as a hash map cost on it, and how to store orders, prices and symbols. Each session goes principle, rules, cases, then five questions.",
   "screen": "phone",
   "phases": [
     {
@@ -52,7 +52,8 @@
       "title": "How do you store orders, prices and symbols?",
       "items": [
         "java-low-latency-17-object-size",
-        "java-low-latency-18-price-ladder"
+        "java-low-latency-18-price-ladder",
+        "java-low-latency-19-symbols-and-ids"
       ]
     }
   ]
