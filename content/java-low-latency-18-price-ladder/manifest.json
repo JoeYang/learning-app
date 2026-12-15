@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-18-price-ladder",
+  "version": 1,
+  "title": "The price is the index",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl18-only-when-it-moves",
+      "prompt": "A ladder is fast all day, but one update takes 3 µs when the best level empties and the next is far away. The fix?",
+      "options": [
+        "A wider window",
+        "A mask in place of the test",
+        "A second thread that scans",
+        "A bit for each level"
+      ],
+      "answer": 3,
+      "why": "The time goes into reading empty slots. One long holds the bits of 64 levels, so the search skips 64 empty slots with one test.",
+      "slide": 7
+    },
+    {
+      "id": "jl18-nobody-bid",
+      "prompt": "A ladder of 1,024 slots shows a size at 5,025, where the exchange has no bid. A bid did arrive at 6,049. What is the bug?",
+      "options": [
+        "The price was masked",
+        "A level's bit was never cleared",
+        "Two threads wrote",
+        "The price was not in ticks"
+      ],
+      "answer": 0,
+      "why": "The two prices are exactly 1,024 apart, so a mask puts them in one slot. A test of the edge would have sent 6,049 to the far levels.",
+      "slide": 11
+    },
+    {
+      "id": "jl18-fifty-levels",
+      "prompt": "An instrument has 50 live levels spread over 2 million ticks. What should hold them?",
+      "options": [
+        "A ladder of 2 million slots",
+        "A ladder with bits",
+        "A sorted map of the levels",
+        "A ladder of 4-byte sizes"
+      ],
+      "answer": 2,
+      "why": "Almost every slot of a ladder would be empty, and you pay for all of them. A sorted map has one entry for each live level, so it costs 50 entries.",
+      "slide": 9
+    },
+    {
+      "id": "jl18-no-garbage",
+      "prompt": "A book on Java's sorted map makes garbage each time a level comes and goes. A ladder makes none. Why?",
+      "options": [
+        "Its prices are small",
+        "Its slots already exist",
+        "The compiler removes its objects",
+        "Its levels come from a pool"
+      ],
+      "answer": 1,
+      "why": "The ladder's slots were made once, at start-up. A level that comes or goes only changes a number. The sorted map makes an entry and a boxed price each time.",
+      "slide": 5
+    },
+    {
+      "id": "jl18-outside-the-window",
+      "prompt": "In the middle of a burst, a bid arrives far below the ladder's window. What should the add do?",
+      "options": [
+        "Move the window to it now",
+        "Drop the bid",
+        "Wrap it round into the window",
+        "Send it to the far levels"
+      ],
+      "answer": 3,
+      "why": "A far level is slower and still correct. The window follows the market, not one far bid, and in our model a move costs microseconds. Dropping or wrapping the bid makes the book wrong.",
+      "slide": 6
+    }
+  ]
+}
