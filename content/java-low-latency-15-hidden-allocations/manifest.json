@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-15-hidden-allocations",
+  "version": 1,
+  "title": "Hidden allocations",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl15-debug-off",
+      "prompt": "Debug logging is off, yet a debug call with two long values shows up in the allocation profile. Why?",
+      "options": [
+        "The logger writes it anyway",
+        "Its arguments are built first",
+        "The level check makes an object",
+        "The text of the line is copied"
+      ],
+      "answer": 1,
+      "why": "Java builds the boxes, and an array if the method needs one, before the call. The logger checks its level after that. Check the level before the call, and nothing is built.",
+      "slide": 4
+    },
+    {
+      "id": "jl15-order-timer",
+      "prompt": "A handler keeps one timer, for the latest order. Each order stores a new lambda that uses its id. How do you stop the allocation?",
+      "options": [
+        "Make the lambda's body shorter",
+        "Use an int id, not a long",
+        "Store it in a list instead",
+        "Make one, and set a field"
+      ],
+      "answer": 3,
+      "why": "A lambda that uses a local variable is a new object each time the line runs and the result is kept. Made once, it reads the id from a field, and nothing new is made for each order.",
+      "slide": 5
+    },
+    {
+      "id": "jl15-it-came-back",
+      "prompt": "A for-each loop over listeners allocated nothing for months. Now other list classes reach it, and it allocates. The best fix?",
+      "options": [
+        "Loop over an array",
+        "Warm it up for longer",
+        "Add a larger heap",
+        "Cache the list's size"
+      ],
+      "answer": 0,
+      "why": "The iterator was always in the code. The compiler removed it while the loop saw one list class, and stopped when it saw more. Copy the listeners into an array once: a loop over an array makes no iterator, so it needs no help.",
+      "slide": 6
+    },
+    {
+      "id": "jl15-bad-fields",
+      "prompt": "A feed sends a burst of messages with a bad field, and the parser throws for each one. What should it do instead?",
+      "options": [
+        "Throw a more exact exception",
+        "Catch it closer to the parser",
+        "Return an error code",
+        "Log it and throw it again"
+      ],
+      "answer": 2,
+      "why": "Each exception records the stack: 728 bytes in our measurement, and it arrives in a burst. A bad field is an expected result, and a code for it allocates nothing.",
+      "slide": 8
+    },
+    {
+      "id": "jl15-test-passed",
+      "prompt": "A zero allocation test sends order ids 1 to 100 and passes. Production still allocates boxes. What did the test miss?",
+      "options": [
+        "The size of the heap",
+        "Boxes for large ids",
+        "The collector's own objects",
+        "Messages on other threads"
+      ],
+      "answer": 1,
+      "why": "Boxes for small numbers, up to 127, come from a cache and cost nothing. Real order ids are large, and each box is a new object. Test with ids like those of production.",
+      "slide": 11
+    }
+  ]
+}
