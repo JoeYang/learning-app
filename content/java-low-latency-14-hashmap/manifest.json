@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-14-hashmap",
+  "version": 1,
+  "title": "The HashMap on the hot path",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl14-two-thousand-orders",
+      "prompt": "A hash map is built with the number 2,048. During the day, 2,000 orders are live at once. What happens?",
+      "options": [
+        "It holds all 2,000 as built",
+        "It refuses the last orders",
+        "It grows during the day",
+        "It shrinks to fit 2,000"
+      ],
+      "answer": 2,
+      "why": "The number is the size of the table, and the table grows past three quarters full. Three quarters of 2,048 is 1,536, so the map grows at entry 1,537. Use the method that takes a count of entries.",
+      "slide": 5
+    },
+    {
+      "id": "jl14-one-slow-put",
+      "prompt": "Puts take well under a microsecond all day. One takes 9 milliseconds, and the collector did not run. What is the likely cause?",
+      "options": [
+        "The table grew",
+        "A key was boxed",
+        "The map was cleared",
+        "Two ids were equal"
+      ],
+      "answer": 0,
+      "why": "When the table grows, one put moves every entry to the new table. At about 800 thousand entries that took about 9 ms on our machine. Size the map before the open.",
+      "slide": 6
+    },
+    {
+      "id": "jl14-almost-empty",
+      "prompt": "After the peak, a map that held 3 million orders holds 100. A loop over it still takes milliseconds. Why?",
+      "options": [
+        "The removed orders are still there",
+        "The 100 keys are boxed",
+        "The loop sorts them first",
+        "It visits every slot"
+      ],
+      "answer": 3,
+      "why": "Removing entries does not shrink the table. A loop takes time in proportion to the slots plus the entries, so it walks millions of empty slots to find 100 orders.",
+      "slide": 7
+    },
+    {
+      "id": "jl14-standby-differs",
+      "prompt": "A standby replays the same events but sends its cancels in another order. They come from a hash map keyed by an enum. The fix?",
+      "options": [
+        "Size the map for the peak",
+        "Use an enum map",
+        "Clear the map before the loop",
+        "Give both machines more memory"
+      ],
+      "answer": 1,
+      "why": "An enum's hash code belongs to the object, so it can differ between the main engine and its standby, and the loop follows the hash codes. An enum map loops in the declared order, always.",
+      "slide": 8
+    },
+    {
+      "id": "jl14-which-stays",
+      "prompt": "A review lists four standard hash maps. Which one can stay as it is?",
+      "options": [
+        "Live orders by order id",
+        "State by instrument index",
+        "Settings read at start-up",
+        "Filled quantity by order id"
+      ],
+      "answer": 2,
+      "why": "Nobody on the hot path waits for settings, so the clear and familiar map is right there. A dense index wants an array, and order ids on the hot path want a map with primitive keys.",
+      "slide": 9
+    }
+  ]
+}

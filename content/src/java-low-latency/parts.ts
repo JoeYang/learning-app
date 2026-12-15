@@ -12,6 +12,7 @@ import part10 from "../java-low-latency-10-pauses";
 import part11 from "../java-low-latency-11-network";
 import part12 from "../java-low-latency-12-deterministic-core";
 import part13 from "../java-low-latency-13-proving-it";
+import part14 from "../java-low-latency-14-hashmap";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -28,4 +29,5 @@ export const PARTS: readonly DeckSource[] = [
   part11,
   part12,
   part13,
+  part14,
 ];

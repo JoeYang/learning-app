@@ -39,6 +39,10 @@
         "java-low-latency-12-deterministic-core",
         "java-low-latency-13-proving-it"
       ]
+    },
+    {
+      "title": "What do everyday tools cost on the path?",
+      "items": ["java-low-latency-14-hashmap"]
     }
   ]
 }
