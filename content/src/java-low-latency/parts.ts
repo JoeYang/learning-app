@@ -8,6 +8,7 @@ import part06 from "../java-low-latency-06-ordering";
 import part07 from "../java-low-latency-07-one-writer";
 import part08 from "../java-low-latency-08-cores";
 import part09 from "../java-low-latency-09-jit";
+import part10 from "../java-low-latency-10-pauses";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -20,4 +21,5 @@ export const PARTS: readonly DeckSource[] = [
   part07,
   part08,
   part09,
+  part10,
 ];
