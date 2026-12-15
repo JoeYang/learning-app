@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-09-jit",
+  "version": 1,
+  "title": "The JIT: warm-up and dispatch",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl9-first-orders",
+      "prompt": "The strategy step meets its 5 µs budget all day, except for the first orders after the open. The code is correct. What fits?",
+      "options": [
+        "A collection paused all threads",
+        "C2 had not compiled it yet",
+        "Escape analysis gave up",
+        "The profile had three classes"
+      ],
+      "answer": 1,
+      "why": "A method starts in the interpreter and reaches C2 only after its counters grow, so the first orders of the day run slower. The fix is warm-up before the open. Nothing else in the stem points to a collection, a failed analysis or a mixed profile.",
+      "slide": 10
+    },
+    {
+      "id": "jl9-ninety-five",
+      "prompt": "At one call site, 95 percent of calls reach Momentum. Two other classes share the rest. What does C2 do?",
+      "options": [
+        "Inlines all three classes",
+        "Makes a real call for every class",
+        "Keeps the method interpreted",
+        "Inlines the 95 percent class"
+      ],
+      "answer": 3,
+      "why": "With three classes a call site is not inlined, except when one class takes more than 90 percent: C2 inlines that one behind a type check and keeps a real call for the rest.",
+      "slide": 6
+    },
+    {
+      "id": "jl9-not-inlined",
+      "prompt": "A hot method makes a small object and passes it to a call that the compiler did not inline. What happens to the allocation?",
+      "options": [
+        "It is removed by the analysis",
+        "It moves to the stack",
+        "It stays: the call is opaque",
+        "It moves into a pool"
+      ],
+      "answer": 2,
+      "why": "The proof that an object never escapes stops at a call that was not inlined, so the allocation stays. HotSpot does not move objects to the stack, and no pool appears by itself.",
+      "slide": 7
+    },
+    {
+      "id": "jl9-market-order",
+      "prompt": "Warm-up sent only limit orders; every class was loaded at start-up. The first market order takes 2 ms, the next 4 µs. Why?",
+      "options": [
+        "An uncommon trap fired",
+        "The branch predictor was still cold",
+        "A collection moved the method",
+        "The class loader read a file"
+      ],
+      "answer": 0,
+      "why": "Compiled code ends a branch that it knows is unlikely in an uncommon trap. The first market order springs the trap, and the code is thrown away. The classes were loaded already, and a cold predictor costs far less than 2 ms.",
+      "slide": 8
+    },
+    {
+      "id": "jl9-wrong-mix",
+      "prompt": "Warm-up replays one strategy class. At the open three arrive, and the compiled code is thrown away. Which change helps?",
+      "options": [
+        "Replay the same class for longer",
+        "Replay fewer ticks, but faster",
+        "Replay the live mix of classes",
+        "Turn the dry run off"
+      ],
+      "answer": 2,
+      "why": "The profile is filled by what the warm-up replays. Replaying the same class for longer only strengthens a wrong guess. The live mix shows the compiler all three before the open, so the code is not thrown away and rebuilt on old counts while orders arrive.",
+      "slide": 11
+    }
+  ]
+}
