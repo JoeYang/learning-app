@@ -147,7 +147,7 @@ export async function javaFiles(root: string): Promise<string[]> {
 
 /**
  * The classes that check a tree: one for every file named `Check.java` among `files`, named by
- * its path under `root`, so `lowlatency/pool/Check.java` is `lowlatency.pool.Check`. The order is
+ * its path under `root`, so `lowlatency/reuse/Check.java` is `lowlatency.reuse.Check`. The order is
  * the order of `files`. A `Check.java` that is not under `root`, or that is in no package, throws
  * a `JavaError`: no class name could run it.
  */
