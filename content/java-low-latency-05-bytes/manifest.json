@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-05-bytes",
+  "version": 1,
+  "title": "Bytes, not objects",
+  "track": "Java for low-latency trading",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl5-wrap-at-48",
+      "prompt": "Ticks of 16 bytes are packed back to back. A flyweight is wrapped at byte 48. Which tick does it read?",
+      "options": [
+        "The third",
+        "The fourth",
+        "The fifth",
+        "None: 48 is not a tick start"
+      ],
+      "answer": 1,
+      "why": "Tick n, counting from 0, starts at byte 16 times n. 48 is 16 times 3, so the flyweight reads tick number 3, the fourth tick.",
+      "slide": 9
+    },
+    {
+      "id": "jl5-previous-tick",
+      "prompt": "A handler keeps a flyweight on a tick; the next read refills the buffer. Prices: 5,025, then 5,031. What does it read?",
+      "options": [
+        "5,025, the old price",
+        "Zero: the field was cleared",
+        "An error: the window was kept",
+        "5,031, the new price"
+      ],
+      "answer": 3,
+      "why": "A flyweight is a window on the buffer, not a copy. When the next read refills the buffer, the kept window reads the new bytes: 5,031. Copy the 5,025 out first if you need it.",
+      "slide": 10
+    },
+    {
+      "id": "jl5-big-endian",
+      "prompt": "The price is 8 bytes at offset 0, little-endian. A sender writes 5,025 big-endian. What does the flyweight read?",
+      "options": [
+        "5,025: the same bytes",
+        "An exception is thrown",
+        "A different number",
+        "Zero: the offset is wrong"
+      ],
+      "answer": 2,
+      "why": "Byte order is part of the layout. The same eight bytes in the other order are another number, and nothing fails: the flyweight just reads at the offset in the order it was told.",
+      "slide": 5
+    },
+    {
+      "id": "jl5-unsafe-in-25",
+      "prompt": "A library on the engine's path calls the Unsafe memory methods. What happens on Java 25?",
+      "options": [
+        "Runs, warns once",
+        "Fails: removed in 25",
+        "Fails at start",
+        "Runs, no warning"
+      ],
+      "answer": 0,
+      "why": "The methods are deprecated for removal and warn at the first use in Java 25. They are not removed, and Java 26 and 27 still only warn by default.",
+      "slide": 7
+    },
+    {
+      "id": "jl5-closed-arena",
+      "prompt": "A flyweight still points at a segment whose arena was closed. What does a read do?",
+      "options": [
+        "Returns zero",
+        "Fails with an exception",
+        "Returns the old bytes",
+        "Reads whatever is there now"
+      ],
+      "answer": 1,
+      "why": "Off-heap memory ends with its arena, and an access after that fails with an exception. A segment cannot give back bytes that were freed.",
+      "slide": 6
+    }
+  ]
+}
