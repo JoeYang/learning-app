@@ -15,6 +15,7 @@ import part13 from "../java-low-latency-13-proving-it";
 import part14 from "../java-low-latency-14-hashmap";
 import part15 from "../java-low-latency-15-hidden-allocations";
 import part16 from "../java-low-latency-16-primitive-maps";
+import part17 from "../java-low-latency-17-object-size";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -34,4 +35,5 @@ export const PARTS: readonly DeckSource[] = [
   part14,
   part15,
   part16,
+  part17,
 ];
