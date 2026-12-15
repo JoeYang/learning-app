@@ -1,8 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi } from "./support/api";
-import { trialCatalog, trialIds, trialSession } from "./support/trial-content";
+import {
+  COURSE_IDS,
+  courseCatalog,
+  courseSession,
+} from "./support/course-content";
 
-// The five sessions of the Java trial, built (content/<id>), run one by one from #/start/<id>
+// The sessions of the Java course, built (content/<id>), run one by one from #/start/<id>
 // in the local app: the deck in its frame, the check and the done screen. The
 // spec has no project of its own, so it runs at iPhone size in Chromium and WebKit, and on the
 // desktop projects too.
@@ -14,7 +18,7 @@ const frameOf = (page: Page) => page.frameLocator("iframe.item-frame");
 
 /** The text of the right option of a question of any built session, by its id. */
 function rightText(item: string, q: string): string {
-  const question = trialSession(item).manifest.questions?.find(
+  const question = courseSession(item).manifest.questions?.find(
     (x) => x.id === q,
   );
   if (question === undefined) throw new Error(`${item} has no question ${q}`);
@@ -40,8 +44,8 @@ async function answerAndGoOn(page: Page, item: string, q: string) {
     .click();
 }
 
-for (const id of trialIds()) {
-  const session = trialSession(id);
+for (const id of COURSE_IDS) {
+  const session = courseSession(id);
   const own = session.manifest.questions ?? [];
 
   test.describe(id, () => {
@@ -54,7 +58,7 @@ for (const id of trialIds()) {
       page.on("console", (message) => {
         if (message.type() === "error") problems.push(message.text());
       });
-      await mockApi(context, trialCatalog());
+      await mockApi(context, courseCatalog());
       // The outbox sends the answers on the done screen: the site takes them all as stored.
       await context.route("**/api/events", async (route) => {
         const sent = (

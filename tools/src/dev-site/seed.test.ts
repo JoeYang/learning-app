@@ -79,7 +79,7 @@ describe("seedItems: what is seeded", () => {
       publishedAt: PUBLISHED,
       log: (line) => lines.push(line),
     });
-    expect(idsOf(items)).toContain("java-ll-1-object-pool");
+    expect(idsOf(items)).toContain("java-low-latency-04-reuse");
     expect(lines).toEqual([]);
   });
 });
