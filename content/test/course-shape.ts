@@ -1,9 +1,13 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { DeckSource } from "@joes-learning-app/kits";
 import { validateDeck } from "@joes-learning-app/kits";
-import { manifestSchema, topicSchema } from "@joes-learning-app/schema";
+import {
+  ITEM_MAX_BYTES,
+  manifestSchema,
+  topicSchema,
+} from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { ENGINE, STEP_MARK, STEPS, VOICE } from "../src/course/steps";
 
@@ -108,10 +112,27 @@ export function describeCourse(course: Course): void {
     run("matches its source, so it is not stale", async () => {
       const m = await manifest();
       const asked = source.slides.flatMap((s) =>
-        s.kind === "question" ? [s.question.id] : [],
+        s.kind === "question" ? [s.question] : [],
       );
+      expect(m.id).toBe(source.id);
       expect(m.version).toBe(source.version);
-      expect(m.questions?.map((q) => q.id)).toEqual(asked);
+      expect(m.questions?.map((q) => q.id)).toEqual(asked.map((q) => q.id));
+      expect(m.questions?.map((q) => q.prompt)).toEqual(
+        asked.map((q) => q.stem),
+      );
+    });
+
+    run("is narrated on every slide, and not too large", async () => {
+      const m = await manifest();
+      const entry = join(folder, "entry" in m ? m.entry : "index.html");
+      expect((await stat(entry)).size).toBeLessThan(ITEM_MAX_BYTES);
+      const html = await readFile(entry, "utf8");
+      expect(html).toContain(
+        `"narration":{"engine":"${ENGINE}","voice":"${VOICE}"}`,
+      );
+      expect(html.match(/data:audio\/mpeg;base64,/g)?.length ?? 0).toBe(
+        source.slides.length,
+      );
     });
 
     run(
