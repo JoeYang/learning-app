@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-03-garbage",
+  "version": 1,
+  "title": "Why garbage hurts",
+  "track": "Java for low-latency trading",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl3-quote-feed",
+      "prompt": "A quote feed allocates freely and can accept pauses of a few hundred milliseconds. What is the cheapest strategy?",
+      "options": [
+        "A low-pause collector",
+        "Rewrite to make no garbage",
+        "The default collector",
+        "A heap that never fills"
+      ],
+      "answer": 2,
+      "why": "G1, the default, aims at 200 ms, so a few hundred milliseconds needs no code change and no special collector. The other strategies cost more than this feed needs.",
+      "slide": 8
+    },
+    {
+      "id": "jl3-zgc-for-engine",
+      "prompt": "A team picks ZGC for the 20 microsecond engine, since its pauses are under a millisecond. What is wrong with that?",
+      "options": [
+        "ZGC is not in Java 25",
+        "1 ms is 50x the budget",
+        "ZGC pauses for seconds",
+        "Pauses hit the mean only"
+      ],
+      "answer": 1,
+      "why": "One millisecond is 1,000 microseconds, 50 times the whole 20 microsecond budget and 333 times the 3 of headroom. ZGC is a good low-pause collector, but the wrong strategy for this path.",
+      "slide": 5
+    },
+    {
+      "id": "jl3-barriers-no-garbage",
+      "prompt": "The path allocates nothing after warm-up, but the process runs ZGC. Does the collector still cost it something?",
+      "options": [
+        "No: no garbage means no cost",
+        "Only while a collection runs",
+        "Only during JVM start-up",
+        "Yes: barriers on references"
+      ],
+      "answer": 3,
+      "why": "The load barrier is code in the application wherever it reads a reference field, and generational ZGC adds store barriers. So the choice of collector is paid on every read and store of a reference, even when no collection cycle happens. It is a steady cost, not a pause.",
+      "slide": 6
+    },
+    {
+      "id": "jl3-session-heap",
+      "prompt": "The path makes 10 MB of garbage a second over 6.5 hours, on a 64 GB box. The budget is 20 microseconds. What fits?",
+      "options": [
+        "A low-pause collector",
+        "The default collector",
+        "Allocate nothing",
+        "A heap that never fills"
+      ],
+      "answer": 2,
+      "why": "10 MB a second for 23,400 seconds is 234 GB, more than the box holds, so the heap fills and a collector must pause, for longer than 20 microseconds. Only no garbage fits.",
+      "slide": 8
+    },
+    {
+      "id": "jl3-pricing-service",
+      "prompt": "A pricing service allocates freely and can accept pauses of about a millisecond. What is the cheapest strategy that fits?",
+      "options": [
+        "A low-pause collector",
+        "The default collector",
+        "Make no garbage at all",
+        "Never collect, ever"
+      ],
+      "answer": 0,
+      "why": "About a millisecond is a low-pause collector's goal. The default collector aims at 200 ms and its pauses range from milliseconds to seconds, and the other two ask for work that this service does not need.",
+      "slide": 8
+    }
+  ]
+}
