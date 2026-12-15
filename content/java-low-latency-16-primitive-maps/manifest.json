@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-16-primitive-maps",
+  "version": 1,
+  "title": "Inside a primitive map",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl16-unknown-ids",
+      "prompt": "A primitive map is 90 percent full. Known ids are fast enough, but unknown ids are very slow. What is the fix?",
+      "options": [
+        "Boxed keys",
+        "A bigger table",
+        "Fewer lookups of known ids",
+        "A different missing value"
+      ],
+      "answer": 1,
+      "why": "An unknown id walks to the end of its run, and runs get long in a full table: about 50 slots at 90 percent, against 2.5 at half full. More empty slots end the walk sooner.",
+      "slide": 5
+    },
+    {
+      "id": "jl16-sized-for-the-day",
+      "prompt": "An Agrona map is built with the number 1,000, at its default load, for 1,000 live orders. What happens?",
+      "options": [
+        "It holds them as built",
+        "It refuses the last ones",
+        "It boxes the extra ids",
+        "It grows before 1,000"
+      ],
+      "answer": 3,
+      "why": "In Agrona the number is slots, not entries. 1,000 becomes 1,024 slots, and at a load of 65 percent the map grows at entry 666. Ask for more slots than orders.",
+      "slide": 6
+    },
+    {
+      "id": "jl16-zero-filled",
+      "prompt": "A map from order id to filled quantity answers 0 for an id it has never seen. What is the danger?",
+      "options": [
+        "It looks like a real order",
+        "The zero is boxed each time",
+        "The lookup walks too far",
+        "The map grows for that id"
+      ],
+      "answer": 0,
+      "why": "A live order with nothing filled also answers 0, so the caller cannot tell them apart. Let a value that can never be a quantity mean missing.",
+      "slide": 7
+    },
+    {
+      "id": "jl16-gone-after-remove",
+      "prompt": "A home-made primitive map loses a live order just after a different order is removed. What is the likely bug?",
+      "options": [
+        "The removed id was boxed",
+        "The table was too large",
+        "The remove left a hole",
+        "The two ids were equal"
+      ],
+      "answer": 2,
+      "why": "The live order had walked past the slot that was emptied. Now its search stops at the hole. A remove must shift later entries back, or mark the slot as removed.",
+      "slide": 11
+    },
+    {
+      "id": "jl16-boxes-are-back",
+      "prompt": "A team swaps in a primitive map, but boxed ids still show in the profile. The field is declared as the standard Map. The fix?",
+      "options": [
+        "Make the table bigger",
+        "Mix the ids before each call",
+        "Box each id once and keep it",
+        "Declare the map's own class"
+      ],
+      "answer": 3,
+      "why": "Through the standard interface each call takes an object, so the id is boxed. The method that takes a plain long is only on the map's own class.",
+      "slide": 9
+    }
+  ]
+}
