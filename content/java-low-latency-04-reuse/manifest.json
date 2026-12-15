@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-04-reuse",
+  "version": 1,
+  "title": "Reuse, don't allocate",
+  "track": "Java for low-latency trading",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl4-read-after-release",
+      "prompt": "A handler releases an order to the pool, then reads its price for a log line. What is wrong?",
+      "options": [
+        "Reading allocates a String",
+        "The pool kept a copy",
+        "It reads a released order",
+        "Nothing: it is still there"
+      ],
+      "answer": 2,
+      "why": "After release the object belongs to the next acquirer. The pool does not stop the read, so the handler may see another order's price. Read what you need before the release.",
+      "slide": 4
+    },
+    {
+      "id": "jl4-keep-messages",
+      "prompt": "A handler keeps recent messages by building a new order object from each reused one. What is the hidden cost?",
+      "options": [
+        "An allocation per message",
+        "Nothing: reuse covers it",
+        "A slower reused object",
+        "Stale reads of old objects"
+      ],
+      "answer": 0,
+      "why": "A new order object for each message is an allocation for each message, which is what reuse is meant to remove. Copy the values you keep into arrays that were made once.",
+      "slide": 5
+    },
+    {
+      "id": "jl4-map-of-long",
+      "prompt": "The book keeps order quantities in a map from Long to Long, keyed by order id. Where is the hidden allocation?",
+      "options": [
+        "Comparing two order ids",
+        "Reading the size of the map",
+        "Hashing the key",
+        "Boxing keys and values"
+      ],
+      "answer": 3,
+      "why": "Each key and value is a Long object, and the standard map makes an entry for each mapping. A map with long keys and long values, kept in arrays, avoids both.",
+      "slide": 6
+    },
+    {
+      "id": "jl4-log-fix",
+      "prompt": "A tick handler logs a line by joining text and the order id. What stops the line allocating?",
+      "options": [
+        "Make the text a bit shorter",
+        "Digits into a byte array",
+        "Join the pieces less often",
+        "Build it twice, keep one copy"
+      ],
+      "answer": 1,
+      "why": "Any String is a new object. Writing the digits into a byte array that was made once allocates nothing, and the text can be made later, off the hot path.",
+      "slide": 7
+    },
+    {
+      "id": "jl4-big-decimal",
+      "prompt": "A path keeps prices as BigDecimal and adds two of them per tick. Where is the hidden allocation?",
+      "options": [
+        "Reading each price field",
+        "Nothing: exact types are free",
+        "A new object per sum",
+        "Comparing the two prices"
+      ],
+      "answer": 2,
+      "why": "A decimal class is exact, but each sum is a new object. A price as a whole number of ticks, in a long, adds with no allocation.",
+      "slide": 9
+    }
+  ]
+}
