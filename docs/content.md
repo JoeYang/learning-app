@@ -30,49 +30,26 @@ content/
 - `compileTree(folder)` compiles every `.java` file under a folder with `javac --release 25 -Xlint:all -Werror` into a temp folder. A warning is an error, so a deprecated call fails. A failure throws the compiler's own message, which names the file and the line.
 - `runMain(classes, className, { timeoutMs })` runs a class. An exit code other than 0 is reported with the output, and a class that does not end within the timeout is killed and reported.
 
-- `checkClasses(root, files)` names the class of every file `Check.java` by its path under the root: `lowlatency/pool/Check.java` is `lowlatency.pool.Check`. A `Check.java` outside the root, or in no package, is an error.
+- `checkClasses(root, files)` names the class of every file `Check.java` by its path under the root: `lowlatency/reuse/Check.java` is `lowlatency.reuse.Check`. A `Check.java` outside the root, or in no package, is an error.
 
 `content/test/javac.test.ts` tests the harness on fixtures in a temp folder.
 
 `content/test/java-tree.test.ts` tests the Java by itself: it compiles the whole of `content/src/java`, and runs every class named `Check` that `checkClasses` finds. So a package is tested from the commit that adds it, with no list to keep, and a tree with no `Check` fails. `content/src/course/java.ts` holds `JAVA_ROOT` and `javaSnippet` for every course.
 
-## The Java track: five sessions
+## The snippet rule
 
-The track "Java for low-latency trading" has five narrated decks, each about ten minutes with five self-marking questions. The app asks no warm-up questions: a session is the deck, then its check.
+Code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)). There is no `<code>` outside a block, and no Java punctuation in the words of a slide or a question. So a slide cannot show code that does not compile. `content/test/snippet-rule.ts` holds the rule: `snippetProblems(deck, regions, limits)` lists what breaks it, and `describeSnippets(decks, limits)` tests some decks against the regions of `content/src/java`. A course gives its own limits: the most lines of a block, the most columns of a line, and the most blocks in a deck. `snippet-rule.test.ts` tests the rule on made-up decks, each way of breaking it included.
 
-| #   | Id                           | Subject                                   |
-| --- | ---------------------------- | ----------------------------------------- |
-| 1   | `agent-sdk-01-when-to-build` | When to build an agent, and how to choose |
-| 2   | `agent-sdk-02-the-loop`      | The loop, and checking its work           |
-| 3   | `agent-sdk-03-tools`         | Tools: the agent-computer interface       |
-| 4   | `agent-sdk-04-mcp`           | Custom tools and MCP                      |
-| 5   | `agent-sdk-05-permissions`   | Permissions: who may do what              |
-| 6   | `agent-sdk-06-hooks`         | Hooks: guarantees around a model          |
-| 7   | `agent-sdk-07-context`       | Context engineering                       |
-| 8   | `agent-sdk-08-subagents`     | Subagents and orchestration               |
-| 9   | `agent-sdk-09-sessions`      | Sessions, state and output                |
-| 10  | `agent-sdk-10-production`    | Running an agent for real                 |
+## Building a narrated deck
 
-Where things live:
-
-- `content/src/java-ll-<n>-<name>.ts` is the source of a deck. `content/src/java-ll/common.ts` holds the track name, the engine (`edge-tts`) and the voice (`en-GB-RyanNeural`), and passes on `javaSnippet` from `content/src/course/java.ts`.
-- `content/src/sessions.ts` lists the sessions in order, each with its check class.
-
-The snippet rule: code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)). There is no `<code>` outside a block, and no Java punctuation in the words of a slide or a question. So a slide cannot show code that does not compile. `content/test/snippet-rule.ts` holds the rule: `snippetProblems(deck, regions, limits)` lists what breaks it, and `describeSnippets(decks, limits)` tests some decks against the regions of `content/src/java`. A course gives its own limits: the most lines of a block, the most columns of a line, and the most blocks in a deck. The five example decks allow 16 lines of 60 columns. `snippet-rule.test.ts` tests the rule on made-up decks, each way of breaking it included.
-
-The tests, all in `content/test` and run by `npm test`:
-
-- `sessions.test.ts` validates each deck, checks its engine and voice and the question rules, builds it silently and runs `checkItem`, and runs `describeSnippets` on the five decks. The Java itself is tested by `java-tree.test.ts`.
-- `built.test.ts` checks the five ids, and for each built folder that exists: the manifest matches the source (so a stale build fails), 4 or more questions with key and why, 8 to 12 minutes, the page under `ITEM_MAX_BYTES`, and the narration by `edge-tts` with `en-GB-RyanNeural`. A folder that is not built is skipped by name.
-
-To build a deck, with `uv` installed and the network available (the text of the slides goes to Microsoft's speech service):
+With `uv` installed and the network available (the text of the slides goes to Microsoft's speech service):
 
 ```text
-npm run build-item -- content/src/java-ll-1-object-pool.ts
-npm run check-item content/java-ll-1-object-pool
+npm run build-item -- content/src/java-low-latency-04-reuse.ts
+npm run check-item content/java-low-latency-04-reuse
 ```
 
-`--voice` is not needed: the source names the voice. To hear the other voice, set `voice: "en-GB-ThomasNeural"` in `content/src/java-ll/common.ts` and build to another `--out` folder.
+`--voice` is not needed: the source names the voice, which is the same for every course (`content/src/course/steps.ts`).
 
 ## The Agent SDK course
 
@@ -96,7 +73,7 @@ Where things live:
 - `content/src/agent-sdk-<nn>-<name>.ts` is the source of a part; `content/src/agent-sdk/parts.ts` lists the written parts in order.
 - `content/src/agent-sdk/sources.md` (Part 1) and `sources-<nn>-<mm>.md` (the parts written together) are the fact ledger: every fact on a slide, with the quote and the page it comes from. A fact with no row does not go on a slide. Before a part is shown, a second agent checks it against the ledger and the live pages.
 
-`content/test/course-shape.ts` holds the checks of a course as `describeCourse`, so that every course is held to the same shape, and `agent-sdk.test.ts` runs them for this one. For each part: the deck validates; its id, track and voice; it opens with its title and asks nothing before it teaches; its teaching slides go principle, rules, cases, with each step present; it ends with exactly five questions, each with `teaches`; the topic lists the parts in order. For a built folder: it matches its source, every question has its `slide`, and it is at most 10 minutes.
+`content/test/course-shape.ts` holds the checks of a course as `describeCourse`, so that every course is held to the same shape, and `agent-sdk.test.ts` runs them for this one. For each part: the deck validates; its id, track and voice; it opens with its title and asks nothing before it teaches; its teaching slides go principle, rules, cases, with each step present; it ends with exactly five questions, each with `teaches`; the topic lists the parts in order. For a built folder: it matches its source, every question has its `slide`, and it is at most 10 minutes. A built folder must also match the prompts of its source, carry a voice clip for every slide, and be under `ITEM_MAX_BYTES`.
 
 ## The trading algorithms course
 
