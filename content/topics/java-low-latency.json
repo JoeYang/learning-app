@@ -14,7 +14,7 @@
     },
     {
       "title": "How do you keep the collector out of the way?",
-      "items": ["java-low-latency-03-garbage"]
+      "items": ["java-low-latency-03-garbage", "java-low-latency-04-reuse"]
     }
   ]
 }
