@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-08-cores",
+  "version": 1,
+  "title": "Threads, cores and the machine",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl8-pinned-not-alone",
+      "prompt": "A hot thread is pinned to core 3, but the scheduler still runs other tasks on core 3. What is missing?",
+      "options": [
+        "A higher thread priority",
+        "Isolating core 3",
+        "A second pinned thread",
+        "A deeper sleep state"
+      ],
+      "answer": 1,
+      "why": "Pinning keeps the thread on its core. It does not keep other tasks off that core. Isolating the core from the scheduler does. A higher priority only changes who wins on a shared core.",
+      "slide": 4
+    },
+    {
+      "id": "jl8-how-to-wait",
+      "prompt": "The gateway must answer within the 3 microsecond headroom, and a core is free to burn. How should it wait for work?",
+      "options": [
+        "Park for a microsecond",
+        "Sleep for a millisecond",
+        "Block on a lock",
+        "Spin on the ring"
+      ],
+      "answer": 3,
+      "why": "Spinning reacts at once and costs a whole core, which the question says is free. Parking, sleeping and blocking free the core, but the wake-up goes through the kernel, and a timed sleep can end 50 µs late or more, far over 3 µs.",
+      "slide": 5
+    },
+    {
+      "id": "jl8-hyperthread-twin",
+      "prompt": "CPUs 2 and 3 share one hyper-threaded core; the engine thread spins on CPU 2. Where does the busy gateway thread go?",
+      "options": [
+        "On CPU 3, to share the cache",
+        "On CPU 2 as well",
+        "On a different core",
+        "Wherever the OS puts it"
+      ],
+      "answer": 2,
+      "why": "Two busy threads on one core slow each other, and sharing the cache does not pay for that. Give the gateway a different core.",
+      "slide": 7
+    },
+    {
+      "id": "jl8-virtual-loop",
+      "prompt": "A team moves the engine's decision loop onto a virtual thread, hoping to cut latency. What is wrong with that?",
+      "options": [
+        "They give scale, not speed",
+        "They need a special collector",
+        "They always pin the core",
+        "Nothing: they are faster"
+      ],
+      "answer": 0,
+      "why": "JEP 444 says virtual threads are not faster threads: they exist to provide scale, not speed. And the scheduler may run one on a different platform thread each time, so it cannot be given a core of its own.",
+      "slide": 9
+    },
+    {
+      "id": "jl8-eight-cores",
+      "prompt": "Which core on our 8-core layout runs logging, away from the hot threads?",
+      "options": [
+        "Core 1, with the engine",
+        "Core 2, with the gateway",
+        "Core 3, with the poller",
+        "Core 0, with the OS"
+      ],
+      "answer": 3,
+      "why": "Core 0 is left to the operating system, its interrupts and logging. A log write on a hot core could stall the thread that spins there. The JVM's helper threads share cores 4 to 7.",
+      "slide": 11
+    }
+  ]
+}
