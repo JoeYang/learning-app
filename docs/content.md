@@ -155,7 +155,7 @@ Where things live:
 
 ## The Java course
 
-The topic `java-low-latency` (`content/topics/java-low-latency.json`, a phone topic) is a course of narrated decks on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, proving the whole path, and what everyday tools such as a hash map cost on it. It is written for Java 25. 14 of its 16 sessions are written so far; the table lists them. Sessions 1 to 13 follow the path; from 14 on, each takes one everyday tool and what it costs there.
+The topic `java-low-latency` (`content/topics/java-low-latency.json`, a phone topic) is a course of narrated decks on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, proving the whole path, and what everyday tools such as a hash map cost on it. It is written for Java 25. 15 of its 16 sessions are written so far; the table lists them. Sessions 1 to 13 follow the path; from 14 on, each takes one everyday tool and what it costs there.
 
 Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `java-low-latency.test.ts` runs `describeCourse` on it, and `describeSnippets` with the limits of a phone: a block of code is 12 lines of 36 columns at most, and a deck shows two blocks at most. One running example runs through all the sessions: the path of a market-data tick through the algo engine and the gateway to an order on the wire, with a made-up budget of 20 microseconds that every session charges its idea against.
 
@@ -175,6 +175,7 @@ Every session has the shape of a course, as "The Agent SDK course" describes it:
 | 12  | `java-low-latency-12-deterministic-core`   | A deterministic core              |
 | 13  | `java-low-latency-13-proving-it`           | Proving it                        |
 | 14  | `java-low-latency-14-hashmap`              | The HashMap on the hot path       |
+| 15  | `java-low-latency-15-hidden-allocations`   | Hidden allocations                |
 
 Where things live:
 
