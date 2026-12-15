@@ -19,6 +19,10 @@
         "java-low-latency-04-reuse",
         "java-low-latency-05-bytes"
       ]
+    },
+    {
+      "title": "How do threads share work without waiting?",
+      "items": ["java-low-latency-06-ordering"]
     }
   ]
 }
