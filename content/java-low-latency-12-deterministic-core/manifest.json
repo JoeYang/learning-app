@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-12-deterministic-core",
+  "version": 1,
+  "title": "A deterministic core",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl12-reproduce",
+      "prompt": "A bad order went out at 10:03. How do you reproduce the engine's state at that moment, offline?",
+      "options": [
+        "Rerun on today's feed",
+        "Restore last snapshot only",
+        "Replay log to 10:03",
+        "Read the output log"
+      ],
+      "answer": 2,
+      "why": "The same inputs in the same order give the same state. Replay the log up to the event at 10:03, on a test build, and you have the state the engine had. A snapshot alone is the state of an earlier time, not of 10:03.",
+      "slide": 2
+    },
+    {
+      "id": "jl12-event-gap",
+      "prompt": "The core has applied event 41. Event 43 arrives next. What does it do?",
+      "options": [
+        "Apply 43 now, and 42 later",
+        "Refuse 43, and wait for 42",
+        "Skip 42 and carry on",
+        "Sort by time stamp, then apply"
+      ],
+      "answer": 1,
+      "why": "The core takes event n plus one only after event n. Event 43 is refused and the state is left as it was. Applying it first, or skipping 42, gives a state that no replay of the log can reproduce.",
+      "slide": 4
+    },
+    {
+      "id": "jl12-which-rule",
+      "prompt": "A core marks a quote stale 5 ms after the last tick. Which test replays safely?",
+      "options": [
+        "Machine clock minus tick time",
+        "A random draw each tick",
+        "A flag set by a timer thread",
+        "Event time minus tick time"
+      ],
+      "answer": 3,
+      "why": "Only the event time is in the log, so only the event time gives the same answer on every replay. The machine clock, a random draw and a flag set by another thread all differ from one run to the next.",
+      "slide": 7
+    },
+    {
+      "id": "jl12-outside-answer",
+      "prompt": "The core needs a risk service's answer. In a replayable core, how does it arrive?",
+      "options": [
+        "As a later event",
+        "A blocking call",
+        "A thread that sets state",
+        "A cache it fills"
+      ],
+      "answer": 0,
+      "why": "The core sends a request as output and applies the answer as a later input event, so the answer is in the log and a replay sees it again. A call from inside the logic, or another thread, would change the state outside the log.",
+      "slide": 8
+    },
+    {
+      "id": "jl12-recovery-time",
+      "prompt": "Replay runs at 2 million events a second. A snapshot is 30 million events behind the crash. How long to recover?",
+      "options": [
+        "30 seconds",
+        "300 seconds",
+        "15 seconds",
+        "60 seconds"
+      ],
+      "answer": 2,
+      "why": "30 million events at 2 million a second is 15 seconds. Load the snapshot, then replay only the tail. A full replay of the whole day would take far longer.",
+      "slide": 11
+    }
+  ]
+}
