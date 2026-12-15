@@ -26,6 +26,7 @@ public final class Check {
         theSearchFindsTheNearestOfMany();
         aPriceOutsideTheWindowGoesToTheFarLevels();
         aFarAwayPriceDoesNotWrapIntoTheWindow();
+        theMaskTurnsOnePriceIntoAnother();
         badRequestsAreRefused();
         theLadderAllocatesNothingAndTheMapDoes();
         theSumsOfTheSlides();
@@ -138,8 +139,19 @@ public final class Check {
         expect(bids.sizeAt(5_025) == 4 && bids.sizeAt(wild) == 0, "and so it is when it goes");
     }
 
+    static void theMaskTurnsOnePriceIntoAnother() {
+        Masked bids = new Masked(1_024);
+        bids.add(6_049, 900);
+        expect(6_049 - 5_025 == 1_024, "one whole window apart");
+        expect(bids.sizeAt(5_025) == 900, "a size at a price that nobody bid");
+        Ladder checked = new Ladder(5_000, 1_024);
+        checked.add(6_049, 900);
+        expect(checked.sizeAt(5_025) == 0, "the checked ladder keeps them apart");
+    }
+
     static void badRequestsAreRefused() {
         refused(() -> new Ladder(0, 100), "a window of 100 slots");
+        refused(() -> new Masked(1_000), "a mask of 1,000 slots");
         refused(() -> new Ladder(0, 64).take(5, 1), "more than the level holds");
         refused(() -> new Ladder(0, 64).take(500, 1), "more than a far level holds");
         for (long none : new long[] {0, -3}) {
