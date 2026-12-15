@@ -27,6 +27,10 @@
         "java-low-latency-07-one-writer",
         "java-low-latency-08-cores"
       ]
+    },
+    {
+      "title": "How do you keep the JVM predictable?",
+      "items": ["java-low-latency-09-jit"]
     }
   ]
 }
