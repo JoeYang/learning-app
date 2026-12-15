@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-06-ordering",
+  "version": 1,
+  "title": "What a thread may assume",
+  "track": "Java for low-latency trading",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl6-unordered-read",
+      "prompt": "The engine thread writes a price field and the gateway thread reads it. Nothing orders the two. Is it safe?",
+      "options": [
+        "Yes: the engine wrote first",
+        "No: it is a data race",
+        "Yes: the field is small",
+        "Yes: the JIT orders it"
+      ],
+      "answer": 1,
+      "why": "Two accesses to one field, at least one a write, with no happens-before order between them, are a data race, however small the field or early the write. The spec warns that counterintuitive results are often possible.",
+      "slide": 4
+    },
+    {
+      "id": "jl6-one-reader",
+      "prompt": "The engine writes one finished order, then hands it to the gateway thread. Which rule is the cheapest that is correct?",
+      "options": [
+        "A lock around the order",
+        "Compare-and-swap",
+        "A volatile field",
+        "An ordered write"
+      ],
+      "answer": 3,
+      "why": "One writer handing one order over needs only an ordered write: a reader that sees the flag sees the data before it. A volatile field, compare-and-swap and a lock are correct too, but each costs more.",
+      "slide": 5
+    },
+    {
+      "id": "jl6-ready-flags",
+      "prompt": "Two threads each set a ready flag, then read the other's. They must not both read zero. Which is the cheapest rule that works?",
+      "options": [
+        "Ordered writes",
+        "Plain fields, no rule",
+        "A volatile field",
+        "A lock around both"
+      ],
+      "answer": 2,
+      "why": "With ordered writes both threads may still read zero. Volatile reads and writes make all threads agree on one order, so at least one sees the other's flag. A lock would work too, but it costs more.",
+      "slide": 7
+    },
+    {
+      "id": "jl6-busy-total",
+      "prompt": "Three strategies raise an exposure total only under a limit; its lock is slow at the open. What is the cheapest correct change?",
+      "options": [
+        "Use compare-and-swap",
+        "Make the total volatile",
+        "Use an ordered write",
+        "Add a second lock"
+      ],
+      "answer": 0,
+      "why": "Several writers, one word, a check then an update: compare-and-swap lets one win and the others retry, with no suspended thread. Volatile and ordered writes lose updates, because two threads can read the same old total and both write back.",
+      "slide": 8
+    },
+    {
+      "id": "jl6-stop-flag",
+      "prompt": "A worker loops until a stop field turns true. In tests it ends. At the close it never does. What is the most likely cause?",
+      "options": [
+        "The stop thread was paused",
+        "The field is not volatile",
+        "The lock was not fair",
+        "The gateway ring was full"
+      ],
+      "answer": 1,
+      "why": "With no rule on the field, the compiler may read it once and reuse the value, so the loop never sees the write. It can pass tests and still hang in production. A paused thread only delays the stop.",
+      "slide": 9
+    }
+  ]
+}
