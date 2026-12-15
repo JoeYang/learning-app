@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-17-object-size",
+  "version": 1,
+  "title": "How big is an order?",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl17-one-more-flag",
+      "prompt": "An order and its header use 53 bytes, so Java gives it 56. You add a flag of one byte. What does each order take now?",
+      "options": [
+        "57 bytes",
+        "64 bytes",
+        "56 bytes",
+        "60 bytes"
+      ],
+      "answer": 2,
+      "why": "The total is rounded up to 8, and 54 still rounds up to 56: the flag uses a byte that was padding. A field of 4 bytes would have made it 64.",
+      "slide": 5
+    },
+    {
+      "id": "jl17-made-at-start-up",
+      "prompt": "A team makes an array for a million orders at start-up, so that the day makes no garbage. New orders still allocate. Why?",
+      "options": [
+        "The array is one slot too small",
+        "The array holds only pointers",
+        "The collector emptied the array",
+        "The orders are boxed on the way in"
+      ],
+      "answer": 1,
+      "why": "A new array of orders is a block of empty pointers. No order exists until someone makes one. Make the orders at start-up too, or keep one array for each field.",
+      "slide": 7
+    },
+    {
+      "id": "jl17-slower-by-evening",
+      "prompt": "A scan over an array of orders gets slower during the day. The code and the number of orders are the same. What changed?",
+      "options": [
+        "Where the orders sit",
+        "The array's length",
+        "The size of each header",
+        "The price type"
+      ],
+      "answer": 0,
+      "why": "Orders made together sit side by side. As they are replaced, neighbours in the array end up far apart in memory, and more reads miss the cache.",
+      "slide": 8
+    },
+    {
+      "id": "jl17-bigger-on-zgc",
+      "prompt": "A test on the default collector gives 56 bytes an order. Production runs the same class on ZGC, and gets 64. Why?",
+      "options": [
+        "ZGC keeps two copies",
+        "The fields moved",
+        "ZGC adds a flag to each field",
+        "Its pointers take 8 bytes"
+      ],
+      "answer": 3,
+      "why": "ZGC has no 4-byte pointers, in any heap. The order holds two pointers, so it needs 8 bytes more. Measure with the flags of production.",
+      "slide": 6
+    },
+    {
+      "id": "jl17-where-to-save",
+      "prompt": "A book's levels take 80 KB, its orders 2.8 MB, and its map from id to order 3.3 MB. Where can you save the most?",
+      "options": [
+        "The levels",
+        "The order's flags",
+        "The map of ids",
+        "The price"
+      ],
+      "answer": 2,
+      "why": "The map is the largest part, and none of it is your data: nodes, boxed ids and a table. A map with primitive keys keeps ids and orders in two arrays.",
+      "slide": 10
+    }
+  ]
+}
