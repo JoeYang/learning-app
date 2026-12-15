@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-19-symbols-and-ids",
+  "version": 1,
+  "title": "Symbols and ids",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl19-hashed-again",
+      "prompt": "A String remembers its hash code. Yet a profile shows symbols being hashed on every message. Why?",
+      "options": [
+        "The map clears the hash codes",
+        "Each message makes a new String",
+        "The symbols have too few letters to store",
+        "The table is nearly full"
+      ],
+      "answer": 1,
+      "why": "The saved hash code belongs to one String object. A String made from a message is a new object, so nothing is saved yet. Pack the letters, and make no String.",
+      "slide": 4
+    },
+    {
+      "id": "jl19-the-wrong-strike",
+      "prompt": "Orders for one option sometimes go out for another. Their ten-character names are packed into one long. The likeliest cause?",
+      "options": [
+        "The names are padded with spaces",
+        "Two threads are sharing the table",
+        "Only eight of them were packed",
+        "The table has too few slots"
+      ],
+      "answer": 2,
+      "why": "A long holds eight characters. Names that differ only in the ninth or tenth then get the same key. Refuse a longer name, or use two longs.",
+      "slide": 10
+    },
+    {
+      "id": "jl19-never-found",
+      "prompt": "A view over the message shows the right letters, but a map keyed by String never finds it. What is the fix?",
+      "options": [
+        "Give the map more slots",
+        "Use the view itself as the stored key",
+        "Make the view once for each message",
+        "Pack the letters into a key"
+      ],
+      "answer": 3,
+      "why": "The view has no equals or hash code of its letters, so the map cannot match it. Packed letters are a plain number, and equal letters give an equal number.",
+      "slide": 9
+    },
+    {
+      "id": "jl19-a-new-symbol",
+      "prompt": "At 2 in the afternoon, an order arrives for a symbol that is not in the table. What should the hot path do?",
+      "options": [
+        "Reject the order",
+        "Add the symbol to the table",
+        "Use number 0",
+        "Keep its text until the close"
+      ],
+      "answer": 0,
+      "why": "Every array was sized for the symbols of the day, and no limit is set for a new one. Number 0 would be another instrument's. Reject it, and say so.",
+      "slide": 7
+    },
+    {
+      "id": "jl19-id-on-a-fill",
+      "prompt": "You choose how your order ids look. Each fill brings one back, and you must find the order. Which id is cheapest to look up?",
+      "options": [
+        "Symbol and time",
+        "Digits from a counter",
+        "Twenty random letters and digits",
+        "The trader's name and a number"
+      ],
+      "answer": 1,
+      "why": "Digits parse to a long where they lie, and a long is the key of a primitive map. The others are text: they need a String, or a key of several longs.",
+      "slide": 8
+    }
+  ]
+}
