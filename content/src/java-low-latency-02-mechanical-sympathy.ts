@@ -59,8 +59,8 @@ const deck: DeckSource = {
   voice: VOICE,
   slides: [
     titleSlide(
-      "Session 2 of 13. Memory is not flat: data in the cache costs almost nothing, and data that is not costs a hundred times more. Cache lines, arrays against chains of objects, and false sharing. Facts are from the sources named.",
-      "Welcome to session two of thirteen on Java for low-latency trading. This session is about mechanical sympathy: laying out data for the processor. First the principle, that memory is not flat. Then the rules: cache lines, arrays against chains of objects, keeping together what is used together, and false sharing. Then three cases, an order book as a chain and as arrays, and Martin Thompson's two counters on one cache line. Five questions close the session.",
+      "Session 2. Memory is not flat: data in the cache costs almost nothing, and data that is not costs a hundred times more. Cache lines, arrays against chains of objects, and false sharing. Facts are from the sources named.",
+      "Welcome to session two on Java for low-latency trading. This session is about mechanical sympathy: laying out data for the processor. First the principle, that memory is not flat. Then the rules: cache lines, arrays against chains of objects, keeping together what is used together, and false sharing. Then three cases, an order book as a chain and as arrays, and Martin Thompson's two counters on one cache line. Five questions close the session.",
     ),
 
     principle(

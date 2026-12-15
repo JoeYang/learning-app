@@ -42,8 +42,8 @@ const deck: DeckSource = {
   voice: VOICE,
   slides: [
     titleSlide(
-      "Session 1 of 13. The average hides the orders that lost, so you design and measure for the tail: percentiles, a budget for each stage, and a clock that starts when the work was due. Facts are from the sources named.",
-      "Welcome to session one of thirteen on Java for low-latency trading. This session is about latency as a distribution, not a single number. First the principle: why the average hides the orders that lost. Then the rules: percentiles, a budget for each stage, and measuring from when the work was due. Then three cases, one of them a load test that paused with the system. Five questions close the session.",
+      "Session 1. The average hides the orders that lost, so you design and measure for the tail: percentiles, a budget for each stage, and a clock that starts when the work was due. Facts are from the sources named.",
+      "Welcome to session one on Java for low-latency trading. This session is about latency as a distribution, not a single number. First the principle: why the average hides the orders that lost. Then the rules: percentiles, a budget for each stage, and measuring from when the work was due. Then three cases, one of them a load test that paused with the system. Five questions close the session.",
     ),
 
     principle(
