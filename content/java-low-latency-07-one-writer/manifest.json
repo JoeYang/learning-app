@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-07-one-writer",
+  "version": 1,
+  "title": "One writer, and the ring buffer",
+  "track": "Java for low-latency trading",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl7-shared-queue",
+      "prompt": "A producer and a consumer share one plain queue. Why does it break the single-writer principle?",
+      "options": [
+        "It allocates each message",
+        "Both sides write its state",
+        "Its size is not a power of two",
+        "Its slots are not padded apart"
+      ],
+      "answer": 1,
+      "why": "Adding to a queue is a write, and so is removing from it, so the producer and the consumer both write its state. The ring splits that state so that each counter has one writer.",
+      "slide": 4
+    },
+    {
+      "id": "jl7-who-writes",
+      "prompt": "In the hop from engine to gateway, which thread writes the head counter of the ring?",
+      "options": [
+        "The engine thread",
+        "Both, in turn",
+        "The operating system",
+        "The gateway thread"
+      ],
+      "answer": 3,
+      "why": "The gateway, the consumer, moves the head as it takes messages. The engine, the producer, moves the tail. Each counter has one writer, which is why the ring needs no lock.",
+      "slide": 11
+    },
+    {
+      "id": "jl7-shared-line",
+      "prompt": "Each ring counter has one writer, yet a profile shows two cores fighting over them. They share a cache line. What is the fix?",
+      "options": [
+        "Put a lock around both",
+        "Merge them into one counter",
+        "Pad each counter apart",
+        "Make both counters volatile"
+      ],
+      "answer": 2,
+      "why": "Counters written by different threads on one cache line contend like one variable. Padding gives each its own line. A lock adds the cost the ring avoids, and merging the counters would give one item two writers.",
+      "slide": 6
+    },
+    {
+      "id": "jl7-catch-up",
+      "prompt": "The gateway stalled, and 400 orders now wait in the ring. How should it catch up?",
+      "options": [
+        "Take all 400 in a batch",
+        "Take one order per pass",
+        "Drop the oldest 300",
+        "Ask the engine to resend them"
+      ],
+      "answer": 0,
+      "why": "The consumer can take everything published since its last look in one call, with one ordered write, so a stalled consumer catches up quickly. Dropping orders loses them, and one per pass is slower.",
+      "slide": 7
+    },
+    {
+      "id": "jl7-ring-full",
+      "prompt": "The ring is full and the engine has another order to send. What must the ring do?",
+      "options": [
+        "Overwrite the oldest message",
+        "Refuse it and tell the caller",
+        "Grow the ring to twice its size",
+        "Drop it and say nothing at all"
+      ],
+      "answer": 1,
+      "why": "A full ring is back-pressure: the offer is refused and nothing in the ring is overwritten. The caller then waits, slows the sender, or sheds on purpose and counts. Dropping silently or growing without limit hides the problem.",
+      "slide": 8
+    }
+  ]
+}
