@@ -2,12 +2,15 @@ package lowlatency.codec;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 
 /** Runs every behaviour that the slides of session 23 claim of the code. It asserts no time. */
 public final class Check {
     private Check() {}
 
+    private static final com.sun.management.ThreadMXBean BEAN =
+        (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     private static final byte[] ACCOUNT = ascii("ACC-17");
     private static final byte[] NOTE = ascii("urgent");
     private static final byte[] TEXT = new byte[65_536];
@@ -36,7 +39,11 @@ public final class Check {
             oldAndNewReadEachOther(memory);
             ownConstantsBreakOnTheUpgrade(memory);
             theLastMessageShowsThrough(memory);
+            neitherWayAllocates(memory);
+            longTextsFitToTheLimit(arena.allocate(200_000));
         }
+        fixSaysTheSame();
+        fixCountsAndSums();
         System.out.println("codec: ok");
     }
 
@@ -61,6 +68,21 @@ public final class Check {
         r.wrap(memory, 0);
         expect(r.account(TEXT) == 0 && text(r.note(TEXT)).equals("urgent"), "an empty account");
         expect(empty.size() == 8 + 29 + 2 + 2 + 6, "an empty text costs two bytes");
+    }
+
+    /** A length takes two bytes with no sign: 40,000 comes back whole, and 65,536 is refused. */
+    static void longTextsFitToTheLimit(MemorySegment memory) {
+        OrderWriter w = order(new OrderWriter().begin(memory, 0));
+        w.text(new byte[40_000]).text(new byte[65_535]);
+        OrderReader r = new OrderReader(true);
+        r.wrap(memory, 0);
+        expect(r.account(TEXT) == 40_000 && r.note(TEXT) == 65_535, "two long texts");
+        try {
+            order(new OrderWriter().begin(memory, 0)).text(new byte[65_536]);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        throw new AssertionError("a text whose length does not fit in two bytes");
     }
 
     static void theHeaderIsWhatTheSlideShows(MemorySegment memory) {
@@ -142,5 +164,65 @@ public final class Check {
         order(w.begin(memory, 0)).text(ACCOUNT).text(NOTE);
         r.wrap(memory, 0);
         expect(r.minQty() == Layout.NONE, "a writer that starts clean sends none");
+    }
+
+    static void neitherWayAllocates(MemorySegment memory) {
+        OrderWriter w = new OrderWriter();
+        OrderReader r = new OrderReader(true);
+        FixOrder fix = new FixOrder();
+        byte[] symbol = ascii("BHP.AX");
+        long sum = 0;
+        long before = 0;
+        int n = 20_000;
+        for (int i = 0; i < 2 * n; i++) {
+            if (i == n) {
+                before = BEAN.getCurrentThreadAllocatedBytes();
+            }
+            order(w.begin(memory, 0)).text(ACCOUNT).text(NOTE);
+            r.wrap(memory, 0);
+            sum += r.price() + r.account(TEXT) + r.note(TEXT);
+            fix.write(i, 456_700, 500, symbol, '1', ACCOUNT);
+            sum += fix.length();
+        }
+        double each = (BEAN.getCurrentThreadAllocatedBytes() - before) / (double) n;
+        expect(each < 1 && sum > 0, "bytes for each order: " + each);
+    }
+
+    private static String fix(long id, long price, int qty) {
+        FixOrder fix = new FixOrder();
+        fix.write(id, price, qty, ascii("BHP.AX"), '1', ACCOUNT);
+        return new String(fix.line(), fix.from(), fix.length(), StandardCharsets.US_ASCII)
+            .replace('\u0001', '|');
+    }
+
+    static void fixSaysTheSame() {
+        String text = fix(7, 456_700, 500);
+        String want = "8=FIX.4.4|9=52|35=D|1=ACC-17|11=7|55=BHP.AX|54=1|38=500|44=45.6700|10=244|";
+        expect(text.equals(want), text);
+        expect(fix(1_000_012_345L, 456_700, 500).length() == 83, "83 bytes, an id of ten digits");
+        expect(fix(0, 1, 1).contains("|44=0.0001|"), "a price below one");
+        expect(fix(Long.MAX_VALUE, 10_000, 1).contains("|11=9223372036854775807|"), "a long id");
+        try {
+            fix(-1, 1, 1);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        throw new AssertionError("a negative id");
+    }
+
+    /** The length is counted, and the sum added up, by another way than the writer's. */
+    static void fixCountsAndSums() {
+        for (long id : new long[] {1, 99, 12_345, 1_000_012_345L, Long.MAX_VALUE}) {
+            String text = fix(id, 456_700 + id % 1_000, 500);
+            int body = text.indexOf('|', text.indexOf("|9=") + 1) + 1;
+            int tail = text.indexOf("|10=") + 1;
+            String length = text.substring(text.indexOf("|9=") + 3, body - 1);
+            expect(tail - body == Integer.parseInt(length), "the length of the body: " + text);
+            int sum = 0;
+            for (char c : text.substring(0, tail).toCharArray()) {
+                sum = (sum + (c == '|' ? 1 : c)) % 256;
+            }
+            expect(text.endsWith("|10=" + "%03d".formatted(sum) + "|"), sum + ": " + text);
+        }
     }
 }
