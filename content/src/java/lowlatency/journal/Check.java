@@ -1,6 +1,8 @@
 package lowlatency.journal;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -8,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** Runs every behaviour that the slides of session 24 claim of the code. It asserts no time. */
 public final class Check {
@@ -22,14 +25,22 @@ public final class Check {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 2 && args[0].equals("write-and-die")) {
+            writeAndDie(Path.of(args[1]));
+        }
         Path dir = Files.createTempDirectory("journal");
         try {
             whatGoesInComesOut(dir.resolve("a"));
             aFullSegmentRefuses(dir.resolve("b"));
             replayStopsAtTheFirstBadRecord(dir.resolve("c"));
             aRestartGoesOnAfterTheLastWholeRecord(dir.resolve("d"));
+            aBatchIsSafeAfterItsForce(dir.resolve("e"));
+            aFailedForceMakesNothingSafe(dir.resolve("e2"));
             theLengthGoesInLast(dir.resolve("e3"));
+            fillWritesItAllAndThenForces();
+            aFullDiskIsReported(dir.resolve("e4"));
             aNewSegmentNeverReplacesAnOldOne(dir.resolve("f"));
+            aDeadProcessLosesNothing(dir.resolve("g"));
         } finally {
             try (var files = Files.list(dir)) {
                 for (Path file : files.toList()) {
@@ -138,6 +149,46 @@ public final class Check {
         }
     }
 
+    static void aBatchIsSafeAfterItsForce(Path path) throws IOException {
+        try (Segment segment = Segment.prepare(path, 64)) {
+            Batch batch = new Batch(segment);
+            expect(batch.append(bytes("one"), 3) == 1, "the first");
+            expect(batch.append(bytes("two"), 3) == 2, "the second");
+            expect(batch.safe() == 0, "appended is not yet safe");
+            batch.commit();
+            expect(batch.safe() == 2, "one force covers both");
+            expect(batch.append(new byte[60], 60) == -1, "full");
+            batch.commit();
+            expect(batch.safe() == 2, "a refused message is never safe");
+        }
+    }
+
+    static void aFailedForceMakesNothingSafe(Path path) throws IOException {
+        try (Segment segment = Segment.prepare(path, 256)) {
+            int[] forces = new int[1];
+            Batch batch = new Batch(segment, () -> {
+                if (++forces[0] == 2) {
+                    throw new IllegalStateException("the disk did not take it");
+                }
+            });
+            batch.append(bytes("one"), 3);
+            batch.append(bytes("two"), 3);
+            batch.commit();
+            expect(forces[0] == 1 && batch.safe() == 2, "one force for two messages");
+            batch.commit();
+            expect(forces[0] == 1, "and none for nothing new");
+            batch.append(bytes("three"), 5);
+            try {
+                batch.commit();
+                throw new AssertionError("a failed force went unnoticed");
+            } catch (IllegalStateException e) {
+                expect(batch.safe() == 2, "what was not forced is not safe");
+            }
+            batch.commit();
+            expect(forces[0] == 3 && batch.safe() == 3, "the next force covers it");
+        }
+    }
+
     /** An append that fails in the middle leaves no length, so there is no half record. */
     static void theLengthGoesInLast(Path path) throws IOException {
         try (Segment segment = Segment.prepare(path, 256)) {
@@ -157,6 +208,45 @@ public final class Check {
         }
     }
 
+    /** A file that nobody filled reads as zeros too, so the calls are looked at, not the file. */
+    static void fillWritesItAllAndThenForces() throws IOException {
+        for (long size : new long[] {1, 4_096, 65_536, 200_001}) {
+            for (int most : new int[] {Integer.MAX_VALUE, 1_000}) {
+                Disk disk = new Disk(most);
+                Segment.fill(disk, size);
+                expect(disk.written == size, "the whole size: " + disk.written);
+                int last = disk.calls.size() - 1;
+                expect(disk.calls.get(last).equals("force true"), "a force at the end");
+                expect(disk.calls.indexOf("force true") == last, "and only there");
+            }
+        }
+    }
+
+    /** Linux has a device that is always full. The file that could not be filled is taken away. */
+    static void aFullDiskIsReported(Path path) throws IOException {
+        Path full = Path.of("/dev/full");
+        if (Files.exists(full)) {
+            try (FileChannel channel = FileChannel.open(full, StandardOpenOption.WRITE)) {
+                Segment.fill(channel, 4_096);
+                throw new AssertionError("a full disk went unnoticed");
+            } catch (IOException e) {
+                expect(e.getMessage().contains("No space left"), "it says why: " + e.getMessage());
+            }
+        }
+        long[] asked = new long[1];
+        Segment.prepare(path, 8_192, (channel, size) -> asked[0] = size).close();
+        expect(asked[0] == 8_192 && Files.size(path) == 8_192, "the whole file is filled");
+        Files.delete(path);
+        try {
+            Segment.prepare(path, 8_192, (channel, size) -> {
+                throw new IOException("no space");
+            });
+            throw new AssertionError("a file that was not filled was handed out");
+        } catch (IOException e) {
+            expect(!Files.exists(path), "and no half file is left");
+        }
+    }
+
     static void aNewSegmentNeverReplacesAnOldOne(Path path) throws IOException {
         try (Segment segment = Segment.prepare(path, 64)) {
             append(segment, "keep me");
@@ -169,5 +259,32 @@ public final class Check {
             return;
         }
         throw new AssertionError("a journal was overwritten");
+    }
+
+    /** Another JVM appends 1,000 messages and is stopped at once, with no force and no close. */
+    static void aDeadProcessLosesNothing(Path path) throws Exception {
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        ProcessBuilder builder = new ProcessBuilder(java, "-cp",
+            System.getProperty("java.class.path"), Check.class.getName(), "write-and-die",
+            path.toString()).redirectErrorStream(true);
+        Map<String, String> env = builder.environment();
+        env.remove("JAVA_TOOL_OPTIONS");
+        Process process = builder.start();
+        String said;
+        try (InputStream in = process.getInputStream()) {
+            said = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        expect(process.waitFor() == 9, "the other JVM was stopped in the middle: " + said);
+        List<String> all = new ArrayList<>();
+        Segment.reopen(path, b -> all.add(new String(b, StandardCharsets.US_ASCII))).close();
+        expect(all.size() == 1_000 && all.get(999).equals("message 999"), "all: " + all.size());
+    }
+
+    private static void writeAndDie(Path path) throws IOException {
+        Segment segment = Segment.prepare(path, SIZE);
+        for (int i = 0; i < 1_000; i++) {
+            expect(append(segment, "message " + i), "there is room");
+        }
+        Runtime.getRuntime().halt(9);
     }
 }
