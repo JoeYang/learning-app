@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-22-snapshots",
+  "version": 1,
+  "title": "Change by swapping",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl22-one-correction",
+      "prompt": "The limits are final arrays in a published version. Someone corrects one instrument in place: first its quantity, then its price. What can go wrong?",
+      "options": [
+        "Nothing: the arrays are final",
+        "The write throws an exception",
+        "An order may meet half of the change",
+        "The collector frees the old arrays too early"
+      ],
+      "answer": 2,
+      "why": "Final protects the reference to an array, and not its slots. The two writes are plain ones, and an order can come between them. Publish a new version, with both limits changed.",
+      "slide": 6
+    },
+    {
+      "id": "jl22-too-large",
+      "prompt": "Each version of the limits allows 100,000 dollars. During a swap, an order of one million passed. What is the likeliest cause?",
+      "options": [
+        "The check read the reference twice",
+        "The reference was volatile",
+        "The new version was built too slowly",
+        "Two threads published at once"
+      ],
+      "answer": 0,
+      "why": "Read twice, the reference can lead to two versions, and the price limit of one met the quantity limit of the other. One read into a local variable keeps the whole check in one version.",
+      "slide": 10
+    },
+    {
+      "id": "jl22-a-lost-change",
+      "prompt": "Two threads change limits, each with copy, change, and a plain store of the reference. Now and then one change is missing. What fixes it?",
+      "options": [
+        "Make the arrays volatile",
+        "Copy the arrays twice, and compare the two copies",
+        "Store the reference first",
+        "Swap only if the old one is still there"
+      ],
+      "answer": 3,
+      "why": "Both threads built on the same old version, and the second store overwrote the first. Compare-and-set notices that the reference has moved. Then read the newer version and build again.",
+      "slide": 7
+    },
+    {
+      "id": "jl22-shared-object",
+      "prompt": "A pool shared by several threads keeps its free list with compare-and-set. Once a week, two orders share an object. What is the fix?",
+      "options": [
+        "A larger pool",
+        "A count of changes beside the top slot",
+        "A volatile field in each order",
+        "Another try, after a short wait, when the swap fails"
+      ],
+      "answer": 1,
+      "why": "The top slot went away and came back, so the swap succeeded on old knowledge. A count that rises with each change makes the two tops different. The swap did not fail, so trying again when it fails changes nothing.",
+      "slide": 11
+    },
+    {
+      "id": "jl22-count-orders",
+      "prompt": "Eight gateway threads each count the orders they send. A chart reads the total once a second, and need not be exact. What fits best?",
+      "options": [
+        "A compare-and-set loop",
+        "One volatile field",
+        "A LongAdder",
+        "A lock"
+      ],
+      "answer": 2,
+      "why": "A LongAdder spreads the count over cells, so the threads do not fight for one cache line, and a total that is a little behind is fine here. A volatile field would lose counts, and a loop or a lock makes the threads fight.",
+      "slide": 8
+    }
+  ]
+}

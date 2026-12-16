@@ -20,6 +20,7 @@ import part18 from "../java-low-latency-18-price-ladder";
 import part19 from "../java-low-latency-19-symbols-and-ids";
 import part20 from "../java-low-latency-20-warm-up";
 import part21 from "../java-low-latency-21-choosing-a-collector";
+import part22 from "../java-low-latency-22-snapshots";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -44,4 +45,5 @@ export const PARTS: readonly DeckSource[] = [
   part19,
   part20,
   part21,
+  part22,
 ];
