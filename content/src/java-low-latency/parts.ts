@@ -25,6 +25,7 @@ import part23 from "../java-low-latency-23-sbe-and-fix";
 import part24 from "../java-low-latency-24-journal";
 import part25 from "../java-low-latency-25-determinism-leaks";
 import part26 from "../java-low-latency-26-clocks";
+import part27 from "../java-low-latency-27-finding-the-cause";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -54,4 +55,5 @@ export const PARTS: readonly DeckSource[] = [
   part24,
   part25,
   part26,
+  part27,
 ];
