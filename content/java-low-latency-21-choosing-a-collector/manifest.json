@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-21-choosing-a-collector",
+  "version": 1,
+  "title": "Choosing a collector",
+  "track": "Java for low-latency trading",
+  "minutes": 10,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl21-clean-log",
+      "prompt": "A gateway runs ZGC. No pause in the log is above 0.1 ms, but at the peak one order waited 60 ms for memory. What do you look for?",
+      "options": [
+        "Allocation stalls, and a larger heap",
+        "A shorter pause target",
+        "Full collections",
+        "An array of more than half a region, made at start-up"
+      ],
+      "answer": 0,
+      "why": "A thread that allocates faster than the collector frees must wait. That is a stall, and not a pause, so the pause lines stay clean. More room, or less garbage, cures it.",
+      "slide": 7
+    },
+    {
+      "id": "jl21-same-garbage",
+      "prompt": "Two G1 services make 100 MB of garbage a second. In A every object dies at once. In B each lives two seconds. Which pauses longer?",
+      "options": [
+        "A: more is dead",
+        "Neither: the rate is the same",
+        "It depends only on the heap size",
+        "B: more is alive to copy"
+      ],
+      "answer": 3,
+      "why": "A young collection copies what is alive and never looks at the dead. In B, about 200 MB are alive at any moment. So the lifetime sets the pause, at the same rate of garbage.",
+      "slide": 2
+    },
+    {
+      "id": "jl21-new-container",
+      "prompt": "A service on Java 25 moves to a container with the same cores and 1.5 GB of memory. No flag names a collector. Pauses grow from 10 to 45 ms. Why?",
+      "options": [
+        "G1 is slower there",
+        "The JVM now picks Serial",
+        "The code must be compiled again",
+        "Containers turn the collector off"
+      ],
+      "answer": 1,
+      "why": "Under 1,792 MB, Java 25 picks Serial, which does all its work in one thread while yours stand still, however many cores there are. Name the collector on the command line, and check it at start-up.",
+      "slide": 11
+    },
+    {
+      "id": "jl21-growing-map",
+      "prompt": "G1, 2 GB. A map is built a hundred times a second, and dropped. Since it passed 50,000 entries, there are many more pauses. What fixes it best?",
+      "options": [
+        "A map with smaller keys",
+        "A shorter pause target",
+        "One map, made at full size and kept",
+        "More threads for the collector to use in each pause"
+      ],
+      "answer": 2,
+      "why": "Past 49,152 entries the map's table is larger than half a region, and G1 gives each new one whole regions of its own. Make the table once, at start-up, and empty it when you reuse it.",
+      "slide": 8
+    },
+    {
+      "id": "jl21-three-then-five",
+      "prompt": "The engine runs G1. The guard counts 3 collections at the open, and 5 at the close. Every pause was short. What does it tell you?",
+      "options": [
+        "Nothing: a few collections a day are normal",
+        "The heap is too large",
+        "The engine runs the wrong collector",
+        "Something there makes garbage"
+      ],
+      "answer": 3,
+      "why": "G1 collects when memory fills up. An engine that allocates nothing while the market is open does not fill it, so two more collections mean that something allocates, and each pause landed on some order. Session 15 shows how to find it.",
+      "slide": 10
+    }
+  ]
+}
