@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-20-warm-up",
+  "version": 1,
+  "title": "Warm before the open",
+  "track": "Java for low-latency trading",
+  "minutes": 10,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl20-one-thousand",
+      "prompt": "Warm-up sends 1,000 messages. The first live order is still as slow as with no warm-up at all. What is the best next step?",
+      "options": [
+        "Remove the warm-up",
+        "Wait longer before the open",
+        "Send far more, then time the first orders",
+        "Send the messages more slowly, over the whole morning"
+      ],
+      "answer": 2,
+      "why": "After 1,000 messages the compiler is still at work, and the first order through its newest code pays. It counts calls, so waiting or going slowly adds nothing. Send far more, then look at the first live orders to see that it was enough.",
+      "slide": 5
+    },
+    {
+      "id": "jl20-first-sell",
+      "prompt": "Warm-up replays 200,000 messages. Live buys are fast from the start, but the first sell takes 25 µs. What was missing?",
+      "options": [
+        "Sells, thousands of them",
+        "A longer tape of the same orders",
+        "A second spare engine",
+        "The live gateway class"
+      ],
+      "answer": 0,
+      "why": "The compiler leaves a trap where a branch was never taken, and the first sell springs it. More of the same orders still never take it. Both sides must be on the tape, each thousands of times.",
+      "slide": 7
+    },
+    {
+      "id": "jl20-ghost-position",
+      "prompt": "At the open the engine shows a position of 40,000 shares, and nobody has traded. The warm-up ran at 6. What was its mistake?",
+      "options": [
+        "It ran too early",
+        "It used the real gateway class",
+        "Its tape had too many buys and too few sells",
+        "Its orders went to the live engine"
+      ],
+      "answer": 3,
+      "why": "A fake order runs the real code and moves the position of the engine that it reaches. Marked for a spare engine, it warms the same compiled code, and the live position stays at zero. An even tape would only hide the mark.",
+      "slide": 8
+    },
+    {
+      "id": "jl20-the-mock",
+      "prompt": "Warm-up uses a mock gateway class so that no order goes out. The first live order takes 30 µs. Which change keeps orders in and fixes it?",
+      "options": [
+        "Run the mock for longer",
+        "The real class, with a ring that leads nowhere",
+        "Warm up with two different mocks",
+        "Switch the mock for the real class one minute before the open"
+      ],
+      "answer": 1,
+      "why": "The compiler builds the code around the classes it has seen. With the real class nothing changes at the open, and the ring decides that nothing goes out. More of a mock, or more mocks, only train it for mocks.",
+      "slide": 10
+    },
+    {
+      "id": "jl20-slow-at-lunch",
+      "prompt": "A warm engine handles a message in 60 ns when busy. At lunch, one comes every 20 ms, and each takes 1.5 µs. The thread sleeps in between. What helps?",
+      "options": [
+        "A longer warm-up",
+        "A profile from yesterday",
+        "Letting the thread spin",
+        "A larger heap"
+      ],
+      "answer": 2,
+      "why": "The code is still compiled, so more warm-up or a saved profile changes nothing. The core went cold while the thread slept. A thread that spins stays on a core that stays warm.",
+      "slide": 11
+    }
+  ]
+}
