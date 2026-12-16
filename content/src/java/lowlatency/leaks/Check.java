@@ -1,5 +1,8 @@
 package lowlatency.leaks;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -22,7 +25,16 @@ public final class Check {
         }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        if (args.length > 0) {
+            System.out.println(switch (args[0]) {
+                case "digest" -> digestOfTheDay();
+                case "format" -> "%.2f".formatted(45.67) + " " + "limit".toUpperCase();
+                case "enum" -> enumOrder(args.length > 1 ? Integer.parseInt(args[1]) : 0);
+                default -> setOrder();
+            });
+            return;
+        }
         equalMapsInTwoOrders();
         theStandbyCancelsTheWrongOrder();
         arrivalOrderHasNoHistory();
@@ -30,6 +42,9 @@ public final class Check {
         theDigestSeesAnyChange();
         sumsOfDoublesDependOnTheOrder();
         theHostChangesText();
+        theSetIsShuffledInEveryRun();
+        theDigestIsTheSameInEveryRun();
+        theOtherJvmsWouldShowALeak();
         aTimerCancelsWhatIsOpen();
         System.out.println("leaks: ok");
     }
@@ -121,6 +136,10 @@ public final class Check {
         return engine.digest();
     }
 
+    private static long digestOfTheDay() {
+        return replay(log(20_000), ArrivalOpen::new, -1);
+    }
+
     static void aSnapshotInTheMiddleChangesNothing() {
         List<Event> log = log(20_000);
         long whole = replay(log, ArrivalOpen::new, -1);
@@ -155,6 +174,52 @@ public final class Check {
         expect(String.format(Locale.GERMANY, "%.2f", 45.67).equals("45,67"), "a German host");
     }
 
+    private static String setOrder() {
+        return String.join(" ", Set.of("BHP", "RIO", "CBA", "NAB", "ANZ"));
+    }
+
+    static void theSetIsShuffledInEveryRun() throws Exception {
+        Set<String> orders = new HashSet<>();
+        for (int run = 0; run < 8; run++) {
+            orders.add(otherJvm("set"));
+        }
+        expect(orders.size() > 1, "eight runs, one order: " + orders);
+    }
+
+    /** The second case: other settings of the host, and the same digest. */
+    static void theDigestIsTheSameInEveryRun() throws Exception {
+        String want = Long.toString(digestOfTheDay());
+        expect(otherJvm("digest").equals(want), "another run");
+        expect(otherJvm("digest", "-Duser.language=tr", "-Duser.timezone=Asia/Tokyo")
+            .equals(want), "a Turkish host in Tokyo");
+        expect(otherJvm("digest", "-Xint").equals(want), "with no compiler");
+    }
+
+    /** The same two test runs, on code that does leak: each must show its leak. */
+    static void theOtherJvmsWouldShowALeak() throws Exception {
+        String here = otherJvm("format", "-Duser.language=en", "-Duser.country=AU");
+        String there = otherJvm("format", "-Duser.language=tr", "-Duser.country=TR");
+        expect(here.equals("45.67 LIMIT") && !there.equals(here), "host settings: " + there);
+        expect(otherJvm("enum").equals(otherJvm("enum")), "the same start, the same order");
+        Set<String> orders = new HashSet<>(List.of(otherJvm("enum")));
+        for (int more = 1; more <= 4; more++) {
+            orders.add(otherJvm("enum " + more));
+        }
+        expect(orders.size() > 1, "more hash codes at start-up move the enums: " + orders);
+    }
+
+    /** The walk over a map with enum keys, after some other objects were hashed first. */
+    private static String enumOrder(int more) {
+        for (int i = 0; i < more; i++) {
+            System.identityHashCode(new Object());
+        }
+        Map<Thread.State, Integer> map = new HashMap<>();
+        for (Thread.State state : Thread.State.values()) {
+            map.put(state, 1);
+        }
+        return map.keySet().toString();
+    }
+
     static void aTimerCancelsWhatIsOpen() {
         Engine engine = new Engine(new ArrivalOpen());
         engine.apply(new Event(Kind.NEW, 1, 7));
@@ -163,5 +228,20 @@ public final class Check {
         engine.apply(new Event(Kind.TIMER, 3, 0));
         expect(engine.open().ids().length == 0, "nothing is open after the timer event");
         expect(engine.digest() != before, "and its cancels went out");
+    }
+
+    private static String otherJvm(String what, String... flags) throws Exception {
+        List<String> command = new ArrayList<>();
+        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        command.addAll(List.of(flags));
+        command.addAll(List.of("-cp", System.getProperty("java.class.path"),
+            Check.class.getName()));
+        command.addAll(List.of(what.split(" ")));
+        Process process = new ProcessBuilder(command).start();
+        try (InputStream in = process.getInputStream()) {
+            String out = new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+            expect(process.waitFor() == 0 && !out.isEmpty(), "the other JVM ended well: " + out);
+            return out;
+        }
     }
 }
