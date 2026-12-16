@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-24-journal",
+  "version": 1,
+  "title": "The journal",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl24-process-died",
+      "prompt": "A JVM appends to a mapped journal, never calls force, and is killed. The machine stays up. What is in the file when a new JVM reads it?",
+      "options": [
+        "Nothing: no force was called",
+        "Every append that had finished",
+        "Only full pages of 4 KB",
+        "All but the last batch before the kill"
+      ],
+      "answer": 1,
+      "why": "The appends are in the kernel's memory, which does not die with the process. A new process reads them. Force matters when the machine itself goes down.",
+      "slide": 5
+    },
+    {
+      "id": "jl24-too-slow",
+      "prompt": "A journal forces after every message and reaches 2,000 a second. It needs 50,000, and a power cut must not take a confirmed one. What helps?",
+      "options": [
+        "No force at all",
+        "Larger messages, with more fields",
+        "A longer queue in front of the journal, with more memory",
+        "One force for each batch, then confirm"
+      ],
+      "answer": 3,
+      "why": "A force covers everything appended before it, so one can serve many messages. Confirm only after the force that covers the message. A queue only hides the wait, and with no force a power cut takes confirmed messages.",
+      "slide": 6
+    },
+    {
+      "id": "jl24-stall-in-a-copy",
+      "prompt": "Appends take 30 ns, but now and then one takes 20 µs. It makes no garbage and no system call, and never forces. What fits best?",
+      "options": [
+        "The first write to new memory of the file",
+        "A collection of garbage, in the middle of the copy",
+        "The checksum of a long message",
+        "A lock inside the copy"
+      ],
+      "answer": 0,
+      "why": "A mapped file gets its memory piece by piece, at the first write, and the thread waits for the kernel meanwhile. A helper that fills and forces the next file ahead of time takes most of that wait.",
+      "slide": 7
+    },
+    {
+      "id": "jl24-bad-record",
+      "prompt": "After a power cut, record 900 fails its checksum. Records 901 to 950 look fine, and none of them was confirmed. What should the restart do?",
+      "options": [
+        "Skip 900, and apply the rest",
+        "Apply 900 as it is",
+        "Stop after 899, and clear the rest",
+        "Read 901 to 950 first, and then come back to 900"
+      ],
+      "answer": 2,
+      "why": "The core takes an event only after the one before it. Without 900, the state after 901 would be wrong, and nobody would know. Stop at 899, keep a copy of the file, and get the rest from a standby or from the exchange.",
+      "slide": 9
+    },
+    {
+      "id": "jl24-disk-is-full",
+      "prompt": "The disk fills during the day, and the journal is a mapped file. Who should find out first?",
+      "options": [
+        "The hot thread, by an exception",
+        "The helper that prepares the next file",
+        "The replay on the next morning",
+        "The client, at the moment when an order is refused"
+      ],
+      "answer": 1,
+      "why": "The helper fills the next file with ordinary writes, and a write call reports a full disk as an exception that it can catch, while there is still room in the present file. An append to a mapped file cannot report it: the thread gets an InternalError, or the JVM dies.",
+      "slide": 8
+    }
+  ]
+}
