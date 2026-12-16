@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-23-sbe-and-fix",
+  "version": 1,
+  "title": "Messages that grow",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl23-strange-account",
+      "prompt": "Since the exchange's upgrade, prices are right but account names are nonsense. Your reader adds its own block length to find them. What is the fix?",
+      "options": [
+        "Take the length from the header",
+        "Read the account first",
+        "Change the constant to the new length",
+        "Ask the exchange to clear its buffer"
+      ],
+      "answer": 0,
+      "why": "The header of each message says how long its block is, so the reader finds the account in old and new messages alike. A new constant works until the next upgrade, and it breaks at once on a message of the old version.",
+      "slide": 10
+    },
+    {
+      "id": "jl23-note-is-account",
+      "prompt": "A handler needs only the note, so it reads just that. It gets the account's text. The schema has the account first. Why?",
+      "options": [
+        "The note was never written",
+        "The byte order is wrong",
+        "The version of the message is too old for a note",
+        "The cursor was still before the account"
+      ],
+      "answer": 3,
+      "why": "The reader has one cursor, and a text starts where the part before it ended. It returns the next text, whatever you call it. Read the account first, or step over it.",
+      "slide": 5
+    },
+    {
+      "id": "jl23-never-filled",
+      "prompt": "Some orders for 300 shares reach the exchange with a minimum quantity of 500, which nobody set. They follow larger orders. What went wrong?",
+      "options": [
+        "The exchange uses an older version of the schema",
+        "The field kept the last order's value",
+        "The checksum was not checked",
+        "Two threads wrote the same field"
+      ],
+      "answer": 1,
+      "why": "The buffer is used again, and nothing clears it. A field that is skipped keeps what the last message wrote. Start each message with the null value in every optional field.",
+      "slide": 11
+    },
+    {
+      "id": "jl23-a-new-field",
+      "prompt": "You add a field to a binary order that other teams already read. Where does it go, so that their readers keep working?",
+      "options": [
+        "Next to the field it goes with",
+        "At the front of the block, so that all see it",
+        "After the last field of the block",
+        "In place of a field that nobody uses"
+      ],
+      "answer": 2,
+      "why": "At the end, every old field keeps its place, and the block length in the header lets an old reader step over the new bytes. Anywhere else, old readers take one field for another.",
+      "slide": 7
+    },
+    {
+      "id": "jl23-length-first",
+      "prompt": "Field 9 of a FIX message gives the length of the body, and stands before it. How do you write it with no garbage?",
+      "options": [
+        "Build the body as a String first",
+        "Write the body first, after a gap, then the front",
+        "Guess it, then fill up the rest of the body with spaces",
+        "Leave field 9 out"
+      ],
+      "answer": 1,
+      "why": "After the body is written, its length is known, and the front can be written backwards into the gap. A String makes garbage and a copy, and field 9 must be there, as the second field.",
+      "slide": 9
+    }
+  ]
+}
