@@ -2,7 +2,7 @@
   "id": "java-low-latency",
   "version": 4,
   "title": "Java for low-latency trading: how is it built to be fast?",
-  "summary": "Twenty-three short sessions on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, proving the whole path, what everyday tools such as a hash map cost on it, how to store orders, prices and symbols, how to stay fast from the first order to the last, and how to send, record and replay what happened. Each session goes principle, rules, cases, then five questions.",
+  "summary": "Twenty-four short sessions on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, proving the whole path, what everyday tools such as a hash map cost on it, how to store orders, prices and symbols, how to stay fast from the first order to the last, and how to send, record and replay what happened. Each session goes principle, rules, cases, then five questions.",
   "screen": "phone",
   "phases": [
     {
@@ -66,7 +66,10 @@
     },
     {
       "title": "How do you send, record and replay?",
-      "items": ["java-low-latency-23-sbe-and-fix"]
+      "items": [
+        "java-low-latency-23-sbe-and-fix",
+        "java-low-latency-24-journal"
+      ]
     }
   ]
 }
