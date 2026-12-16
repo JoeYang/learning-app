@@ -1,0 +1,76 @@
+{
+  "id": "java-low-latency-26-clocks",
+  "version": 1,
+  "title": "Two clocks, two questions",
+  "track": "Java for low-latency trading",
+  "minutes": 9,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "jl26-hung-session",
+      "prompt": "A heartbeat timeout of one second is built on currentTimeMillis. One morning a dead session stays open for an hour. The likeliest cause?",
+      "options": [
+        "The thread was not scheduled for an hour",
+        "The timeout was too short",
+        "The wall clock was set back an hour",
+        "nanoTime wrapped round"
+      ],
+      "answer": 2,
+      "why": "The wall clock can be set, and then a duration taken from it is wrong by the size of the step. nanoTime cannot be set. It belongs to timeouts and heartbeats, and it is not used here at all.",
+      "slide": 11
+    },
+    {
+      "id": "jl26-ninety",
+      "prompt": "Your stamp minus the exchange's gives 90 µs. Your clock may be off by up to 70 µs. What do you know about the delay?",
+      "options": [
+        "It is 90 µs",
+        "It is between 20 and 160 µs",
+        "It is at least 90 µs",
+        "Nothing at all, not even its size"
+      ],
+      "answer": 1,
+      "why": "The difference is the delay plus the distance between the clocks. That can be 70 either way, so the delay is 90, give or take 70. Give the error with the number, or time a message there and back on one clock.",
+      "slide": 8
+    },
+    {
+      "id": "jl26-same-millisecond",
+      "prompt": "Two orders in the log have the same time from currentTimeMillis. You must show which one came first. What should the log have had?",
+      "options": [
+        "A sequence number",
+        "The value of nanoTime",
+        "The thread",
+        "A time with nine digits"
+      ],
+      "answer": 0,
+      "why": "A hundred orders can share a millisecond. More digits make a tie rarer, and not impossible, and a clock on the wall can go back. Two threads can read the same nanoTime, and after a restart it may start from another point. A number given by the one writer of the log says which came first.",
+      "slide": 6
+    },
+    {
+      "id": "jl26-too-many-stamps",
+      "prompt": "A loop handles many messages a pass, and calls nanoTime for each, to check a one-second timeout. What is the cheapest change that is still right?",
+      "options": [
+        "Use currentTimeMillis for the timeouts",
+        "Check only every tenth message",
+        "Move the timeouts to another thread",
+        "Read the clock once for each pass"
+      ],
+      "answer": 3,
+      "why": "One time for the whole pass is old by one pass at most, and a timeout of a second does not notice. The wall clock costs as much and can jump. Every tenth message checks nothing when messages stop, and that is when a timeout matters. Another thread would have to share state with this one.",
+      "slide": 7
+    },
+    {
+      "id": "jl26-nine-digits",
+      "prompt": "Your high-frequency orders carry stamps with nine digits. A check finds the clock 400 µs away from UTC. Do you meet the EU limits?",
+      "options": [
+        "Yes: the steps are fine",
+        "No: it must be within 100 µs",
+        "Yes: the limit is one millisecond",
+        "No: nine digits are more than the law allows"
+      ],
+      "answer": 1,
+      "why": "The rule asks for two things: steps of 0.1 µs or finer, and a clock within 100 µs of UTC. The digits meet the first. The second is the work of the host that keeps the clock in step.",
+      "slide": 9
+    }
+  ]
+}

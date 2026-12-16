@@ -1,8 +1,8 @@
 {
   "id": "java-low-latency",
-  "version": 4,
+  "version": 5,
   "title": "Java for low-latency trading: how is it built to be fast?",
-  "summary": "Twenty-five short sessions on building a low-latency trading path in Java: where the time goes, keeping the collector out of the way, sharing work between threads without waiting, keeping the JVM predictable, proving the whole path, what everyday tools such as a hash map cost on it, how to store orders, prices and symbols, how to stay fast from the first order to the last, and how to send, record and replay what happened. Each session goes principle, rules, cases, then five questions.",
+  "summary": "Twenty-six short sessions on building a low-latency trading path in Java: where the time goes, keeping the collector away, sharing work between threads, keeping the JVM predictable, proving the path, what everyday tools cost, storing orders, prices and symbols, staying fast all day, sending, recording and replaying, and finding out why an order was late. Each session goes principle, rules, cases, then five questions.",
   "screen": "phone",
   "phases": [
     {
@@ -71,6 +71,10 @@
         "java-low-latency-24-journal",
         "java-low-latency-25-determinism-leaks"
       ]
+    },
+    {
+      "title": "How do you find out why it was late?",
+      "items": ["java-low-latency-26-clocks"]
     }
   ]
 }
