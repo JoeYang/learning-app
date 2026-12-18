@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
 import { checkItem } from "../check/check-item";
+import type { CheckQuestionSource } from "../types";
 import { clipsFor, smallDeck } from "../testing/deck";
 import { slide, titleSlide } from "./markup";
 import { dataBlock, renderDeck } from "./render";
@@ -442,6 +443,69 @@ describe("renderDeck: the manifest", () => {
   });
 });
 
+/** Two check questions for `smallDeck()`: no slide shows them, and each names the slide that teaches it. */
+const CHECK: CheckQuestionSource[] = [
+  {
+    id: "obs-4",
+    stem: "<p>What is held <em>by the subject</em>?</p>",
+    options: ["A list of observers", "A list of subjects", "Nothing at all"],
+    answer: 1,
+    why: "The subject keeps its list of observers.",
+    teaches: "The idea",
+  },
+  {
+    id: "obs-5",
+    stem: "<p>Which call tells the observers?</p>",
+    options: ["notify", "detach", "attach"],
+    answer: 0,
+    why: "notify tells every observer that is attached.",
+    teaches: "In code",
+  },
+];
+
+describe("renderDeck: check questions, which no slide shows", () => {
+  const checked = smallDeck({ check: CHECK });
+  const made = renderDeck(checked, clipsFor(checked));
+
+  it("puts them in the manifest after the slide questions, each with the slide that teaches it", () => {
+    const questions =
+      made.manifest.kind === "deck" ? made.manifest.questions : undefined;
+    expect(questions?.map((q) => [q.id, q.slide])).toEqual([
+      ["obs-1", undefined],
+      ["obs-2", undefined],
+      ["obs-3", undefined],
+      ["obs-4", 2],
+      ["obs-5", 6],
+    ]);
+    expect(questions?.[3]).toMatchObject({
+      prompt: "What is held by the subject?",
+      options: ["A list of observers", "A list of subjects", "Nothing at all"],
+      answer: 1,
+    });
+  });
+
+  it("renders nothing new: the same questions on the page, and the same slides", () => {
+    const asked = (page: string) =>
+      [...page.matchAll(/data-q="([^"]+)"/g)].map((m) => m[1]);
+    expect(asked(made.html)).toEqual(["obs-1", "obs-2", "obs-3"]);
+    expect(made.html).not.toContain("What is held");
+    expect(made.html).not.toContain("tells every observer");
+    expect(made.html.match(/<section class="slide/g)).toHaveLength(
+      checked.slides.length,
+    );
+  });
+
+  it("counts only the questions of the slides in the tally", () => {
+    expect(made.html).toContain(
+      "You have answered 0 of the 3 questions so far.",
+    );
+  });
+
+  it("makes the same page as a deck with no check questions, but for the manifest", () => {
+    expect(made.html).toBe(html);
+  });
+});
+
 describe("renderDeck: a page that the checker passes", () => {
   const folders: string[] = [];
   afterEach(async () => {
@@ -458,6 +522,21 @@ describe("renderDeck: a page that the checker passes", () => {
       JSON.stringify(manifest, null, 2),
     );
     await writeFile(join(folder, "index.html"), html);
+    const result = await checkItem(folder);
+    expect(result.problems).toEqual([]);
+    expect(result.ok).toBe(true);
+  }, 60_000);
+
+  it("passes checkItem with check questions: a manifest question that its page never asks", async () => {
+    const checked = smallDeck({ check: CHECK });
+    const rendered = renderDeck(checked, clipsFor(checked));
+    const folder = await mkdtemp(join(tmpdir(), "render-deck-"));
+    folders.push(folder);
+    await writeFile(
+      join(folder, "manifest.json"),
+      JSON.stringify(rendered.manifest, null, 2),
+    );
+    await writeFile(join(folder, "index.html"), rendered.html);
     const result = await checkItem(folder);
     expect(result.problems).toEqual([]);
     expect(result.ok).toBe(true);

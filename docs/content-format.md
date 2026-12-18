@@ -65,6 +65,8 @@ A field that is not in the table is refused. A quiz has no `entry`.
 
 Give `slide` to a question that a deck teaches. When the learner misses it, the done screen of the app links to that slide: "Look again: slide 4". A question with no `slide` shows its `why` only. In a narrated deck, which is built, give the question slide `teaches`, the heading of the slide that teaches it; the build writes the number ([kits.md](kits.md)).
 
+**The order of the questions.** In a narrated deck the `questions` of the manifest are the questions of the slides, in the order of the slides, and then the **check questions**: the optional `check` list of the source, in its order. A check question is asked by no slide, only by the check at the end of the session (see [app.md](app.md)), so it is the way to ask a deck's learner a new question after the deck. It has `id`, `stem`, `options`, `answer`, `why` and `teaches` (required: the heading of the teaching slide that it tests, which gives its `slide`).
+
 The checker words a missing or wrong key and a missing or blank `why` for an author, and names the question by its place and id: `manifest.json: question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.`
 
 ## Topics
@@ -243,7 +245,7 @@ The exit code is **0** when the item is built and passes the checker, **1** for 
 
 ### The rules of a deck
 
-A deck is a `DeckSource`: `{ id, version, title, track, engine?, voice?, slides }`. A slide is a title slide, a teaching slide or a question slide, made with the helpers `titleSlide`, `slide` and `questionSlide`. The helpers `env`, `figure`, `table`, `hl`, `steps`, `cols` and `code` make the markup of a slide. The markup is yours: only `code` escapes its text. Each slide has `say`, the text that the voice reads, which is not the text on the slide. The build refuses a deck in which:
+A deck is a `DeckSource`: `{ id, version, title, track, engine?, voice?, slides, check? }`. A slide is a title slide, a teaching slide or a question slide, made with the helpers `titleSlide`, `slide` and `questionSlide`. The helpers `env`, `figure`, `table`, `hl`, `steps`, `cols` and `code` make the markup of a slide. The markup is yours: only `code` escapes its text. Each slide has `say`, the text that the voice reads, which is not the text on the slide. The build refuses a deck in which:
 
 - there are no slides, or a slide has blank `say`;
 - `say` is over 3000 characters, or has a symbol that a voice reads badly: use letters, numbers, spaces and `. , ; : ? ! ' ’ " “ ” ( ) - – —` only;

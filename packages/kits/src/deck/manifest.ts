@@ -7,8 +7,10 @@ import { visibleText } from "./markup";
 export const DECK_ENTRY = "index.html";
 
 /**
- * The questions of a deck as the manifest has them, in the order of the slides: plain text, with
- * the id, the key and the reason. A slide that asks no question adds none.
+ * The questions of a deck as the manifest has them: plain text, with the id, the key and the
+ * reason. The questions of the slides come first, in the order of the slides (a slide that asks
+ * no question adds none), and the check questions of the source follow, in their own order. A
+ * check question comes after every slide, so any teaching slide of the deck can teach it.
  */
 export function deckQuestions(source: DeckSource): Question[] {
   const out: Question[] = [];
@@ -21,22 +23,40 @@ export function deckQuestions(source: DeckSource): Question[] {
       q.teaches === undefined
         ? []
         : teachingSlides(slides, index, text(q.teaches));
-    out.push({
-      id: q.id as string,
-      prompt: visibleText(text(q.stem)),
-      options: list(q.options).map((option) => visibleText(text(option))),
-      answer: q.answer as number,
-      why: visibleText(text(q.why)),
-      ...(teacher.length === 1 ? { slide: teacher[0] } : {}),
-    });
+    out.push(manifestQuestion(q, teacher));
   });
+  for (const raw of list(source.check)) {
+    const q = asRecord(raw);
+    out.push(
+      manifestQuestion(
+        q,
+        teachingSlides(slides, slides.length, text(q.teaches)),
+      ),
+    );
+  }
   return out;
+}
+
+/** One question of the manifest from a question of the source, and the slides that teach it. */
+function manifestQuestion(
+  q: Record<string, unknown>,
+  teacher: readonly number[],
+): Question {
+  return {
+    id: q.id as string,
+    prompt: visibleText(text(q.stem)),
+    options: list(q.options).map((option) => visibleText(text(option))),
+    answer: q.answer as number,
+    why: visibleText(text(q.why)),
+    ...(teacher.length === 1 ? { slide: teacher[0] } : {}),
+  };
 }
 
 /**
  * The numbers, from 1 with the title slide, of the teaching slides before slide `before` (an
  * index from 0) whose heading is `heading`. A question that names its teacher must match exactly
- * one; `validateDeck` refuses none or several, and the manifest then gives no `slide`.
+ * one; `validateDeck` refuses none or several, and the manifest then gives no `slide`. A check
+ * question comes after every slide, so it asks with `before` set to the number of slides.
  */
 export function teachingSlides(
   slides: readonly unknown[],
