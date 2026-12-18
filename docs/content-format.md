@@ -251,6 +251,7 @@ A deck is a `DeckSource`: `{ id, version, title, track, engine?, voice?, slides,
 - `say` is over 3000 characters, or has a symbol that a voice reads badly: use letters, numbers, spaces and `. , ; : ? ! ' ’ " “ ” ( ) - – —` only;
 - a slide has more than 90 visible words;
 - a question, on a slide or in `check`, has no text, or no unique id (a slug; an id is unique across both), or fewer than 3 or more than 5 different options, or an `answer` that is not one of them, or no `why`;
+- a question that names the slide that teaches it (`teaches`) names none or several teaching slides before it, or a check question names none or several teaching slides of the deck (a check question must name one);
 - with 3 or more questions, counting the slide questions and the check questions together, the right answer is always in one place, or is the longest option in most questions;
 - the figures are not numbered 1, 2, 3 in order;
 - the `engine` is not `polly` or `edge-tts`, or the `voice` is not one of the voices of that engine.

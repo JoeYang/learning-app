@@ -117,6 +117,24 @@ export function validateDeck(source: DeckSource): BuildProblem[] {
   list(source.check).forEach((raw, index) => {
     const where = checkPlace(index);
     const asked = asRecord(raw);
+    const name = text(asked.teaches);
+    // No slide shows a check question, so any teaching slide of the deck can teach it.
+    const found = teachingSlides(slides, slides.length, name).length;
+    if (name === "") {
+      out.push({
+        where,
+        message:
+          "a check question names the slide that teaches it. Add teaches, with the heading of a slide made with slide().",
+      });
+    } else if (found !== 1) {
+      out.push({
+        where,
+        message:
+          found === 0
+            ? `teaches ${JSON.stringify(name)}, but no teaching slide of the deck has that heading. Name the heading of a slide made with slide().`
+            : `teaches ${JSON.stringify(name)}, but ${String(found)} teaching slides have that heading. Give them different headings.`,
+      });
+    }
     entries.push({ where, question: facts(asked) });
   });
 

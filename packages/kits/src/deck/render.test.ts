@@ -504,6 +504,23 @@ describe("renderDeck: check questions, which no slide shows", () => {
   it("makes the same page as a deck with no check questions, but for the manifest", () => {
     expect(made.html).toBe(html);
   });
+
+  it("refuses check questions that name no teaching slide, and names each", () => {
+    const bad = smallDeck({
+      check: CHECK.map((q) => ({ ...q, teaches: "Nowhere" })),
+    });
+    let error: unknown;
+    try {
+      renderDeck(bad, clipsFor(bad));
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).problems.map((p) => p.where)).toEqual([
+      "check question 1",
+      "check question 2",
+    ]);
+  });
 });
 
 describe("renderDeck: a page that the checker passes", () => {
