@@ -485,7 +485,7 @@ test.describe("the done screen", () => {
     context,
   }) => {
     await mockApi(context);
-    // The deck is right, so the check asks q-2, q-3 and q-1. Miss q-3, which names no slide.
+    // The deck is right, so the check asks q-2, q-3 and q-4. Miss q-3, which names no slide.
     await playDeck(page, { deck: 0, check: [0, 1, 0] });
     await expect(misses(page)).toHaveCount(1);
     const miss = misses(page).first();
@@ -534,15 +534,12 @@ test.describe("the done screen", () => {
     context,
   }) => {
     await mockApi(context);
-    // The check asks q-1 (slide 2), q-2 (slide 3) and q-3 (no slide): miss all three.
+    // The deck is right, so the check asks q-2 (slide 3), q-3 and q-4 (no slide): miss all three.
     await playDeck(page, { deck: 0, check: [1, 1, 1] });
-    await expect(
-      page.getByRole("link", { name: "Look again: slide 2" }),
-    ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Look again: slide 3" }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: /Look again/ })).toHaveCount(2);
+    await expect(page.getByRole("link", { name: /Look again/ })).toHaveCount(1);
     await expect(misses(page)).toHaveCount(3);
   });
 

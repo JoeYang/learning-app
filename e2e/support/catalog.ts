@@ -68,8 +68,9 @@ export function strategyQuiz(): FixtureItem {
 }
 
 /**
- * The deck: T-5's template, with the three manifest questions of the plan. Its slide 2 asks
- * `q-1`; `q-2` and `q-3` are for the check. `q-1` names slide 2 and `q-2` names slide 3.
+ * The deck: T-5's template, with four manifest questions. Its slide 2 asks `q-1`; `q-2`, `q-3`
+ * and `q-4` are asked by no page, so the check has three questions that the deck did not ask.
+ * `q-1` names slide 2 and `q-2` names slide 3.
  */
 export function observerDeck(): FixtureItem {
   const files = templateFiles("deck", "observer-deck");
@@ -79,7 +80,12 @@ export function observerDeck(): FixtureItem {
   return {
     manifest: manifestOf(files, {
       title: "The Observer pattern",
-      questions: [{ ...first, slide: 2 }, extra("q-2", 3), extra("q-3")],
+      questions: [
+        { ...first, slide: 2 },
+        extra("q-2", 3),
+        extra("q-3"),
+        extra("q-4"),
+      ],
     }),
     entry: {
       body: fileText(files["index.html"]),
