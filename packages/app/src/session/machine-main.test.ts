@@ -244,27 +244,74 @@ describe("leaving the main step", () => {
     ignored(deck(), next);
   });
 
-  it("goes to the check after done, with up to 3 questions: the missed first", () => {
+  it("goes to the check after done, with the questions that were not asked: 3 at most", () => {
+    const manifest = deckManifest({
+      questions: ["a", "b", "c", "d", "e"].map((id) => question(id)),
+    });
     const { state } = run(
-      deck(),
-      itemAnswer("q-1", 0),
-      itemAnswer("q-2", 2),
+      deck({ manifest }),
+      itemAnswer("a", 0),
+      itemAnswer("b", 2),
       itemDone,
       next,
     );
     expect(state).toMatchObject({
       step: "check",
       index: 0,
-      check: ["q-2", "q-3", "q-1"],
+      check: ["c", "d", "e"],
     });
   });
 
-  it("asks only as many check questions as the item has, up to 3", () => {
+  it("does not ask a missed question again, nor one that was right", () => {
+    const manifest = deckManifest({
+      questions: ["a", "b", "c", "d", "e", "f"].map((id) => question(id)),
+    });
+    const { state } = run(
+      deck({ manifest }),
+      itemAnswer("b", 2),
+      itemAnswer("e", 0),
+      itemDone,
+      next,
+    );
+    expect(state.check).toEqual(["a", "c", "d"]);
+  });
+
+  it("asks only as many check questions as the item has left, up to 3", () => {
     const manifest = deckManifest({
       questions: ["a", "b", "c", "d", "e"].map((id) => question(id)),
     });
     const { state } = run(deck({ manifest }), itemDone, next);
     expect(state.check).toEqual(["a", "b", "c"]);
+    const asked = run(
+      deck({ manifest }),
+      ...["a", "b", "c", "d"].map((q) => itemAnswer(q, 0)),
+      itemDone,
+      next,
+    ).state;
+    expect(asked.check).toEqual(["e"]);
+  });
+
+  it("goes from Continue straight to the done screen when the item asked all its questions", () => {
+    const { state, events } = run(
+      deck(),
+      itemAnswer("q-1", 0),
+      itemAnswer("q-2", 2),
+      itemAnswer("q-3", 0),
+      itemDone,
+      next,
+    );
+    expect(state).toMatchObject({
+      step: "done",
+      check: [],
+      mainFinished: true,
+      finishedAt: NOW.toISOString(),
+    });
+    expect(events.map((e) => e.type)).toEqual([
+      "answer",
+      "answer",
+      "answer",
+      "done",
+    ]);
   });
 
   it("goes straight to the done screen when the item has no questions", () => {
@@ -285,7 +332,7 @@ describe("leaving the main step", () => {
     ignored(once.state, next);
   });
 
-  it("takes the check questions from the main step, and not from the answers of an old warm-up", () => {
+  it("takes the questions that were asked from the main step, and not from the answers of an old warm-up", () => {
     const oldMiss: SessionAnswer = {
       step: "warmup",
       item: "strategy-1",
@@ -301,7 +348,7 @@ describe("leaving the main step", () => {
       itemDone,
       next,
     );
-    expect(state.check).toEqual(["q-1", "q-2", "q-3"]);
+    expect(state.check).toEqual(["q-1", "q-2"]);
   });
 
   it("lets the person leave with Finish when the item never calls done, with no done event", () => {
@@ -312,6 +359,34 @@ describe("leaving the main step", () => {
       mainFinished: true,
       check: ["q-1", "q-2", "q-3"],
     });
+  });
+
+  it("takes the next 3 unasked questions when the person leaves with Finish after 2", () => {
+    const manifest = deckManifest({
+      questions: ["a", "b", "c", "d", "e"].map((id) => question(id)),
+    });
+    const { state } = run(
+      deck({ manifest }),
+      itemAnswer("a", 0),
+      itemAnswer("b", 2),
+      { type: "finishMain" },
+    );
+    expect(state).toMatchObject({
+      step: "check",
+      mainFinished: true,
+      check: ["c", "d", "e"],
+    });
+  });
+
+  it("goes from Finish to the done screen when the item asked every question", () => {
+    const { state } = run(
+      deck(),
+      itemAnswer("q-1", 0),
+      itemAnswer("q-2", 0),
+      itemAnswer("q-3", 0),
+      { type: "finishMain" },
+    );
+    expect(state).toMatchObject({ step: "done", check: [] });
   });
 
   it("goes from Finish to the done screen when there is no check", () => {

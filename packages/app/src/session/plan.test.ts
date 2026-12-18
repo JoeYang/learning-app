@@ -108,9 +108,12 @@ const answerOf = (
 });
 const wrong = (q: string) => answerOf(q, { choice: 1, correct: false });
 
-describe("pickCheck", () => {
+describe("pickCheck: only the questions that the main step did not ask", () => {
   const six = deckManifest({
     questions: ["a", "b", "c", "d", "e", "f"].map((id) => question(id)),
+  });
+  const five = deckManifest({
+    questions: ["a", "b", "c", "d", "e"].map((id) => question(id)),
   });
 
   it("is at most 3", () => {
@@ -118,56 +121,87 @@ describe("pickCheck", () => {
     expect(pickCheck(six, [])).toHaveLength(3);
   });
 
-  it("takes the questions that were missed first, then those not asked, then the rest", () => {
+  it("is empty when the main step asked every question", () => {
+    const answers = ["a", "b", "c", "d", "e"].map((q) => answerOf(q));
+    expect(pickCheck(five, answers)).toEqual([]);
+  });
+
+  it("is empty when every question was asked, whether it was right or wrong", () => {
     const answers = [
       answerOf("a"),
+      wrong("b"),
+      answerOf("c"),
       wrong("d"),
-      answerOf("b"),
-      wrong("f"),
       answerOf("e"),
     ];
-    // missed: d f. not asked: c. the rest: a b e. Only 3 fit.
-    expect(pickCheck(six, answers)).toEqual(["d", "f", "c"]);
+    expect(pickCheck(five, answers)).toEqual([]);
   });
 
-  it("keeps the order of the manifest inside each group", () => {
-    const answers = [wrong("e"), wrong("b"), wrong("c")];
-    expect(pickCheck(six, answers)).toEqual(["b", "c", "e"]);
+  it("takes the other 3 when 2 of 5 were asked, in the order of the manifest", () => {
+    expect(pickCheck(five, [answerOf("b"), answerOf("a")])).toEqual([
+      "c",
+      "d",
+      "e",
+    ]);
+    expect(pickCheck(five, [answerOf("d"), wrong("b")])).toEqual([
+      "a",
+      "c",
+      "e",
+    ]);
   });
 
-  it("fills the rest from the questions that were not asked, in manifest order", () => {
-    const answers = [wrong("c"), answerOf("a"), answerOf("b")];
+  it("does not ask a missed question again", () => {
+    const answers = [wrong("a"), wrong("b"), answerOf("c")];
+    expect(pickCheck(six, answers)).toEqual(["d", "e", "f"]);
+  });
+
+  it("does not ask a question again that was answered right", () => {
+    const answers = [answerOf("a"), answerOf("b")];
     expect(pickCheck(six, answers)).toEqual(["c", "d", "e"]);
   });
 
-  it("fills the rest from the questions that were answered right, when all were asked", () => {
-    const answers = ["a", "b", "c", "d", "e", "f"].map((q) => answerOf(q));
-    expect(pickCheck(six, answers)).toEqual(["a", "b", "c"]);
-  });
-
-  it("takes all of them when the item has fewer than 3", () => {
+  it("takes fewer than 3 when fewer were left, and all of them when the item has fewer than 3", () => {
+    expect(
+      pickCheck(
+        five,
+        ["a", "b", "c", "d"].map((q) => answerOf(q)),
+      ),
+    ).toEqual(["e"]);
     const two = deckManifest({ questions: [question("a"), question("b")] });
-    expect(pickCheck(two, [answerOf("a")])).toEqual(["b", "a"]);
+    expect(pickCheck(two, [answerOf("a")])).toEqual(["b"]);
+    expect(pickCheck(two, [])).toEqual(["a", "b"]);
   });
 
-  it("counts a question as missed when its first answer was wrong, even if a retry was right", () => {
+  it("counts a question as asked when its first answer was wrong, even if a retry was right", () => {
     const answers = [
-      wrong("e"),
-      answerOf("e", { firstTry: false }),
-      answerOf("a"),
+      wrong("a"),
+      answerOf("a", { firstTry: false }),
+      answerOf("b"),
     ];
-    expect(pickCheck(six, answers)[0]).toBe("e");
+    expect(pickCheck(five, answers)).toEqual(["c", "d", "e"]);
   });
 
-  it("does not count a question as missed for a first answer that was right", () => {
-    const answers = [answerOf("a"), wrong("a")];
-    expect(pickCheck(six, answers)).toEqual(["b", "c", "d"]);
+  it("counts a skip in the main step as asked", () => {
+    const skipped = answerOf("a", { choice: null, correct: false });
+    expect(pickCheck(five, [skipped])).toEqual(["b", "c", "d"]);
   });
 
-  it("ignores answers of other steps", () => {
+  it("takes the first 3 questions of a listen: it asked nothing", () => {
+    const listen = listenManifest({
+      questions: ["a", "b", "c", "d"].map((id) => question(id)),
+    });
+    expect(pickCheck(listen, [])).toEqual(["a", "b", "c"]);
+    expect(pickCheck(listenManifest(), [])).toEqual(["m-1"]);
+  });
+
+  it("takes the first 3 questions of a deck that was left before it asked any", () => {
+    expect(pickCheck(six, [])).toEqual(["a", "b", "c"]);
+  });
+
+  it("ignores answers of other steps: they do not count as asked", () => {
     const answers = [
-      answerOf("e", { step: "warmup", correct: false }),
-      answerOf("d", { step: "check", correct: false }),
+      answerOf("a", { step: "warmup", correct: false }),
+      answerOf("b", { step: "check", correct: false }),
     ];
     expect(pickCheck(six, answers)).toEqual(["a", "b", "c"]);
   });
@@ -182,6 +216,7 @@ describe("pickCheck", () => {
   });
 
   it("is empty for a quiz: it has no check step", () => {
+    expect(pickCheck(strategy, [])).toEqual([]);
     expect(pickCheck(strategy, [wrong("s-1")])).toEqual([]);
   });
 });

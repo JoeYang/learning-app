@@ -72,23 +72,27 @@ test.describe("a deck session", () => {
       strip(page).locator('[data-step="check"] .strip__detail'),
     ).toHaveCount(0);
 
-    // The check: the question that was missed comes first, then the ones not asked.
+    // The check: the questions that the deck did not ask, in the order of the manifest. The one
+    // that it asked (q-1), and missed, is not asked again.
     await button(page, /^Continue/).click();
     await expect(title(page)).toHaveText("Check");
     await expect(
       strip(page).locator('[data-step="check"] .strip__detail'),
     ).toHaveText("3 questions");
     await expect(page.locator(".topbar__side")).toContainText("1 of 3");
-    await expect(page.locator('[data-question="q-1"]')).toBeVisible();
-    await option(page, "The observers").click();
-    await expect(page.locator(".question__why")).toContainText("Right.");
-    await expect(option(page, "The observers")).toBeDisabled();
-    await button(page, /^Next/).click();
     await expect(page.locator('[data-question="q-2"]')).toBeVisible();
+    await expect(page.locator('[data-question="q-1"]')).toHaveCount(0);
     await option(page, "The right one").click();
+    await expect(page.locator(".question__why")).toContainText(
+      "Because q-2 says so.",
+    );
+    await expect(option(page, "The right one")).toBeDisabled();
     await button(page, /^Next/).click();
     await expect(page.locator('[data-question="q-3"]')).toBeVisible();
     await option(page, "A wrong one").click();
+    await button(page, /^Next/).click();
+    await expect(page.locator('[data-question="q-4"]')).toBeVisible();
+    await option(page, "The right one").click();
     await button(page, /^Finish/).click();
 
     await expect(title(page)).toContainText("Done");
@@ -105,9 +109,9 @@ test.describe("a deck session", () => {
         "answer observer-deck main q-1 choice 1 correct false first true",
         "progress observer-deck 3/3",
         "done observer-deck",
-        "answer observer-deck check q-1 choice 0 correct true first true",
         "answer observer-deck check q-2 choice 0 correct true first true",
         "answer observer-deck check q-3 choice 1 correct false first true",
+        "answer observer-deck check q-4 choice 0 correct true first true",
       ].sort(),
     );
   });
@@ -477,7 +481,7 @@ const misses = (page: Page) => page.locator(".misses > li");
 test.describe("the done screen", () => {
   test("shows the score of each step", async ({ page, context }) => {
     await mockApi(context);
-    // Deck: the one question wrong. Check: q-1 wrong, q-2 and q-3 right.
+    // Deck: the one question wrong. Check: q-2 wrong, q-3 and q-4 right.
     await playDeck(page, { deck: 1, check: [1, 0, 0] });
     const score = page.locator(".score");
     await expect(score.locator('[data-score="warmup"]')).toHaveCount(0);
