@@ -5,6 +5,7 @@ import {
   defenseFormation,
   lookFormation,
   strength,
+  yardStrip,
   LINE,
   MARKER,
   WIDTH,
@@ -573,5 +574,115 @@ describe("the backfield panels", () => {
     expect(() =>
       backfieldPanels(["I", "I", "I", "I"] as unknown as ["I"]),
     ).toThrow(RangeError);
+  });
+});
+
+describe("the yard strip", () => {
+  const xOf = (svg: string, kind: string) =>
+    Number(
+      new RegExp(`data-line="${kind}" x1="([\\d.]+)"`).exec(svg)?.[1] ?? NaN,
+    );
+  const numbers = (svg: string) =>
+    [...svg.matchAll(/data-yard="(\d+)"[^>]*>(\d+)</g)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ]);
+  const own = { from: 30, to: 70, los: 45, toGo: 4 } as const;
+
+  it("numbers the field as a field is numbered: up to the 50, then back down", () => {
+    expect(numbers(yardStrip({ from: 20, to: 80 }))).toEqual([
+      [20, 20],
+      [30, 30],
+      [40, 40],
+      [50, 50],
+      [60, 40],
+      [70, 30],
+      [80, 20],
+    ]);
+    expect(numbers(yardStrip({ from: 0, to: 100 })).map(([, n]) => n)).toEqual([
+      10, 20, 30, 40, 50, 40, 30, 20, 10,
+    ]);
+  });
+
+  it("puts the line to gain the yards to go beyond the line of scrimmage, to scale", () => {
+    const svg = yardStrip(own);
+    const perYard = (xOf(svg, "gain") - xOf(svg, "scrimmage")) / 4;
+    expect(perYard).toBeGreaterThan(0);
+    const far = yardStrip({ ...own, toGo: 8 });
+    expect(xOf(far, "gain") - xOf(far, "scrimmage")).toBeCloseTo(8 * perYard);
+    expect(xOf(yardStrip({ ...own, los: 55 }), "scrimmage")).toBeCloseTo(
+      xOf(svg, "scrimmage") + 10 * perYard,
+    );
+  });
+
+  it("draws the zones of the field, and a mark with an arrow from the line of scrimmage", () => {
+    const zones = yardStrip({ from: 0, to: 100, zones: true });
+    for (const name of ["backed up", "open field", "red zone", "goal line"]) {
+      expect(zones).toContain(`>${name}</text>`);
+    }
+    const mark = yardStrip({
+      ...own,
+      marks: [{ yard: 60, label: "caught at 60", arrow: true }],
+    });
+    expect(mark).toContain(">caught at 60</text>");
+    expect(times(mark, "data-arrow")).toBe(1);
+    expect(yardStrip(own)).not.toContain("data-arrow");
+  });
+
+  it("says in its aria-label where the ball is, in the words of a broadcast", () => {
+    const svg = yardStrip({
+      ...own,
+      marks: [{ yard: 74 - 10, label: "x" }],
+    });
+    expect(svg).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" role="img"/);
+    expect(svg).toContain("from the offense's own 30 to the opponent's 30");
+    expect(svg).toContain("The ball is on the offense's own 45");
+    expect(svg).toContain(
+      "the line to gain is at the offense's own 49, 4 yards away",
+    );
+    expect(yardStrip({ ...own, los: 50, toGo: 5 })).toContain(
+      "The ball is on the 50",
+    );
+    expect(yardStrip({ from: 60, to: 100, los: 88, toGo: 5 })).toContain(
+      "the opponent's 12",
+    );
+  });
+
+  it("keeps everything inside the view box, escapes its words, and has no id or marker", () => {
+    const svg = yardStrip({
+      from: 0,
+      to: 100,
+      los: 99,
+      toGo: 1,
+      zones: true,
+      marks: [{ yard: 1, label: "<b>&", side: "bottom" }],
+    });
+    for (const m of svg.matchAll(/\b(?:x|x1|x2|cx)="(-?[\d.]+)"/g)) {
+      expect(Number(m[1])).toBeGreaterThanOrEqual(0);
+      expect(Number(m[1])).toBeLessThanOrEqual(360);
+    }
+    expect(svg).not.toContain("<b>");
+    expect(svg).toContain("&lt;b&gt;&amp;");
+    expect(svg).not.toMatch(CLASH);
+    // a label below the field has a row of its own, under the line of scrimmage's
+    expect(svg).toContain('viewBox="0 0 360 124"');
+    expect(yardStrip({ from: 0, to: 100 })).toContain('viewBox="0 0 360 108"');
+  });
+
+  it("refuses a strip it cannot draw", () => {
+    for (const bad of [
+      { from: -1, to: 40 },
+      { from: 50, to: 101 },
+      { from: 40, to: 40 },
+      { from: 40, to: 45 },
+      { ...own, los: 20 },
+      { ...own, los: 69, toGo: 5 },
+      { ...own, toGo: 0 },
+      { from: 30, to: 70, toGo: 4 },
+      { ...own, marks: [{ yard: 80, label: "x" }] },
+      { from: 30, to: 70, marks: [{ yard: 50, label: "x", arrow: true }] },
+    ]) {
+      expect(() => yardStrip(bad), JSON.stringify(bad)).toThrow(RangeError);
+    }
   });
 });

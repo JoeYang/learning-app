@@ -760,3 +760,160 @@ export function backfieldPanels(names: readonly Backfield[]): string {
     "</svg>"
   );
 }
+
+/** A place on a yard strip: a dot with a name, and if asked an arrow to it from the line of scrimmage. */
+export interface Mark {
+  readonly yard: number;
+  readonly label: string;
+  readonly side?: "top" | "bottom";
+  readonly arrow?: boolean;
+}
+
+/** Yard lines count from the offense's own goal line: 0, then 50 in the middle, then 100. */
+export interface YardSpec {
+  readonly from: number;
+  readonly to: number;
+  /** The line of scrimmage, and the yards to the line to gain. */
+  readonly los?: number;
+  readonly toGo?: number;
+  readonly marks?: readonly Mark[];
+  /** Shade backed up, red zone and goal line, and name them. */
+  readonly zones?: boolean;
+}
+
+const yardWords = (y: number) =>
+  y < 50
+    ? `the offense's own ${num(y)}`
+    : y === 50
+      ? "the 50"
+      : `the opponent's ${num(100 - y)}`;
+
+/**
+ * A strip of the field to scale, the offense driving to the right: yard lines, the numbers as a
+ * field is numbered, the line of scrimmage and the line to gain.
+ */
+export function yardStrip(spec: YardSpec): string {
+  const { from, to, los, toGo } = spec;
+  const marks = spec.marks ?? [];
+  const gain = los === undefined || toGo === undefined ? undefined : los + toGo;
+  if (
+    from < 0 ||
+    to > 100 ||
+    to - from < 10 ||
+    (los !== undefined && (los < from || los > to)) ||
+    (toGo !== undefined &&
+      (los === undefined || toGo < 1 || (gain ?? 0) > to)) ||
+    marks.some(
+      (m) =>
+        m.yard < from || m.yard > to || (m.arrow === true && los === undefined),
+    )
+  ) {
+    throw new RangeError(
+      `cannot draw the yards ${String(from)} to ${String(to)} as asked`,
+    );
+  }
+  const x = (yard: number) => 10 + ((yard - from) / (to - from)) * 340;
+  const [top, bottom] = [24, 68];
+  const quiet = "font-family:var(--font-sans);fill:var(--ink-muted)";
+  const word = (px: number, py: number, words: string, style: string) => {
+    const anchor = px < 60 ? "start" : px > 300 ? "end" : "middle";
+    const tx = anchor === "start" ? px - 4 : anchor === "end" ? px + 4 : px;
+    return `<text x="${num(tx)}" y="${num(py)}" text-anchor="${anchor}" style="${style}">${esc(words)}</text>`;
+  };
+  const band = (a: number, b: number, tone: string, extra = "") => {
+    const [lo, hi] = [Math.max(a, from), Math.min(b, to)];
+    return lo >= hi
+      ? ""
+      : `<rect x="${num(x(lo))}" y="${num(top)}" width="${num(x(hi) - x(lo))}" height="${num(bottom - top)}" style="fill:${tone};${extra}"/>`;
+  };
+  const named = (a: number, b: number, words: string, py: number) => {
+    const [lo, hi] = [Math.max(a, from), Math.min(b, to)];
+    return lo >= hi
+      ? ""
+      : word(x((lo + hi) / 2), py, words, `${quiet};font-size:12px`);
+  };
+  const zones = spec.zones === true;
+  const yards = Array.from(
+    { length: Math.floor(to / 5) - Math.ceil(from / 5) + 1 },
+    (_, i) => (Math.ceil(from / 5) + i) * 5,
+  );
+  const lines = yards.map((y) => {
+    const full = y % 10 === 0;
+    const goal = y === 0 || y === 100;
+    const [y1, y2] = full || goal ? [top, bottom] : [top, top + 6];
+    return (
+      `<line x1="${num(x(y))}" y1="${num(y1)}" x2="${num(x(y))}" y2="${num(y2)}" style="stroke:${goal ? "var(--ink)" : "var(--rule-soft)"};stroke-width:${goal ? "2" : "1"}"/>` +
+      (full || goal
+        ? ""
+        : `<line x1="${num(x(y))}" y1="${num(bottom - 6)}" x2="${num(x(y))}" y2="${num(bottom)}" style="stroke:var(--rule-soft)"/>`) +
+      (full && !goal
+        ? `<text data-yard="${num(y)}" x="${num(x(y))}" y="${num(bottom + 15)}" text-anchor="middle" style="${quiet};font-size:13px">${num(Math.min(y, 100 - y))}</text>`
+        : "")
+    );
+  });
+  const line = (kind: string, yard: number, style: string) =>
+    `<line data-line="${kind}" x1="${num(x(yard))}" y1="${num(top - 6)}" x2="${num(x(yard))}" y2="${num(bottom + 4)}" style="${style}"/>`;
+  const arrows = marks
+    .filter((m) => m.arrow === true && los !== undefined)
+    .map((m) => {
+      const points: Pt[] = [
+        [x(los ?? 0), 46],
+        [x(m.yard) - 8, 46],
+      ];
+      if (dist(points[0] ?? [0, 0], points[1] ?? [0, 0]) < GAP + HEAD + 4) {
+        throw new RangeError(`the mark ${m.label} is too close for an arrow`);
+      }
+      return drawArrow({ player: -1, points, motion: false });
+    });
+  const dots = marks.map(
+    (m) =>
+      `<circle cx="${num(x(m.yard))}" cy="46" r="5" style="fill:var(--ink)"/>` +
+      word(
+        x(m.yard),
+        m.side === "bottom" ? 118 : 13,
+        m.label,
+        `${SANS};font-size:13px;fill:var(--ink)`,
+      ),
+  );
+  const said = [
+    `Field strip from ${yardWords(from)} to ${yardWords(to)}, the offense driving to the right.`,
+    ...(los === undefined
+      ? []
+      : [
+          `The ball is on ${yardWords(los)}${gain === undefined ? "" : `; the line to gain is at ${yardWords(gain)}, ${num(toGo ?? 0)} yards away`}.`,
+        ]),
+    ...marks.map(
+      (m) =>
+        `${m.label}: at ${yardWords(m.yard)}${m.arrow === true ? ", with an arrow to it from the line of scrimmage" : ""}.`,
+    ),
+    ...(zones ? ["Shaded: backed up, open field, red zone, goal line."] : []),
+  ].join(" ");
+  return (
+    `<svg viewBox="0 0 360 ${marks.some((m) => m.side === "bottom") ? "124" : "108"}" width="360" role="img" aria-label="${esc(said)}">` +
+    `<rect x="10" y="${num(top)}" width="340" height="${num(bottom - top)}" style="fill:var(--paper-shade);stroke:var(--rule-soft)"/>` +
+    (zones
+      ? band(0, 10, "var(--amber-tint)") +
+        band(80, 100, "var(--red-tint)") +
+        band(95, 100, "none", "stroke:var(--red);stroke-width:1.5") +
+        named(0, 10, "backed up", 15) +
+        named(10, 80, "open field", 15) +
+        named(80, 95, "red zone", 15) +
+        named(95, 100, "goal line", 102)
+      : "") +
+    lines.join("") +
+    (gain === undefined
+      ? ""
+      : line(
+          "gain",
+          gain,
+          "stroke:var(--blue);stroke-width:2;stroke-dasharray:5 4",
+        ) + word(x(gain), 13, "line to gain", `${quiet};font-size:12px`)) +
+    (los === undefined
+      ? ""
+      : line("scrimmage", los, "stroke:var(--ink);stroke-width:2.5") +
+        word(x(los), 102, "line of scrimmage", `${quiet};font-size:12px`)) +
+    arrows.join("") +
+    dots.join("") +
+    "</svg>"
+  );
+}
