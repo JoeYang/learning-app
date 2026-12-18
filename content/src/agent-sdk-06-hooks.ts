@@ -33,7 +33,7 @@ const SOURCE_PERM = `<span class="small">Claude Code, memory and permissions pag
 
 const deck: DeckSource = {
   id: "agent-sdk-06-hooks",
-  version: 1,
+  version: 2,
   title: "Hooks: guarantees around a model",
   track: TRACK,
   engine: ENGINE,
@@ -233,6 +233,44 @@ const deck: DeckSource = {
       say: "A hook is registered with the matcher Write or Edit to protect the dot env file. Claude writes the dot env file with a Bash command. Does the hook run? Tap the answer you think is right.",
       teaches: heading("Rules", "Which calls a hook sees"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk6-c-cannot-undo",
+      stem: "A team wants to stop an agent from dropping tables. It adds a PostToolUse hook that blocks the drop call. Will that stop the drop?",
+      options: [
+        "No: the tool has already run by then",
+        "Yes: a PostToolUse hook can block any call",
+        "Yes, if the hook is registered first",
+      ],
+      answer: 0,
+      why: "A PostToolUse hook runs after the tool, so it cannot undo what the tool already did. To stop a call before it happens, use a PreToolUse hook.",
+      teaches: heading("Rules", "What a hook cannot do"),
+    },
+    {
+      id: "sdk6-c-which-tool",
+      stem: "A support bot may issue refunds only up to a limit that depends on the customer's plan, looked up in a database. The limit must always hold. Which fits best?",
+      options: [
+        "A line in the prompt asking it to respect limits",
+        "A plain deny rule on the refund tool",
+        "A hook that looks up the plan and checks",
+      ],
+      answer: 2,
+      why: "A prompt only asks, and a request can be missed. A plain rule allows or denies a tool, and cannot look up a plan. When the check needs code and must always happen, use a hook.",
+      teaches: heading("Rules", "Prompt, rule or hook"),
+    },
+    {
+      id: "sdk6-c-postcompact",
+      stem: "A research-assistant team uses the Python SDK and wants a hook that runs just after compaction. Does the Python SDK have one?",
+      options: [
+        "Yes: PostCompact works in both SDKs",
+        "Yes: PreCompact fires after compaction too",
+        "No: PostCompact is TypeScript only",
+      ],
+      answer: 2,
+      why: "PreCompact runs before compaction, and both SDKs have it. PostCompact, the event when compaction completes, is in the TypeScript SDK only: the Python SDK has no PostCompact hook.",
+      teaches: heading("Cases", "Save the transcript before compaction"),
+    },
   ],
 };
 

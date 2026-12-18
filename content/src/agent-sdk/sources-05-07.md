@@ -170,6 +170,14 @@ Each tests a slide of this part in a new case, and states no fact that is not in
 | The guarantee holds when the hook runs and does not fail                                     | Our own caveat, built from the rows on failure, timeouts and max_turns; the slide says so ("Our caveat").                                                                                                                                                                                                                                                                                                                              | none     |
 | A rule is enforced by the client, but a script can still read a denied file                  | "Settings rules are enforced by the client regardless of what Claude decides to do." and "A subprocess that reads or writes files indirectly, like a Python or Node script that opens files itself"                                                                                                                                                                                                                                    | MEM, CCP |
 
+### Check questions (Part 6)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk6-c-cannot-undo`: teaches "Rules · What a hook cannot do". Rows: "PostToolUse cannot undo", "PostToolUse and PostToolUseFailure: both SDKs".
+- `sdk6-c-which-tool`: teaches "Rules · Prompt, rule or hook". Rows: "Prompt, rule, hook: which to use", "A hook can look inside the input, record, rewrite, refuse to stop", "CLAUDE.md and auto memory are context, not enforced".
+- `sdk6-c-postcompact`: teaches "Cases · Save the transcript before compaction". Rows: "PreCompact runs before compaction; PostCompact after, TypeScript only", "TypeScript-only: PostCompact, SessionStart, SessionEnd", "PreCompact: both SDKs; example use".
+
 ## Part 7: Context engineering
 
 | Fact on the slide                                                                                                       | Quote                                                                                                                                                                                                                                                                            | Key       |
