@@ -1,0 +1,71 @@
+{
+  "id": "nfl-15-situations",
+  "version": 1,
+  "title": "Situations: two minutes, red zone, fourth down",
+  "track": "NFL football",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl15-spike",
+      "prompt": "Ten seconds left and no timeouts. The quarterback takes the snap and spikes the ball. What does it cost?",
+      "options": [
+        "A timeout",
+        "A down",
+        "Five yards"
+      ],
+      "answer": 1,
+      "why": "A spike stops the clock, but it counts as a play: the offense gives up a down.",
+      "slide": 4
+    },
+    {
+      "id": "nfl15-sideline",
+      "prompt": "An offense is behind by 4 with 1:30 left and no timeouts. Which play is most likely to stop the clock?",
+      "options": [
+        "A run up the middle",
+        "A catch over the middle, in bounds",
+        "A catch out of bounds"
+      ],
+      "answer": 2,
+      "why": "In the last two minutes of a half a catch out of bounds stops the clock until the snap. A run or a catch that stays in bounds keeps it running.",
+      "slide": 5
+    },
+    {
+      "id": "nfl15-short-field",
+      "prompt": "The ball is at the opponent's 6. Compared with midfield, what does the short field take away from the offense?",
+      "options": [
+        "Room behind the defense",
+        "The run",
+        "The sideline"
+      ],
+      "answer": 0,
+      "why": "Near the goal line there is little field behind the defense, so deep zones become short ones and the windows close. Quick throws, fades, back-shoulder throws and rubs suit that space.",
+      "slide": 7
+    },
+    {
+      "id": "nfl15-eleven-behind",
+      "prompt": "US trail by 11, as the scoreboard shows. What is the fewest number of scores that ties the game?",
+      "options": [
+        "One",
+        "Two",
+        "Three"
+      ],
+      "answer": 1,
+      "why": "One score adds at most 8, a touchdown and a two-point try, so 11 needs two. For example a touchdown with a two-point try, and a field goal.",
+      "slide": 9
+    },
+    {
+      "id": "nfl15-kick-leaves",
+      "prompt": "Tied 24-24, fourth and goal at the 2, 1:30 left. A team kicks a field goal and makes it: 27-24. What does the other team need to tie?",
+      "options": [
+        "A touchdown",
+        "Two field goals",
+        "A field goal"
+      ],
+      "answer": 2,
+      "why": "A field goal is worth 3, and the other team trails by 3. In the same way the 49ers' field goal on 29 Nov left Seattle needing a field goal to tie.",
+      "slide": 10
+    }
+  ]
+}
