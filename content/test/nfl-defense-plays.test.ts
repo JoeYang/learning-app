@@ -4,6 +4,7 @@ import {
   MARKER,
   WIDTH,
   defenseFormation,
+  lookFormation,
   offenseFormation,
 } from "../src/nfl/diagrams";
 import {
@@ -14,6 +15,7 @@ import {
   boxOf,
   defenseDiagram,
   defenseScene,
+  rushers,
   frontDefense,
   frontDiagram,
   frontKind,
@@ -23,6 +25,7 @@ import {
   techniqueX,
   type Down,
   type FrontSpec,
+  type PathSpec,
 } from "../src/nfl/defense-plays";
 
 const CLASH = /\sid=|<marker|<defs|url\(#/;
@@ -294,4 +297,199 @@ describe("the alignments", () => {
       }
     },
   );
+});
+
+describe("rush paths", () => {
+  const BLITZ: PathSpec = {
+    kind: "rush",
+    who: "LB",
+    near: 210,
+    via: [
+      [192, -8],
+      [192, 40],
+    ],
+    note: "a linebacker rushes through the A gap",
+  };
+  const DROP: PathSpec = {
+    kind: "move",
+    who: "DL",
+    near: 120,
+    via: [[118, -56]],
+    note: "the end drops back",
+  };
+  const shotgun = lookFormation({ backfield: "shotgun", set: "2x2" });
+  const draw = (...paths: PathSpec[]) =>
+    defenseScene(shotgun, ALIGNMENTS.light, { paths });
+
+  it("starts at a defender, and ends inside the view box", () => {
+    const s = draw(BLITZ, DROP);
+    expect(s.paths).toHaveLength(2);
+    for (const path of s.paths) {
+      const p = s.players[path.player];
+      expect(p?.side).toBe("defense");
+      expect(path.points[0]).toEqual([p?.x, s.losY + (p?.dy ?? NaN)]);
+      for (const [x, y] of path.points) {
+        expect(Math.min(x, y, WIDTH - x, s.height - y)).toBeGreaterThanOrEqual(
+          6,
+        );
+      }
+    }
+    expect(s.players[s.paths[0]?.player ?? -1]?.role).toBe("LB");
+  });
+
+  it("takes the defender nearest `near`, and refuses an offensive player or a path too short to draw", () => {
+    expect(draw(BLITZ).players[draw(BLITZ).paths[0]?.player ?? -1]?.x).toBe(
+      210,
+    );
+    expect(() => draw({ ...BLITZ, who: "QB" })).toThrow(RangeError);
+    expect(() => draw({ ...BLITZ, who: "kicker" })).toThrow(RangeError);
+    expect(() => draw({ ...BLITZ, via: [[205, -40]] })).toThrow(RangeError);
+    expect(() => draw({ ...BLITZ, via: [] })).toThrow(RangeError);
+  });
+
+  it("counts how many rush: the four linemen, plus a blitzer, minus a lineman who drops", () => {
+    expect(draw(BLITZ).title).toBe("5 rush");
+    expect(draw(BLITZ, DROP).title).toBe("4 rush");
+    expect(draw().title).toBeUndefined();
+    const s = draw(BLITZ, DROP);
+    expect(rushers(s.players, s.paths)).toBe(4);
+  });
+
+  it("is drawn red for a rush and blue for a move, with a closed triangle for a head and no marker", () => {
+    const svg = defenseDiagram({
+      offense: shotgun,
+      defense: ALIGNMENTS.light,
+      paths: [BLITZ, DROP],
+    });
+    expect(times(svg, 'data-path="rush"')).toBe(1);
+    expect(times(svg, 'data-path="move"')).toBe(1);
+    expect(times(svg, 'Z" style')).toBe(2);
+    expect(svg).toContain("stroke:var(--red)");
+    expect(svg).toContain("stroke:var(--blue)");
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("makes room below the players for a path that goes deeper", () => {
+    const deep = {
+      ...BLITZ,
+      via: [
+        [192, -8],
+        [192, 120],
+      ],
+    } as PathSpec;
+    expect(draw(deep).height).toBeGreaterThan(draw(BLITZ).height);
+  });
+
+  it("says in the aria-label who rushes and what each path does, with escaped words", () => {
+    const svg = defenseDiagram({
+      offense: shotgun,
+      defense: ALIGNMENTS.light,
+      paths: [BLITZ, { ...DROP, note: 'drops <b> "back"' }],
+    });
+    expect(svg).toContain("Offense in 11 personnel");
+    expect(svg).toContain(
+      "four linemen, two linebackers, five defensive backs",
+    );
+    expect(svg).toContain("Red arrows are pass rushers");
+    expect(svg).toContain("A linebacker rushes through the A gap.");
+    expect(svg).toContain("Drops &lt;b&gt; &quot;back&quot;.");
+    expect(svg).not.toContain("<b>");
+  });
+
+  it("lets two linemen swap paths: a stunt is two rushes that cross", () => {
+    const tackle: PathSpec = {
+      kind: "rush",
+      who: "DL",
+      near: 216,
+      via: [
+        [230, 6],
+        [248, 32],
+      ],
+      note: "the tackle slants outside",
+    };
+    const end: PathSpec = {
+      kind: "rush",
+      who: "DL",
+      near: 240,
+      via: [
+        [252, -38],
+        [222, -34],
+        [212, 30],
+      ],
+      note: "the end loops inside behind him",
+    };
+    const [a, b] = draw(tackle, end).paths;
+    const crosses = (p: readonly (readonly [number, number])[], q: typeof p) =>
+      p.slice(1).some(([x2, y2], i) => {
+        const [x1, y1] = p[i] ?? [0, 0];
+        return q.slice(1).some(([x4, y4], j) => {
+          const [x3, y3] = q[j] ?? [0, 0];
+          const side = (
+            ax: number,
+            ay: number,
+            bx: number,
+            by: number,
+            cx: number,
+            cy: number,
+          ) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+          return (
+            side(x1, y1, x2, y2, x3, y3) !== side(x1, y1, x2, y2, x4, y4) &&
+            side(x3, y3, x4, y4, x1, y1) !== side(x3, y3, x4, y4, x2, y2)
+          );
+        });
+      });
+    expect(crosses(a?.points ?? [], b?.points ?? [])).toBe(true);
+    expect(draw(tackle, end).title).toBe("4 rush");
+  });
+
+  it("joins a defender to the receiver he covers with a dotted line under the players", () => {
+    const man: PathSpec = {
+      kind: "man",
+      who: "CB",
+      near: 30,
+      to: "X",
+      note: "the corner covers the receiver on the left",
+    };
+    const s = draw(man);
+    const path = s.paths[0];
+    const [from, to] = path?.points ?? [];
+    expect(s.players[path?.player ?? -1]?.side).toBe("defense");
+    expect(s.players[path?.target ?? -1]?.side).toBe("offense");
+    expect(s.players[path?.target ?? -1]?.label).toBe("X");
+    expect(from).toEqual([30, s.losY - 30]);
+    expect(to?.[0]).toBe(s.players[path?.target ?? -1]?.x);
+    const svg = defenseDiagram({
+      offense: shotgun,
+      defense: ALIGNMENTS.light,
+      paths: [man],
+    });
+    expect(svg.indexOf('data-path="man"')).toBeLessThan(
+      svg.indexOf('data-side="'),
+    );
+    expect(svg).toContain("stroke-dasharray:2 3");
+    expect(svg).not.toContain('Z" style');
+    expect(svg).toContain("Dotted lines join a defender");
+    expect(() => draw({ kind: "man", who: "CB", note: "no receiver" })).toThrow(
+      RangeError,
+    );
+    expect(draw(man).title).toBeUndefined();
+  });
+
+  it("draws a route from an offensive player, in black", () => {
+    const route: PathSpec = {
+      kind: "route",
+      who: "X",
+      via: [[30, 40]],
+      note: "the receiver on the left runs deep",
+    };
+    const s = draw(route);
+    expect(s.players[s.paths[0]?.player ?? -1]?.label).toBe("X");
+    expect(
+      defenseDiagram({
+        offense: shotgun,
+        defense: ALIGNMENTS.light,
+        paths: [route],
+      }),
+    ).toContain("stroke:var(--ink);stroke-width:2");
+  });
 });
