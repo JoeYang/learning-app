@@ -575,11 +575,10 @@ export function scene(spec: FieldSpec): Scene {
   }
   const legend = spec.legend ?? false;
   // with players left out the top comes down to the highest one left, and his name or ring
-  const named =
-    (spec.rings ?? []).length > 0 ||
-    players.some((p) => p.side === "defense" && p.label !== "");
-  const top =
-    Math.max(...players.map((p) => -p.dy)) + MARKER / 2 + (named ? 28 : 16);
+  const ringed = (spec.rings ?? []).length > 0;
+  const named = players.some((p) => p.side === "defense" && p.label !== "");
+  const lift = named ? (ringed ? 35 : 28) : ringed ? 18 : 16;
+  const top = Math.max(...players.map((p) => -p.dy)) + lift;
   const losY =
     omit.length > 0
       ? Math.max(22 + room, top)

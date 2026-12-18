@@ -17,6 +17,10 @@
     {
       "title": "How does a run play work?",
       "items": ["nfl-05-run-blocking", "nfl-06-play-action"]
+    },
+    {
+      "title": "How does a pass play work?",
+      "items": ["nfl-07-route-concepts"]
     }
   ]
 }
