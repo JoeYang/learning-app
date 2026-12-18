@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { LINE, MARKER, WIDTH, lookFormation } from "../src/nfl/diagrams";
-import { DROPS, drop, dropStrip, type DropName } from "../src/nfl/qb-reads";
+import { LINE, MARKER, WIDTH, lookFormation, scene } from "../src/nfl/diagrams";
+import {
+  DROPS,
+  MESH,
+  READS,
+  drop,
+  dropStrip,
+  readOption,
+  type DropName,
+} from "../src/nfl/qb-reads";
 
 const CLASH = /\sid=|<marker|<defs|url\(#/;
 const times = (text: string, part: string) => text.split(part).length - 1;
@@ -128,5 +136,88 @@ describe("the drop strip", () => {
       dropStrip(["3-step", "5-step", "7-step", "shotgun", "3-step"]),
     ).toThrow(RangeError);
     expect(() => dropStrip(["9-step" as DropName])).toThrow(RangeError);
+  });
+});
+
+const midpoint = (a: readonly [number, number], b: readonly [number, number]) =>
+  [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
+
+describe("the read option", () => {
+  const names = Object.keys(READS) as (keyof typeof READS)[];
+
+  describe.each(names)("%s", (name) => {
+    const s = scene(READS[name]);
+    const at = (role: string) => {
+      const i = s.players.findIndex(
+        (p) => p.side === "offense" && p.role === role,
+      );
+      return (s.arrows ?? []).find((a) => a.player === i);
+    };
+    const mesh = [MESH[0], s.losY + MESH[1]] as const;
+
+    it("sends the give and the keep through one point, the mesh", () => {
+      for (const who of ["QB", "RB"]) {
+        const a = at(who);
+        expect(a, who).toBeDefined();
+        const [x, y] = midpoint(a?.points[1] ?? [0, 0], a?.points[2] ?? [0, 0]);
+        expect(x).toBeCloseTo(mesh[0], 5);
+        expect(y).toBeCloseTo(mesh[1], 5);
+      }
+    });
+
+    it("splits them there: the keep goes toward the end he reads, the give the other way", () => {
+      const end = s.players[(s.rings ?? [])[0] ?? -1];
+      const keep = at("QB")?.points.at(-1) ?? [0, 0];
+      const give = at("RB")?.points.at(-1) ?? [0, 0];
+      expect(end?.role).toBe("DL");
+      expect(Math.abs(keep[0] - (end?.x ?? 0))).toBeLessThan(
+        Math.abs(give[0] - (end?.x ?? 0)),
+      );
+    });
+
+    it("rings one end and leaves him alone: every other lineman of the four is blocked", () => {
+      const ringed = s.rings ?? [];
+      expect(ringed).toHaveLength(1);
+      const linemen = s.players
+        .map((p, i) => [p, i] as const)
+        .filter(([p]) => p.role === "DL")
+        .map(([, i]) => i);
+      const blocked = (s.arrows ?? []).flatMap((a) =>
+        a.target === undefined ? [] : [a.target],
+      );
+      expect(blocked).not.toContain(ringed[0]);
+      for (const i of linemen.filter((i) => i !== ringed[0])) {
+        expect(blocked).toContain(i);
+      }
+    });
+
+    it("has one dot at the mesh, and no id or marker", () => {
+      const svg = readOption(name);
+      expect(svg.split("data-mesh").length - 1).toBe(1);
+      expect(svg).toContain(
+        `cx="${String(MESH[0])}" cy="${String(s.losY + MESH[1])}"`,
+      );
+      expect(svg).not.toMatch(CLASH);
+      expect(svg).toMatch(/aria-label="[^"]*mesh[^"]*"/);
+    });
+  });
+
+  it("shows the end's choice: a crash makes the give a fake, staying wide makes the keep one", () => {
+    const dotted = (name: keyof typeof READS, role: string) => {
+      const s = scene(READS[name]);
+      const i = s.players.findIndex(
+        (p) => p.side === "offense" && p.role === role,
+      );
+      return (s.arrows ?? []).find((a) => a.player === i)?.dotted === true;
+    };
+    expect([dotted("read", "QB"), dotted("read", "RB")]).toEqual([
+      false,
+      false,
+    ]);
+    expect([dotted("crash", "QB"), dotted("crash", "RB")]).toEqual([
+      false,
+      true,
+    ]);
+    expect([dotted("wide", "QB"), dotted("wide", "RB")]).toEqual([true, false]);
   });
 });
