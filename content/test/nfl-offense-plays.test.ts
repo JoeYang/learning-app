@@ -488,19 +488,34 @@ describe("pass protection, session 8", () => {
     for (const a of blocks) expect(at(a.player)?.role).toMatch(/^(OL|C)$/);
   });
 
-  it("hot route: six rush and five block, and the ball goes to where the sixth left", () => {
-    const { s, at, blocks, rushers } = look("hot route");
-    const rush = new Set([...rushers, ...blocks.map((a) => a.target ?? -1)]);
-    const free = [...rush].filter((i) => !blocks.some((a) => a.target === i));
-    expect(rush.size).toBe(6);
-    expect(blocks).toHaveLength(5);
-    expect(free).toHaveLength(1);
-    expect(at(free[0])).toMatchObject({ role: "LB", x: 250 });
-    expect(s.rings).toEqual(free);
+  it.each(["hot route", "free rusher", "pistol blitz"] as const)(
+    "%s: six rush and five block, and the sixth is free and ringed",
+    (name) => {
+      const { s, at, blocks, rushers } = look(name);
+      const rush = new Set([...rushers, ...blocks.map((a) => a.target ?? -1)]);
+      const free = [...rush].filter((i) => !blocks.some((a) => a.target === i));
+      expect(rush.size).toBe(6);
+      expect(blocks).toHaveLength(5);
+      expect(free).toHaveLength(1);
+      expect(at(free[0])).toMatchObject({ role: "LB", x: 250 });
+      expect(s.rings).toEqual(free);
+    },
+  );
+
+  it("hot route: the ball goes to where the sixth rusher left", () => {
+    const { s, at } = look("hot route");
     const hot = (s.arrows ?? []).find((a) => a.label === "hot");
     expect(at(hot?.player)?.role).toBe("WR");
     expect(hot?.points.at(-1)?.[0]).toBeGreaterThan(180);
     expect(s.losY - (hot?.points.at(-1)?.[1] ?? NaN)).toBeLessThan(25);
+    for (const name of ["free rusher", "pistol blitz"] as const) {
+      const labels = (look(name).s.arrows ?? []).map((a) => a.label);
+      expect(labels, name).not.toContain("hot");
+    }
+    expect(look("pistol blitz").at(0)).toBeDefined();
+    const qb = (n: "free rusher" | "pistol blitz") =>
+      look(n).s.players.find((p) => p.role === "QB")?.dy ?? NaN;
+    expect(qb("pistol blitz")).toBeLessThan(qb("free rusher"));
   });
 
   it("max protect: seven blockers, the line and the tight end and the back, for five rushers", () => {
