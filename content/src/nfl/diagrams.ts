@@ -9,6 +9,8 @@
  * because `.slide svg text` sets 15px (`packages/kits/src/deck/deck.css`).
  */
 
+import { HEAD, dist, esc, head, num, pt, stroke, toward, type Pt } from "./svg";
+
 export const WIDTH = 360;
 /** The width of a marker: no two players stand closer than this. */
 export const MARKER = 22;
@@ -28,8 +30,6 @@ export interface Player {
   readonly dy: number;
   readonly label: string;
 }
-
-type Pt = readonly [number, number];
 
 /** A path that starts at a player, in view box points, drawn from the edge of his marker. */
 export interface Arrow {
@@ -146,12 +146,6 @@ export interface FieldSpec extends Look {
   readonly omit?: readonly string[];
 }
 
-const esc = (text: string) =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 const WORDS = ["no", "one", "two", "three", "four", "five"];
 const count = (n: number, one: string, many: string) =>
   `${WORDS[n] ?? String(n)} ${n === 1 ? one : many}`;
@@ -442,18 +436,12 @@ export function strength(players: readonly Player[]): Strength {
   };
 }
 
-/** Room for a head, and for its start, at the two ends of an arrow. */
-const HEAD = 9;
+/** Room for the start of an arrow, past the circle of its player. */
 const GAP = MARKER / 2 + 3;
 /** How far a bar stops short of the centre of the defender it blocks: just off his X. */
 const STOP = 10.5;
 /** The least length of a block that is drawn, past the start. */
 const BLOCK_MIN = 6;
-const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-const toward = (a: Pt, b: Pt): Pt => {
-  const d = dist(a, b);
-  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
-};
 
 /** The index of the player a reference names; the nearest to `near` when two share the name. */
 function find(players: readonly Player[], ref: PlayerRef): number {
@@ -630,7 +618,6 @@ export function scene(spec: FieldSpec): Scene {
 }
 
 const SANS = "font-family:var(--font-sans);font-weight:700";
-const num = (n: number) => String(Math.round(n * 10) / 10);
 const INK = "stroke:var(--ink);stroke-width:1.5";
 const SOLID = `fill:var(--paper);${INK}`;
 const cross = (x: number, y: number) =>
@@ -652,31 +639,16 @@ function drawPlayer(p: Player, losY: number, ringed = false): string {
   return `<g data-side="${p.side}" data-role="${esc(p.role)}">${shape(p.x, y)}${label}</g>`;
 }
 
-const pt = ([x, y]: Pt) => `${num(x)} ${num(y)}`;
-
 /**
  * The path bends smoothly through its points, and ends in a head drawn as a small triangle, or
  * in a bar if it is a block: a deck is one document, so there is no `<marker>` to point at.
  */
 function drawArrow(a: Arrow): string {
-  const [from, second] = a.points;
-  const tip = a.points.at(-1);
-  const prev = a.points.at(-2);
-  if (!from || !second || !tip || !prev) return "";
-  const [sx, sy] = toward(from, second);
-  const start: Pt = [from[0] + sx * GAP, from[1] + sy * GAP];
-  const [dx, dy] = toward(prev, tip);
   const bar = a.end === "bar";
-  const lead = bar ? 0 : HEAD;
-  const base: Pt = [tip[0] - dx * lead, tip[1] - dy * lead];
-  const bends = a.points.slice(1, -1).map((p, i) => {
-    const next = a.points[i + 2] ?? tip;
-    return `Q${pt(p)} ${pt([(p[0] + next[0]) / 2, (p[1] + next[1]) / 2])}`;
-  });
-  const wing = (k: number): Pt => [
-    base[0] - dy * 4.5 * k,
-    base[1] + dx * 4.5 * k,
-  ];
+  const s = stroke(a.points, GAP, bar ? 0 : HEAD);
+  if (s === undefined) return "";
+  const { tip } = s;
+  const [dx, dy] = s.dir;
   const colour = a.motion ? "var(--blue)" : "var(--ink)";
   const dash = a.motion
     ? ";stroke-dasharray:5 4"
@@ -692,7 +664,7 @@ function drawArrow(a: Arrow): string {
         : "route";
   const end = bar
     ? `<path d="M${pt([tip[0] - dy * 7, tip[1] + dx * 7])}L${pt([tip[0] + dy * 7, tip[1] - dx * 7])}" style="fill:none;stroke:${colour};stroke-width:3;stroke-linecap:round"/>`
-    : `<path d="M${pt(tip)}L${pt(wing(1))}L${pt(wing(-1))}Z" style="fill:${colour};stroke:${colour};stroke-width:1;stroke-linejoin:round"/>`;
+    : head(tip, s.dir, colour);
   const spot = labelSpot(a);
   const word =
     spot === undefined || a.label === undefined
@@ -700,7 +672,7 @@ function drawArrow(a: Arrow): string {
       : text(spot[0], spot[1] + 4, esc(a.label), `${SANS};fill:var(--ink)`);
   return (
     `<g data-arrow="${kind}">` +
-    `<path d="M${pt(start)}${bends.join("")}L${pt(base)}" style="fill:none;stroke:${colour};stroke-width:2;stroke-linecap:round${dash}"/>` +
+    `<path d="${s.line}" style="fill:none;stroke:${colour};stroke-width:2;stroke-linecap:round${dash}"/>` +
     end +
     word +
     "</g>"
