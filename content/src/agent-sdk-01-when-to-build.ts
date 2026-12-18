@@ -42,7 +42,7 @@ const LADDER = `<svg viewBox="0 0 360 96" width="360" role="img" aria-label="Thr
 
 const deck: DeckSource = {
   id: "agent-sdk-01-when-to-build",
-  version: 1,
+  version: 2,
   title: "When to build an agent",
   track: TRACK,
   engine: ENGINE,
@@ -261,6 +261,41 @@ const deck: DeckSource = {
       say: "Commands must run only on your own machines, and you would rather not run the agent loop yourself. Which way to build fits? Tap the answer you think is right.",
       teaches: heading("Rules", "Three ways to build"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk1-c-ladder",
+      stem: "A support bot is one model call that answers refund questions. On real tickets it often fails: each answer needs the order status first, then the refund policy. By the ladder, what comes next?",
+      options: [
+        "Add a workflow of fixed steps",
+        "Jump to an agent at once",
+        "Keep the one call as it is",
+      ],
+      answer: 0,
+      why: "The ladder climbs one rung at a time, and only when the rung below fails on real tasks. The one call failed, so try the next rung: a workflow, where your code strings the calls together. An agent is a rung further up, and the steps here are known anyway.",
+      teaches: heading("Rules", "The ladder"),
+    },
+    {
+      id: "sdk1-c-price",
+      stem: "A data-pipeline agent picks its own steps. In step 2 it misreads a date column. Steps 3 to 9 all build on that, and the final report is wrong. Which price of autonomy is this?",
+      options: [
+        "Higher costs",
+        "Compounding errors",
+        "A predefined code path",
+        "A slower first step",
+      ],
+      answer: 1,
+      why: "The principle names two prices of autonomy: higher costs, and compounding errors. One early mistake fed every later step the agent chose, so the whole run ended wrong. Cost is not the problem in this story.",
+      teaches: heading("Principle", "Autonomy has a price"),
+    },
+    {
+      id: "sdk1-c-picking",
+      stem: "A support bot must pick its own steps to resolve tickets, using files and a database on the team's own servers. The team needs the agent loop itself to run there. Which way to build fits?",
+      options: ["Managed Agents", "One Messages API call", "The Agent SDK"],
+      answer: 2,
+      why: "A single call has no loop, and this bot must pick its own steps. Managed Agents suits a team that does not need to run the loop on its own infrastructure. An agent you run yourself, next to your files and systems, is the Agent SDK.",
+      teaches: heading("Rules", "Picking one"),
+    },
   ],
 };
 

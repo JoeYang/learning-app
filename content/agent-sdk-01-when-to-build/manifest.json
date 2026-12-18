@@ -1,6 +1,6 @@
 {
   "id": "agent-sdk-01-when-to-build",
-  "version": 1,
+  "version": 2,
   "title": "When to build an agent",
   "track": "The Claude Agent SDK",
   "minutes": 8,
@@ -70,6 +70,43 @@
       "answer": 1,
       "why": "Managed Agents runs the loop for you, and its tools can run in a sandbox you host. The Agent SDK also runs commands on your machines, but then you run the loop as well.",
       "slide": 8
+    },
+    {
+      "id": "sdk1-c-ladder",
+      "prompt": "A support bot is one model call that answers refund questions. On real tickets it often fails: each answer needs the order status first, then the refund policy. By the ladder, what comes next?",
+      "options": [
+        "Add a workflow of fixed steps",
+        "Jump to an agent at once",
+        "Keep the one call as it is"
+      ],
+      "answer": 0,
+      "why": "The ladder climbs one rung at a time, and only when the rung below fails on real tasks. The one call failed, so try the next rung: a workflow, where your code strings the calls together. An agent is a rung further up, and the steps here are known anyway.",
+      "slide": 5
+    },
+    {
+      "id": "sdk1-c-price",
+      "prompt": "A data-pipeline agent picks its own steps. In step 2 it misreads a date column. Steps 3 to 9 all build on that, and the final report is wrong. Which price of autonomy is this?",
+      "options": [
+        "Higher costs",
+        "Compounding errors",
+        "A predefined code path",
+        "A slower first step"
+      ],
+      "answer": 1,
+      "why": "The principle names two prices of autonomy: higher costs, and compounding errors. One early mistake fed every later step the agent chose, so the whole run ended wrong. Cost is not the problem in this story.",
+      "slide": 2
+    },
+    {
+      "id": "sdk1-c-picking",
+      "prompt": "A support bot must pick its own steps to resolve tickets, using files and a database on the team's own servers. The team needs the agent loop itself to run there. Which way to build fits?",
+      "options": [
+        "Managed Agents",
+        "One Messages API call",
+        "The Agent SDK"
+      ],
+      "answer": 2,
+      "why": "A single call has no loop, and this bot must pick its own steps. Managed Agents suits a team that does not need to run the loop on its own infrastructure. An agent you run yourself, next to your files and systems, is the Agent SDK.",
+      "slide": 9
     }
   ]
 }
