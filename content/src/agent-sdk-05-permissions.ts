@@ -47,7 +47,7 @@ const ORDER = `<svg viewBox="0 0 360 226" width="360" role="img" aria-label="Six
 
 const deck: DeckSource = {
   id: "agent-sdk-05-permissions",
-  version: 1,
+  version: 2,
   title: "Permissions: who may do what",
   track: TRACK,
   engine: ENGINE,
@@ -250,6 +250,46 @@ canUseTool: askTheEngineer,`,
       say: "In default mode the assistant runs a service restart through Bash. No hook, deny rule, ask rule or allow rule matches it. Where is the call decided? Tap the answer you think is right.",
       teaches: heading("Cases", "Trace each call"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk5-c-log-after",
+      stem: "A data-pipeline team lets an agent drop old tables. To stay safe, it will review a log of every drop each morning. What does the principle say about that?",
+      options: [
+        "A capable model makes the check unnecessary",
+        "Too late: the check must run before the call",
+        "A longer log would catch the drop in time",
+      ],
+      answer: 1,
+      why: "Agents act, and what they read can steer them, so a check has to run before the call. A log written afterwards cannot undo a deletion: it tells you what was lost, and does not stop it.",
+      teaches: heading("Principle", "Agents act, so check first"),
+    },
+    {
+      id: "sdk5-c-deny-message",
+      stem: "A support bot's canUseTool callback denies a 900 dollar refund, with the message: limit is 500. What does Claude do with that message?",
+      options: [
+        "Claude sees it, and may adjust its approach",
+        "Only the log gets it; Claude never sees it",
+        "The run stops, and the message is its result",
+        "The callback is called again with the same call",
+      ],
+      answer: 0,
+      why: "The callback returns allow or deny. A deny should carry a message: Claude sees it and may adjust its approach, for example by asking for a smaller refund.",
+      teaches: heading("Rules", "A person in the loop"),
+    },
+    {
+      id: "sdk5-c-bare-read",
+      stem: "A code-review agent has Read in its allow list, and one deny rule that covers only the keys folder of its working directory. In default mode it reads a key file in a backup folder. What happens?",
+      options: [
+        "It is denied, because secrets are blocked by default",
+        "Your callback is asked, because the file looks sensitive",
+        "It runs, because the bare Read allow approves it",
+        "It is denied, because that folder is not listed",
+      ],
+      answer: 2,
+      why: "A deny rule covers only the paths it names. A key file anywhere else needs its own rule, or the bare Read allow approves the call at step 5, and the callback is never asked.",
+      teaches: heading("Cases", "Three rules for the assistant"),
+    },
   ],
 };
 

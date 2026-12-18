@@ -92,6 +92,14 @@ bold) is dropped. A fact with no row here does not go on a slide.
 | acceptEdits does not approve a critical-path removal or a write to a protected path                               | "In acceptEdits mode, Claude Code doesn't auto-approve the request when Claude:", "Writes to a protected path", "Removes a path that Claude Code recognizes as a critical path with rm or rmdir"                                                                                                                                                               | PRM      |
 | bypassPermissions has an exception for the actions no mode auto-approves                                          | "In bypassPermissions mode, Claude Code approves a call to an unlisted tool unless it's one of the actions no mode auto-approves."                                                                                                                                                                                                                             | PRM      |
 
+### Check questions (Part 5)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk5-c-log-after`: teaches "Principle · Agents act, so check first". Rows: "Agents can take unintended actions (Principle: Agents act, so check first)", "A log written afterwards cannot undo a deletion; the check has to run before the call".
+- `sdk5-c-deny-message`: teaches "Rules · A person in the loop". Rows: "The callback returns allow or deny", "Deny should carry a message; Claude may adjust".
+- `sdk5-c-bare-read`: teaches "Cases · Three rules for the assistant". Rows: "A secret at a path no deny rule names is approved by the bare Read allow", "A bare tool name approves every call to that tool, with exceptions", "Step 5: a matching allow rule approves; a call the tool approves on its own is resolved here too".
+
 ## Part 6: Hooks: guarantees around a model
 
 | Fact on the slide                                                                            | Quote                                                                                                                                                                                                                                                                                                                                                                                                                                  | Key      |
