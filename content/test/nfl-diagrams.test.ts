@@ -10,6 +10,7 @@ import {
   personnelStrip,
   renderScene,
   scene,
+  type ArrowSpec,
   type FieldSpec,
 } from "../src/nfl/diagrams";
 
@@ -143,5 +144,119 @@ describe("the personnel strip", () => {
     );
     expect(svg).not.toMatch(CLASH);
     expect(() => personnelStrip(["21", "9"])).toThrow(RangeError);
+  });
+});
+
+describe("arrows", () => {
+  const JET: ArrowSpec = {
+    who: "slot",
+    via: [
+      [180, 60],
+      [290, 60],
+    ],
+    motion: true,
+    note: "the slot receiver goes in motion across the formation",
+  };
+  const FOLLOW: ArrowSpec = {
+    who: "nickel",
+    side: "defense",
+    via: [
+      [180, -20],
+      [290, -26],
+    ],
+    note: "the nickel back follows him",
+  };
+  const draw = (...arrows: ArrowSpec[]) =>
+    scene({ offense: "11", defense: "nickel", arrows });
+  const start = (svg: string, kind: string) => {
+    const m = new RegExp(
+      `data-arrow="${kind}"><path d="M([\\d.]+) ([\\d.]+)`,
+    ).exec(svg);
+    return [Number(m?.[1]), Number(m?.[2])] as const;
+  };
+
+  it("starts at its player, offense or defense, and ends inside the view box", () => {
+    const s = draw(JET, FOLLOW);
+    expect(s.arrows).toHaveLength(2);
+    for (const a of s.arrows ?? []) {
+      const p = s.players[a.player];
+      expect(a.points[0]).toEqual([p?.x, s.losY + (p?.dy ?? NaN)]);
+      for (const [x, y] of a.points) {
+        expect(Math.min(x, y, WIDTH - x, s.height - y)).toBeGreaterThanOrEqual(
+          6,
+        );
+      }
+    }
+    expect(s.arrows?.[0]?.motion).toBe(true);
+    expect(s.arrows?.[1]?.motion).toBe(false);
+    expect(s.players[s.arrows?.[1]?.player ?? -1]?.side).toBe("defense");
+  });
+
+  it("is drawn just outside its player's marker, dashed for motion and solid for a path", () => {
+    const s = draw(JET, FOLLOW);
+    const svg = renderScene(s, "x");
+    const jet = s.players[s.arrows?.[0]?.player ?? -1];
+    const [x, y] = start(svg, "motion");
+    const gap = Math.hypot(x - (jet?.x ?? 0), y - (s.losY + (jet?.dy ?? 0)));
+    expect(gap).toBeGreaterThan(MARKER / 2);
+    expect(gap).toBeLessThan(MARKER);
+    expect(times(svg, 'data-arrow="motion"')).toBe(1);
+    expect(times(svg, 'data-arrow="route"')).toBe(1);
+    expect(times(svg, "stroke-dasharray")).toBe(1);
+    expect(svg).not.toMatch(CLASH);
+    // each head is a small closed triangle of its own, not a marker
+    expect(times(svg, 'Z" style')).toBe(2);
+  });
+
+  it("makes room below the players for an arrow that goes deeper", () => {
+    const deep: ArrowSpec = {
+      who: "RB",
+      via: [
+        [150, 120],
+        [96, 116],
+      ],
+      note: "the back loops behind the quarterback",
+    };
+    expect(draw(deep).height).toBeGreaterThan(draw().height);
+  });
+
+  it("says in the aria-label what each arrow shows, and what dashed means", () => {
+    const svg = fieldDiagram({
+      offense: "11",
+      defense: "nickel",
+      arrows: [JET, FOLLOW],
+    });
+    expect(svg).toContain("Dashed arrows are motion before the snap");
+    expect(svg).toContain("The slot receiver goes in motion");
+    expect(svg).toContain("The nickel back follows him");
+    expect(fieldDiagram({ offense: "11" })).not.toContain("data-arrow");
+  });
+
+  it("refuses an arrow with no player, or one too short to show its head", () => {
+    expect(() => draw({ ...JET, who: "kicker" })).toThrow(RangeError);
+    expect(() => draw({ ...JET, via: [[84, 40]] })).toThrow(RangeError);
+    expect(() => draw({ ...JET, via: [] })).toThrow(RangeError);
+  });
+
+  it("takes the player nearest `near` when a label is on both sides", () => {
+    const four = (near?: number) =>
+      scene({
+        offense: "10",
+        arrows: [{ ...JET, ...(near === undefined ? {} : { near }) }],
+      });
+    const first = (s: ReturnType<typeof four>) =>
+      s.players[s.arrows?.[0]?.player ?? -1]?.x;
+    expect(first(four(300))).toBe(300);
+    expect(first(four(60))).toBe(78);
+    expect(first(four())).toBe(78);
+  });
+
+  it("escapes the note in the aria-label", () => {
+    const svg = fieldDiagram({
+      offense: "11",
+      arrows: [{ ...JET, note: 'a "<b>" note' }],
+    });
+    expect(svg).not.toContain("<b>");
+    expect(svg).toContain("A &quot;&lt;b&gt;&quot; note");
   });
 });
