@@ -1,0 +1,71 @@
+{
+  "id": "nfl-14-play-calling",
+  "version": 1,
+  "title": "Play calling",
+  "track": "NFL football",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl14-script",
+      "prompt": "Why do many coaches script their first 15 or so plays?",
+      "options": [
+        "To avoid ever running the same play twice",
+        "To see how the defense answers each look",
+        "So the quarterback never has to check at the line"
+      ],
+      "answer": 1,
+      "why": "The opening script tests how the defense answers each look, so the coach learns early, while the plays are cheap to test.",
+      "slide": 4
+    },
+    {
+      "id": "nfl14-chasing-end",
+      "prompt": "The defensive end chases the zone run down the line every time. Which call punishes him?",
+      "options": [
+        "The boot: the quarterback rolls away from the fake",
+        "Another zone run to the same side",
+        "A throw straight down the middle"
+      ],
+      "answer": 0,
+      "why": "The boot punishes the end who chases the run: the quarterback fakes it and rolls away from him, to the side he left.",
+      "slide": 5
+    },
+    {
+      "id": "nfl14-break-it",
+      "prompt": "A defense has charted that an offense runs from one look. The offense calls a pass from it. What is that?",
+      "options": [
+        "A penalty on the offense",
+        "A mistake: a look must always get the same play",
+        "A call that breaks its own tendency"
+      ],
+      "answer": 2,
+      "why": "Breaking your own tendency is a call too. If the defense expects a run from that look, a pass from it has the best chance of any pass.",
+      "slide": 6
+    },
+    {
+      "id": "nfl14-not-shotgun",
+      "prompt": "By our count of three games, what did the 49ers mostly do when the quarterback was not in shotgun?",
+      "options": [
+        "Passed, about three quarters to nine tenths of the time",
+        "Ran, about two thirds to three quarters of the time",
+        "Ran and passed about equally"
+      ],
+      "answer": 1,
+      "why": "By our count of ESPN's play-by-play, about two thirds to three quarters of the snaps not in shotgun were runs, and about three quarters to nine tenths in shotgun were passes. A defense charts exactly that.",
+      "slide": 8
+    },
+    {
+      "id": "nfl14-same-look",
+      "prompt": "Early the offense runs outside zone from the I and gains. Later the same look is a deep pass off a run fake. What makes it work?",
+      "options": [
+        "Deep passes are open whenever a team has just run the ball",
+        "The offense has more players on the field than the defense",
+        "The defense charted the run, so its second level steps up"
+      ],
+      "answer": 2,
+      "why": "A call is also a setup for later calls: the defense has charted the run, so linebackers and safeties step up, and the shot goes into the space behind them.",
+      "slide": 9
+    }
+  ]
+}
