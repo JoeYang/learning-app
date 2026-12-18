@@ -19,6 +19,8 @@ import {
   readOption,
   rpo,
   type DropName,
+  type ReadName,
+  type RpoName,
 } from "../src/nfl/qb-reads";
 
 const CLASH = /\sid=|<marker|<defs|url\(#/;
@@ -230,6 +232,13 @@ describe("the read option", () => {
       true,
     ]);
     expect([dotted("wide", "QB"), dotted("wide", "RB")]).toEqual([true, false]);
+  });
+});
+
+describe("a name the drawings do not have", () => {
+  it("is refused with a RangeError, not a crash", () => {
+    expect(() => readOption("keep" as ReadName)).toThrow(RangeError);
+    expect(() => rpo("slant" as RpoName)).toThrow(RangeError);
   });
 });
 

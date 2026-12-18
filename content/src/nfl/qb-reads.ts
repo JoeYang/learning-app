@@ -243,6 +243,9 @@ export type ReadName = keyof typeof READS;
 
 /** A read option as a drawing, with a dot at the mesh, where the two paths start. */
 export function readOption(name: ReadName): string {
+  if (!Object.hasOwn(READS, name)) {
+    throw new RangeError(`no read option named ${name}`);
+  }
   const spec: FieldSpec = READS[name];
   const s = scene(spec);
   const said = `${describeField(spec)} The two paths cross at the mesh, the dot, and split there.`;
@@ -360,6 +363,9 @@ export function checkRpo(spec: FieldSpec): void {
 
 /** An RPO as a drawing. */
 export function rpo(name: RpoName): string {
+  if (!Object.hasOwn(RPOS, name)) {
+    throw new RangeError(`no RPO named ${name}`);
+  }
   const spec: FieldSpec = RPOS[name];
   checkRpo(spec);
   return fieldDiagram(spec);
