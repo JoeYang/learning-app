@@ -13,7 +13,7 @@ import type {
   QuestionSource,
   SpeechEngine,
 } from "../types";
-import { deckManifest } from "./manifest";
+import { deckManifest, questionPlaces } from "./manifest";
 import { lookProblem } from "./look";
 import { cols, env } from "./markup";
 import { validateDeck } from "./validate";
@@ -121,7 +121,7 @@ export function dataBlock(data: unknown): string {
   return `<script type="application/json" id="deck-data">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
 }
 
-/** The manifest, checked with the schema. Each issue names the slide that it is about. */
+/** The manifest, checked with the schema. Each issue names the slide or check question that it is about. */
 function parseManifest(
   source: DeckSource,
   minutes: number,
@@ -129,21 +129,19 @@ function parseManifest(
 ): Manifest {
   const parsed = manifestSchema.safeParse(deckManifest(source, minutes));
   if (parsed.success) return parsed.data;
-  const questionSlides = source.slides.flatMap((slide, i) =>
-    slide.kind === "question" ? [i + 1] : [],
-  );
+  const places = questionPlaces(source);
   const problems: BuildProblem[] = parsed.error.issues.map((issue) => {
     const [top, index] = issue.path;
-    const slide =
+    const place =
       top === "questions" && typeof index === "number"
-        ? questionSlides[index]
+        ? places[index]
         : undefined;
     const message =
       top === "minutes"
         ? `the narration lasts ${(seconds / 60).toFixed(1)} minutes, and an item may take at most 60. Shorten the deck.`
         : `${issue.path.join(".") || "the manifest"}: ${issue.message}.`;
     return {
-      where: slide === undefined ? "deck" : `slide ${String(slide)}`,
+      where: place ?? "deck",
       message,
     };
   });

@@ -3,7 +3,7 @@ import { narrationProblems, voiceProblems } from "../narration/rules";
 import { asRecord, list, text } from "../lenient";
 import { questionProblems, type QuestionEntry } from "../questions";
 import type { BuildProblem, DeckSource } from "../types";
-import { deckManifest, teachingSlides } from "./manifest";
+import { deckManifest, questionPlaces, teachingSlides } from "./manifest";
 import { visibleText } from "./markup";
 
 /** The most visible words on one slide; the voice carries the rest. Same limit as amanda-study. */
@@ -114,7 +114,7 @@ export function validateDeck(source: DeckSource): BuildProblem[] {
       message: `figures are numbered ${figures.join(", ")}, and they must be numbered 1 to ${String(figures.length)} in order.`,
     });
   }
-  out.push(...manifestProblems(source, entries));
+  out.push(...manifestProblems(source));
   return out;
 }
 
@@ -130,12 +130,10 @@ const FIELD_NAMES: Readonly<Record<string, string>> = {
  * already makes are left out, so a fault is not reported twice: what is left is the id, the
  * version, the title and the track, and the sizes of a question's text, an option and a `why`.
  */
-function manifestProblems(
-  source: DeckSource,
-  entries: readonly QuestionEntry[],
-): BuildProblem[] {
+function manifestProblems(source: DeckSource): BuildProblem[] {
   const draft = manifestSchema.safeParse(deckManifest(source, 1));
   if (draft.success) return [];
+  const places = questionPlaces(source);
   const out: BuildProblem[] = [];
   for (const issue of draft.error.issues) {
     const [top, index, field] = issue.path;
@@ -145,9 +143,9 @@ function manifestProblems(
         message: `${issue.path.join(".") || "the deck"}: ${issue.message}.`,
       });
     } else if (issue.code === "too_big") {
-      const entry = typeof index === "number" ? entries[index] : undefined;
       out.push({
-        where: entry?.where ?? "deck",
+        where:
+          (typeof index === "number" ? places[index] : undefined) ?? "deck",
         message:
           typeof index === "number"
             ? `the question's ${FIELD_NAMES[String(field)] ?? "text"} is too long (${issue.message}).`

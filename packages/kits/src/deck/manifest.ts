@@ -52,6 +52,23 @@ function manifestQuestion(
   };
 }
 
+/** The place of check question `index` (from 0) in a problem message: `check question 1`. */
+export function checkPlace(index: number): string {
+  return `check question ${String(index + 1)}`;
+}
+
+/**
+ * Where each question of `deckQuestions` is written, in the same order: `slide 3` for a question
+ * on a slide, `check question 1` for a check question. A problem of the manifest that is about
+ * its question number `i` is about `questionPlaces(source)[i]`.
+ */
+export function questionPlaces(source: DeckSource): string[] {
+  const slides = list(source.slides).flatMap((raw, index) =>
+    asRecord(raw).kind === "question" ? [`slide ${String(index + 1)}`] : [],
+  );
+  return [...slides, ...list(source.check).map((_q, i) => checkPlace(i))];
+}
+
 /**
  * The numbers, from 1 with the title slide, of the teaching slides before slide `before` (an
  * index from 0) whose heading is `heading`. A question that names its teacher must match exactly
