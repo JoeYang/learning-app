@@ -579,6 +579,13 @@ describe("validateDeck: check questions, which no slide shows", () => {
     expect(validateDeck(deck(sound()))).toEqual([]);
   });
 
+  it("accepts a teaching slide that comes after every question slide", () => {
+    const slides = [...sound(), slide("Late", "<p>More.</p>", "Here is more.")];
+    expect(
+      validateDeck(deck(slides, { check: [checkQ(4, { teaches: "Late" })] })),
+    ).toEqual([]);
+  });
+
   it("does not count the words of a check question: no slide shows it", () => {
     const stem = `<p>${words(MAX_WORDS + 10)}</p>`;
     expect(validateDeck(withCheck(checkQ(4, { stem })))).toEqual([]);
@@ -630,6 +637,51 @@ describe("validateDeck: check questions, which no slide shows", () => {
       expect(() => validateDeck(source)).not.toThrow();
       expect(wheres(source).length).toBeGreaterThan(0);
       expect(new Set(wheres(source))).toEqual(new Set(["check question 1"]));
+    });
+  });
+
+  describe("the slide that a check question teaches", () => {
+    it("refuses a heading that no teaching slide has, and names the check question", () => {
+      expect(
+        validateDeck(withCheck(checkQ(4, { teaches: "Nowhere" }))),
+      ).toEqual([
+        {
+          where: "check question 1",
+          message:
+            'teaches "Nowhere", but no teaching slide of the deck has that heading. Name the heading of a slide made with slide().',
+        },
+      ]);
+    });
+
+    it("refuses a heading that two teaching slides share", () => {
+      const slides = [
+        ...sound(),
+        slide("An idea", "<p>Again.</p>", "Here it is again."),
+      ];
+      expect(validateDeck(deck(slides, { check: [checkQ(4)] }))).toEqual([
+        {
+          where: "check question 1",
+          message:
+            'teaches "An idea", but 2 teaching slides have that heading. Give them different headings.',
+        },
+      ]);
+    });
+
+    it("refuses the heading of a question slide: only a teaching slide teaches", () => {
+      expect(wheres(withCheck(checkQ(4, { teaches: "Question 1" })))).toEqual([
+        "check question 1",
+      ]);
+    });
+
+    it("refuses a check question that names no slide, since it has none of its own", () => {
+      const source = withCheck(checkQ(4, { teaches: undefined as never }));
+      expect(validateDeck(source)).toEqual([
+        {
+          where: "check question 1",
+          message:
+            "a check question names the slide that teaches it. Add teaches, with the heading of a slide made with slide().",
+        },
+      ]);
     });
   });
 
