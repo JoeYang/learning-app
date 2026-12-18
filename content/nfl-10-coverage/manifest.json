@@ -1,0 +1,71 @@
+{
+  "id": "nfl-10-coverage",
+  "version": 1,
+  "title": "Coverage",
+  "track": "NFL football",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl10-one-deep",
+      "prompt": "Before the snap, one safety stands deep in the middle. Which coverages does that point to?",
+      "options": [
+        "Cover 1 or Cover 3",
+        "Cover 2, 4 or 6",
+        "Cover 0 only"
+      ],
+      "answer": 0,
+      "why": "One deep safety, with the middle closed, points to Cover 1 or Cover 3. Two deep safeties, with the middle open, point to Cover 2, 4 or 6. Cover 0 has no deep safety.",
+      "slide": 7
+    },
+    {
+      "id": "nfl10-count-the-zones",
+      "prompt": "A defense plays Cover 3. How many defenders are deep, and how many are underneath?",
+      "options": [
+        "Two deep, five underneath",
+        "Three deep, four underneath",
+        "Four deep, three underneath"
+      ],
+      "answer": 1,
+      "why": "Cover 3 splits the deep field in thirds, so three are deep and four are underneath. Two deep with five underneath is Cover 2, and four deep with three underneath is Cover 4.",
+      "slide": 5
+    },
+    {
+      "id": "nfl10-cover-6",
+      "prompt": "Cover 6 plays quarters to one side of the field. What does it play to the other side?",
+      "options": [
+        "Cover 3",
+        "Cover 0",
+        "Cover 2"
+      ],
+      "answer": 2,
+      "why": "Cover 6 is a mix: quarters, as in Cover 4, to one side, and Cover 2, with a half, to the other.",
+      "slide": 6
+    },
+    {
+      "id": "nfl10-all-man",
+      "prompt": "Each defender follows one receiver, and no safety stands deep. Which coverage is it?",
+      "options": [
+        "Cover 0",
+        "Cover 1",
+        "Cover 2"
+      ],
+      "answer": 0,
+      "why": "Man coverage with no deep safety is Cover 0, usually with a blitz. Cover 1 is man with one deep safety, and Cover 2 is zone.",
+      "slide": 4
+    },
+    {
+      "id": "nfl10-third-and-14",
+      "prompt": "It is third and 14. Which throws must a coverage protect most?",
+      "options": [
+        "Every throw to the flat",
+        "Only throws behind the line",
+        "The throws past 14 yards"
+      ],
+      "answer": 2,
+      "why": "The offense needs 14 yards, so a defense can give up a short catch if it tackles him short of the line to gain. The throws past the line to gain are the ones to protect.",
+      "slide": 9
+    }
+  ]
+}
