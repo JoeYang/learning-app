@@ -30,7 +30,7 @@ const SOURCE_LOOP = `<span class="small">Agent SDK, agent loop page</span>`;
 
 const deck: DeckSource = {
   id: "agent-sdk-07-context",
-  version: 1,
+  version: 2,
   title: "Context engineering",
   track: TRACK,
   engine: ENGINE,
@@ -233,6 +233,45 @@ const deck: DeckSource = {
       say: "The team has twenty runbooks, and most incidents need only one. Which design keeps the starting context smallest? Tap the answer you think is right.",
       teaches: heading("Rules", "Load it when needed"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk7-c-rot",
+      stem: "A research agent's answers about its early findings get vaguer as the session grows, though the window is not full. Which idea explains it?",
+      options: [
+        "Context rot: recall falls as tokens grow",
+        "Old messages expire after a fixed number of turns",
+        "The model reads only the newest message",
+      ],
+      answer: 0,
+      why: "Context rot: as the number of tokens in the window increases, the model's ability to recall information from it decreases. Context is a finite resource with diminishing marginal returns, so vaguer recall of early findings is what to expect as a session grows.",
+      teaches: heading("Principle", "Context is a budget"),
+    },
+    {
+      id: "sdk7-c-nested",
+      stem: "A team keeps rules in a project-root CLAUDE.md, in nested CLAUDE.md files, and in the system prompt. After compaction, which may be lost until it loads again?",
+      options: [
+        "The project-root CLAUDE.md",
+        "A nested CLAUDE.md in a subfolder",
+        "The system prompt",
+      ],
+      answer: 1,
+      why: "After compaction the system prompt still applies, and the project-root CLAUDE.md is reloaded from disk. Nested CLAUDE.md files and path-scoped rules are at risk until they load again, so move a must-keep rule to the project root.",
+      teaches: heading("Rules", "Lasting rules live in CLAUDE.md"),
+    },
+    {
+      id: "sdk7-c-clause",
+      stem: "A research assistant must find one clause in a 300-page contract, using the least context. Which approach fits?",
+      options: [
+        "Paste the contract into the prompt",
+        "Put the contract in CLAUDE.md",
+        "Search with a pattern that matches every page",
+        "Search for the clause's keywords only",
+      ],
+      answer: 3,
+      why: "A pasted document joins the history and stays until compaction. A narrow search loads only its matches. A search that matches every page costs as much as the paste, so the query has to be narrow.",
+      teaches: heading("Cases", "Two megabytes of logs"),
+    },
   ],
 };
 
