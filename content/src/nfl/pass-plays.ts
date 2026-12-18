@@ -107,16 +107,23 @@ export const PASS_PLAYS = {
   /** A naked boot: no one blocks the backside end, so the quarterback must beat him or throw early. */
   "naked boot": {
     ...BOX,
-    backfield: "I",
+    backfield: "under",
     rings: [
       { who: "DL", near: 112, note: "the backside end, whom no one blocks" },
     ],
     arrows: [FAKE, ROLL],
   },
+  /** A naked boot from the pistol, drawn for a question: no one blocks the end, and none is ringed. */
+  "pistol boot": {
+    ...BOX,
+    backfield: "pistol",
+    set: "2x2",
+    arrows: [FAKE, ROLL],
+  },
   /** A boot with a pulling guard, who blocks that end. */
   "guard boot": {
     ...BOX,
-    backfield: "I",
+    backfield: "under",
     arrows: [
       FAKE,
       block(
@@ -131,8 +138,8 @@ export const PASS_PLAYS = {
       path(
         ["QB"],
         [
-          [150, 52],
-          [112, 50],
+          [150, 48],
+          [112, 46],
         ],
         "the quarterback keeps the ball and rolls to the left behind him",
       ),
