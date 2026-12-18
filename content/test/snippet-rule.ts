@@ -89,6 +89,17 @@ export function snippetProblems(
       problems.push(`${where}: Java in the words`);
     }
   }
+  // The check questions: no slide shows them, but the app does, so the same words rule holds.
+  for (const [i, asked] of (deck.check ?? []).entries()) {
+    const where = `${deck.id} check question ${String(i + 1)}`;
+    const texts = [asked.stem, ...asked.options, asked.why];
+    if (texts.some((text) => /<code[\s>]/.test(text))) {
+      problems.push(`${where}: inline code`);
+    }
+    if (/[{}]|\);|=>|\w\(\)/.test(texts.map(visibleText).join(" "))) {
+      problems.push(`${where}: Java in the words`);
+    }
+  }
   if (limits.maxBlocks !== undefined && blocks > limits.maxBlocks) {
     problems.push(
       `${deck.id}: ${String(blocks)} blocks of code, over ${String(limits.maxBlocks)}`,
