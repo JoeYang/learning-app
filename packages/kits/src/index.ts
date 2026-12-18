@@ -15,6 +15,7 @@ export type {
   BuildProblem,
   BuildResult,
   ChapterSource,
+  CheckQuestionSource,
   ChoiceLayout,
   ContentSlideSource,
   DeckLook,
