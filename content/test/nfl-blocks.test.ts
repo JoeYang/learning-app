@@ -180,3 +180,56 @@ describe("part of a formation", () => {
     expect(fieldDiagram(WIDE)).not.toContain("Only part");
   });
 });
+
+describe("labels kept clear", () => {
+  const word = (svg: string) =>
+    /<text x="([\d.]+)"[^>]*>line of scrimmage<\/text>/.exec(svg)?.[1];
+  const up = (x: number): ArrowSpec => ({
+    who: "X",
+    near: x,
+    via: [
+      [x, -30],
+      [x, -60],
+    ],
+    note: "a route up the field",
+  });
+
+  it("names the line of scrimmage on the left, on the right when a path crosses the left, and not at all when both", () => {
+    expect(word(fieldDiagram({ offense: "11", defense: "base" }))).toBe("6");
+    // X stands on the left, at 30: his route crosses the name
+    expect(
+      word(fieldDiagram({ offense: "11", defense: "base", arrows: [up(30)] })),
+    ).toBe("354");
+    expect(
+      word(
+        fieldDiagram({
+          offense: "11",
+          defense: "base",
+          arrows: [
+            up(30),
+            {
+              ...up(330),
+              who: "Z",
+              via: [
+                [346, -30],
+                [346, -60],
+              ],
+            },
+          ],
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("puts the name of a ringed defender above his ring", () => {
+    const y = (spec: FieldSpec) =>
+      Number(
+        /<text x="78" y="([\d.]+)"[^>]*>nickel<\/text>/.exec(
+          fieldDiagram(spec),
+        )?.[1],
+      );
+    const plain: FieldSpec = { offense: "11", defense: "nickel" };
+    const ring = { who: "nickel", note: "the nickel back" };
+    expect(y({ ...plain, rings: [ring] })).toBeLessThan(y(plain));
+  });
+});
