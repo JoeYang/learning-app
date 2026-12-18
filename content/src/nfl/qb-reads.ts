@@ -12,11 +12,12 @@ import {
   at,
   describeField,
   drawPlayer,
+  fieldDiagram,
   renderScene,
   scene,
   type FieldSpec,
 } from "./diagrams";
-import { RUN_PLAYS, path } from "./offense-plays";
+import { RUN_PLAYS, block, path } from "./offense-plays";
 import { esc, num, type Pt } from "./svg";
 
 export const DROPS = ["3-step", "5-step", "7-step", "shotgun"] as const;
@@ -247,4 +248,119 @@ export function readOption(name: ReadName): string {
   const said = `${describeField(spec)} The two paths cross at the mesh, the dot, and split there.`;
   const dot = `<circle data-mesh="" cx="${num(MESH[0])}" cy="${num(s.losY + MESH[1])}" r="5" style="fill:var(--amber);stroke:var(--paper);stroke-width:1.5"/>`;
   return renderScene(s, said).replace(/<\/svg>$/, `${dot}</svg>`);
+}
+
+/** The five linemen each block one defender, the back runs right, and the slot throws behind the read. */
+const blocks = (backer: number) => [
+  block(["OL", 132], ["DL", 112], "the left tackle blocks the left end"),
+  block(["OL", 156], ["DL", 160], "the left guard blocks the left tackle"),
+  block(["C"], ["LB", backer], "the center climbs and blocks a linebacker"),
+  block(["OL", 204], ["DL", 200], "the right guard blocks the right tackle"),
+  block(["OL", 228], ["DL", 248], "the right tackle blocks the right end"),
+];
+const RPO_RUN = path(
+  ["RB"],
+  [
+    [240, 62],
+    [262, 30],
+    [286, -2],
+  ],
+  "the back runs to the right, behind the blocks",
+  { label: "run" },
+);
+const RPO_BASE = {
+  backfield: "shotgun",
+  set: "2x2",
+  omit: ["CB", "S", "TE"],
+  room: 14,
+} as const satisfies FieldSpec;
+
+/** The run-pass option: run blocks, and one pass route behind the one defender no one blocks. */
+export const RPOS = {
+  /** A linebacker on the left is read; the slot runs a route behind him. */
+  linebacker: {
+    ...RPO_BASE,
+    defense: "base",
+    omit: [...RPO_BASE.omit, "LB@250"],
+    arrows: [
+      ...blocks(180),
+      RPO_RUN,
+      path(
+        ["slot"],
+        [
+          [68, -50],
+          [76, -88],
+          [140, -96],
+        ],
+        "the slot receiver runs up the left, then in behind the linebacker, to catch a throw",
+        { label: "throw" },
+      ),
+    ],
+    rings: [
+      {
+        who: "LB",
+        near: 110,
+        note: "the linebacker on the left, whom no one blocks and who is read",
+      },
+    ],
+  },
+  /** The nickel back over the slot is read; the slot runs a route behind him. */
+  nickel: {
+    ...RPO_BASE,
+    defense: "nickel",
+    shade: "left",
+    omit: [...RPO_BASE.omit, "LB@121"],
+    // his name is left off, so that the route has room above him
+    tags: [{ who: "NB", side: "defense", near: 78, text: "" }],
+    arrows: [
+      ...blocks(191),
+      RPO_RUN,
+      path(
+        ["slot"],
+        [
+          [52, -30],
+          [58, -72],
+          [118, -78],
+        ],
+        "the slot receiver runs up the left, then in behind the nickel back, to catch a throw",
+        { label: "throw" },
+      ),
+    ],
+    rings: [
+      {
+        who: "NB",
+        near: 78,
+        note: "the nickel back over the slot, whom no one blocks and who is read",
+      },
+    ],
+  },
+} as const satisfies Record<string, FieldSpec>;
+
+export type RpoName = keyof typeof RPOS;
+
+/** An RPO reads one defender whom no one blocks, and no defender has two blockers. */
+export function checkRpo(spec: FieldSpec): void {
+  const s = scene(spec);
+  const read = s.rings ?? [];
+  if (read.length !== 1) {
+    throw new RangeError("an RPO reads one defender: ring him");
+  }
+  const targets = (s.arrows ?? []).flatMap((a) =>
+    a.end === "bar" && a.target !== undefined ? [a.target] : [],
+  );
+  if (targets.includes(read[0] ?? -1)) {
+    throw new RangeError("the defender an RPO reads must not be blocked");
+  }
+  if (new Set(targets).size !== targets.length) {
+    throw new RangeError(
+      "a defender has two blockers: an RPO blocks one on one",
+    );
+  }
+}
+
+/** An RPO as a drawing. */
+export function rpo(name: RpoName): string {
+  const spec: FieldSpec = RPOS[name];
+  checkRpo(spec);
+  return fieldDiagram(spec);
 }

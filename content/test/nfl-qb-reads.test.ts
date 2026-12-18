@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { LINE, MARKER, WIDTH, lookFormation, scene } from "../src/nfl/diagrams";
+import {
+  LINE,
+  MARKER,
+  WIDTH,
+  lookFormation,
+  scene,
+  type FieldSpec,
+} from "../src/nfl/diagrams";
+import { block } from "../src/nfl/offense-plays";
 import {
   DROPS,
   MESH,
   READS,
+  RPOS,
+  checkRpo,
   drop,
   dropStrip,
   readOption,
+  rpo,
   type DropName,
 } from "../src/nfl/qb-reads";
 
@@ -219,5 +230,77 @@ describe("the read option", () => {
       true,
     ]);
     expect([dotted("wide", "QB"), dotted("wide", "RB")]).toEqual([true, false]);
+  });
+});
+
+describe("the run-pass option", () => {
+  const names = Object.keys(RPOS) as (keyof typeof RPOS)[];
+
+  describe.each(names)("%s", (name) => {
+    const s = scene(RPOS[name]);
+    const arrows = s.arrows ?? [];
+    const read = s.players[(s.rings ?? [])[0] ?? -1];
+    const blocks = arrows.filter((a) => a.end === "bar");
+
+    it("reads one defender, a linebacker or the nickel back, and no one blocks him", () => {
+      expect(s.rings).toHaveLength(1);
+      expect(read?.side).toBe("defense");
+      expect(["LB", "NB"]).toContain(read?.role);
+      expect(blocks.map((a) => a.target)).not.toContain((s.rings ?? [])[0]);
+    });
+
+    it("has every blocked defender blocked by one blocker at most, and all five linemen block", () => {
+      const targets = blocks.map((a) => a.target);
+      expect(new Set(targets).size).toBe(targets.length);
+      expect(blocks).toHaveLength(5);
+      for (const a of blocks) {
+        expect(["OL", "C", "TE"]).toContain(s.players[a.player]?.role);
+        expect(s.players[a.target ?? -1]?.side).toBe("defense");
+      }
+    });
+
+    it("runs the back, and throws to a receiver whose route ends behind the read defender", () => {
+      const run = arrows.find((a) => a.label === "run");
+      const throwing = arrows.find((a) => a.label === "throw");
+      expect(s.players[run?.player ?? -1]?.role).toBe("RB");
+      expect(["WR", "TE"]).toContain(s.players[throwing?.player ?? -1]?.role);
+      const tip = throwing?.points.at(-1) ?? [0, 0];
+      const spot = [read?.x ?? 0, s.losY + (read?.dy ?? 0)] as const;
+      // behind him: farther from the line of scrimmage, and clear of his ring
+      expect(tip[1]).toBeLessThan(spot[1]);
+      expect(Math.hypot(tip[0] - spot[0], tip[1] - spot[1])).toBeGreaterThan(
+        20,
+      );
+    });
+
+    it("is a drawing with a label, no id and no marker, with the run, the throw and the ring named", () => {
+      const svg = rpo(name);
+      expect(svg).toMatch(/role="img" aria-label="[^"]*run[^"]*throw[^"]*"/);
+      expect(svg).not.toMatch(CLASH);
+    });
+  });
+
+  it("refuses a defender blocked twice, or a read defender who is blocked, or none", () => {
+    const spec = RPOS.linebacker;
+    const arrows = spec.arrows;
+    const extra = block(
+      ["OL", 132],
+      ["DL", 160],
+      "a second blocker on the same tackle",
+    );
+    const refuse = (bad: FieldSpec) => () => {
+      checkRpo(bad);
+    };
+    expect(refuse({ ...spec, arrows: [...arrows, extra] })).toThrow(RangeError);
+    const onRead = block(
+      ["OL", 132],
+      ["LB", 110],
+      "a block on the read linebacker",
+    );
+    expect(refuse({ ...spec, arrows: [...arrows, onRead] })).toThrow(
+      RangeError,
+    );
+    expect(refuse({ ...spec, rings: [] })).toThrow(RangeError);
+    expect(refuse(spec)).not.toThrow();
   });
 });
