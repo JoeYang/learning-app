@@ -1,0 +1,71 @@
+{
+  "id": "nfl-12-qb-after-the-snap",
+  "version": 1,
+  "title": "The quarterback after the snap",
+  "track": "NFL football",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl12-back-foot",
+      "prompt": "A quarterback finishes his drop, and his back foot hits. What does he do?",
+      "options": [
+        "Waits for a receiver to come fully open",
+        "Throws, or hitches up to the next read",
+        "Drops back another three or four steps"
+      ],
+      "answer": 1,
+      "why": "The back foot hitting is the moment: either the ball comes out, or he hitches up and his eyes move on to the next read. He does not wait, because the rush is not waiting.",
+      "slide": 5
+    },
+    {
+      "id": "nfl12-check-down",
+      "prompt": "Reads 1, 2 and 3 are all covered. Where does the ball go?",
+      "options": [
+        "To read 1 anyway",
+        "To the check-down, C",
+        "Into the ground, to stop the clock"
+      ],
+      "answer": 1,
+      "why": "When the three reads are covered, the check-down is the answer: a short pass, here to the back, so that the play does not end with nothing.",
+      "slide": 4
+    },
+    {
+      "id": "nfl12-grounding",
+      "prompt": "Under pressure, a quarterback rolls outside the tackle box and throws the ball out of bounds, past the line of scrimmage, with no receiver near. What is it?",
+      "options": [
+        "Intentional grounding",
+        "A legal throwaway",
+        "An illegal forward pass"
+      ],
+      "answer": 1,
+      "why": "Outside the tackle box, a throw that reaches the line of scrimmage is legal. Inside the box, the same throw with no eligible receiver nearby would be intentional grounding.",
+      "slide": 7
+    },
+    {
+      "id": "nfl12-eyes",
+      "prompt": "The quarterback stares at his receiver on the left, and the deep safety slides left. Where is the better throw?",
+      "options": [
+        "To the left, where he is looking",
+        "To the right, where the safety was",
+        "Straight at the safety, to beat him"
+      ],
+      "answer": 1,
+      "why": "The safety followed the quarterback's eyes, so the space he left is on the right. The eyes move defenders: look one way, throw the other.",
+      "slide": 6
+    },
+    {
+      "id": "nfl12-fifty-yards",
+      "prompt": "On 17 Dec the 49ers threw a short pass to Christian McCaffrey that went 50 yards for a touchdown. How is that possible?",
+      "options": [
+        "Most of the yards came after the catch",
+        "It was thrown 50 yards through the air",
+        "It was a throwaway that the back caught"
+      ],
+      "answer": 0,
+      "why": "ESPN calls it short, a throw of about 15 yards or less past the line, so most of the 50 yards came after the catch. A short ball to a runner in space can win the drive.",
+      "slide": 9
+    }
+  ]
+}
