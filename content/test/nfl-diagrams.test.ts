@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFENSES,
+  defenseFormation,
   lookFormation,
+  strength,
   LINE,
   MARKER,
   WIDTH,
@@ -13,6 +15,7 @@ import {
   scene,
   type ArrowSpec,
   type FieldSpec,
+  type Player,
 } from "../src/nfl/diagrams";
 
 /** Every code the drawings take: up to 2 backs, 3 tight ends and 4 receivers. */
@@ -57,10 +60,22 @@ const LOOKS: readonly (readonly [FieldSpec, string])[] = [
   [{ set: "empty" }, "11"],
 ];
 
-/** Every look, bare, then with each defense. */
+/** Every look, bare, then with each defense (shaded each way), tight, and turned around. */
 const LOOK_SPECS = LOOKS.flatMap(([look, code]) =>
-  [undefined, ...DEFENSES].map(
-    (defense) => [{ ...look, ...(defense ? { defense } : {}) }, code] as const,
+  [{}, { tight: true }, { mirror: true }].flatMap((change) =>
+    [undefined, ...DEFENSES].map(
+      (defense, i) =>
+        [
+          {
+            ...look,
+            ...change,
+            ...(defense === undefined
+              ? {}
+              : { defense, shade: i % 2 === 0 ? "left" : "right" }),
+          },
+          code,
+        ] as const,
+    ),
   ),
 ) as readonly (readonly [FieldSpec, string])[];
 
@@ -370,10 +385,94 @@ describe("named looks", () => {
     expect(new Set(stack.map((p) => p.dy)).size).toBe(2);
   });
 
-  it("says in its aria-label the look and the personnel", () => {
-    const svg = fieldDiagram({ set: "3x1", defense: "nickel" });
+  it("counts the receivers on each side, a tight end and a back split wide too, and a tie goes to the tight end", () => {
+    const of = (spec: FieldSpec) => strength(play(spec));
+    expect(of({ set: "3x1" })).toEqual({ left: 1, right: 3, strong: "right" });
+    expect(of({ set: "3x1", mirror: true })).toEqual({
+      left: 3,
+      right: 1,
+      strong: "left",
+    });
+    expect(of({ set: "2x2" })).toEqual({ left: 2, right: 2, strong: "right" });
+    expect(of({ set: "stack" })).toEqual({ left: 2, right: 2, strong: "left" });
+    expect(of({ set: "empty" })).toEqual({
+      left: 2,
+      right: 3,
+      strong: "right",
+    });
+    expect(of({ backfield: "I" })).toEqual({
+      left: 1,
+      right: 2,
+      strong: "right",
+    });
+    const player = (role: string, x: number): Player => ({
+      side: "offense",
+      role,
+      x,
+      dy: LINE,
+      label: role,
+    });
+    expect(
+      strength([
+        player("TE", 108),
+        player("WR", 30),
+        player("TE", 252),
+        player("WR", 330),
+      ]),
+    ).toEqual({ left: 2, right: 2, strong: "even" });
+  });
+
+  it("pulls the receivers in for a tight split, turns the look around, and keeps the tight end", () => {
+    const x = (spec: FieldSpec) =>
+      play(spec)
+        .filter((p) => p.label === "X")
+        .map((p) => p.x);
+    expect(
+      Math.abs((x({ set: "2x2", tight: true })[0] ?? 0) - 180),
+    ).toBeLessThan(Math.abs((x({ set: "2x2" })[0] ?? 0) - 180));
+    const mirrored = play({ set: "3x1", mirror: true });
+    const plain = play({ set: "3x1" });
+    expect(mirrored.map((p) => p.x)).toEqual(plain.map((p) => 360 - p.x));
+    expect(mirrored.map((p) => p.label)).toEqual(plain.map((p) => p.label));
+    expect(
+      play({ set: "2x2", tight: true }).find((p) => p.role === "TE")?.x,
+    ).toBe(play({ set: "2x2" }).find((p) => p.role === "TE")?.x);
+  });
+
+  it("shades a defense toward a side without changing who is on the field", () => {
+    for (const kind of DEFENSES) {
+      const mean = (shade?: "left" | "right") => {
+        const team = defenseFormation(kind, shade).filter(
+          (p) => p.role === "LB" || p.role === "S",
+        );
+        return team.reduce((sum, p) => sum + p.x, 0) / team.length;
+      };
+      expect(mean("left")).toBeLessThan(mean());
+      expect(mean("right")).toBeGreaterThan(mean());
+      expect(defenseFormation(kind, "left").map((p) => p.role)).toEqual(
+        defenseFormation(kind).map((p) => p.role),
+      );
+    }
+  });
+
+  it("puts the nickel back on the side a defense leans toward", () => {
+    const nickel = (shade?: "left" | "right") =>
+      defenseFormation("nickel", shade).find((p) => p.role === "NB")?.x;
+    expect(nickel("left")).toBeLessThan(180);
+    expect(nickel("right")).toBeGreaterThan(180);
+  });
+
+  it("says in its aria-label the look, the personnel and the strength", () => {
+    const svg = fieldDiagram({
+      set: "3x1",
+      defense: "nickel",
+      shade: "right",
+    });
     expect(svg).toContain("11 personnel, shotgun, three by one");
+    expect(svg).toContain("one receiver to the left and three to the right");
+    expect(svg).toContain("strength is to the right");
     expect(fieldDiagram({ backfield: "I" })).toContain("I formation");
     expect(fieldDiagram({ set: "2x2" })).toContain("tight end");
+    expect(fieldDiagram({ offense: "21" })).not.toContain("strength");
   });
 });

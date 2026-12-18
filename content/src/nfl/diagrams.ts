@@ -80,12 +80,18 @@ export type ReceiverSet = (typeof SETS)[number];
 export interface Look {
   readonly backfield?: Backfield;
   readonly set?: ReceiverSet;
+  /** Receivers split closer to the ball. */
+  readonly tight?: boolean;
+  /** Left for right. */
+  readonly mirror?: boolean;
 }
 
 export interface FieldSpec extends Look {
   /** A personnel code such as "21", arranged plainly; or else give a look. */
   readonly offense?: string;
   readonly defense?: Defense;
+  /** The defense leans toward a side: linebackers and safeties move that way. */
+  readonly shade?: "left" | "right";
   /** The last back or tight end is split out wide, and is still what he is. */
   readonly out?: "RB" | "TE" | undefined;
   readonly legend?: boolean;
@@ -178,22 +184,27 @@ export function offenseFormation(
 
 /**
  * The 11 of a defense: 4 linemen, linebackers, corners and safeties. Base has 4 defensive backs,
- * nickel 5, dime 6.
+ * nickel 5, dime 6. A shade moves the linebackers and the safeties toward a side.
  */
-export function defenseFormation(kind: Defense): Player[] {
+export function defenseFormation(
+  kind: Defense,
+  shade?: "left" | "right",
+): Player[] {
   const extra = DEFENSES.indexOf(kind);
+  const lean = shade === "left" ? -1 : shade === "right" ? 1 : 0;
   const q = (role: string, x: number, dy: number, label?: string) =>
     at("defense", role, x, dy, label);
   return [
     ...[112, 160, 200, 248].map((x) => q("DL", x, -LINE)),
     ...Array.from({ length: 3 - extra }, (_, i) =>
-      q("LB", 180 + (i - (2 - extra) / 2) * 70, -46),
+      q("LB", 180 + (i - (2 - extra) / 2) * 70 + 24 * lean, -46),
     ),
     ...[30, 330].map((x) => q("CB", x, -30)),
-    ...[78, 282]
+    // the nickel back goes where the receivers are: to the side a defense leans toward
+    ...(lean > 0 && extra === 1 ? [282] : [78, 282])
       .slice(0, extra)
       .map((x, i) => q("NB", x, -30, ["nickel", "dime"][i])),
-    ...[120, 240].map((x) => q("S", x, -80)),
+    ...[120, 240].map((x) => q("S", x + 30 * lean, -80)),
   ];
 }
 
@@ -282,6 +293,9 @@ const WITH: Record<ReceiverSet, readonly Backfield[]> = {
   empty: ["none"],
 };
 
+/** Receivers split this much closer to the ball on a tight split. */
+const TIGHT = 0.75;
+
 /** What a half is, when the other half is named and this one is left out. */
 const SET_OF: Record<Backfield, ReceiverSet> = {
   under: "2x2",
@@ -325,14 +339,59 @@ export function resolveLook(look: Look): {
 /** The 11 of an offense in a named look: a quarterback and backs, then the receiver set. */
 export function lookFormation(look: Look): Player[] {
   const { backfield, set } = resolveLook(look);
-  const spot = ([role, x, dy, label]: Spot): Player =>
-    at("offense", role, x, dy, label);
+  const flip = (x: number) => (look.mirror === true ? WIDTH - x : x);
+  const spot = ([role, x, dy, label]: Spot): Player => {
+    // a back split wide is a receiver for this: he comes in with the rest
+    const tight =
+      look.tight === true &&
+      (role === "WR" || (role === "RB" && Math.abs(x - 180) > 90));
+    return at(
+      "offense",
+      role,
+      flip(tight ? 180 + (x - 180) * TIGHT : x),
+      dy,
+      label,
+    );
+  };
   return [
-    ...[132, 156, 204, 228].map((x) => at("offense", "OL", x, LINE)),
-    at("offense", "C", 180, LINE),
+    ...[132, 156, 204, 228].map((x) => at("offense", "OL", flip(x), LINE)),
+    at("offense", "C", flip(180), LINE),
     ...BACKFIELD[backfield].map(spot),
     ...RECEIVERS[set].map(spot),
   ];
+}
+
+/** Receivers on each side of the center, and the side that is strong. */
+export interface Strength {
+  readonly left: number;
+  readonly right: number;
+  readonly strong: "left" | "right" | "even";
+}
+
+/**
+ * Count the receivers on each side, tight ends and backs split wide too. On a tie the tight
+ * end's side is strong. Teams define it differently; this is the common way.
+ */
+export function strength(players: readonly Player[]): Strength {
+  const catchers = players.filter(
+    (p) =>
+      p.side === "offense" &&
+      (p.role === "WR" ||
+        p.role === "TE" ||
+        ((p.role === "RB" || p.role === "FB") && Math.abs(p.x - 180) > 90)),
+  );
+  const on = (list: readonly Player[], sign: number) =>
+    list.filter((p) => Math.sign(p.x - 180) === sign).length;
+  const left = on(catchers, -1);
+  const right = on(catchers, 1);
+  const ends = catchers.filter((p) => p.role === "TE");
+  const by = (a: number, b: number) =>
+    a > b ? "left" : a < b ? "right" : "even";
+  return {
+    left,
+    right,
+    strong: left === right ? by(on(ends, -1), on(ends, 1)) : by(left, right),
+  };
 }
 
 /** Room for a head, and for its start, at the two ends of an arrow. */
@@ -393,13 +452,18 @@ function offenseOf(spec: FieldSpec): Player[] {
   if (spec.offense === undefined) {
     throw new RangeError("a drawing needs a personnel code or a look");
   }
-  return offenseFormation(spec.offense, spec);
+  const players = offenseFormation(spec.offense, spec);
+  return spec.mirror === true
+    ? players.map((p) => ({ ...p, x: WIDTH - p.x }))
+    : players;
 }
 
 export function scene(spec: FieldSpec): Scene {
   const players = [
     ...offenseOf(spec),
-    ...(spec.defense === undefined ? [] : defenseFormation(spec.defense)),
+    ...(spec.defense === undefined
+      ? []
+      : defenseFormation(spec.defense, spec.shade)),
   ];
   const legend = spec.legend ?? false;
   const losY = spec.defense === undefined ? 22 : 98;
@@ -526,15 +590,29 @@ export function describeField(spec: FieldSpec): string {
   const against = ` Against it, a ${String(spec.defense)} defense with ${count(backs, "defensive back", "defensive backs")}.`;
   const look = named(spec)
     ? (({ backfield, set }) =>
-        `, ${[BACKFIELD_WORDS[backfield], SET_WORDS[set]].filter((w) => w !== "").join(", ")}`)(
-        resolveLook(spec),
-      )
+        `, ${[
+          BACKFIELD_WORDS[backfield],
+          SET_WORDS[set],
+          spec.tight === true ? "tight splits" : "",
+        ]
+          .filter((w) => w !== "")
+          .join(", ")}`)(resolveLook(spec))
+    : "";
+  const { left, right, strong } = strength(players);
+  const sides = `${count(left, "receiver", "receivers")} to the left and ${WORDS[right] ?? String(right)} to the right`;
+  const lean = {
+    left: "so the strength is to the left",
+    right: "so the strength is to the right",
+    even: "so neither side is strong",
+  }[strong];
+  const counted = named(spec)
+    ? ` Counting a tight end and a back split wide: ${sides}, ${lean}.`
     : "";
   const arrows =
     spec.arrows === undefined || spec.arrows.length === 0
       ? ""
       : ` Dashed arrows are motion before the snap; solid arrows are a path.${spec.arrows.map((a) => ` ${a.note.replace(/^./, (c) => c.toUpperCase())}.`).join("")}`;
-  return `Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against} Circles are offensive players, the square is the center, X marks are defenders.${arrows}`;
+  return `Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against}${counted} Circles are offensive players, the square is the center, X marks are defenders.${arrows}`;
 }
 
 /** An offense, and a defense across the line of scrimmage if there is one. */
