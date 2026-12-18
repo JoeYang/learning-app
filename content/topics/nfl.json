@@ -21,6 +21,14 @@
     {
       "title": "How does a pass play work?",
       "items": ["nfl-07-route-concepts", "nfl-08-protection"]
+    },
+    {
+      "title": "What is the defense doing?",
+      "items": ["nfl-09-fronts", "nfl-10-coverage"]
+    },
+    {
+      "title": "How does the quarterback read it?",
+      "items": ["nfl-11-qb-before-the-snap"]
     }
   ]
 }
