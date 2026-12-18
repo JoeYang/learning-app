@@ -10,6 +10,8 @@ import {
   MARKER,
   WIDTH,
   defenseFormation,
+  describePersonnel,
+  offenseFormation,
   renderScene,
   type Defense,
   type Player,
@@ -144,21 +146,64 @@ export function gapsOf(): Gap[] {
   ];
 }
 
+/** The box: from tackle to tackle, about five yards deep, and the defenders in it. */
+export interface Box {
+  readonly x: number;
+  readonly dy: number;
+  readonly w: number;
+  readonly count: number;
+}
+
 export interface DefenseScene extends Scene {
   readonly gaps: readonly Gap[];
+  readonly box?: Box;
 }
 
 const GAP_Y = LINE + SHOULDER + 15;
+const BOX_DEPTH = 62;
+
+/** The players who block: linemen, tight ends and fullbacks. */
+export function blockers(offense: readonly Player[]): number {
+  return offense.filter((p) => ["OL", "C", "TE", "FB"].includes(p.role)).length;
+}
+
+/** The box between the tackles, and the defenders in it. */
+export function boxOf(players: readonly Player[]): Box {
+  const line = players.filter((p) => p.side === "offense" && p.role === "OL");
+  if (line.length < 2) throw new RangeError("the box needs two tackles");
+  const xs = line.map((p) => p.x);
+  const x = Math.min(...xs) - 16;
+  const w = Math.max(...xs) + 16 - x;
+  const count = players.filter(
+    (p) =>
+      p.side === "defense" &&
+      p.x >= x &&
+      p.x <= x + w &&
+      p.dy >= -BOX_DEPTH &&
+      p.dy < 0,
+  ).length;
+  return { x, dy: -BOX_DEPTH, w, count };
+}
+
+export interface SceneOptions {
+  readonly gaps?: boolean;
+  readonly legend?: boolean;
+  /** Outline the box and count it in the corner. */
+  readonly box?: boolean;
+  /** A word in the corner; else the box count. */
+  readonly title?: string;
+}
 
 /** A scene of an offense and the 11 defenders across the line, as `scene` builds one. */
 export function defenseScene(
   offense: readonly Player[],
   defense: readonly Player[],
-  options: { gaps?: boolean; legend?: boolean } = {},
+  options: SceneOptions = {},
 ): DefenseScene {
   const players = [...offense, ...defense];
   const gaps = options.gaps === true ? gapsOf() : [];
   const legend = options.legend ?? false;
+  const box = options.box === true ? boxOf(players) : undefined;
   const low = Math.max(
     ...players.map(
       (p) =>
@@ -168,28 +213,39 @@ export function defenseScene(
     ),
     ...gaps.map(() => GAP_Y + 3),
   );
+  const title =
+    options.title ??
+    (box === undefined ? undefined : `${String(box.count)} in the box`);
   return {
     height: LOS + low + 6 + (legend ? 24 : 0),
     losY: LOS,
     legend,
     players,
     gaps,
+    ...(box === undefined ? {} : { box }),
+    ...(title === undefined ? {} : { title }),
   };
 }
 
 const QUIET = "font-family:var(--font-sans);fill:var(--ink-muted)";
-
-/** Draw a scene, then what `renderScene` does not know: the gap letters. */
+/** Draw a scene, then what `renderScene` does not know: the box and the gap letters. */
 export function renderDefense(s: DefenseScene, aria: string): string {
   const svg = renderScene(s, aria);
+  const box =
+    s.box === undefined
+      ? ""
+      : `<rect data-box="${String(s.box.count)}" x="${num(s.box.x)}" y="${num(s.losY + s.box.dy)}" width="${num(s.box.w)}" height="${num(-s.box.dy - 1)}" style="fill:var(--blue-tint);stroke:var(--blue);stroke-width:1.5;stroke-dasharray:5 3"/>`;
   const letters = s.gaps
     .map(
       (g) =>
         `<text data-gap="${g.letter}" x="${num(g.x)}" y="${num(s.losY + GAP_Y)}" text-anchor="middle" style="${QUIET};font-size:13px;font-weight:700">${g.letter}</text>`,
     )
     .join("");
+  const first = svg.indexOf('<g data-side="');
   const end = svg.lastIndexOf("</svg>");
-  return svg.slice(0, end) + letters + svg.slice(end);
+  return (
+    svg.slice(0, first) + box + svg.slice(first, end) + letters + svg.slice(end)
+  );
 }
 
 const TECH_WORDS: Record<Technique, string> = {
@@ -219,6 +275,69 @@ export function frontDiagram(spec: FrontSpec): string {
     defenseScene(offensiveLine(), defense, { gaps: spec.gaps === true }),
     aria,
   );
+}
+
+const stand = (role: string, x: number, dy: number, label = ""): Player => ({
+  side: "defense",
+  role,
+  x,
+  dy,
+  label,
+});
+
+/** Named defenses for the full drawings: where the 11 stand before the snap. */
+export const ALIGNMENTS = {
+  /** A nickel 4-2-5 with both safeties deep: six defenders in the box. */
+  light: [
+    ...[120, 144, 216, 240].map((x) => stand("DL", x, DOWN)),
+    ...[150, 210].map((x) => stand("LB", x, BACKER)),
+    ...[30, 330].map((x) => stand("CB", x, -30)),
+    stand("NB", 78, -30, "nickel"),
+    ...[120, 240].map((x) => stand("S", x, -80)),
+  ],
+  /** A base 4-3 with a safety walked down and one deep: eight in the box. */
+  heavy: [
+    ...[120, 144, 216, 240].map((x) => stand("DL", x, DOWN)),
+    ...[130, 180, 230].map((x) => stand("LB", x, BACKER)),
+    ...[30, 330].map((x) => stand("CB", x, -30)),
+    stand("S", 180, -26),
+    stand("S", 180, -80),
+  ],
+} satisfies Record<string, Player[]>;
+
+/** A drawing of a defense across an offense, with what it does after the snap. */
+export interface DefenseDrawing extends SceneOptions {
+  /** A personnel code such as "21", drawn plainly, or the players. */
+  readonly offense: string | readonly Player[];
+  readonly defense: readonly Player[];
+}
+
+/** What a drawing shows, in words, made from the same data as the picture. */
+function describe(s: DefenseScene): string {
+  const on = (side: Player["side"], ...roles: string[]) =>
+    s.players.filter((p) => p.side === side && roles.includes(p.role)).length;
+  const ends = on("offense", "TE");
+  const code = `${String(on("offense", "RB", "FB"))}${String(ends)}`;
+  const offense =
+    on("offense", "QB") === 0
+      ? "The offensive line."
+      : `Offense in ${code} personnel: ${describePersonnel(code)}.`;
+  const defense = `Defense: ${count(on("defense", "DL"), "lineman", "linemen")}, ${count(on("defense", "LB"), "linebacker", "linebackers")}, ${count(on("defense", "CB", "NB", "S"), "defensive back", "defensive backs")}.`;
+  const box =
+    s.box === undefined
+      ? ""
+      : ` ${count(blockers(s.players.filter((p) => p.side === "offense")), "blocker", "blockers")}, ${count(s.box.count, "defender", "defenders")} in the box.`;
+  return `${s.title === undefined || box !== "" ? "" : `${s.title}. `}${offense} ${defense}${box} Circles are offensive players, the square is the center, X marks are defenders.`;
+}
+
+/** An offense and a defense across the line, with the box outlined if asked. */
+export function defenseDiagram(drawing: DefenseDrawing): string {
+  const offense =
+    typeof drawing.offense === "string"
+      ? offenseFormation(drawing.offense)
+      : drawing.offense;
+  const s = defenseScene(offense, drawing.defense, drawing);
+  return renderDefense(s, describe(s));
 }
 
 /** The technique numbers along the line, with the gap letters under it: a key to the numbers. */

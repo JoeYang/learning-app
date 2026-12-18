@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { LINE, MARKER, WIDTH } from "../src/nfl/diagrams";
 import {
+  LINE,
+  MARKER,
+  WIDTH,
+  defenseFormation,
+  offenseFormation,
+} from "../src/nfl/diagrams";
+import {
+  ALIGNMENTS,
   STEP,
   TECHNIQUES,
+  blockers,
+  boxOf,
+  defenseDiagram,
+  defenseScene,
   frontDefense,
   frontDiagram,
   frontKind,
@@ -220,4 +231,67 @@ describe("the technique ladder", () => {
     expect(svg).toContain("D outside the tight end");
     expect(svg).not.toMatch(CLASH);
   });
+});
+
+describe("the box", () => {
+  const draw = (kind: keyof typeof ALIGNMENTS, offense = "21") =>
+    defenseScene(offenseFormation(offense), ALIGNMENTS[kind], { box: true });
+
+  it("counts the defenders between the tackles and about five yards deep, and says so in the corner", () => {
+    expect(draw("light").box?.count).toBe(6);
+    expect(draw("light").title).toBe("6 in the box");
+    expect(draw("heavy").box?.count).toBe(8);
+    expect(draw("heavy").title).toBe("8 in the box");
+  });
+
+  it("leaves out the deep safeties, the corners, and ends who stand outside the tackles", () => {
+    const wide = defenseScene(
+      offenseFormation("21"),
+      defenseFormation("base"),
+      {
+        box: true,
+      },
+    );
+    expect(wide.box?.count).toBe(3);
+    const box = draw("heavy").box;
+    expect(box?.x).toBeLessThan(132);
+    expect((box?.x ?? 0) + (box?.w ?? 0)).toBeGreaterThan(228);
+    expect(box?.dy).toBeLessThan(-50);
+  });
+
+  it("draws the outline inside the view box, and counts the blockers the same way", () => {
+    const svg = defenseDiagram({
+      offense: "21",
+      defense: ALIGNMENTS.light,
+      box: true,
+    });
+    expect(svg).toContain('data-box="6"');
+    expect(svg).toContain("seven blockers, six defenders in the box");
+    expect(svg).not.toMatch(CLASH);
+    expect(blockers(offenseFormation("21"))).toBe(7);
+    expect(blockers(offenseFormation("11"))).toBe(6);
+    expect(blockers(offenseFormation("12"))).toBe(7);
+    expect(() => boxOf([])).toThrow(RangeError);
+  });
+});
+
+describe("the alignments", () => {
+  it.each(Object.entries(ALIGNMENTS))(
+    "%s: 11 defenders, 4, 5 or 6 backs, in the view box and apart",
+    (_name, defense) => {
+      expect(defense).toHaveLength(11);
+      expect([4, 5, 6]).toContain(roles(defense, "CB", "NB", "S"));
+      const players = [...offenseFormation("21"), ...defense];
+      const at = players.map((p) => ({ x: p.x, y: 98 + p.dy }));
+      for (const [i, a] of at.entries()) {
+        expect(Math.min(a.x, a.y, WIDTH - a.x)).toBeGreaterThanOrEqual(
+          MARKER / 2,
+        );
+        const apart = at
+          .slice(i + 1)
+          .map((b) => Math.hypot(a.x - b.x, a.y - b.y));
+        expect(Math.min(MARKER, ...apart)).toBe(MARKER);
+      }
+    },
+  );
 });
