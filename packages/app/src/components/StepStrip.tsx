@@ -1,5 +1,5 @@
 import type { Manifest } from "@joes-learning-app/schema";
-import { CHECK_MAX } from "../session/plan";
+import { stripChecks } from "../session/strip";
 import type { SessionState, Step } from "../session/types";
 
 /** "1 question", "3 questions". */
@@ -9,10 +9,10 @@ function questions(n: number): string {
 
 /**
  * The strip of Figure 1, drawn as a stepper from what a session has: the kind of the main step,
- * how many check questions it holds, and the step it is at (null: none yet, all to do). Each
- * step is a numbered dot on a line, with its name and what it holds under it (the minutes of
- * the main step when `minutes` is given). A check with no question has a dashed dot and says
- * "none"; a step that is done shows a tick.
+ * how many check questions it holds (null: not chosen yet, so it says no number), and the step it
+ * is at (null: none yet, all to do). Each step is a numbered dot on a line, with its name and what
+ * it holds under it (the minutes of the main step when `minutes` is given). A check with no
+ * question has a dashed dot and says "none"; a step that is done shows a tick.
  */
 export function Strip({
   kind,
@@ -22,7 +22,7 @@ export function Strip({
   minutes,
 }: {
   kind: Manifest["kind"];
-  checks: number;
+  checks: number | null;
   step: Step | null;
   label: string;
   minutes?: number | undefined;
@@ -40,7 +40,7 @@ export function Strip({
       label: "check",
       main: false,
       skipped: checks === 0,
-      detail: checks === 0 ? "none" : questions(checks),
+      detail: checks === null ? "" : checks === 0 ? "none" : questions(checks),
     },
   ] as const;
   const here =
@@ -88,17 +88,12 @@ export function Strip({
   );
 }
 
-/** The strip of a session in progress: it keeps its output and its label. */
+/** The strip of a session in progress: it says the check that was chosen, once it is chosen. */
 export function StepStrip({ state }: { state: SessionState }) {
-  const { manifest } = state;
-  const checks =
-    manifest.kind === "quiz"
-      ? 0
-      : Math.min(CHECK_MAX, manifest.questions?.length ?? 0);
   return (
     <Strip
-      kind={manifest.kind}
-      checks={checks}
+      kind={state.manifest.kind}
+      checks={stripChecks(state)}
       step={state.step}
       label="Steps of this session"
     />

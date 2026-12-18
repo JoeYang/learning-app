@@ -63,10 +63,21 @@ test.describe("a deck session", () => {
     await deck.locator("#after-answer").click();
     await deck.locator("[data-study-next]:visible").first().click();
     await expect(button(page, /^Continue/)).toBeVisible();
+    // The check is not chosen yet: the strip gives no number for it.
+    await expect(strip(page).locator('[data-step="check"]')).toHaveAttribute(
+      "data-status",
+      "todo",
+    );
+    await expect(
+      strip(page).locator('[data-step="check"] .strip__detail'),
+    ).toHaveCount(0);
 
     // The check: the question that was missed comes first, then the ones not asked.
     await button(page, /^Continue/).click();
     await expect(title(page)).toHaveText("Check");
+    await expect(
+      strip(page).locator('[data-step="check"] .strip__detail'),
+    ).toHaveText("3 questions");
     await expect(page.locator(".topbar__side")).toContainText("1 of 3");
     await expect(page.locator('[data-question="q-1"]')).toBeVisible();
     await option(page, "The observers").click();
