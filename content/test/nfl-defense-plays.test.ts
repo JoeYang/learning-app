@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest";
+import { LINE, MARKER, WIDTH } from "../src/nfl/diagrams";
+import {
+  STEP,
+  TECHNIQUES,
+  frontDefense,
+  frontDiagram,
+  frontKind,
+  offensiveLine,
+  techniqueX,
+  type Down,
+  type FrontSpec,
+} from "../src/nfl/defense-plays";
+
+const CLASH = /\sid=|<marker|<defs|url\(#/;
+const times = (text: string, part: string) => text.split(part).length - 1;
+const roles = (team: readonly { role: string }[], ...names: string[]) =>
+  team.filter((p) => names.includes(p.role)).length;
+const BACKS = { base: 4, nickel: 5, dime: 6 } as const;
+
+const EVEN: readonly Down[] = [
+  [5, "left"],
+  [3, "left"],
+  [1, "right"],
+  [5, "right"],
+];
+const ODD3: readonly Down[] = [
+  [5, "left"],
+  [0, "right"],
+  [5, "right"],
+];
+const ODD5: readonly Down[] = [
+  [5, "left"],
+  [3, "left"],
+  [0, "right"],
+  [3, "right"],
+  [5, "right"],
+];
+
+/** The fronts the drawings take: the linemen, the linebackers behind them, and the backs. */
+const FRONTS: readonly FrontSpec[] = [
+  { down: EVEN, backers: 3 },
+  { down: EVEN, backers: 2, backs: "nickel" },
+  { down: EVEN, backers: 1, backs: "dime" },
+  { down: ODD3, backers: 4 },
+  { down: ODD3, backers: 3, backs: "nickel" },
+  { down: ODD5, backers: 2 },
+  { down: ODD5, backers: 1, backs: "nickel" },
+  { down: [[9, "right"], ...EVEN.slice(0, 3)], backers: 3 },
+];
+
+describe("technique numbers", () => {
+  const right = TECHNIQUES.map((t) => techniqueX(t, "right"));
+
+  it("stand farther from the center as the number grows, and mirror to the left", () => {
+    expect(techniqueX(0, "right")).toBe(WIDTH / 2);
+    expect(right).toEqual([...right].sort((a, b) => a - b));
+    expect(new Set(right).size).toBe(TECHNIQUES.length);
+    for (const t of [0, 1, 3, 5] as const) {
+      expect(techniqueX(t, "left")).toBe(WIDTH - techniqueX(t, "right"));
+    }
+  });
+
+  it("put each lineman on the shoulder of the player the number names", () => {
+    const line = offensiveLine();
+    const guard = line.filter((p) => p.role === "OL" && p.x > 180);
+    const [rg, rt] = guard.toSorted((a, b) => a.x - b.x);
+    const te = line.find((p) => p.role === "TE");
+    expect(techniqueX(3, "right") - (rg?.x ?? 0)).toBe(MARKER / 2);
+    expect(techniqueX(5, "right") - (rt?.x ?? 0)).toBe(MARKER / 2);
+    expect(techniqueX(1, "right") - 180).toBe(MARKER / 2);
+    expect(techniqueX(9, "right")).toBeGreaterThanOrEqual(
+      (te?.x ?? 0) + MARKER,
+    );
+    expect(techniqueX(9, "right", true)).toBeGreaterThan(
+      techniqueX(9, "right") + MARKER,
+    );
+  });
+
+  it("refuse a 9 on the side without a tight end, and a wide that is not a 9", () => {
+    expect(() => techniqueX(9, "left")).toThrow(RangeError);
+    expect(() => techniqueX(5, "right", true)).toThrow(RangeError);
+  });
+});
+
+describe("the offensive line of a front", () => {
+  it("is the center, two guards, two tackles and a tight end, all on the line and not covered", () => {
+    const line = offensiveLine();
+    expect(line.map((p) => p.role).toSorted()).toEqual(
+      ["C", "OL", "OL", "OL", "OL", "TE"].toSorted(),
+    );
+    expect(new Set(line.map((p) => p.dy))).toEqual(new Set([LINE]));
+    const xs = line.map((p) => p.x).toSorted((a, b) => a - b);
+    for (const [i, x] of xs.entries()) {
+      if (i > 0) expect(x - (xs[i - 1] ?? 0)).toBe(STEP);
+    }
+    expect(line.find((p) => p.role === "TE")?.x).toBe(xs.at(-1));
+  });
+});
+
+describe("a front", () => {
+  it.each(FRONTS.map((f) => [JSON.stringify(f), f] as const))(
+    "%s: 11 defenders with 4, 5 or 6 backs, all in the view box and apart",
+    (_name, spec) => {
+      const defense = frontDefense(spec);
+      expect(defense).toHaveLength(11);
+      expect(roles(defense, "DL")).toBe(spec.down.length);
+      expect(roles(defense, "LB")).toBe(spec.backers);
+      expect(roles(defense, "CB", "NB", "S")).toBe(BACKS[spec.backs ?? "base"]);
+      const players = [...offensiveLine(), ...defense];
+      const at = players.map((p) => ({ x: p.x, y: 98 + p.dy }));
+      for (const [i, a] of at.entries()) {
+        expect(Math.min(a.x, a.y, WIDTH - a.x)).toBeGreaterThanOrEqual(
+          MARKER / 2,
+        );
+        const apart = at
+          .slice(i + 1)
+          .map((b) => Math.hypot(a.x - b.x, a.y - b.y));
+        expect(Math.min(MARKER, ...apart)).toBe(MARKER);
+      }
+    },
+  );
+
+  it("labels each lineman with his technique, or with a ? for the one who is asked", () => {
+    const labels = (spec: FrontSpec) =>
+      frontDefense(spec)
+        .filter((p) => p.role === "DL")
+        .map((p) => p.label);
+    expect(labels({ down: EVEN, backers: 3 })).toEqual(["5", "3", "1", "5"]);
+    expect(labels({ down: EVEN, backers: 3, ask: 2 })).toEqual([
+      "5",
+      "3",
+      "?",
+      "5",
+    ]);
+  });
+
+  it("puts the linemen on the line and the linebackers behind them, in the middle", () => {
+    const defense = frontDefense({ down: ODD5, backers: 2 });
+    const depth = (role: string) =>
+      defense.filter((p) => p.role === role).map((p) => p.dy);
+    expect(Math.max(...depth("LB"))).toBeLessThan(Math.min(...depth("DL")));
+    const xs = defense.filter((p) => p.role === "LB").map((p) => p.x);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBe(WIDTH / 2);
+  });
+
+  it("refuses a front that is not 11 defenders", () => {
+    expect(() => frontDefense({ down: EVEN, backers: 4 })).toThrow(RangeError);
+    expect(() => frontDefense({ down: ODD3, backers: 3 })).toThrow(RangeError);
+    expect(() =>
+      frontDefense({ down: ODD5, backers: 2, backs: "dime" }),
+    ).toThrow(RangeError);
+  });
+
+  it("is odd with three or five down linemen, and even with four", () => {
+    expect(frontKind(EVEN)).toBe("even");
+    expect(frontKind(ODD3)).toBe("odd");
+    expect(frontKind(ODD5)).toBe("odd");
+  });
+
+  it("says in its aria-label what it draws: odd or even, the counts, and the asked lineman", () => {
+    const svg = frontDiagram({ down: ODD5, backers: 2, ask: 3 });
+    expect(svg).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" role="img"/);
+    expect(svg).toContain("An odd front, five down linemen, two linebackers");
+    expect(svg).toContain("four defensive backs");
+    expect(svg).toContain("a lineman, whose technique is asked");
+    expect(svg).toContain("technique 5 on the left");
+    expect(frontDiagram({ down: EVEN, backers: 3 })).toContain("An even front");
+    expect(times(svg, 'data-side="defense"')).toBe(11);
+    expect(times(svg, 'data-side="offense"')).toBe(6);
+    expect(svg).not.toMatch(CLASH);
+  });
+});
