@@ -140,6 +140,14 @@ Each tests a slide of this part in a new case, and states no fact that is not in
 | Two fixes, one directory                                                                       | A story made up for the course ("Suppose"). "let each fork propose its fix, and edit once, after the choice" is our guidance, labelled on the slide.                                                                                                                | none |
 | A shell command no rewind undoes                                                               | A story made up for the course ("Suppose"). It applies the Bash row and the directories row above. "gate such commands with a permission rule, and commit to git first" is our guidance, labelled on the slide (permissions are Part 5).                            | none |
 
+### Check questions (Part 9)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk9-c-persist`: teaches "Principle · Two things persist, separately". Rows: "A session is the conversation, written to disk", "Sessions keep the conversation, not the files", "Two safety nets, one for each kind of state".
+- `sdk9-c-schema`: teaches "Rules · A program reads the answer". Rows: "Free-form text is wrong for a program", "Pass a JSON Schema in the output format option", "The SDK re-prompts on mismatch", "The agent can use any tools; the JSON is validated".
+- `sdk9-c-delete-folders`: teaches "Cases · A shell command no rewind undoes". Rows: "A shell command no rewind undoes", "Bash changes are not undone, with one exception", "Directories are not undone", "The principle, and putting a permission rule or a git commit in front of what no rewind covers".
+
 ## Part 10: Running an agent for real
 
 | Fact on the slide                                                                      | Quote                                                                                                                                                                                                                                                                                                                            | Key  |
