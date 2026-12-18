@@ -230,9 +230,6 @@ export const RUN_PLAYS = {
   },
 } as const satisfies Record<string, FieldSpec>;
 
-/** Every play of the course, by name, for the tests. */
-export const PLAYS = { ...RUN_PLAYS } satisfies Record<string, FieldSpec>;
-
 export type RunPlay = keyof typeof RUN_PLAYS;
 
 /** A play of session 5 as a drawing; `around` turns it left for right. */
