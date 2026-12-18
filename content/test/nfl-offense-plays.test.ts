@@ -9,6 +9,7 @@ import {
 } from "../src/nfl/diagrams";
 import { RUN_PLAYS, gaps, run, turn } from "../src/nfl/offense-plays";
 import { PASS_PLAYS, pass } from "../src/nfl/pass-plays";
+import { PROTECTIONS, protect, type Protection } from "../src/nfl/protection";
 import {
   CHARTS,
   CONCEPTS,
@@ -22,7 +23,7 @@ const CATCHERS = ["WR", "TE", "RB", "FB"];
 const CLASH = /\sid=|<marker|<defs|url\(#/;
 
 /** Every play, as drawn and turned around. */
-const PLAYS = { ...RUN_PLAYS, ...PASS_PLAYS, ...CONCEPTS };
+const PLAYS = { ...RUN_PLAYS, ...PASS_PLAYS, ...CONCEPTS, ...PROTECTIONS };
 const DRAWN = Object.entries<FieldSpec>(PLAYS).flatMap(([name, spec]) => [
   [name, spec] as const,
   [`${name}, turned`, turn(spec)] as const,
@@ -429,5 +430,93 @@ describe("the routes and concepts of session 7", () => {
         ],
       }),
     ).toContain("Shaded: flat");
+  });
+});
+
+describe("pass protection, session 8", () => {
+  const look = (name: Protection) => {
+    const s = scene(PROTECTIONS[name]);
+    const at = (i: number | undefined) => s.players[i ?? -1];
+    const blocks = (s.arrows ?? []).filter((a) => a.end === "bar");
+    const rushers = new Set<number>([
+      ...s.players.flatMap((p, i) =>
+        p.side === "defense" && p.role === "DL" ? [i] : [],
+      ),
+      ...(s.arrows ?? []).flatMap((a) =>
+        at(a.player)?.side === "defense" ? [a.player] : [],
+      ),
+    ]);
+    return { s, at, blocks, rushers };
+  };
+
+  it("count: five blockers, five rushers, and every rusher has a man", () => {
+    const { s, at, blocks, rushers } = look("count");
+    const ring = s.players[s.rings?.[0] ?? -1];
+    expect(ring).toMatchObject({ role: "LB", x: 180 });
+    const rush = new Set([...rushers, s.rings?.[0] ?? -1]);
+    expect(blocks).toHaveLength(5);
+    expect(rush.size).toBe(5);
+    expect(new Set(blocks.map((a) => a.target))).toEqual(rush);
+    for (const a of blocks) expect(at(a.player)?.role).toMatch(/^(OL|C)$/);
+  });
+
+  it("hot route: six rush and five block, and the ball goes to where the sixth left", () => {
+    const { s, at, blocks, rushers } = look("hot route");
+    const rush = new Set([...rushers, ...blocks.map((a) => a.target ?? -1)]);
+    const free = [...rush].filter((i) => !blocks.some((a) => a.target === i));
+    expect(rush.size).toBe(6);
+    expect(blocks).toHaveLength(5);
+    expect(free).toHaveLength(1);
+    expect(at(free[0])).toMatchObject({ role: "LB", x: 250 });
+    expect(s.rings).toEqual(free);
+    const hot = (s.arrows ?? []).find((a) => a.label === "hot");
+    expect(at(hot?.player)?.role).toBe("WR");
+    expect(hot?.points.at(-1)?.[0]).toBeGreaterThan(180);
+    expect(s.losY - (hot?.points.at(-1)?.[1] ?? NaN)).toBeLessThan(25);
+  });
+
+  it("max protect: seven blockers, the line and the tight end and the back, for five rushers", () => {
+    const { at, blocks } = look("max protect");
+    expect(blocks.map((a) => at(a.player)?.role).sort()).toEqual(
+      ["C", "FB", "OL", "OL", "OL", "OL", "RB", "TE"]
+        .filter((r) => r !== "FB")
+        .sort(),
+    );
+    expect(blocks).toHaveLength(7);
+  });
+
+  it("mike: the middle linebacker is tagged and ringed, and no one has moved yet", () => {
+    const { s } = look("mike");
+    expect(s.arrows).toEqual([]);
+    const tagged = s.players.find((p) => p.label === "MIKE");
+    expect(tagged).toMatchObject({ side: "defense", role: "LB", x: 180 });
+    expect(s.players[s.rings?.[0] ?? -1]).toBe(tagged);
+  });
+
+  it("chip: the tight end blocks the end, and a dotted route follows from the same player", () => {
+    const { s } = look("chip");
+    const [hit, route] = s.arrows ?? [];
+    expect(hit?.end).toBe("bar");
+    expect(route?.dotted).toBe(true);
+    expect(route?.player).toBe(hit?.player);
+    expect(s.players[hit?.player ?? -1]?.role).toBe("TE");
+  });
+
+  it("tackle alone: the left tackle is named and has the edge rusher, ringed, with no help", () => {
+    const { s, blocks } = look("tackle alone");
+    expect(s.players.find((p) => p.label === "LT")).toMatchObject({
+      role: "OL",
+      x: 132,
+    });
+    expect(s.players[s.rings?.[0] ?? -1]).toMatchObject({ role: "DL", x: 112 });
+    expect(blocks.filter((a) => a.target === s.rings?.[0])).toHaveLength(1);
+  });
+
+  it("draws a protection by name, turned when asked, with a title", () => {
+    expect(protect("count")).toBe(fieldDiagram(PROTECTIONS.count));
+    expect(protect("count", { around: true })).toBe(
+      fieldDiagram(turn(PROTECTIONS.count)),
+    );
+    expect(protect("count", { title: "5 and 5" })).toContain(">5 and 5</text>");
   });
 });
