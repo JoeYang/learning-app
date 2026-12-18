@@ -1,0 +1,71 @@
+{
+  "id": "nfl-16-a-drive",
+  "version": 1,
+  "title": "A drive, read like a coach",
+  "track": "NFL football",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl16-success",
+      "prompt": "29 Nov, fourth quarter. First and 10 at the Seattle 23. The 49ers pass short right to Deebo Samuel for 9 yards. Was it a success?",
+      "options": [
+        "Yes: it needed only 4 yards",
+        "No: it did not get a first down",
+        "No: it was not a touchdown"
+      ],
+      "answer": 0,
+      "why": "A play succeeds on first down with 40% of the yards needed: 4 of 10. Nine yards is more than that, even though it is not a first down.",
+      "slide": 5
+    },
+    {
+      "id": "nfl16-no-tag",
+      "prompt": "Second and 1 at the Seattle 14. ESPN's line for the snap has no (Shotgun) tag. By the tendency, what would a defense that charts the 49ers expect?",
+      "options": [
+        "A pass",
+        "A run",
+        "A kick"
+      ],
+      "answer": 1,
+      "why": "In three 2026 games, by our count of ESPN's play-by-play, the 49ers mostly ran when not in shotgun. (On this snap Mac Jones ran up the middle for 1 yard.)",
+      "slide": 6
+    },
+    {
+      "id": "nfl16-zone",
+      "prompt": "First and 10 at the Seattle 13. Which zone of the field is that?",
+      "options": [
+        "Open field",
+        "Backed up",
+        "Red zone"
+      ],
+      "answer": 2,
+      "why": "The red zone is inside the opponent's 20. Backed up is inside your own 10, and open field is the stretch in between.",
+      "slide": 4
+    },
+    {
+      "id": "nfl16-next-down",
+      "prompt": "Second and 2 at the Seattle 5. Kaelon Black runs left for a loss of 4. What is the next down?",
+      "options": [
+        "Third and 2",
+        "Third and 6",
+        "First and 10"
+      ],
+      "answer": 1,
+      "why": "The next down follows from the yards: 2 to go, plus 4 lost, is 6. The ball is now at the Seattle 9.",
+      "slide": 5
+    },
+    {
+      "id": "nfl16-bracket",
+      "prompt": "ESPN's line ends: pass short right to C. McCaffrey for 9 yards, TOUCHDOWN [D.Hall]. Who is D.Hall?",
+      "options": [
+        "The tackler",
+        "The kicker",
+        "The defender on the pass"
+      ],
+      "answer": 2,
+      "why": "A name in square brackets is the defender on the pass. A tackler is named in parentheses, and a touchdown has none.",
+      "slide": 9
+    }
+  ]
+}
