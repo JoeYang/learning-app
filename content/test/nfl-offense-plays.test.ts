@@ -165,6 +165,34 @@ describe("the run plays", () => {
   });
 });
 
+describe("the trap and the cutback", () => {
+  it("trap: a guard pulls to a tackle whom the guard in front of him lets through", () => {
+    const s = scene(RUN_PLAYS.trap);
+    const pull = (s.arrows ?? []).find((a) => a.points.length > 3);
+    expect(s.players[pull?.player ?? -1]).toMatchObject({ role: "OL", x: 156 });
+    const tackle = s.players[pull?.target ?? -1];
+    expect(tackle).toMatchObject({ side: "defense", role: "DL", x: 200 });
+    const blockers = (s.arrows ?? []).map((a) => s.players[a.player]?.x);
+    expect(blockers).not.toContain(204);
+  });
+
+  it("cutback: the linebackers all run to the outside, and the back ends to the left of where he turned", () => {
+    const s = scene(RUN_PLAYS.cutback);
+    const flow = (s.arrows ?? []).filter(
+      (a) => s.players[a.player]?.side === "defense",
+    );
+    expect(flow).toHaveLength(3);
+    for (const a of flow) {
+      expect(a.points.at(-1)?.[0]).toBeGreaterThan(a.points[0]?.[0] ?? NaN);
+    }
+    const back = (s.arrows ?? []).find(
+      (a) => s.players[a.player]?.role === "RB",
+    );
+    const turned = Math.max(...(back?.points ?? []).map(([x]) => x));
+    expect(back?.points.at(-1)?.[0]).toBeLessThan(turned - 40);
+  });
+});
+
 describe("the gaps", () => {
   it("shades eight lanes, A to D, each between two players of the line", () => {
     const svg = gaps();

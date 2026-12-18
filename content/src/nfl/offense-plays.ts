@@ -122,6 +122,8 @@ export const RUN_PLAYS = {
   /** The back's three choices, from the shotgun, at the first defender outside the tight end. */
   "bang bend bounce": {
     ...BOX,
+    // the ends are left out: the picture is the back and the one defender he reads
+    omit: [...BOX.omit, "DL"],
     backfield: "shotgun",
     set: "2x2",
     rings: [
@@ -148,7 +150,7 @@ export const RUN_PLAYS = {
         [
           [246, 60],
           [268, 32],
-          [264, -26],
+          [248, -34],
         ],
         "bang: he cuts up inside",
         { label: "bang" },
@@ -159,7 +161,7 @@ export const RUN_PLAYS = {
           [246, 60],
           [250, 40],
           [204, 30],
-          [182, -28],
+          [182, -34],
         ],
         "bend: he cuts back across",
         { label: "bend" },
@@ -225,6 +227,67 @@ export const RUN_PLAYS = {
           [276, 14],
           [276, -24],
         ],
+      ),
+    ],
+  },
+  /** Trap: a defender is let through, and the pulling guard blocks him from the side. */
+  trap: {
+    ...BOX,
+    backfield: "shotgun",
+    set: "2x2",
+    arrows: [
+      block(
+        ["OL", 132],
+        ["DL", 112],
+        "the left tackle blocks the left defensive end",
+      ),
+      block(["C"], ["DL", 160], "the center blocks the left defensive tackle"),
+      block(
+        ["OL", 228],
+        ["DL", 248],
+        "the right tackle blocks the right defensive end",
+      ),
+      block(
+        ["TE"],
+        ["LB", 274],
+        "the tight end goes past the end to the outside linebacker",
+      ),
+      block(
+        ["OL", 156],
+        ["DL", 200],
+        "the left guard pulls and blocks the right defensive tackle from the side, whom the right guard let through",
+        [
+          [170, 34],
+          [192, 30],
+        ],
+      ),
+    ],
+  },
+  /** A cutback, as we draw it: the linebackers run to the outside and the back cuts back behind them. */
+  cutback: {
+    ...BOX,
+    backfield: "shotgun",
+    set: "2x2",
+    arrows: [
+      ...[134, 204, 274].map((x) =>
+        path(
+          ["LB", x],
+          [[x + 36, -64]],
+          "a linebacker runs hard to the outside",
+          {
+            side: "defense",
+          },
+        ),
+      ),
+      path(
+        ["RB"],
+        [
+          [246, 60],
+          [250, 40],
+          [204, 30],
+          [182, -34],
+        ],
+        "the back plants and cuts back across the field, through the gap they left",
       ),
     ],
   },
