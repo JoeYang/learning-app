@@ -205,3 +205,11 @@ Each tests a slide of this part in a new case, and states no fact that is not in
 | Copy only what is needed                                                               | "Consider copying only the source files needed, or using .dockerignore-style filtering."                                                                                                                                                                                                                                         | SEC  |
 | A token inside the sandbox                                                             | A story made up for the course ("Suppose"). The remark that content the agent processes can try to steer it is the prompt-injection row above.                                                                                                                                                                                   | none |
 | Charging from the estimate                                                             | A story made up for the course ("Suppose"). It applies the rows on cost above.                                                                                                                                                                                                                                                   | none |
+
+### Check questions (Part 10)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk10-c-stateless`: teaches "Principle · A process, not an API call". Rows: "Hosting it is not hosting a stateless wrapper", "It can act, keeps state, runs long", "The SDK runs a subprocess that owns a shell, a directory, session files".
+- `sdk10-c-key-proxy`: teaches "Rules · Credentials stay outside". Rows: "The proxy pattern", "What the proxy gives", "Tool credentials stay out of the agent", "No network; the way out is a proxy socket".
+- `sdk10-c-failed-runs`: teaches "Cases · Charging from the estimate". Rows: "Failed runs cost too", "What to use them for, and not", "Cost fields are estimates".
