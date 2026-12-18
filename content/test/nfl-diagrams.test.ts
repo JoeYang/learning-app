@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFENSES,
+  lookFormation,
   LINE,
   MARKER,
   WIDTH,
@@ -43,28 +44,54 @@ describe("personnel codes", () => {
   });
 });
 
+/** The named looks, each with the personnel it has: the quarterback and backs, then the receivers. */
+const LOOKS: readonly (readonly [FieldSpec, string])[] = [
+  ...(["I", "offset", "split"] as const).map(
+    (backfield) => [{ backfield }, "21"] as const,
+  ),
+  ...(["under", "shotgun", "pistol"] as const).flatMap((backfield) =>
+    (["2x2", "3x1", "bunch", "stack"] as const).map(
+      (set) => [{ backfield, set }, "11"] as const,
+    ),
+  ),
+  [{ set: "empty" }, "11"],
+];
+
+/** Every look, bare, then with each defense. */
+const LOOK_SPECS = LOOKS.flatMap(([look, code]) =>
+  [undefined, ...DEFENSES].map(
+    (defense) => [{ ...look, ...(defense ? { defense } : {}) }, code] as const,
+  ),
+) as readonly (readonly [FieldSpec, string])[];
+
 describe("a field drawing", () => {
-  const specs: FieldSpec[] = [
-    ...CODES.flatMap((offense) => [
-      { offense },
-      ...DEFENSES.map((defense) => ({ offense, defense })),
-    ]),
-    { offense: "11", out: "RB", defense: "nickel" },
-    { offense: "21", out: "RB" },
-    { offense: "12", out: "TE", defense: "base" },
-    { offense: "13", out: "TE" },
+  const specs: (readonly [FieldSpec, string])[] = [
+    ...CODES.flatMap((offense) =>
+      [undefined, ...DEFENSES].map(
+        (defense) =>
+          [{ offense, ...(defense ? { defense } : {}) }, offense] as const,
+      ),
+    ),
+    [{ offense: "11", out: "RB", defense: "nickel" }, "11"],
+    [{ offense: "21", out: "RB" }, "21"],
+    [{ offense: "12", out: "TE", defense: "base" }, "12"],
+    [{ offense: "13", out: "TE" }, "13"],
+    ...LOOK_SPECS,
   ];
 
-  it.each(specs.map((s) => [JSON.stringify(s), s] as const))(
+  it.each(specs.map(([s, code]) => [JSON.stringify(s), s, code] as const))(
     "%s: 11 on a side, 7 on the line, no tight end covered, all inside the view box and apart",
-    (_name, spec) => {
+    (_name, spec, code) => {
       const s = scene(spec);
       const team = (side: string) => s.players.filter((p) => p.side === side);
       expect(team("offense")).toHaveLength(11);
       expect(
         team("offense").filter((p) => p.dy === LINE).length,
       ).toBeGreaterThanOrEqual(7);
-      const p = parsePersonnel(spec.offense);
+      expect(team("offense").filter((p) => p.dy !== LINE)).toSatisfy(
+        (off: unknown[]) => off.length <= 4,
+      );
+      const p = parsePersonnel(code);
       expect(roles(s.players, "QB", "C", "OL")).toBe(6);
       expect([
         roles(s.players, "RB", "FB"),
@@ -258,5 +285,95 @@ describe("arrows", () => {
     });
     expect(svg).not.toContain("<b>");
     expect(svg).toContain("A &quot;&lt;b&gt;&quot; note");
+  });
+});
+
+describe("named looks", () => {
+  const play = (spec: FieldSpec) => scene(spec).players;
+  const qb = (spec: FieldSpec) => {
+    const found = play(spec).find((p) => p.role === "QB");
+    if (found === undefined) throw new Error("no quarterback");
+    return found;
+  };
+  const backs = (spec: FieldSpec) =>
+    play(spec).filter((p) => p.role === "RB" || p.role === "FB");
+  const wides = (spec: FieldSpec) =>
+    play(spec).filter((p) => p.role === "WR" && p.x > 180);
+
+  it("stands the quarterback closest under center, then in the pistol, then in the shotgun", () => {
+    const depth = (backfield: "under" | "pistol" | "shotgun") =>
+      qb({ backfield }).dy;
+    expect(depth("under")).toBeLessThan(depth("pistol"));
+    expect(depth("pistol")).toBeLessThan(depth("shotgun"));
+  });
+
+  it("stands the backs in an I behind the quarterback, offset to a side, or split beside each other", () => {
+    const i = backs({ backfield: "I" });
+    expect(i.map((p) => p.x)).toEqual([180, 180]);
+    expect(i[0]?.dy).toBeLessThan(i[1]?.dy ?? 0);
+    const offset = backs({ backfield: "offset" });
+    expect(offset.filter((p) => p.x === 180)).toHaveLength(1);
+    expect(offset.find((p) => p.role === "FB")?.x).not.toBe(180);
+    const split = backs({ backfield: "split" });
+    expect(split.map((p) => p.dy)).toEqual([split[0]?.dy, split[0]?.dy]);
+    expect(split.map((p) => p.x - 180).sort((a, b) => a - b)).toEqual([
+      -30, 30,
+    ]);
+  });
+
+  it("puts one back behind the quarterback, or beside him in the shotgun, and none in an empty set", () => {
+    expect(backs({ backfield: "under" })[0]?.x).toBe(180);
+    expect(backs({ backfield: "pistol" })[0]?.x).toBe(180);
+    expect(backs({ backfield: "shotgun" })[0]?.dy).toBe(
+      qb({ backfield: "shotgun" }).dy,
+    );
+    expect(backs({ backfield: "shotgun" })[0]?.x).not.toBe(180);
+    const [wide] = backs({ set: "empty" });
+    expect(backs({ set: "empty" })).toHaveLength(1);
+    expect(Math.abs((wide?.x ?? 180) - 180)).toBeGreaterThan(90);
+    expect(Math.max(...play({ set: "empty" }).map((p) => p.dy))).toBe(
+      qb({ set: "empty" }).dy,
+    );
+  });
+
+  it("completes the half that is left out, and refuses a mix that does not exist", () => {
+    expect(lookFormation({ set: "3x1" })).toEqual(
+      lookFormation({ backfield: "shotgun", set: "3x1" }),
+    );
+    expect(lookFormation({ backfield: "I" })).toEqual(
+      lookFormation({ backfield: "I", set: "pro" }),
+    );
+    expect(lookFormation({ set: "empty" })).toEqual(
+      lookFormation({ backfield: "none", set: "empty" }),
+    );
+    for (const bad of [
+      { backfield: "I", set: "3x1" },
+      { backfield: "shotgun", set: "pro" },
+      { backfield: "none", set: "2x2" },
+      { backfield: "shotgun", set: "empty" },
+    ] as const) {
+      expect(() => scene(bad), JSON.stringify(bad)).toThrow(RangeError);
+    }
+    expect(() => scene({})).toThrow(RangeError);
+  });
+
+  it("packs a bunch closer than trips, and stacks two receivers one behind the other", () => {
+    const width = (set: "3x1" | "bunch") => {
+      const xs = wides({ set }).map((p) => p.x);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    expect(width("bunch")).toBeLessThan(width("3x1"));
+    expect(wides({ set: "bunch" })).toHaveLength(3);
+    const stack = wides({ set: "stack" });
+    expect(stack).toHaveLength(2);
+    expect(stack[0]?.x).toBe(stack[1]?.x);
+    expect(new Set(stack.map((p) => p.dy)).size).toBe(2);
+  });
+
+  it("says in its aria-label the look and the personnel", () => {
+    const svg = fieldDiagram({ set: "3x1", defense: "nickel" });
+    expect(svg).toContain("11 personnel, shotgun, three by one");
+    expect(fieldDiagram({ backfield: "I" })).toContain("I formation");
+    expect(fieldDiagram({ set: "2x2" })).toContain("tight end");
   });
 });
