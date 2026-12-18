@@ -1,0 +1,73 @@
+{
+  "id": "nfl-04-motion",
+  "version": 1,
+  "title": "Motion and shifts",
+  "track": "NFL football",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl4-how-many-move",
+      "prompt": "The ball is about to be snapped. How many offensive players may be in motion, and which way?",
+      "options": [
+        "None: all 11 must be set",
+        "One, never toward the line",
+        "Two, sideways only",
+        "Any number, any way"
+      ],
+      "answer": 1,
+      "why": "At the snap only one player may be in motion, and not toward the line. After a shift, all 11 must be set for a full second, but that is before motion, not at the snap.",
+      "slide": 5
+    },
+    {
+      "id": "nfl4-name-the-motion",
+      "prompt": "What kind of motion is this?",
+      "options": [
+        "A jet",
+        "An orbit",
+        "A shift"
+      ],
+      "answer": 0,
+      "why": "One receiver runs flat across the formation, in front of the quarterback, at speed: a jet. An orbit loops behind the quarterback, and a shift moves two or more players at once.",
+      "slide": 6
+    },
+    {
+      "id": "nfl4-man-or-zone",
+      "prompt": "A defender runs with the motion across the formation. What does that suggest?",
+      "options": [
+        "A run, for sure",
+        "Zone coverage, as a tendency",
+        "Man coverage, as a tendency"
+      ],
+      "answer": 2,
+      "why": "A defender who follows the motion across suggests man coverage. It is a tendency, not a certainty, because teams disguise.",
+      "slide": 9
+    },
+    {
+      "id": "nfl4-opens-a-run",
+      "prompt": "A receiver goes in jet motion, and a defensive back runs with him. What can that do to the run that follows?",
+      "options": [
+        "It makes the run illegal",
+        "It forces the offense to pass",
+        "Nothing: motion never moves a defender",
+        "It can take a defender out of the run's way"
+      ],
+      "answer": 3,
+      "why": "A jet motion moves the defensive backs, one running with him or the safeties rotating. That can take a defender out of the run's way. It is a chance, not a guarantee.",
+      "slide": 11
+    },
+    {
+      "id": "nfl4-what-it-did",
+      "prompt": "Before the snap the offense moves its tight end from the left side to the right, and now more receivers stand on the right. What did the motion do?",
+      "options": [
+        "Changed the strength",
+        "Gave a player a running start",
+        "Told the offense it is zone"
+      ],
+      "answer": 0,
+      "why": "More receivers now stand on the right, so the strength changed. A move before the snap can also tell the offense something or give a running start, but this one changed which side has more receivers.",
+      "slide": 3
+    }
+  ]
+}
