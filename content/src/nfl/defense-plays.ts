@@ -212,7 +212,8 @@ const LEV_HEIGHT = 136;
 const SANS = "font-family:var(--font-sans);font-weight:700";
 /** Room for a head, and for its start, at the two ends of an arrow. */
 const HEAD = 9;
-const START = MARKER / 2 + 3;
+/** How far from his spot a path starts: past a circle for a route, past an X mark for a defender. */
+const startOf = (kind: PathKind) => (kind === "route" ? MARKER / 2 + 3 : 9);
 const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const BOX_DEPTH = 62;
 
@@ -264,7 +265,7 @@ function resolvePath(
   ];
   const first = points.length > 1 ? dist(from, points[1] ?? from) : 0;
   const last = dist(points.at(-2) ?? from, points.at(-1) ?? from);
-  if (first < START + HEAD || last < 2 * HEAD) {
+  if (first < startOf(spec.kind) + HEAD || last < 2 * HEAD) {
     throw new RangeError(`the path of ${spec.who} is too short to draw`);
   }
   return { kind: spec.kind, player, points };
@@ -407,7 +408,8 @@ function drawPath(path: Path): string {
     return `<line data-path="man" x1="${num(from[0])}" y1="${num(from[1])}" x2="${num(tip[0])}" y2="${num(tip[1])}" style="stroke:var(--ink-muted);stroke-width:1.5;stroke-dasharray:2 3"/>`;
   }
   const [sx, sy] = toward(from, second);
-  const start: Pt = [from[0] + sx * START, from[1] + sy * START];
+  const gap = startOf(kind);
+  const start: Pt = [from[0] + sx * gap, from[1] + sy * gap];
   const [dx, dy] = toward(prev, tip);
   const base: Pt = [tip[0] - dx * HEAD, tip[1] - dy * HEAD];
   const bends = points.slice(1, -1).map((p, i) => {
