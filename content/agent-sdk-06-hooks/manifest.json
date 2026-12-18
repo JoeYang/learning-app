@@ -1,6 +1,6 @@
 {
   "id": "agent-sdk-06-hooks",
-  "version": 1,
+  "version": 2,
   "title": "Hooks: guarantees around a model",
   "track": "The Claude Agent SDK",
   "minutes": 8,
@@ -70,6 +70,42 @@
       "answer": 1,
       "why": "A matcher tests the tool name only. A Write|Edit hook does not run when the file is written with a Bash command. To block Bash writes to a file, the docs point to the sandbox configuration.",
       "slide": 6
+    },
+    {
+      "id": "sdk6-c-cannot-undo",
+      "prompt": "A team wants to stop an agent from dropping tables. It adds a PostToolUse hook that blocks the drop call. Will that stop the drop?",
+      "options": [
+        "No: the tool has already run by then",
+        "Yes: a PostToolUse hook can block any call",
+        "Yes, if the hook is registered first"
+      ],
+      "answer": 0,
+      "why": "A PostToolUse hook runs after the tool, so it cannot undo what the tool already did. To stop a call before it happens, use a PreToolUse hook.",
+      "slide": 7
+    },
+    {
+      "id": "sdk6-c-which-tool",
+      "prompt": "A support bot may issue refunds only up to a limit that depends on the customer's plan, looked up in a database. The limit must always hold. Which fits best?",
+      "options": [
+        "A line in the prompt asking it to respect limits",
+        "A plain deny rule on the refund tool",
+        "A hook that looks up the plan and checks"
+      ],
+      "answer": 2,
+      "why": "A prompt only asks, and a request can be missed. A plain rule allows or denies a tool, and cannot look up a plan. When the check needs code and must always happen, use a hook.",
+      "slide": 9
+    },
+    {
+      "id": "sdk6-c-postcompact",
+      "prompt": "A research-assistant team uses the Python SDK and wants a hook that runs just after compaction. Does the Python SDK have one?",
+      "options": [
+        "Yes: PostCompact works in both SDKs",
+        "Yes: PreCompact fires after compaction too",
+        "No: PostCompact is TypeScript only"
+      ],
+      "answer": 2,
+      "why": "PreCompact runs before compaction, and both SDKs have it. PostCompact, the event when compaction completes, is in the TypeScript SDK only: the Python SDK has no PostCompact hook.",
+      "slide": 12
     }
   ]
 }
