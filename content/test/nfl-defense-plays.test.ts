@@ -6,7 +6,9 @@ import {
   frontDefense,
   frontDiagram,
   frontKind,
+  gapsOf,
   offensiveLine,
+  techniqueLadder,
   techniqueX,
   type Down,
   type FrontSpec,
@@ -46,7 +48,7 @@ const FRONTS: readonly FrontSpec[] = [
   { down: ODD3, backers: 3, backs: "nickel" },
   { down: ODD5, backers: 2 },
   { down: ODD5, backers: 1, backs: "nickel" },
-  { down: [[9, "right"], ...EVEN.slice(0, 3)], backers: 3 },
+  { down: [[9, "right"], ...EVEN.slice(0, 3)], backers: 3, gaps: true },
 ];
 
 describe("technique numbers", () => {
@@ -159,7 +161,7 @@ describe("a front", () => {
   });
 
   it("says in its aria-label what it draws: odd or even, the counts, and the asked lineman", () => {
-    const svg = frontDiagram({ down: ODD5, backers: 2, ask: 3 });
+    const svg = frontDiagram({ down: ODD5, backers: 2, ask: 3, gaps: true });
     expect(svg).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" role="img"/);
     expect(svg).toContain("An odd front, five down linemen, two linebackers");
     expect(svg).toContain("four defensive backs");
@@ -168,6 +170,54 @@ describe("a front", () => {
     expect(frontDiagram({ down: EVEN, backers: 3 })).toContain("An even front");
     expect(times(svg, 'data-side="defense"')).toBe(11);
     expect(times(svg, 'data-side="offense"')).toBe(6);
+    expect(svg).not.toMatch(CLASH);
+  });
+});
+
+describe("the gaps", () => {
+  it("are lettered A to D between the players they lie between, only when asked", () => {
+    const line = offensiveLine();
+    const gaps = gapsOf();
+    expect(gaps.map((g) => g.letter).toSorted()).toEqual([
+      "A",
+      "A",
+      "B",
+      "B",
+      "C",
+      "D",
+    ]);
+    const xs = line.map((p) => p.x).toSorted((a, b) => a - b);
+    for (const g of gaps.filter((g) => g.letter !== "D")) {
+      const inside = xs.filter((x) => x < g.x).length;
+      expect(xs[inside - 1]).toBeLessThan(g.x);
+      expect(xs[inside]).toBeGreaterThan(g.x);
+    }
+    expect(
+      Math.min(...gaps.filter((g) => g.letter === "D").map((g) => g.x)),
+    ).toBeGreaterThan(xs.at(-1) ?? 0);
+    const spec = { down: EVEN, backers: 3 } as const;
+    expect(times(frontDiagram({ ...spec, gaps: true }), "data-gap=")).toBe(6);
+    expect(frontDiagram(spec)).not.toContain("data-gap");
+  });
+});
+
+describe("the technique ladder", () => {
+  const svg = techniqueLadder();
+
+  it("shows each technique number, with a 9 only beside the tight end, and the gap letters", () => {
+    for (const t of TECHNIQUES) {
+      expect(svg).toContain(`data-technique="${String(t)}"`);
+    }
+    expect(times(svg, 'data-technique="9"')).toBe(1);
+    expect(times(svg, 'data-technique="3"')).toBe(2);
+    expect(times(svg, "data-gap=")).toBe(6);
+    expect(svg).toContain("wide 9");
+  });
+
+  it("says in its aria-label what the numbers and the letters mean", () => {
+    expect(svg).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" role="img"/);
+    expect(svg).toContain("5 on the tackle's outside shoulder");
+    expect(svg).toContain("D outside the tight end");
     expect(svg).not.toMatch(CLASH);
   });
 });
