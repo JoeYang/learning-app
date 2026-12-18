@@ -552,7 +552,8 @@ describe("validateDeck: the slide that a question names as its teacher", () => {
   });
 });
 
-describe("validateDeck: the manifest that the check questions would make", () => {
+describe("validateDeck: check questions, which no slide shows", () => {
+  /** A check question that teaches the slide "An idea" of `sound()`. */
   const checkQ = (
     n: number,
     over: Partial<CheckQuestionSource> = {},
@@ -565,36 +566,162 @@ describe("validateDeck: the manifest that the check questions would make", () =>
     teaches: "An idea",
     ...over,
   });
+  const withCheck = (...check: CheckQuestionSource[]) =>
+    deck(sound(), { check });
+  const equal = ["aaaaaa", "bbbbbb", "cccccc"];
 
-  it("refuses a check question whose text is too long, and names it", () => {
-    const found = validateDeck(
-      deck(sound(), {
-        check: [checkQ(4, { stem: `<p>${"w".repeat(501)}</p>` })],
-      }),
-    );
-    expect(found).toHaveLength(1);
-    expect(found[0]?.where).toBe("check question 1");
-    expect(found[0]?.message).toMatch(/question's text is too long/);
+  it("has no problem with check questions that name a teaching slide", () => {
+    expect(validateDeck(withCheck(checkQ(4), checkQ(5)))).toEqual([]);
   });
 
-  it("refuses an option that is too long, and names the second check question", () => {
-    const found = validateDeck(
-      deck(sound(), {
-        check: [checkQ(4), checkQ(5, { options: ["a".repeat(201), "b", "c"] })],
-      }),
-    );
-    expect(found.map((p) => p.where)).toEqual(["check question 2"]);
+  it("has no problem with an empty list, or with none", () => {
+    expect(validateDeck(withCheck())).toEqual([]);
+    expect(validateDeck(deck(sound()))).toEqual([]);
   });
 
-  it("refuses more than 30 questions of both kinds together", () => {
-    const slides: SlideSource[] = [
-      titleSlide("x", "Hello."),
+  it("does not count the words of a check question: no slide shows it", () => {
+    const stem = `<p>${words(MAX_WORDS + 10)}</p>`;
+    expect(validateDeck(withCheck(checkQ(4, { stem })))).toEqual([]);
+  });
+
+  it("does not change the source", () => {
+    const source = withCheck(checkQ(4));
+    const before = JSON.stringify(source);
+    validateDeck(source);
+    expect(JSON.stringify(source)).toBe(before);
+  });
+
+  describe("the rules of a question, named by the check question", () => {
+    it.each([
+      ["two options", { options: ["a", "b"], answer: 0 }, /3 to 5 different/],
+      ["an answer past the options", { answer: 3 }, /not the index/],
+      ["no why", { why: " " }, /no "why"/],
+      ["an id that is not a slug", { id: "Chk 4" }, /is not a slug/],
+      ["no text", { stem: "<p></p>" }, /no text/],
+    ])("refuses %s", (_name, over, message) => {
+      const found = validateDeck(withCheck(checkQ(4, over)));
+      expect(found).toHaveLength(1);
+      expect(found[0]?.where).toBe("check question 1");
+      expect(found[0]?.message).toMatch(message);
+    });
+
+    it("counts the check questions from 1 in their own list", () => {
+      expect(wheres(withCheck(checkQ(4), checkQ(5, { answer: 7 })))).toEqual([
+        "check question 2",
+      ]);
+    });
+
+    it("refuses an id that a slide question has, and says which slide", () => {
+      expect(messages(withCheck(checkQ(4, { id: "obs-2" })))).toEqual([
+        'check question 1: the question id "obs-2" is already used by slide 4. Ids are unique.',
+      ]);
+    });
+
+    it("refuses an id that another check question has", () => {
+      expect(
+        messages(withCheck(checkQ(4), checkQ(5, { id: "chk-4" }))),
+      ).toEqual([
+        'check question 2: the question id "chk-4" is already used by check question 1. Ids are unique.',
+      ]);
+    });
+
+    it("does not throw on something that is not a question", () => {
+      const source = withCheck(null as unknown as CheckQuestionSource);
+      expect(() => validateDeck(source)).not.toThrow();
+      expect(wheres(source).length).toBeGreaterThan(0);
+      expect(new Set(wheres(source))).toEqual(new Set(["check question 1"]));
+    });
+  });
+
+  describe("the key rules count every question, slide or check", () => {
+    const slidesWith = (...answers: number[]) => [
+      titleSlide("A short deck.", "Welcome to the deck."),
       slide("An idea", "<p>Some words.</p>", "Here is an idea."),
+      ...answers.map((answer, i) => ask(i + 1, { answer, options: equal })),
     ];
-    for (let i = 1; i <= 20; i++) slides.push(ask(i));
-    const check = Array.from({ length: 11 }, (_, i) => checkQ(i + 21));
-    const found = validateDeck(deck(slides, { check }));
-    expect(found.map((p) => p.where)).toEqual(["deck"]);
-    expect(found[0]?.message).toMatch(/too many questions/);
+
+    it("looks for a pattern across both kinds: 2 + 1 questions that share a key", () => {
+      const source = deck(slidesWith(1, 1), {
+        check: [checkQ(3, { answer: 1, options: equal })],
+      });
+      expect(messages(source)).toEqual([
+        "questions: the right answer is always the option at index 1. Mix them, so that the key cannot be guessed.",
+      ]);
+    });
+
+    it("does not look for a pattern in two questions of both kinds", () => {
+      const source = deck(slidesWith(1), {
+        check: [checkQ(3, { answer: 1, options: equal })],
+      });
+      expect(validateDeck(source)).toEqual([]);
+    });
+
+    it("counts the longest right answer across both kinds", () => {
+      const long = (answer: number) => ({
+        answer,
+        options: ["aaa", "bbb", "ccc"].map((o, i) =>
+          i === answer ? `${o} and more words` : o,
+        ),
+      });
+      const source = deck(
+        [
+          titleSlide("A short deck.", "Welcome to the deck."),
+          slide("An idea", "<p>Some words.</p>", "Here is an idea."),
+          ask(1, long(0)),
+        ],
+        {
+          check: [checkQ(2, long(1)), checkQ(3, { answer: 2, options: equal })],
+        },
+      );
+      expect(messages(source)).toEqual([
+        "questions: the right answer is the longest option in 2 of 3 questions. Make the wrong options as long as the right one.",
+      ]);
+    });
+  });
+
+  describe("the manifest that the deck would make", () => {
+    it("refuses a check question whose text is too long, and names it", () => {
+      const found = validateDeck(
+        withCheck(checkQ(4, { stem: `<p>${"w".repeat(501)}</p>` })),
+      );
+      expect(found).toHaveLength(1);
+      expect(found[0]?.where).toBe("check question 1");
+      expect(found[0]?.message).toMatch(/question's text is too long/);
+    });
+
+    it("refuses an option that is too long, and names the second check question", () => {
+      const found = validateDeck(
+        withCheck(
+          checkQ(4),
+          checkQ(5, { options: ["a".repeat(201), "b", "c"] }),
+        ),
+      );
+      expect(found.map((p) => p.where)).toEqual(["check question 2"]);
+    });
+
+    it("refuses more than 30 questions of both kinds together", () => {
+      const slides: SlideSource[] = [
+        titleSlide("x", "Hello."),
+        slide("An idea", "<p>Some words.</p>", "Here is an idea."),
+      ];
+      for (let i = 1; i <= 20; i++) slides.push(ask(i));
+      const check = Array.from({ length: 11 }, (_, i) => checkQ(i + 21));
+      const found = validateDeck(deck(slides, { check }));
+      expect(found.map((p) => p.where)).toEqual(["deck"]);
+      expect(found[0]?.message).toMatch(/too many questions/);
+    });
+  });
+
+  it("refuses a check that is not a list", () => {
+    const source = deck(sound(), {
+      check: "no questions" as unknown as CheckQuestionSource[],
+    });
+    expect(validateDeck(source)).toEqual([
+      {
+        where: "deck",
+        message:
+          "check is not a list. Give a list of check questions, or leave it out.",
+      },
+    ]);
   });
 });
