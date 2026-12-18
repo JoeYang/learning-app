@@ -6,6 +6,7 @@ import part04 from "../nfl-04-motion";
 import part05 from "../nfl-05-run-blocking";
 import part06 from "../nfl-06-play-action";
 import part07 from "../nfl-07-route-concepts";
+import part08 from "../nfl-08-protection";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -16,4 +17,5 @@ export const PARTS: readonly DeckSource[] = [
   part05,
   part06,
   part07,
+  part08,
 ];

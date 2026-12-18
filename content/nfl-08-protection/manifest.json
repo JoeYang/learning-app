@@ -1,0 +1,72 @@
+{
+  "id": "nfl-08-protection",
+  "version": 1,
+  "title": "Pass protection",
+  "track": "NFL football",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl8-six-blockers",
+      "prompt": "The defense sends six rushers. The offense keeps in its five linemen and one back to block. How many rushers are free?",
+      "options": [
+        "None",
+        "One",
+        "Two"
+      ],
+      "answer": 0,
+      "why": "Six blockers match six rushers, so every rusher has a man and none is free. If the back had gone out for a pass, one rusher would be free.",
+      "slide": 3
+    },
+    {
+      "id": "nfl8-who-is-mike",
+      "prompt": "The center points at a defender and calls Mike. Whom does he mean?",
+      "options": [
+        "The free safety on the far side",
+        "A defensive end on the strong side",
+        "The middle linebacker",
+        "The nickel back in the slot"
+      ],
+      "answer": 2,
+      "why": "The Mike call names the middle linebacker. Once everyone knows where he is, each blocker can work out his own man from that one reference.",
+      "slide": 5
+    },
+    {
+      "id": "nfl8-free-rusher",
+      "prompt": "Six rush, five block, and the ringed rusher is free. What must the quarterback do?",
+      "options": [
+        "Hold the ball until a receiver is open deep",
+        "Throw at once, to where he left",
+        "Step up and run toward the ringed rusher"
+      ],
+      "answer": 1,
+      "why": "With a free rusher the ball must come out at once, to the spot he left: a hot route. The quarterback has no time to wait, and running toward the rusher makes it worse.",
+      "slide": 8
+    },
+    {
+      "id": "nfl8-hit-and-go",
+      "prompt": "A tight end hits the edge rusher, then runs his route. What is that called?",
+      "options": [
+        "Slide protection",
+        "A hot route",
+        "A chip"
+      ],
+      "answer": 2,
+      "why": "A chip is a quick hit on the edge rusher by a back or tight end, followed by his route. Slide protection moves the whole line, and a hot route is a receiver's early break.",
+      "slide": 9
+    },
+    {
+      "id": "nfl8-what-the-count-says",
+      "prompt": "Six rush and five block, and the quarterback is sacked. What does the count tell you first?",
+      "options": [
+        "The coverage held",
+        "One rusher was not blocked",
+        "The quarterback held the ball"
+      ],
+      "answer": 1,
+      "why": "Six rushers against five blockers means one rusher was free, which is where to start. It does not yet say why: the protection, a missed hot throw or the coverage can each be the reason.",
+      "slide": 11
+    }
+  ]
+}

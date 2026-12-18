@@ -112,6 +112,23 @@ export const PROTECTIONS = {
       ),
     ],
   },
+  /** The same count with no hot route, for a sack drawn as a case. */
+  "free rusher": {
+    ...SHOTGUN,
+    rings: [
+      { who: "LB", near: 250, note: "the sixth rusher, whom no one blocks" },
+    ],
+    arrows: [...LINE, BLITZ],
+  },
+  /** The same count from the pistol, for a question: the quarterback stands closer. */
+  "pistol blitz": {
+    ...SHOTGUN,
+    backfield: "pistol",
+    rings: [
+      { who: "LB", near: 250, note: "the sixth rusher, whom no one blocks" },
+    ],
+    arrows: [...LINE, BLITZ],
+  },
   /** A chip: the tight end hits the edge rusher, then runs his route. */
   chip: {
     ...SHOTGUN,
