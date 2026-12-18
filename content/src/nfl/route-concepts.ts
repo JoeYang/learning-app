@@ -121,9 +121,13 @@ export function routeChart(names: readonly RouteName[]): string {
 const route = (who: string, via: readonly Pt[], note: string, near?: number) =>
   path(near === undefined ? [who] : [who, near], via, note);
 
+/** Only the receivers and the defense are drawn: the routes are the point, and it saves a slide its height. */
+const PART = { omit: ["QB", "RB"] } as const;
+
 /** The concepts, drawn on the right of the field unless the formation is turned. */
 export const CONCEPTS = {
   smash: {
+    ...PART,
     set: "2x2",
     mirror: true,
     defense: "base",
@@ -149,6 +153,7 @@ export const CONCEPTS = {
     ],
   },
   flood: {
+    ...PART,
     set: "3x1",
     defense: "base",
     room: 14,
@@ -181,11 +186,14 @@ export const CONCEPTS = {
     ],
   },
   mesh: {
+    ...PART,
     set: "2x2",
     defense: "nickel",
     room: 14,
+    // his name is left off, so that the picture is not taller by a word
+    tags: [{ who: "NB", side: "defense", near: 78, text: "" }],
     rings: [
-      { who: "nickel", near: 78, note: "the nickel back" },
+      { who: "NB", near: 78, note: "the nickel back" },
       { who: "LB", near: 250, note: "the linebacker on the right" },
     ],
     arrows: [
@@ -208,6 +216,7 @@ export const CONCEPTS = {
     ],
   },
   drive: {
+    ...PART,
     set: "2x2",
     defense: "base",
     room: 14,
@@ -232,6 +241,7 @@ export const CONCEPTS = {
     ],
   },
   dagger: {
+    ...PART,
     set: "2x2",
     defense: "base",
     room: 14,
@@ -376,10 +386,11 @@ export interface ConceptOptions {
 export function concept(name: Concept, options: ConceptOptions = {}): string {
   const base: FieldSpec = CONCEPTS[name];
   const keep = options.ring !== false && options.defense === undefined;
-  const { rings, ...bare } = base;
+  const { rings, tags, ...bare } = base;
   const spec: FieldSpec = {
     ...bare,
     ...(keep && rings !== undefined ? { rings } : {}),
+    ...(options.defense === undefined && tags !== undefined ? { tags } : {}),
     ...(options.defense === undefined ? {} : { defense: options.defense }),
     ...(options.zones === undefined ? {} : { zones: options.zones }),
     ...(options.title === "" ? {} : { title: options.title ?? name }),
