@@ -62,6 +62,8 @@ export interface Scene {
   readonly legend: boolean;
   readonly players: readonly Player[];
   readonly arrows?: readonly Arrow[];
+  readonly zones?: readonly Zone[];
+  readonly title?: string;
 }
 
 export const BACKFIELDS = [
@@ -76,6 +78,17 @@ export const BACKFIELDS = [
 export type Backfield = (typeof BACKFIELDS)[number];
 export const SETS = ["pro", "2x2", "3x1", "bunch", "stack", "empty"] as const;
 export type ReceiverSet = (typeof SETS)[number];
+
+/** A shaded patch of the field, with its name in it: "strong side", "space". */
+export interface Zone {
+  readonly x: number;
+  /** Down the page from the line of scrimmage. */
+  readonly dy: number;
+  readonly w: number;
+  readonly h: number;
+  readonly label: string;
+  readonly tone: "blue" | "amber";
+}
 
 export interface Look {
   readonly backfield?: Backfield;
@@ -95,6 +108,9 @@ export interface FieldSpec extends Look {
   /** The last back or tight end is split out wide, and is still what he is. */
   readonly out?: "RB" | "TE" | undefined;
   readonly legend?: boolean;
+  /** A word in the corner: "2x2". */
+  readonly title?: string;
+  readonly zones?: readonly Zone[];
   readonly arrows?: readonly ArrowSpec[];
 }
 
@@ -468,9 +484,24 @@ export function scene(spec: FieldSpec): Scene {
   const legend = spec.legend ?? false;
   const losY = spec.defense === undefined ? 22 : 98;
   const arrows = (spec.arrows ?? []).map((a) => resolveArrow(a, players, losY));
+  const zones = spec.zones ?? [];
+  for (const z of zones) {
+    if (
+      z.x < 0 ||
+      z.x + z.w > WIDTH ||
+      losY + z.dy < 0 ||
+      z.w < 20 ||
+      z.h < 16
+    ) {
+      throw new RangeError(
+        `the zone ${JSON.stringify(z.label)} is outside the field`,
+      );
+    }
+  }
   const low = Math.max(
     ...players.map((p) => p.dy + MARKER / 2 + (below(p) ? 14 : 0)),
     ...arrows.flatMap((a) => a.points.map(([, y]) => y - losY + HEAD / 2)),
+    ...zones.map((z) => z.dy + z.h),
   );
   return {
     height: losY + low + 6 + (legend ? 24 : 0),
@@ -478,6 +509,8 @@ export function scene(spec: FieldSpec): Scene {
     legend,
     players,
     arrows,
+    zones,
+    ...(spec.title === undefined ? {} : { title: spec.title }),
   };
 }
 
@@ -538,6 +571,18 @@ function drawArrow(a: Arrow): string {
   );
 }
 
+function drawZone(z: Zone, losY: number): string {
+  const tone = z.tone === "blue" ? "--blue-tint" : "--amber-tint";
+  // a name stays clear of the line of scrimmage's own: at the top of a zone above it
+  const labelY = z.dy + z.h <= 0 ? z.dy + 12 : z.dy + z.h - 5;
+  // and at the outer corner, away from the quarterback and the backs in the middle
+  const right = z.x + z.w / 2 > WIDTH / 2;
+  return (
+    `<rect x="${num(z.x)}" y="${num(losY + z.dy)}" width="${num(z.w)}" height="${num(z.h)}" style="fill:var(${tone});stroke:var(--rule-soft);stroke-dasharray:4 3"/>` +
+    `<text x="${num(right ? z.x + z.w - 5 : z.x + 5)}" y="${num(losY + labelY)}" text-anchor="${right ? "end" : "start"}" style="${SANS};font-size:11px;fill:var(--ink)">${esc(z.label)}</text>`
+  );
+}
+
 export function renderScene(s: Scene, aria: string): string {
   const quiet = "font-family:var(--font-sans);fill:var(--ink-muted)";
   const key = (x: number, mark: string, words: string) =>
@@ -552,8 +597,12 @@ export function renderScene(s: Scene, aria: string): string {
   return (
     `<svg viewBox="0 0 ${num(WIDTH)} ${num(s.height)}" width="${num(WIDTH)}" role="img" aria-label="${esc(aria)}">` +
     `<rect width="${num(WIDTH)}" height="${num(s.height)}" style="fill:var(--paper-shade);stroke:var(--rule-soft)"/>` +
+    (s.zones ?? []).map((z) => drawZone(z, s.losY)).join("") +
     `<line x1="0" y1="${num(s.losY)}" x2="${num(WIDTH)}" y2="${num(s.losY)}" style="stroke:var(--ink);stroke-width:2"/>` +
     `<text x="6" y="${num(s.losY - 5)}" style="${quiet};font-size:10px">line of scrimmage</text>` +
+    (s.title === undefined
+      ? ""
+      : `<text x="${num(WIDTH - 6)}" y="15" text-anchor="end" style="${SANS};font-size:13px">${esc(s.title)}</text>`) +
     s.players.map((p) => drawPlayer(p, s.losY)).join("") +
     (s.arrows ?? []).map(drawArrow).join("") +
     (s.legend ? legend : "") +
@@ -608,11 +657,16 @@ export function describeField(spec: FieldSpec): string {
   const counted = named(spec)
     ? ` Counting a tight end and a back split wide: ${sides}, ${lean}.`
     : "";
+  const zones =
+    spec.zones === undefined || spec.zones.length === 0
+      ? ""
+      : ` Shaded: ${spec.zones.map((z) => z.label).join(", ")}.`;
   const arrows =
     spec.arrows === undefined || spec.arrows.length === 0
       ? ""
       : ` Dashed arrows are motion before the snap; solid arrows are a path.${spec.arrows.map((a) => ` ${a.note.replace(/^./, (c) => c.toUpperCase())}.`).join("")}`;
-  return `Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against}${counted} Circles are offensive players, the square is the center, X marks are defenders.${arrows}`;
+  const title = spec.title === undefined ? "" : `${spec.title}. `;
+  return `${title}Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against}${counted} Circles are offensive players, the square is the center, X marks are defenders.${zones}${arrows}`;
 }
 
 /** An offense, and a defense across the line of scrimmage if there is one. */
@@ -643,4 +697,66 @@ export function personnelStrip(codes: readonly string[]): string {
   const said = codes.map((c) => `${c}: ${describePersonnel(c)}`).join(". ");
   const aria = `Personnel groups, five boxes each: backs, then tight ends, then receivers. ${said}.`;
   return `<svg viewBox="0 0 360 ${num(codes.length * 34 + 2)}" width="360" role="img" aria-label="${esc(aria)}">${rows.join("")}</svg>`;
+}
+
+const PANEL_TITLES: Record<Backfield, string> = {
+  under: "under center",
+  shotgun: "shotgun",
+  pistol: "pistol",
+  I: "I formation",
+  offset: "offset",
+  split: "split",
+  none: "empty",
+};
+const PANEL_WORDS: Record<Backfield, string> = {
+  under:
+    "The quarterback stands right behind the center, with one back behind him.",
+  shotgun: "The quarterback stands well back, with one back beside him.",
+  pistol:
+    "The quarterback stands partway back, with one back directly behind him.",
+  I: "The quarterback stands right behind the center, with two backs in a line behind him.",
+  offset:
+    "The quarterback stands right behind the center, with one back a step to one side and the other behind him.",
+  split:
+    "The quarterback stands right behind the center, with two backs side by side behind him.",
+  none: "The quarterback stands well back, alone.",
+};
+
+/**
+ * One to three backfields side by side, each with the center, two guards, the quarterback and
+ * the backs at the depths of `lookFormation`, and its name below.
+ */
+export function backfieldPanels(names: readonly Backfield[]): string {
+  if (names.length < 1 || names.length > 3) {
+    throw new RangeError("the panels take one to three backfields");
+  }
+  const width = WIDTH / names.length;
+  const losY = 20;
+  const deepest = Math.max(
+    ...names.flatMap((n) => BACKFIELD[n].map(([, , dy]) => dy)),
+  );
+  const height = losY + deepest + MARKER / 2 + 26;
+  const panels = names.map((name, i) => {
+    const mid = (i + 0.5) * width;
+    const line = [-24, 24].map((dx) => at("offense", "OL", mid + dx, LINE));
+    const backs = BACKFIELD[name].map(([role, x, dy, label]) =>
+      at("offense", role, mid + x - 180, dy, label),
+    );
+    const players = [...line, at("offense", "C", mid, LINE), ...backs];
+    return (
+      (i === 0
+        ? ""
+        : `<line x1="${num(i * width)}" y1="0" x2="${num(i * width)}" y2="${num(height)}" style="stroke:var(--rule-soft)"/>`) +
+      `<line x1="${num(i * width + 6)}" y1="${num(losY)}" x2="${num((i + 1) * width - 6)}" y2="${num(losY)}" style="stroke:var(--ink);stroke-width:2"/>` +
+      players.map((p) => drawPlayer(p, losY)).join("") +
+      `<text x="${num(mid)}" y="${num(height - 8)}" text-anchor="middle" style="${SANS};font-size:12px">${esc(PANEL_TITLES[name])}</text>`
+    );
+  });
+  const aria = `Backfields, side by side, behind the center and two guards. ${names.map((n) => `${PANEL_TITLES[n]}: ${PANEL_WORDS[n]}`).join(" ")}`;
+  return (
+    `<svg viewBox="0 0 ${num(WIDTH)} ${num(height)}" width="${num(WIDTH)}" role="img" aria-label="${esc(aria)}">` +
+    `<rect width="${num(WIDTH)}" height="${num(height)}" style="fill:var(--paper-shade);stroke:var(--rule-soft)"/>` +
+    panels.join("") +
+    "</svg>"
+  );
 }
