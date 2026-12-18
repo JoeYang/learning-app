@@ -171,6 +171,18 @@ describe("part of a formation", () => {
     expect(top).toBeGreaterThanOrEqual(MARKER / 2);
   });
 
+  it("leaves room above the highest defender when he is named or ringed", () => {
+    const names = {
+      ...part,
+      tags: [{ who: "LB", side: "defense", near: 180, text: "MIKE" }],
+    } as const;
+    const s = scene(names);
+    const top = Math.min(...s.players.map((p) => s.losY + p.dy));
+    // his name stands 21 above his centre, over a ring, and is 11 high
+    expect(top - 21 - 11).toBeGreaterThanOrEqual(0);
+    expect(top).toBeGreaterThan(MARKER);
+  });
+
   it("refuses an arrow or a ring for a player who is left out, and says what is drawn", () => {
     const ring = { who: "S", note: "the safety" };
     expect(() => scene({ ...part, rings: [ring] })).toThrow(RangeError);

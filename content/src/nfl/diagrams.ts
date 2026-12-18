@@ -574,8 +574,12 @@ export function scene(spec: FieldSpec): Scene {
     if (p !== undefined) players[i] = { ...p, label: t.text };
   }
   const legend = spec.legend ?? false;
-  // with players left out the top comes down to the highest one left, and his label
-  const top = Math.max(...players.map((p) => -p.dy)) + MARKER / 2 + 16;
+  // with players left out the top comes down to the highest one left, and his name or ring
+  const named =
+    (spec.rings ?? []).length > 0 ||
+    players.some((p) => p.side === "defense" && p.label !== "");
+  const top =
+    Math.max(...players.map((p) => -p.dy)) + MARKER / 2 + (named ? 28 : 16);
   const losY =
     omit.length > 0
       ? Math.max(22 + room, top)
