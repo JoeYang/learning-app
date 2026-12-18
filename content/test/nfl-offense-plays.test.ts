@@ -7,13 +7,15 @@ import {
   scene,
   type FieldSpec,
 } from "../src/nfl/diagrams";
-import { PLAYS, gaps, run, turn } from "../src/nfl/offense-plays";
+import { RUN_PLAYS, gaps, run, turn } from "../src/nfl/offense-plays";
+import { PASS_PLAYS, pass } from "../src/nfl/pass-plays";
 
 const times = (text: string, part: string) => text.split(part).length - 1;
 const CATCHERS = ["WR", "TE", "RB", "FB"];
 const CLASH = /\sid=|<marker|<defs|url\(#/;
 
 /** Every play, as drawn and turned around. */
+const PLAYS = { ...RUN_PLAYS, ...PASS_PLAYS };
 const DRAWN = Object.entries<FieldSpec>(PLAYS).flatMap(([name, spec]) => [
   [name, spec] as const,
   [`${name}, turned`, turn(spec)] as const,
@@ -116,24 +118,26 @@ describe("turning a play around", () => {
 
 describe("the run plays", () => {
   it("draws a play by name, and turns it when asked", () => {
-    expect(run("power")).toBe(fieldDiagram(PLAYS.power));
+    expect(run("power")).toBe(fieldDiagram(RUN_PLAYS.power));
     expect(run("power", { around: true })).toBe(
-      fieldDiagram(turn(PLAYS.power)),
+      fieldDiagram(turn(RUN_PLAYS.power)),
     );
     expect(run("power", { title: "power" })).toContain(">power</text>");
   });
 
   it("has a power play in which a guard pulls: a block that bends behind the line first", () => {
-    const pull = scene(PLAYS.power).arrows?.find((a) => a.points.length > 3);
+    const pull = scene(RUN_PLAYS.power).arrows?.find(
+      (a) => a.points.length > 3,
+    );
     expect(pull?.end).toBe("bar");
-    const guard = scene(PLAYS.power).players[pull?.player ?? -1];
+    const guard = scene(RUN_PLAYS.power).players[pull?.player ?? -1];
     expect(guard).toMatchObject({ role: "OL", x: 156 });
     const behind = Math.max(...(pull?.points ?? []).map(([, y]) => y));
-    expect(behind).toBeGreaterThan(scene(PLAYS.power).losY + LINE);
+    expect(behind).toBeGreaterThan(scene(RUN_PLAYS.power).losY + LINE);
   });
 
   it("has the back's three choices end apart, each named at its tip", () => {
-    const s = scene(PLAYS["bang bend bounce"]);
+    const s = scene(RUN_PLAYS["bang bend bounce"]);
     const tips = (s.arrows ?? []).map((a) => a.points.at(-1)?.[0] ?? NaN);
     expect(tips).toHaveLength(3);
     expect(new Set(tips.map((x) => Math.round(x / 20))).size).toBe(3);
@@ -179,5 +183,77 @@ describe("the gaps", () => {
     for (const bad of [-1, 4, 7, 8]) {
       expect(() => gaps(bad), String(bad)).toThrow(RangeError);
     }
+  });
+});
+
+describe("the pass plays of session 6", () => {
+  const arrows = (name: keyof typeof PASS_PLAYS) => {
+    const s = scene(PASS_PLAYS[name]);
+    const role = (i: number) => s.players[i]?.role;
+    const from = (who: string) => s.arrows?.find((a) => role(a.player) === who);
+    return { s, from };
+  };
+  const depth = (
+    s: { losY: number },
+    a?: { points: readonly (readonly number[])[] },
+  ) => s.losY - (a?.points.at(-1)?.[1] ?? NaN);
+
+  it("fakes along the very path of the run: same points, dotted", () => {
+    const run = arrows("run look").from("RB");
+    const fake = arrows("play action").from("RB");
+    expect(fake?.points).toEqual(run?.points);
+    expect(run?.dotted).toBeUndefined();
+    expect(fake?.dotted).toBe(true);
+  });
+
+  it("rolls the quarterback away from the fake", () => {
+    const { from } = arrows("play action");
+    expect(from("RB")?.points.at(-1)?.[0]).toBeGreaterThan(180);
+    expect(from("QB")?.points.at(-1)?.[0]).toBeLessThan(180);
+  });
+
+  it("steps the second level up: every arrow of the defense goes toward the line", () => {
+    const { s } = arrows("defense steps up");
+    const down = (s.arrows ?? []).filter(
+      (a) => s.players[a.player]?.side === "defense",
+    );
+    expect(down).toHaveLength(5);
+    for (const a of down) {
+      expect(a.points.at(-1)?.[1]).toBeGreaterThan(a.points[0]?.[1] ?? NaN);
+    }
+  });
+
+  it("runs the boot's three routes at three depths: the flat, a deep cross, a clear-out", () => {
+    const { s, from } = arrows("boot");
+    const [flat, cross, clear] = [from("FB"), from("TE"), from("WR")].map((a) =>
+      depth(s, a),
+    );
+    expect(flat).toBeLessThan(cross ?? NaN);
+    expect(cross).toBeLessThan(clear ?? NaN);
+    expect(from("QB")?.points.at(-1)?.[0]).toBeLessThan(180);
+  });
+
+  it("leaves the backside end alone in a naked boot, and has a guard block him in the other", () => {
+    const naked = scene(PASS_PLAYS["naked boot"]);
+    const end = naked.players[naked.rings?.[0] ?? -1];
+    expect(end).toMatchObject({ side: "defense", role: "DL", x: 112 });
+    expect((naked.arrows ?? []).filter((a) => a.end === "bar")).toEqual([]);
+    const guard = scene(PASS_PLAYS["guard boot"]);
+    const [pull] = (guard.arrows ?? []).filter((a) => a.end === "bar");
+    expect(guard.players[pull?.player ?? -1]).toMatchObject({
+      role: "OL",
+      x: 156,
+    });
+    expect(guard.players[pull?.target ?? -1]).toMatchObject({
+      role: "DL",
+      x: 112,
+    });
+  });
+
+  it("draws a play by name, and turns it when asked", () => {
+    expect(pass("boot")).toBe(fieldDiagram(PASS_PLAYS.boot));
+    expect(pass("boot", { around: true })).toBe(
+      fieldDiagram(turn(PASS_PLAYS.boot)),
+    );
   });
 });
