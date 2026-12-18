@@ -1,8 +1,19 @@
 /**
  * The routes of session 7: the eight basic routes in a chart, and the six concepts built from
- * them. A route is drawn from its receiver, in a lane of its own.
+ * them. A concept puts one defender in a bind, so each drawing rings that defender. A route is
+ * drawn from its receiver, and a receiver who starts on the line goes around the corner who
+ * stands over him, so no stem runs through a defender's mark.
  */
-import { renderScene, type Arrow, type Player, type Scene } from "./diagrams";
+import {
+  renderScene,
+  type Arrow,
+  type FieldSpec,
+  type Player,
+  type Scene,
+  type Zone,
+  fieldDiagram,
+} from "./diagrams";
+import { path, turn } from "./offense-plays";
 
 type Pt = readonly [number, number];
 
@@ -104,4 +115,216 @@ export function routeChart(names: readonly RouteName[]): string {
     s,
     `The routes ${names.join(", ")}, each run by a receiver standing on the line, and drawn going toward the defense. ${said}.`,
   );
+}
+
+/** A route of a concept, for a receiver, with the points as [x, down from the line]. */
+const route = (who: string, via: readonly Pt[], note: string, near?: number) =>
+  path(near === undefined ? [who] : [who, near], via, note);
+
+/** The concepts, drawn on the right of the field unless the formation is turned. */
+export const CONCEPTS = {
+  smash: {
+    set: "2x2",
+    mirror: true,
+    defense: "base",
+    room: 14,
+    rings: [{ who: "CB", near: 330, note: "the cornerback on the right" }],
+    arrows: [
+      route(
+        "X",
+        [
+          [330, -24],
+          [322, -4],
+        ],
+        "the outside receiver runs a hitch: up, then back",
+      ),
+      route(
+        "slot",
+        [
+          [282, -76],
+          [318, -92],
+        ],
+        "the slot receiver runs a corner behind it",
+      ),
+    ],
+  },
+  flood: {
+    set: "3x1",
+    defense: "base",
+    room: 14,
+    rings: [
+      {
+        who: "CB",
+        near: 330,
+        note: "the cornerback, who has the flat and the corner to cover",
+      },
+    ],
+    arrows: [
+      route(
+        "X",
+        [
+          [346, -20],
+          [346, -88],
+        ],
+        "the outside receiver runs deep",
+      ),
+      route(
+        "slot",
+        [
+          [294, -22],
+          [326, -22],
+        ],
+        "the middle receiver runs an out",
+        294,
+      ),
+      route("slot", [[300, 2]], "the inside receiver runs to the flat", 258),
+    ],
+  },
+  mesh: {
+    set: "2x2",
+    defense: "nickel",
+    room: 14,
+    rings: [
+      { who: "nickel", near: 78, note: "the nickel back" },
+      { who: "LB", near: 250, note: "the linebacker on the right" },
+    ],
+    arrows: [
+      route(
+        "slot",
+        [
+          [130, -2],
+          [262, -6],
+        ],
+        "the slot receiver crosses to the right, shallow",
+      ),
+      route(
+        "TE",
+        [
+          [226, -12],
+          [104, -14],
+        ],
+        "the tight end crosses to the left, shallow, passing close to him",
+      ),
+    ],
+  },
+  drive: {
+    set: "2x2",
+    defense: "base",
+    room: 14,
+    rings: [{ who: "LB", near: 180, note: "the middle linebacker" }],
+    arrows: [
+      route(
+        "Z",
+        [
+          [262, -4],
+          [150, -8],
+        ],
+        "the receiver on the right runs a shallow cross",
+      ),
+      route(
+        "slot",
+        [
+          [78, -77],
+          [160, -77],
+        ],
+        "the slot receiver runs a dig over it",
+      ),
+    ],
+  },
+  dagger: {
+    set: "2x2",
+    defense: "base",
+    room: 14,
+    rings: [
+      { who: "S", near: 120, note: "the safety on the left" },
+      { who: "LB", near: 180, note: "the middle linebacker" },
+    ],
+    arrows: [
+      route(
+        "slot",
+        [[78, -92]],
+        "the slot receiver runs a seam route straight up",
+      ),
+      route(
+        "TE",
+        [
+          [268, -20],
+          [268, -77],
+          [100, -77],
+        ],
+        "the tight end runs a dig under it",
+      ),
+    ],
+  },
+  /** Yankee: a deep post and a deep cross, off a play fake, with the tight end kept in to block. */
+  yankee: {
+    backfield: "I",
+    defense: "base",
+    room: 14,
+    rings: [{ who: "S", near: 240, note: "the deep safety on the right" }],
+    arrows: [
+      path(
+        ["RB"],
+        [
+          [236, 70],
+          [270, 40],
+        ],
+        "the back fakes a run to the right",
+        { dotted: true },
+      ),
+      {
+        who: "TE",
+        via: [],
+        to: { who: "DL", near: 248 },
+        note: "the tight end stays in and blocks the end",
+      },
+      route(
+        "Z",
+        [
+          [346, -18],
+          [346, -64],
+          [300, -92],
+        ],
+        "the receiver on the right runs a deep post",
+      ),
+      route(
+        "X",
+        [
+          [44, -34],
+          [60, -77],
+          [230, -77],
+        ],
+        "the receiver on the left runs a deep crossing route",
+      ),
+    ],
+  },
+} as const satisfies Record<string, FieldSpec>;
+
+export type Concept = keyof typeof CONCEPTS;
+
+/** The options of a drawing of a concept. */
+export interface ConceptOptions {
+  /** Turned around, left for right. */
+  readonly around?: boolean;
+  /** Against another defense; the rings go, since they name defenders of the first. */
+  readonly defense?: "base" | "nickel" | "dime";
+  /** Leave the ring out, for a question that asks who is targeted. */
+  readonly ring?: boolean;
+  readonly zones?: readonly Zone[];
+  readonly title?: string;
+}
+
+/** A concept drawn with its title, and the defender it targets ringed. */
+export function concept(name: Concept, options: ConceptOptions = {}): string {
+  const base: FieldSpec = CONCEPTS[name];
+  const keep = options.ring !== false && options.defense === undefined;
+  const { rings, ...bare } = base;
+  const spec: FieldSpec = {
+    ...bare,
+    ...(keep && rings !== undefined ? { rings } : {}),
+    ...(options.defense === undefined ? {} : { defense: options.defense }),
+    ...(options.zones === undefined ? {} : { zones: options.zones }),
+    title: options.title ?? name,
+  };
+  return fieldDiagram(options.around === true ? turn(spec) : spec);
 }
