@@ -89,6 +89,26 @@ describe("snippetProblems", () => {
     expect(words).toEqual(["a-deck slide 2: Java in the words"]);
   });
 
+  it("reads the check questions too, which no slide shows, and names them", () => {
+    const checked: DeckSource = {
+      ...deck(content("Rules · The rule", "<p>Words.</p>")),
+      check: [
+        {
+          id: "c1",
+          stem: "What does <code>run</code> do?",
+          options: ["It calls release()", "Nothing"],
+          answer: 1,
+          why: "Because.",
+          teaches: "Rules · The rule",
+        },
+      ],
+    };
+    expect(problems(checked)).toEqual([
+      "a-deck check question 1: inline code",
+      "a-deck check question 1: Java in the words",
+    ]);
+  });
+
   it("reads the stem, the options and the why of a question too", () => {
     const asked: SlideSource = {
       kind: "question",
