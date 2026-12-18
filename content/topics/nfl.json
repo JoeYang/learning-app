@@ -28,7 +28,11 @@
     },
     {
       "title": "How does the quarterback read it?",
-      "items": ["nfl-11-qb-before-the-snap", "nfl-12-qb-after-the-snap"]
+      "items": [
+        "nfl-11-qb-before-the-snap",
+        "nfl-12-qb-after-the-snap",
+        "nfl-13-option-and-rpo"
+      ]
     }
   ]
 }
