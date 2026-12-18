@@ -44,6 +44,8 @@ export interface Arrow {
   readonly target?: number;
   /** A fake, or a step after another: drawn as dots. */
   readonly dotted?: boolean;
+  /** A defender's step up or drop: drawn blue and solid. */
+  readonly move?: boolean;
   /** A word at the tip: "bang", "fake". */
   readonly label?: string;
 }
@@ -66,6 +68,8 @@ export interface ArrowSpec extends PlayerRef {
   readonly to?: Omit<PlayerRef, "side">;
   /** Dotted: a fake, or a step after another. */
   readonly dotted?: boolean;
+  /** A defender's step up or drop: blue and solid, as against motion before the snap, which is dashed. */
+  readonly move?: boolean;
   /** A word at the tip. */
   readonly label?: string;
   /** In words, for the `aria-label`. */
@@ -474,6 +478,7 @@ function resolveArrow(
   const via = spec.via.map(([x, dy]): Pt => [x, losY + dy]);
   const extra = {
     ...(spec.dotted === true ? { dotted: true } : {}),
+    ...(spec.move === true ? { move: true } : {}),
     ...(spec.label === undefined ? {} : { label: spec.label }),
   };
   if (spec.to !== undefined) {
@@ -663,7 +668,7 @@ function drawArrow(a: Arrow): string {
   if (s === undefined) return "";
   const { tip } = s;
   const [dx, dy] = s.dir;
-  const colour = a.motion ? "var(--blue)" : "var(--ink)";
+  const colour = a.motion || a.move === true ? "var(--blue)" : "var(--ink)";
   const dash = a.motion
     ? ";stroke-dasharray:5 4"
     : a.dotted === true
@@ -673,9 +678,11 @@ function drawArrow(a: Arrow): string {
     ? "block"
     : a.motion
       ? "motion"
-      : a.dotted === true
-        ? "dotted"
-        : "route";
+      : a.move === true
+        ? "move"
+        : a.dotted === true
+          ? "dotted"
+          : "route";
   const end = bar
     ? `<path d="M${pt([tip[0] - dy * 7, tip[1] + dx * 7])}L${pt([tip[0] + dy * 7, tip[1] - dx * 7])}" style="fill:none;stroke:${colour};stroke-width:3;stroke-linecap:round"/>`
     : head(tip, s.dir, colour);
@@ -824,7 +831,7 @@ export function describeField(spec: FieldSpec): string {
   const arrows =
     lines.length === 0
       ? ""
-      : ` Dashed arrows are motion before the snap; solid arrows are a path.${lines.some((a) => a.to !== undefined) ? " A line ending in a bar is a block." : ""}${lines.some((a) => a.dotted === true) ? " A dotted line is a fake, or a step after another." : ""}${lines.map((a) => ` ${a.note.replace(/^./, (c) => c.toUpperCase())}.`).join("")}`;
+      : ` Dashed arrows are motion before the snap; solid arrows are a path.${lines.some((a) => a.to !== undefined) ? " A line ending in a bar is a block." : ""}${lines.some((a) => a.dotted === true) ? " A dotted line is a fake, or a step after another." : ""}${lines.some((a) => a.move === true) ? " Blue arrows are defenders who step up or drop." : ""}${lines.map((a) => ` ${a.note.replace(/^./, (c) => c.toUpperCase())}.`).join("")}`;
   const rings =
     spec.rings === undefined || spec.rings.length === 0
       ? ""

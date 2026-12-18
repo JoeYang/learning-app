@@ -116,6 +116,43 @@ describe("a dotted arrow and a label", () => {
   });
 });
 
+describe("a defender's step", () => {
+  const STEP: ArrowSpec = {
+    who: "LB",
+    near: 110,
+    side: "defense",
+    via: [[136, -36]],
+    move: true,
+    note: "a linebacker steps up into the gap",
+  };
+
+  it("is a blue solid arrow from a defender, and the aria-label says what blue means", () => {
+    const svg = fieldDiagram({ ...WIDE, arrows: [STEP] });
+    expect(times(svg, 'data-arrow="move"')).toBe(1);
+    const arrow = svg.slice(svg.indexOf('data-arrow="move"'));
+    expect(arrow.slice(0, arrow.indexOf("</g>"))).toContain("var(--blue)");
+    expect(arrow.slice(0, arrow.indexOf("</g>"))).not.toContain("dasharray");
+    expect(svg).toContain("Blue arrows are defenders who step up or drop.");
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("starts at its defender, as every arrow does, and is not drawn on a drawing with none", () => {
+    const s = scene({ ...WIDE, arrows: [STEP] });
+    const a = s.arrows?.[0];
+    expect(s.players[a?.player ?? -1]).toMatchObject({ role: "LB", x: 110 });
+    expect(a?.move).toBe(true);
+    expect(fieldDiagram({ ...WIDE, arrows: [FAKE_STEP] })).not.toContain(
+      "Blue arrows",
+    );
+  });
+});
+
+const FAKE_STEP: ArrowSpec = {
+  who: "RB",
+  via: [[232, 66]],
+  note: "the back runs",
+};
+
 describe("a ring, a tag and room", () => {
   it("rings a defender, and says so", () => {
     const ring = { who: "S", near: 240, note: "the safety on the right" };
