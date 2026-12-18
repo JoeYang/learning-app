@@ -639,10 +639,12 @@ const circle = (x: number, y: number) =>
 const text = (x: number, y: number, words: string, style = SANS) =>
   `<text x="${num(x)}" y="${num(y)}" text-anchor="middle" style="${style};font-size:11px">${words}</text>`;
 
-function drawPlayer(p: Player, losY: number): string {
+function drawPlayer(p: Player, losY: number, ringed = false): string {
   const y = losY + p.dy;
   const shape = p.side === "defense" ? cross : p.role === "C" ? square : circle;
-  const labelY = p.side === "defense" ? y - 14 : below(p) ? y + 22 : y + 4;
+  // above his ring, if he has one
+  const above = ringed ? 21 : 14;
+  const labelY = p.side === "defense" ? y - above : below(p) ? y + 22 : y + 4;
   const label = p.label === "" ? "" : text(p.x, labelY, esc(p.label));
   return `<g data-side="${p.side}" data-role="${esc(p.role)}">${shape(p.x, y)}${label}</g>`;
 }
@@ -714,6 +716,34 @@ function drawZone(z: Zone, losY: number): string {
   );
 }
 
+/**
+ * The line of scrimmage names itself on the left; on the right if a path crosses the left; and
+ * not at all if paths cross both ends, since the heavy line says it already.
+ */
+function losLabel(s: Scene, quiet: string): string {
+  const crossed = (from: number, to: number) =>
+    (s.arrows ?? []).some((a) =>
+      a.points.slice(1).some((b, i) => {
+        const a0 = a.points[i] ?? b;
+        const n = Math.ceil(dist(a0, b) / 3);
+        return Array.from({ length: n + 1 }, (_, k): Pt => [
+          a0[0] + ((b[0] - a0[0]) * k) / n,
+          a0[1] + ((b[1] - a0[1]) * k) / n,
+        ]).some(
+          ([x, y]) =>
+            x >= from && x <= to && y >= s.losY - 16 && y <= s.losY + 2,
+        );
+      }),
+    );
+  const word = (x: number, anchor: string) =>
+    `<text x="${num(x)}" y="${num(s.losY - 5)}" text-anchor="${anchor}" style="${quiet};font-size:10px">line of scrimmage</text>`;
+  return !crossed(2, 94)
+    ? word(6, "start")
+    : !crossed(WIDTH - 94, WIDTH - 2)
+      ? word(WIDTH - 6, "end")
+      : "";
+}
+
 function drawRing(p: Player | undefined, losY: number): string {
   return p === undefined
     ? ""
@@ -736,12 +766,14 @@ export function renderScene(s: Scene, aria: string): string {
     `<rect width="${num(WIDTH)}" height="${num(s.height)}" style="fill:var(--paper-shade);stroke:var(--rule-soft)"/>` +
     (s.zones ?? []).map((z) => drawZone(z, s.losY)).join("") +
     `<line x1="0" y1="${num(s.losY)}" x2="${num(WIDTH)}" y2="${num(s.losY)}" style="stroke:var(--ink);stroke-width:2"/>` +
-    `<text x="6" y="${num(s.losY - 5)}" style="${quiet};font-size:10px">line of scrimmage</text>` +
+    losLabel(s, quiet) +
     (s.title === undefined
       ? ""
       : `<text x="${num(WIDTH - 6)}" y="15" text-anchor="end" style="${SANS};font-size:13px">${esc(s.title)}</text>`) +
     (s.rings ?? []).map((i) => drawRing(s.players[i], s.losY)).join("") +
-    s.players.map((p) => drawPlayer(p, s.losY)).join("") +
+    s.players
+      .map((p, i) => drawPlayer(p, s.losY, s.rings?.includes(i) === true))
+      .join("") +
     (s.arrows ?? []).map(drawArrow).join("") +
     (s.legend ? legend : "") +
     "</svg>"
