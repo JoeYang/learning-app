@@ -47,7 +47,7 @@ const LOOP = `<svg viewBox="0 0 360 150" width="360" role="img" aria-label="The 
 
 const deck: DeckSource = {
   id: "agent-sdk-02-the-loop",
-  version: 1,
+  version: 2,
   title: "The loop, and checking its work",
   track: TRACK,
   engine: ENGINE,
@@ -259,6 +259,45 @@ const deck: DeckSource = {
       say: "An agent made a failing test pass by deleting it. Which check, run inside the loop, would have caught that? Tap the answer you think is right.",
       teaches: heading("Cases", "The test that vanished"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk2-c-stops",
+      stem: "A research assistant's run ends. Its result has the subtype error_max_budget_usd. Which statement is right?",
+      options: [
+        "It hit its turn cap, and has no final text",
+        "It succeeded, and the final text is there",
+        "It hit its spend cap, and has no final text",
+        "It hit its spend cap, and the final text is there",
+      ],
+      answer: 2,
+      why: "The subtype names how the run ended: error_max_budget_usd means the spend cap was hit, error_max_turns the turn cap. Only a success has the final text, so always check the subtype before reading it.",
+      teaches: heading("Rules", "What stops the loop"),
+    },
+    {
+      id: "sdk2-c-verify",
+      stem: "A data-pipeline agent must output rows whose dates are ISO and whose ids are never empty. Both rules are clear and can be run as code. Which way to verify its work fits best?",
+      options: [
+        "Run the rules, and say which failed and why",
+        "Send a picture of the table back to it",
+        "Ask a second model if the rows look right",
+      ],
+      answer: 0,
+      why: "Clearly defined rules are the first way to verify: run them, then explain which rules failed and why, as a linter does. A render is for visual tasks, and a model as judge is for fuzzy rules, with heavy latency and little robustness.",
+      teaches: heading("Rules", "Verify the work"),
+    },
+    {
+      id: "sdk2-c-resume",
+      stem: "A research assistant's run ends at its turn cap, half done. The result still carries a session ID. How do you carry on without starting over?",
+      options: [
+        "Read its final text, and carry on from that",
+        "Resume that session, with a higher limit",
+        "Run the same prompt again, with no cap",
+      ],
+      answer: 1,
+      why: "A run that hits the turn cap has no final text, but its result carries the session ID. Resuming restores the context of the earlier turns, so the work done is kept, and a higher limit lets the run finish. A fresh run starts over.",
+      teaches: heading("Cases", "Half done at the limit"),
+    },
   ],
 };
 

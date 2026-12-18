@@ -62,6 +62,14 @@ Every fact that a slide, a narration, an option or a `why` of Parts 2 to 4 state
 | The deleted test and the rule that the number of tests may not go down       | Our story, told with "Suppose", and our rule, labelled "a rule of ours" on the slide. The kind of check is the BLG rules row above.                                                                                                                                              | none |
 | Bound the steps, check the result                                            | The course's own principle, labelled "Our principle" on the slide. Its two halves are the BEA stopping-conditions row and the BLG check row above.                                                                                                                               | none |
 
+### Check questions (Part 2)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk2-c-stops`: teaches "Rules · What stops the loop". Rows: "The four result subtypes on the slide", "Only a success has the final text; check the subtype first".
+- `sdk2-c-verify`: teaches "Rules · Verify the work". Rows: "Three ways to verify", "Rules: clearly defined, with which failed and why; a linter is one", "A model as judge: fuzzy rules, not robust, latency".
+- `sdk2-c-resume`: teaches "Cases · Half done at the limit". Rows: "A run capped at ten turns (Case 2)", "Every result subtype carries the session ID", "Resuming restores the context of earlier turns", "Resume with a higher limit after the turn cap".
+
 ## Part 3: Tools, the agent-computer interface
 
 | Fact on the slide                                                                               | Quote                                                                                                                                                                                                                                                          | Key  |

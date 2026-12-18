@@ -1,6 +1,6 @@
 {
   "id": "agent-sdk-02-the-loop",
-  "version": 1,
+  "version": 2,
   "title": "The loop, and checking its work",
   "track": "The Claude Agent SDK",
   "minutes": 8,
@@ -71,6 +71,43 @@
       "answer": 1,
       "why": "A clearly defined rule gives the loop a failing check, with a reason. The caps only bound how long the run goes on, and a longer report is still the agent's own account, not a check of the result.",
       "slide": 12
+    },
+    {
+      "id": "sdk2-c-stops",
+      "prompt": "A research assistant's run ends. Its result has the subtype error_max_budget_usd. Which statement is right?",
+      "options": [
+        "It hit its turn cap, and has no final text",
+        "It succeeded, and the final text is there",
+        "It hit its spend cap, and has no final text",
+        "It hit its spend cap, and the final text is there"
+      ],
+      "answer": 2,
+      "why": "The subtype names how the run ended: error_max_budget_usd means the spend cap was hit, error_max_turns the turn cap. Only a success has the final text, so always check the subtype before reading it.",
+      "slide": 7
+    },
+    {
+      "id": "sdk2-c-verify",
+      "prompt": "A data-pipeline agent must output rows whose dates are ISO and whose ids are never empty. Both rules are clear and can be run as code. Which way to verify its work fits best?",
+      "options": [
+        "Run the rules, and say which failed and why",
+        "Send a picture of the table back to it",
+        "Ask a second model if the rows look right"
+      ],
+      "answer": 0,
+      "why": "Clearly defined rules are the first way to verify: run them, then explain which rules failed and why, as a linter does. A render is for visual tasks, and a model as judge is for fuzzy rules, with heavy latency and little robustness.",
+      "slide": 9
+    },
+    {
+      "id": "sdk2-c-resume",
+      "prompt": "A research assistant's run ends at its turn cap, half done. The result still carries a session ID. How do you carry on without starting over?",
+      "options": [
+        "Read its final text, and carry on from that",
+        "Resume that session, with a higher limit",
+        "Run the same prompt again, with no cap"
+      ],
+      "answer": 1,
+      "why": "A run that hits the turn cap has no final text, but its result carries the session ID. Resuming restores the context of the earlier turns, so the work done is kept, and a higher limit lets the run finish. A fresh run starts over.",
+      "slide": 11
     }
   ]
 }
