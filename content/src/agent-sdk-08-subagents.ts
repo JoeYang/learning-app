@@ -40,7 +40,7 @@ const DEFINITION = code(`agents: {
 
 const deck: DeckSource = {
   id: "agent-sdk-08-subagents",
-  version: 1,
+  version: 2,
   title: "Subagents and orchestration",
   track: TRACK,
   engine: ENGINE,
@@ -245,6 +245,47 @@ const deck: DeckSource = {
       say: "The assistant must roll back a config, restart the gateway, then check latency. Each step uses what the last one found. What does the deck suggest? Tap the answer you think is right.",
       teaches: heading("Cases", "One agent fixes it"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk8-c-benefit",
+      stem: "A code-review agent hands the review to a subagent that can read files but has no Write or Edit tool. Which benefit of subagents is that?",
+      options: [
+        "Context isolation",
+        "Parallelization",
+        "Specialized instructions",
+        "Tool restrictions",
+      ],
+      answer: 3,
+      why: "The docs name four benefits: context isolation, parallelization, specialized instructions and tool restrictions. Limiting the subagent to tools that only read is a tool restriction, since it limits what the subagent can do.",
+      teaches: heading("Principle", "Why a second agent"),
+    },
+    {
+      id: "sdk8-c-brief-part",
+      stem: "A parent briefs a subagent: find why refunds failed for order 4412, in the payments logs from 02:00 to 03:00, read only, changing nothing. Which part of a good brief is still missing?",
+      options: [
+        "The objective",
+        "An output format",
+        "Guidance on sources",
+        "Task boundaries",
+      ],
+      answer: 1,
+      why: "A subagent needs an objective, an output format, guidance on the tools and sources to use, and clear task boundaries. This brief has the objective, the source, and the boundaries, but never says what shape the answer should take.",
+      teaches: heading("Rules", "A brief that works"),
+    },
+    {
+      id: "sdk8-c-eight-sources",
+      stem: "A research assistant must search eight independent sources for one fact. It starts one read-only subagent for each. Which result follows?",
+      options: [
+        "Eight searches take about as long as the slowest",
+        "Eight searches take eight times as long",
+        "Every subagent's full history returns to the parent",
+        "The parent's context fills with all eight searches",
+      ],
+      answer: 0,
+      why: "Subagents run in parallel, so independent searches take the time of the slowest. Each searches in its own context, and only a short final message comes back, so the parent's context stays small. The price is more tokens.",
+      teaches: heading("Cases", "Six services at once"),
+    },
   ],
 };
 
