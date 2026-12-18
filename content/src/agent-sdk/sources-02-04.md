@@ -122,6 +122,14 @@ Each tests a slide of this part in a new case, and states no fact that is not in
 | The one-word error and the composed error (Case 2)                                              | Our story, told with "Suppose": the handler catches the problem and returns one word, so no raw exception is involved. "Our reading: it may not know what to change" is hedged on the slide. The composed message follows the CTL rows above.                  | none |
 | Two overlapping log tools and the fix (Case 3)                                                  | Our story, told with "Suppose". The fix (names by service, and a description of what each is for) follows the WTA and BEA rows above.                                                                                                                          | none |
 
+### Check questions (Part 3)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk3-c-input-name`: teaches "Rules · Names and descriptions". Rows: "Name inputs without ambiguity: user_id, not user", "Describe a tool as to a new hire, make the implicit explicit".
+- `sdk3-c-handler-error`: teaches "Rules · Errors the model can act on". Rows: "A handler error does not stop the loop; the model can retry, switch tool, or explain", "Anthropic: errors with specific, actionable improvements, not opaque codes".
+- `sdk3-c-high-signal`: teaches "Rules · Results that fit the window". Rows: "Large tool outputs consume context", "Return only high-signal information; names beat cryptic identifiers".
+
 ## Part 4: Custom tools and MCP
 
 | Fact on the slide                                                                                    | Quote                                                                                                                                                                                                                                                                                               | Key  |

@@ -1,6 +1,6 @@
 {
   "id": "agent-sdk-03-tools",
-  "version": 1,
+  "version": 2,
   "title": "Tools: the agent-computer interface",
   "track": "The Claude Agent SDK",
   "minutes": 9,
@@ -71,6 +71,43 @@
       "answer": 2,
       "why": "Overlapping tools with vague purposes confuse the model. Distinct names, grouped by service, and descriptions that say what each is for give each tool a clear boundary. A third tool adds one more to choose from.",
       "slide": 12
+    },
+    {
+      "id": "sdk3-c-input-name",
+      "prompt": "A refund tool for a support bot has one input called id. A refund is always for an order, but the model sometimes sends a customer id. Which change follows the rule on names?",
+      "options": [
+        "Keep id, and let the tool guess its kind",
+        "Rename the input to order_id",
+        "Keep id, and add a longer system prompt"
+      ],
+      "answer": 1,
+      "why": "Name inputs without ambiguity: not user, but user_id. A bare id leaves the model to guess which id is meant, so make the implicit explicit in the name itself, as you would explain it to a new hire.",
+      "slide": 6
+    },
+    {
+      "id": "sdk3-c-handler-error",
+      "prompt": "A code-review agent's read_file tool fails because the path does not exist, and the handler reports it as an error. What happens to the run?",
+      "options": [
+        "The loop stops, and the run fails",
+        "The SDK retries the call until it works",
+        "The error is hidden, and the model never sees it",
+        "The model reads it, and may retry or switch tools"
+      ],
+      "answer": 3,
+      "why": "A handler error does not stop the loop. The model reads the message and can retry, try a different tool, or explain the failure. That is why the message should say what failed and what to try.",
+      "slide": 7
+    },
+    {
+      "id": "sdk3-c-high-signal",
+      "prompt": "A customer-lookup tool for a support bot returns plan_uuid and agent_uuid fields, which mean nothing to the model. Which change follows the rule on results?",
+      "options": [
+        "Return the plan name and agent name instead",
+        "Return every field of the database row",
+        "Return the same fields as longer JSON"
+      ],
+      "answer": 0,
+      "why": "Results join the conversation, so return only high-signal information. Names beat cryptic identifiers: a plan name tells the model something, and a uuid tells it nothing.",
+      "slide": 8
     }
   ]
 }
