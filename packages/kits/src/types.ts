@@ -51,6 +51,21 @@ export interface QuestionSource {
   teaches?: string;
 }
 
+/**
+ * A question that no slide shows: it is asked only by the check that ends a session. It has the
+ * fields of a question on a slide, and no `say`, heading, figure or layout, since no slide holds
+ * it. `teaches` is the heading of the teaching slide that it tests, so that a miss can link back
+ * to that slide; it is required here, since a check question has no slide to carry the link.
+ */
+export interface CheckQuestionSource {
+  id: string;
+  stem: string;
+  options: string[];
+  answer: number;
+  why: string;
+  teaches: string;
+}
+
 /** The opening slide: the title, the track and a short abstract. */
 export interface TitleSlideSource {
   kind: "title";
@@ -80,9 +95,9 @@ export type SlideSource =
 
 /**
  * A narrated deck. Each slide has one narration text (`say`). The questions of the slides go
- * into the manifest, in the order of the slides. `engine` says who speaks (default `polly`).
- * `voice` is a name from `SPEECH_VOICES` for `polly`, or from `EDGE_TTS_VOICES` for `edge-tts`;
- * left out, the engine uses its default.
+ * into the manifest, in the order of the slides, and `check` (if any) follows them. `engine`
+ * says who speaks (default `polly`). `voice` is a name from `SPEECH_VOICES` for `polly`, or
+ * from `EDGE_TTS_VOICES` for `edge-tts`; left out, the engine uses its default.
  */
 export interface DeckSource {
   id: string;
@@ -92,6 +107,8 @@ export interface DeckSource {
   engine?: SpeechEngine;
   voice?: string;
   slides: SlideSource[];
+  /** Questions that no slide shows, for the check at the end of a session (see `CheckQuestionSource`). */
+  check?: CheckQuestionSource[];
 }
 
 /** One chapter of a listen: its title, and the text that is spoken. */

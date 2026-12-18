@@ -5,6 +5,7 @@ import {
   type BuildProblem,
   type BuildResult,
   type CheckOptions,
+  type CheckQuestionSource,
   type CheckProblem,
   type CheckResult,
   type DeckSource,
@@ -68,5 +69,41 @@ describe("@joes-learning-app/kits", () => {
       1,
     ]);
     expect(typeof speaker.speak).toBe("function");
+  });
+
+  it("exports the type of a check question, which no slide shows", () => {
+    const question: CheckQuestionSource = {
+      id: "obs-9",
+      stem: "<p>Which one?</p>",
+      options: ["a", "b", "c"],
+      answer: 1,
+      why: "Because.",
+      teaches: "The subject",
+    };
+    const deck: DeckSource = {
+      id: "try-deck",
+      version: 1,
+      title: "Try",
+      track: "My track",
+      slides: [],
+      check: [question],
+    };
+    // `check` is optional: a deck with none is still a deck.
+    const bare: DeckSource = {
+      id: "try-deck",
+      version: 1,
+      title: "Try",
+      track: "My track",
+      slides: [],
+    };
+    expect(deck.check).toEqual([question]);
+    expect(bare.check).toBeUndefined();
+    // A check question has no slide of its own: no narration, heading or figure.
+    const withSay: CheckQuestionSource = {
+      ...question,
+      // @ts-expect-error a check question has no `say`
+      say: "No slide speaks it.",
+    };
+    expect(withSay.id).toBe("obs-9");
   });
 });
