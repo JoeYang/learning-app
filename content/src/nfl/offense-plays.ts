@@ -6,6 +6,7 @@
  */
 import {
   WIDTH,
+  fieldDiagram,
   renderScene,
   scene,
   type ArrowSpec,
@@ -15,6 +16,14 @@ import {
 type Pt = readonly [number, number];
 /** A player by his label or role, and the x he stands at when two share the name. */
 type Who = readonly [who: string, near?: number];
+
+/** A defense that shows the box: no corners, safeties or receivers, with room for a block. */
+export const BOX = {
+  defense: "base",
+  shade: "right",
+  room: 18,
+  omit: ["CB", "S", "WR"],
+} as const satisfies FieldSpec;
 
 const ref = ([who, near]: Who) => ({
   who,
@@ -72,6 +81,172 @@ export function turn(spec: FieldSpec): FieldSpec {
   };
 }
 
+/** The plays of session 5, drawn with the play going to the right. */
+export const RUN_PLAYS = {
+  /** Outside zone: everyone steps right, in three doubles, and the center climbs to a linebacker. */
+  "outside zone": {
+    ...BOX,
+    backfield: "I",
+    arrows: [
+      block(
+        ["OL", 132],
+        ["DL", 160],
+        "the left tackle blocks the left defensive tackle",
+      ),
+      block(
+        ["OL", 156],
+        ["DL", 160],
+        "the left guard joins him: a double team",
+      ),
+      block(
+        ["C"],
+        ["DL", 200],
+        "the center doubles the right defensive tackle",
+      ),
+      block(["OL", 204], ["DL", 200], "with the right guard"),
+      block(
+        ["OL", 228],
+        ["DL", 248],
+        "the right tackle doubles the right defensive end",
+      ),
+      block(["TE"], ["DL", 248], "with the tight end"),
+      block(
+        ["C"],
+        ["LB", 204],
+        "then the center climbs to the middle linebacker",
+        [[180, -34]],
+        { dotted: true },
+      ),
+    ],
+  },
+  /** The back's three choices, from the shotgun, at the first defender outside the tight end. */
+  "bang bend bounce": {
+    ...BOX,
+    backfield: "shotgun",
+    set: "2x2",
+    rings: [
+      {
+        who: "LB",
+        near: 274,
+        note: "the first defender outside the tight end",
+      },
+    ],
+    arrows: [
+      path(
+        ["RB"],
+        [
+          [246, 60],
+          [268, 32],
+          [300, 4],
+          [314, -52],
+        ],
+        "bounce: the back takes it outside",
+        { label: "bounce" },
+      ),
+      path(
+        ["RB"],
+        [
+          [246, 60],
+          [268, 32],
+          [264, -26],
+        ],
+        "bang: he cuts up inside",
+        { label: "bang" },
+      ),
+      path(
+        ["RB"],
+        [
+          [246, 60],
+          [250, 40],
+          [204, 30],
+          [182, -28],
+        ],
+        "bend: he cuts back across",
+        { label: "bend" },
+      ),
+    ],
+  },
+  /** Split zone: the fullback crosses the formation at the snap to block the backside end. */
+  "split zone": {
+    ...BOX,
+    backfield: "offset",
+    rings: [{ who: "DL", near: 112, note: "the backside defensive end" }],
+    arrows: [
+      block(
+        ["FB"],
+        ["DL", 112],
+        "the fullback crosses behind the line and blocks the backside end",
+        [
+          [150, 48],
+          [96, 24],
+        ],
+      ),
+      path(
+        ["RB"],
+        [
+          [232, 66],
+          [270, 20],
+          [276, -40],
+        ],
+        "the back runs to the right",
+      ),
+    ],
+  },
+  /** Power: the backside guard pulls and leads through the hole. */
+  power: {
+    ...BOX,
+    backfield: "pistol",
+    set: "2x2",
+    arrows: [
+      block(
+        ["OL", 132],
+        ["DL", 112],
+        "the left tackle blocks the left defensive end",
+      ),
+      block(["C"], ["DL", 160], "the center blocks the left defensive tackle"),
+      block(
+        ["OL", 204],
+        ["DL", 200],
+        "the right guard blocks the right defensive tackle",
+      ),
+      block(["OL", 228], ["DL", 200], "the right tackle doubles him"),
+      block(
+        ["TE"],
+        ["DL", 248],
+        "the tight end blocks the right defensive end",
+      ),
+      block(
+        ["OL", 156],
+        ["LB", 274],
+        "the left guard pulls behind the line, around the tight end, and blocks the outside linebacker",
+        [
+          [172, 32],
+          [262, 32],
+          [276, 14],
+          [276, -24],
+        ],
+      ),
+    ],
+  },
+} as const satisfies Record<string, FieldSpec>;
+
+/** Every play of the course, by name, for the tests. */
+export const PLAYS = { ...RUN_PLAYS } satisfies Record<string, FieldSpec>;
+
+export type RunPlay = keyof typeof RUN_PLAYS;
+
+/** A play of session 5 as a drawing; `around` turns it left for right. */
+export function run(
+  name: RunPlay,
+  options: { around?: boolean; title?: string } = {},
+): string {
+  const spec: FieldSpec = {
+    ...RUN_PLAYS[name],
+    ...(options.title === undefined ? {} : { title: options.title }),
+  };
+  return fieldDiagram(options.around === true ? turn(spec) : spec);
+}
+
 /** Left to right, the gaps along a line with a tight end on each end: D, C, B, A, A, B, C, D. */
 const GAPS = ["D", "C", "B", "A", "A", "B", "C", "D"] as const;
 const LANES = [84, 108, 132, 156, 180, 204, 228, 252] as const;
@@ -79,14 +254,20 @@ const LANES = [84, 108, 132, 156, 180, 204, 228, 252] as const;
 /**
  * The gaps between the offensive linemen, as shaded lanes above the line: A between center and
  * guard, B between guard and tackle, C between tackle and tight end, D outside the tight end.
- * `ask` names one lane "?" and shades only it, for a question.
+ * `ask` names one lane "?" and shades only it, for a question: it is drawn on another formation
+ * (an I with one tight end, on the left), so it is a new picture, and the lane is one of the four
+ * on his side, counted from the outside in: 0 is outside the tight end, 3 is center and guard.
  */
 export function gaps(ask?: number): string {
-  if (ask !== undefined && (ask < 0 || ask >= LANES.length)) {
-    throw new RangeError(`there is no lane ${String(ask)}`);
+  if (ask !== undefined && (ask < 0 || ask > 3)) {
+    throw new RangeError(
+      `there is no lane ${String(ask)} beside the tight end`,
+    );
   }
   const spec: FieldSpec = {
-    offense: "12",
+    ...(ask === undefined
+      ? { offense: "12" }
+      : { backfield: "I", mirror: true }),
     room: 34,
     zones: LANES.flatMap((x, i) =>
       ask !== undefined && ask !== i
@@ -106,6 +287,6 @@ export function gaps(ask?: number): string {
   const said =
     "The gaps along the offensive line, with a tight end on each end. From the outside in on each side: D, C, B, A, then the center, then A, B, C, D. A is between the center and a guard, B between a guard and a tackle, C between a tackle and a tight end, and D outside the tight end.";
   const asked =
-    "The offensive line, with a tight end on each end, and one gap shaded and marked with a question mark.";
+    "The offensive line in an I formation, with a tight end on the left, and one gap beside him shaded and marked with a question mark.";
   return renderScene(scene(spec), ask === undefined ? said : asked);
 }

@@ -1,74 +1,102 @@
 import { describe, expect, it } from "vitest";
-import { LINE, WIDTH, scene, type FieldSpec } from "../src/nfl/diagrams";
-import { block, gaps, path, turn } from "../src/nfl/offense-plays";
+import {
+  LINE,
+  MARKER,
+  WIDTH,
+  fieldDiagram,
+  scene,
+  type FieldSpec,
+} from "../src/nfl/diagrams";
+import { PLAYS, gaps, run, turn } from "../src/nfl/offense-plays";
 
 const times = (text: string, part: string) => text.split(part).length - 1;
+const CATCHERS = ["WR", "TE", "RB", "FB"];
 const CLASH = /\sid=|<marker|<defs|url\(#/;
 
-/** A play made of the two helpers, with a pull that bends behind the line. */
-const PLAY: FieldSpec = {
-  backfield: "pistol",
-  set: "2x2",
-  defense: "base",
-  shade: "right",
-  room: 18,
-  omit: ["CB", "S", "WR"],
-  rings: [{ who: "LB", near: 274, note: "the outside linebacker" }],
-  arrows: [
-    block(["TE"], ["DL", 248], "the tight end blocks the defensive end"),
-    block(["OL", 156], ["LB", 274], "the left guard pulls", [
-      [172, 32],
-      [262, 32],
-      [276, 14],
-      [276, -24],
-    ]),
-    path(
-      ["RB"],
-      [
-        [214, 70],
-        [236, 28],
-        [240, -40],
-      ],
-      "the back runs right",
-    ),
-  ],
-};
+/** Every play, as drawn and turned around. */
+const DRAWN = Object.entries<FieldSpec>(PLAYS).flatMap(([name, spec]) => [
+  [name, spec] as const,
+  [`${name}, turned`, turn(spec)] as const,
+]);
 
-describe("a block and a path", () => {
-  const s = scene(PLAY);
-  const roles = (list: readonly number[]) =>
-    list.map((i) => s.players[i]?.role);
+describe.each(DRAWN)("the play %s", (_name, spec) => {
+  const s = scene(spec);
 
-  it("write an arrow in a line: a block ends in a bar at a defender, a path in a head", () => {
-    const ends = (s.arrows ?? []).map((a) => a.end);
-    expect(ends).toEqual(["bar", "bar", undefined]);
-    expect(roles((s.arrows ?? []).map((a) => a.player))).toEqual([
-      "TE",
-      "OL",
-      "RB",
-    ]);
-    expect(
-      roles(
-        (s.arrows ?? []).flatMap((a) =>
-          a.target === undefined ? [] : [a.target],
-        ),
-      ),
-    ).toEqual(["DL", "LB"]);
+  it("has every block start at an offensive player and end at a defender", () => {
+    const blocks = (s.arrows ?? []).filter((a) => a.end === "bar");
+    for (const a of blocks) {
+      expect(s.players[a.player]?.side).toBe("offense");
+      expect(s.players[a.target ?? -1]?.side).toBe("defense");
+    }
   });
 
-  it("are checked against the formation under the drawing: 11 and 11, 7 on the line", () => {
-    const full = scene({ ...PLAY, omit: [], arrows: [], rings: [] });
-    expect(full.players.filter((p) => p.side === "offense")).toHaveLength(11);
-    expect(full.players.filter((p) => p.side === "defense")).toHaveLength(11);
-    expect(
-      full.players.filter((p) => p.dy === LINE).length,
-    ).toBeGreaterThanOrEqual(7);
+  it("has every route start at an eligible receiver, a pass or a run never at a lineman", () => {
+    for (const a of s.arrows ?? []) {
+      if (a.end === "bar") continue;
+      const p = s.players[a.player];
+      if (p?.side === "offense") {
+        expect([...CATCHERS, "QB"], p.role).toContain(p.role);
+      }
+    }
+  });
+
+  it("is a real formation under the drawing: 11 and 11, 7 on the line, no tight end covered", () => {
+    const full = scene({
+      ...spec,
+      omit: [],
+      arrows: [],
+      rings: [],
+      tags: [],
+    });
+    const team = (side: string) => full.players.filter((p) => p.side === side);
+    expect(team("offense")).toHaveLength(11);
+    expect(team("defense")).toHaveLength(spec.defense === undefined ? 0 : 11);
+    const line = team("offense").filter((p) => p.dy === LINE);
+    expect(line.length).toBeGreaterThanOrEqual(7);
+    expect(team("offense").length - line.length).toBeLessThanOrEqual(4);
+    for (const te of line.filter((p) => p.role === "TE")) {
+      const sign = Math.sign(te.x - 180);
+      const outside = line.filter(
+        (p) =>
+          Math.sign(p.x - 180) === sign &&
+          Math.abs(p.x - 180) > Math.abs(te.x - 180),
+      );
+      expect(outside, `the TE at ${String(te.x)} is covered`).toEqual([]);
+    }
+  });
+
+  it("keeps every player and every arrow inside the view box, and the players apart", () => {
+    const at = s.players.map((p) => ({ x: p.x, y: s.losY + p.dy }));
+    for (const [i, a] of at.entries()) {
+      expect(
+        Math.min(a.x, a.y, WIDTH - a.x, s.height - a.y),
+      ).toBeGreaterThanOrEqual(MARKER / 2);
+      for (const b of at.slice(i + 1)) {
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(MARKER);
+      }
+    }
+    for (const a of s.arrows ?? []) {
+      for (const [x, y] of a.points) {
+        expect(Math.min(x, y, WIDTH - x, s.height - y)).toBeGreaterThanOrEqual(
+          4,
+        );
+      }
+    }
+  });
+
+  it("says in its aria-label what every arrow and ring shows, with no id or marker", () => {
+    const svg = fieldDiagram(spec);
+    for (const a of spec.arrows ?? []) {
+      expect(svg).toContain(a.note.replace(/^./, (c) => c.toUpperCase()));
+    }
+    for (const r of spec.rings ?? []) expect(svg).toContain(r.note);
+    expect(svg).not.toMatch(CLASH);
   });
 });
 
 describe("turning a play around", () => {
   it("turns twice back to the play, and mirrors the players", () => {
-    for (const spec of [PLAY]) {
+    for (const spec of Object.values<FieldSpec>(PLAYS)) {
       expect(turn(turn(spec))).toEqual({ ...spec, mirror: false });
       const where = (
         players: readonly { role: string; x: number; dy: number }[],
@@ -86,6 +114,38 @@ describe("turning a play around", () => {
   });
 });
 
+describe("the run plays", () => {
+  it("draws a play by name, and turns it when asked", () => {
+    expect(run("power")).toBe(fieldDiagram(PLAYS.power));
+    expect(run("power", { around: true })).toBe(
+      fieldDiagram(turn(PLAYS.power)),
+    );
+    expect(run("power", { title: "power" })).toContain(">power</text>");
+  });
+
+  it("has a power play in which a guard pulls: a block that bends behind the line first", () => {
+    const pull = scene(PLAYS.power).arrows?.find((a) => a.points.length > 3);
+    expect(pull?.end).toBe("bar");
+    const guard = scene(PLAYS.power).players[pull?.player ?? -1];
+    expect(guard).toMatchObject({ role: "OL", x: 156 });
+    const behind = Math.max(...(pull?.points ?? []).map(([, y]) => y));
+    expect(behind).toBeGreaterThan(scene(PLAYS.power).losY + LINE);
+  });
+
+  it("has the back's three choices end apart, each named at its tip", () => {
+    const s = scene(PLAYS["bang bend bounce"]);
+    const tips = (s.arrows ?? []).map((a) => a.points.at(-1)?.[0] ?? NaN);
+    expect(tips).toHaveLength(3);
+    expect(new Set(tips.map((x) => Math.round(x / 20))).size).toBe(3);
+    expect((s.arrows ?? []).map((a) => a.label)).toEqual([
+      "bounce",
+      "bang",
+      "bend",
+    ]);
+    expect(s.rings).toHaveLength(1);
+  });
+});
+
 describe("the gaps", () => {
   it("shades eight lanes, A to D, each between two players of the line", () => {
     const svg = gaps();
@@ -96,12 +156,28 @@ describe("the gaps", () => {
     expect(svg).not.toMatch(CLASH);
   });
 
-  it("can shade only one lane, and mark it with a question mark", () => {
-    const svg = gaps(5);
-    expect(times(svg, ">?</text>")).toBe(1);
-    expect(times(svg, ">A</text>")).toBe(0);
-    expect(svg).toContain("question mark");
-    expect(() => gaps(8)).toThrow(RangeError);
-    expect(() => gaps(-1)).toThrow(RangeError);
+  it("asks on a new picture: an I with a tight end on the left, and one lane marked with a question mark", () => {
+    for (const lane of [0, 1, 2, 3]) {
+      const svg = gaps(lane);
+      expect(times(svg, ">?</text>")).toBe(1);
+      expect(times(svg, ">A</text>")).toBe(0);
+      expect(svg).toContain("tight end on the left");
+      expect(svg).toContain("question mark");
+      // not the teaching drawing: it has a fullback and one tight end
+      expect(times(svg, 'data-role="FB"')).toBe(1);
+      expect(times(svg, 'data-role="TE"')).toBe(1);
+      expect(svg).not.toBe(gaps());
+    }
+    expect(times(gaps(), 'data-role="FB"')).toBe(0);
+    expect(times(gaps(), 'data-role="TE"')).toBe(2);
+  });
+
+  it("marks a lane beside the tight end, outside him first, and refuses any other", () => {
+    const x = (lane: number) =>
+      Number(/<rect x="([\d.]+)" y="[\d.]+" width="24"/.exec(gaps(lane))?.[1]);
+    expect([0, 1, 2, 3].map(x)).toEqual([84, 108, 132, 156]);
+    for (const bad of [-1, 4, 7, 8]) {
+      expect(() => gaps(bad), String(bad)).toThrow(RangeError);
+    }
   });
 });
