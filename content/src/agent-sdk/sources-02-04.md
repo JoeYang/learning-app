@@ -174,3 +174,11 @@ Each tests a slide of this part in a new case, and states no fact that is not in
 | The deploy-history tool story (Case 2)                                                               | Our story, told with "Suppose". The naming and in-process facts are in the rows above.                                                                                                                                                                                                              | none |
 | Tool search matches names and descriptions; specific names surface more                              | "The search mechanism matches queries against tool names and descriptions. Names like `search_slack_messages` surface for a wider range of requests than `query_slack`." "Descriptions with specific keywords" "match more queries than generic ones"                                               | TLS  |
 | The 80-tool story (Case 3)                                                                           | Our story, told with "Suppose". Its effects (context, accuracy, search) are in the TLS rows above.                                                                                                                                                                                                  | none |
+
+### Check questions (Part 4)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk4-c-transport`: teaches "Rules · Servers and transports". Rows: "stdio: a local process; use it when the docs give a command", "HTTP or SSE: use it when the docs give a URL; cloud-hosted servers and remote APIs", "SDK server: use it when you build the tools in code; it needs no separate process".
+- `sdk4-c-few-tools`: teaches "Rules · Tool search". Rows: "Tool search is on by default and withholds definitions", "An extra round trip per search; under about ten tools, upfront is faster; it pays off for large sets".
+- `sdk4-c-in-process`: teaches "Rules · Custom tools, in process". Rows: "Custom tools are an in-process MCP server", "Wrap the tools in a server and pass it in mcpServers", "The server runs in process; the full name is used in the allow list".

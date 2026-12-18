@@ -31,7 +31,7 @@ const SOURCE_TLS = `<span class="small">Agent SDK docs: tool search</span>`;
 
 const deck: DeckSource = {
   id: "agent-sdk-04-mcp",
-  version: 1,
+  version: 2,
   title: "Custom tools and MCP",
   track: TRACK,
   engine: ENGINE,
@@ -230,6 +230,41 @@ const deck: DeckSource = {
       say: "The metrics server cannot connect at three a.m. What does the run do? Tap the answer you think is right.",
       teaches: heading("Rules", "A server can fail quietly"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk4-c-transport",
+      stem: "A code-review agent needs a vendor's cloud-hosted MCP server. The vendor's docs give a URL to connect to. Which transport fits?",
+      options: ["An SDK server", "stdio", "HTTP or SSE"],
+      answer: 2,
+      why: "Pick the transport by what the docs give you: a command to run means stdio, a URL means HTTP or SSE, and tools you build in code mean an SDK server. HTTP or SSE suits cloud-hosted MCP servers and remote APIs.",
+      teaches: heading("Rules", "Servers and transports"),
+    },
+    {
+      id: "sdk4-c-few-tools",
+      stem: "A research assistant has 6 tools, and their definitions fit comfortably in the context window. Which setup is typically faster?",
+      options: [
+        "Load all six definitions up front",
+        "Withhold them, and let it search",
+        "Both take the same time",
+      ],
+      answer: 0,
+      why: "Under about 10 tools that fit comfortably in the window, loading everything is typically faster. Each tool search adds one extra round-trip, so it pays off for large sets of tools, not for six small ones.",
+      teaches: heading("Rules", "Tool search"),
+    },
+    {
+      id: "sdk4-c-in-process",
+      stem: "A data-pipeline team wants its agent to call one function in its own app. No MCP server fronts that function. They plan to run a second process just to host it. Is that needed?",
+      options: [
+        "Yes: an MCP server needs its own process",
+        "Yes, but only over HTTP or SSE",
+        "Yes, or it cannot be allowed by name",
+        "No: an SDK server runs inside the app",
+      ],
+      answer: 3,
+      why: "Custom tools are an in-process MCP server. Define the tool, wrap it in a server, and pass the server in mcpServers. It runs inside your application, not as a separate process, and you still allow it by its full name.",
+      teaches: heading("Rules", "Custom tools, in process"),
+    },
   ],
 };
 
