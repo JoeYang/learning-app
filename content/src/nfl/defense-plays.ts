@@ -146,6 +146,38 @@ export function gapsOf(): Gap[] {
   ];
 }
 
+type Pt = readonly [number, number];
+
+export type PathKind = "rush" | "move" | "route" | "man";
+
+/** A path, as a drawing asks for it: who starts it, where it goes, and what it says in words. */
+export interface PathSpec {
+  /** A rush is a defender's way to the quarterback, a move his drop or turn in coverage, a route
+   * an offensive player's; a man line joins a defender to the receiver he covers. */
+  readonly kind: PathKind;
+  /** The role or label of the player it starts at. */
+  readonly who: string;
+  /** The x of the one wanted, when several match. */
+  readonly near?: number;
+  /** Where it goes after the player, as [x, down the page from the line of scrimmage]. */
+  readonly via?: readonly Pt[];
+  /** A man line ends at this receiver, picked the same way. */
+  readonly to?: string;
+  readonly toNear?: number;
+  /** In words, for the `aria-label`. */
+  readonly note: string;
+}
+
+/** A path that starts at a player: the first point is his spot, the last the tip of the head. */
+export interface Path {
+  readonly kind: PathKind;
+  /** The index in `players` of the player it starts at. */
+  readonly player: number;
+  /** For a man line, the index of the receiver. */
+  readonly target?: number;
+  readonly points: readonly Pt[];
+}
+
 /** The box: from tackle to tackle, about five yards deep, and the defenders in it. */
 export interface Box {
   readonly x: number;
@@ -156,11 +188,66 @@ export interface Box {
 
 export interface DefenseScene extends Scene {
   readonly gaps: readonly Gap[];
+  readonly paths: readonly Path[];
   readonly box?: Box;
 }
 
 const GAP_Y = LINE + SHOULDER + 15;
+/** Room for a head, and for its start, at the two ends of an arrow. */
+const HEAD = 9;
+const START = MARKER / 2 + 3;
+const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const BOX_DEPTH = 62;
+
+function pick(
+  players: readonly Player[],
+  side: Player["side"],
+  who: string,
+  near?: number,
+): number {
+  const found = players
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => p.side === side && [p.label, p.role].includes(who));
+  const chosen =
+    near === undefined
+      ? found.at(0)
+      : found.toSorted(
+          (a, b) => Math.abs(a.p.x - near) - Math.abs(b.p.x - near),
+        )[0];
+  if (chosen === undefined) {
+    throw new RangeError(`no ${side} player ${JSON.stringify(who)}`);
+  }
+  return chosen.i;
+}
+
+function resolvePath(spec: PathSpec, players: readonly Player[]): Path {
+  const player = pick(
+    players,
+    spec.kind === "route" ? "offense" : "defense",
+    spec.who,
+    spec.near,
+  );
+  const spot = (i: number): Pt => [
+    players[i]?.x ?? 0,
+    LOS + (players[i]?.dy ?? 0),
+  ];
+  const from = spot(player);
+  if (spec.kind === "man") {
+    if (spec.to === undefined) throw new RangeError("a man line needs `to`");
+    const target = pick(players, "offense", spec.to, spec.toNear);
+    return { kind: "man", player, target, points: [from, spot(target)] };
+  }
+  const points = [
+    from,
+    ...(spec.via ?? []).map(([x, dy]): Pt => [x, LOS + dy]),
+  ];
+  const first = points.length > 1 ? dist(from, points[1] ?? from) : 0;
+  const last = dist(points.at(-2) ?? from, points.at(-1) ?? from);
+  if (first < START + HEAD || last < 2 * HEAD) {
+    throw new RangeError(`the path of ${spec.who} is too short to draw`);
+  }
+  return { kind: spec.kind, player, points };
+}
 
 /** The players who block: linemen, tight ends and fullbacks. */
 export function blockers(offense: readonly Player[]): number {
@@ -185,12 +272,26 @@ export function boxOf(players: readonly Player[]): Box {
   return { x, dy: -BOX_DEPTH, w, count };
 }
 
+/** How many rush: the down linemen who do not move into coverage, and the others who rush. */
+export function rushers(
+  players: readonly Player[],
+  paths: readonly Path[],
+): number {
+  const of = (kind: PathKind) =>
+    paths.filter((p) => p.kind === kind).map((p) => players[p.player]);
+  const linemen = players.filter((p) => p.role === "DL").length;
+  const dropped = of("move").filter((p) => p?.role === "DL").length;
+  const added = of("rush").filter((p) => p?.role !== "DL").length;
+  return linemen - dropped + added;
+}
+
 export interface SceneOptions {
   readonly gaps?: boolean;
   readonly legend?: boolean;
+  readonly paths?: readonly PathSpec[];
   /** Outline the box and count it in the corner. */
   readonly box?: boolean;
-  /** A word in the corner; else the box count. */
+  /** A word in the corner; else the box count, or how many rush. */
   readonly title?: string;
 }
 
@@ -203,6 +304,7 @@ export function defenseScene(
   const players = [...offense, ...defense];
   const gaps = options.gaps === true ? gapsOf() : [];
   const legend = options.legend ?? false;
+  const paths = (options.paths ?? []).map((spec) => resolvePath(spec, players));
   const box = options.box === true ? boxOf(players) : undefined;
   const low = Math.max(
     ...players.map(
@@ -212,29 +314,91 @@ export function defenseScene(
         (p.side === "offense" && p.label.length > 2 ? 14 : 0),
     ),
     ...gaps.map(() => GAP_Y + 3),
+    ...paths.flatMap((p) => p.points.map(([, y]) => y - LOS + HEAD / 2)),
   );
+  const moving = paths.some((p) => p.kind === "rush" || p.kind === "move");
   const title =
     options.title ??
-    (box === undefined ? undefined : `${String(box.count)} in the box`);
+    (box === undefined
+      ? moving
+        ? `${String(rushers(players, paths))} rush`
+        : undefined
+      : `${String(box.count)} in the box`);
   return {
     height: LOS + low + 6 + (legend ? 24 : 0),
     losY: LOS,
     legend,
     players,
     gaps,
+    paths,
     ...(box === undefined ? {} : { box }),
     ...(title === undefined ? {} : { title }),
   };
 }
 
 const QUIET = "font-family:var(--font-sans);fill:var(--ink-muted)";
-/** Draw a scene, then what `renderScene` does not know: the box and the gap letters. */
+const COLOUR = {
+  rush: "var(--red)",
+  move: "var(--blue)",
+  route: "var(--ink)",
+} as const;
+
+const pt = ([x, y]: Pt) => `${num(x)} ${num(y)}`;
+const toward = (a: Pt, b: Pt): Pt => {
+  const d = dist(a, b);
+  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+};
+
+/**
+ * A man line is dotted and has no head. Any other path bends smoothly through its points and ends
+ * in a head drawn as a small triangle, as `diagrams.ts` draws an arrow: no `<marker>` in a deck.
+ */
+function drawPath(path: Path): string {
+  const { kind, points } = path;
+  const [from, second] = points;
+  const tip = points.at(-1);
+  const prev = points.at(-2);
+  if (!from || !second || !tip || !prev) return "";
+  if (kind === "man") {
+    return `<line data-path="man" x1="${num(from[0])}" y1="${num(from[1])}" x2="${num(tip[0])}" y2="${num(tip[1])}" style="stroke:var(--ink-muted);stroke-width:1.5;stroke-dasharray:2 3"/>`;
+  }
+  const [sx, sy] = toward(from, second);
+  const start: Pt = [from[0] + sx * START, from[1] + sy * START];
+  const [dx, dy] = toward(prev, tip);
+  const base: Pt = [tip[0] - dx * HEAD, tip[1] - dy * HEAD];
+  const bends = points.slice(1, -1).map((p, i) => {
+    const next = points[i + 2] ?? tip;
+    return `Q${pt(p)} ${pt([(p[0] + next[0]) / 2, (p[1] + next[1]) / 2])}`;
+  });
+  const wing = (k: number): Pt => [
+    base[0] - dy * 4.5 * k,
+    base[1] + dx * 4.5 * k,
+  ];
+  const colour = COLOUR[kind];
+  const width = kind === "rush" ? 2.5 : 2;
+  return (
+    `<g data-path="${kind}"><path d="M${pt(start)}${bends.join("")}L${pt(base)}" style="fill:none;stroke:${colour};stroke-width:${String(width)};stroke-linecap:round"/>` +
+    `<path d="M${pt(tip)}L${pt(wing(1))}L${pt(wing(-1))}Z" style="fill:${colour};stroke:${colour};stroke-width:1;stroke-linejoin:round"/></g>`
+  );
+}
+
+/** Draw a scene, then what `renderScene` does not know: the box, the paths and the gap letters. */
 export function renderDefense(s: DefenseScene, aria: string): string {
   const svg = renderScene(s, aria);
   const box =
     s.box === undefined
       ? ""
       : `<rect data-box="${String(s.box.count)}" x="${num(s.box.x)}" y="${num(s.losY + s.box.dy)}" width="${num(s.box.w)}" height="${num(-s.box.dy - 1)}" style="fill:var(--blue-tint);stroke:var(--blue);stroke-width:1.5;stroke-dasharray:5 3"/>`;
+  const under =
+    box +
+    s.paths
+      .filter((p) => p.kind === "man")
+      .map(drawPath)
+      .join("");
+  const over = s.paths
+    .filter((p) => p.kind !== "man")
+    .map(drawPath)
+    .join("");
   const letters = s.gaps
     .map(
       (g) =>
@@ -244,7 +408,12 @@ export function renderDefense(s: DefenseScene, aria: string): string {
   const first = svg.indexOf('<g data-side="');
   const end = svg.lastIndexOf("</svg>");
   return (
-    svg.slice(0, first) + box + svg.slice(first, end) + letters + svg.slice(end)
+    svg.slice(0, first) +
+    under +
+    svg.slice(first, end) +
+    over +
+    letters +
+    svg.slice(end)
   );
 }
 
@@ -312,8 +481,15 @@ export interface DefenseDrawing extends SceneOptions {
   readonly defense: readonly Player[];
 }
 
+const KEY: Record<PathKind, string> = {
+  rush: "Red arrows are pass rushers.",
+  move: "Blue arrows are defenders who drop or turn in coverage.",
+  route: "Black arrows are routes.",
+  man: "Dotted lines join a defender to the receiver he covers.",
+};
+
 /** What a drawing shows, in words, made from the same data as the picture. */
-function describe(s: DefenseScene): string {
+function describe(s: DefenseScene, notes: readonly string[]): string {
   const on = (side: Player["side"], ...roles: string[]) =>
     s.players.filter((p) => p.side === side && roles.includes(p.role)).length;
   const ends = on("offense", "TE");
@@ -327,17 +503,20 @@ function describe(s: DefenseScene): string {
     s.box === undefined
       ? ""
       : ` ${count(blockers(s.players.filter((p) => p.side === "offense")), "blocker", "blockers")}, ${count(s.box.count, "defender", "defenders")} in the box.`;
-  return `${s.title === undefined || box !== "" ? "" : `${s.title}. `}${offense} ${defense}${box} Circles are offensive players, the square is the center, X marks are defenders.`;
+  const kinds = [...new Set(s.paths.map((p) => p.kind))];
+  const said = notes.map((n) => ` ${n.replace(/^./, (c) => c.toUpperCase())}.`);
+  return `${s.title === undefined || box !== "" ? "" : `${s.title}. `}${offense} ${defense}${box}${kinds.map((k) => ` ${KEY[k]}`).join("")}${said.join("")} Circles are offensive players, the square is the center, X marks are defenders.`;
 }
 
-/** An offense and a defense across the line, with the box outlined if asked. */
+/** An offense and a defense across the line, with a box and paths if asked. */
 export function defenseDiagram(drawing: DefenseDrawing): string {
   const offense =
     typeof drawing.offense === "string"
       ? offenseFormation(drawing.offense)
       : drawing.offense;
   const s = defenseScene(offense, drawing.defense, drawing);
-  return renderDefense(s, describe(s));
+  const notes = (drawing.paths ?? []).map((p) => p.note);
+  return renderDefense(s, describe(s, notes));
 }
 
 /** The technique numbers along the line, with the gap letters under it: a key to the numbers. */
