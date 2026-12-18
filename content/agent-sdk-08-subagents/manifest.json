@@ -1,6 +1,6 @@
 {
   "id": "agent-sdk-08-subagents",
-  "version": 1,
+  "version": 2,
   "title": "Subagents and orchestration",
   "track": "The Claude Agent SDK",
   "minutes": 9,
@@ -70,6 +70,45 @@
       "answer": 2,
       "why": "Each step depends on the one before, so this is tightly coupled work. Our view: one agent in one context, with subagents kept for the independent search. Parallel subagents could not use results that do not exist yet.",
       "slide": 12
+    },
+    {
+      "id": "sdk8-c-benefit",
+      "prompt": "A code-review agent hands the review to a subagent that can read files but has no Write or Edit tool. Which benefit of subagents is that?",
+      "options": [
+        "Context isolation",
+        "Parallelization",
+        "Specialized instructions",
+        "Tool restrictions"
+      ],
+      "answer": 3,
+      "why": "The docs name four benefits: context isolation, parallelization, specialized instructions and tool restrictions. Limiting the subagent to tools that only read is a tool restriction, since it limits what the subagent can do.",
+      "slide": 2
+    },
+    {
+      "id": "sdk8-c-brief-part",
+      "prompt": "A parent briefs a subagent: find why refunds failed for order 4412, in the payments logs from 02:00 to 03:00, read only, changing nothing. Which part of a good brief is still missing?",
+      "options": [
+        "The objective",
+        "An output format",
+        "Guidance on sources",
+        "Task boundaries"
+      ],
+      "answer": 1,
+      "why": "A subagent needs an objective, an output format, guidance on the tools and sources to use, and clear task boundaries. This brief has the objective, the source, and the boundaries, but never says what shape the answer should take.",
+      "slide": 6
+    },
+    {
+      "id": "sdk8-c-eight-sources",
+      "prompt": "A research assistant must search eight independent sources for one fact. It starts one read-only subagent for each. Which result follows?",
+      "options": [
+        "Eight searches take about as long as the slowest",
+        "Eight searches take eight times as long",
+        "Every subagent's full history returns to the parent",
+        "The parent's context fills with all eight searches"
+      ],
+      "answer": 0,
+      "why": "Subagents run in parallel, so independent searches take the time of the slowest. Each searches in its own context, and only a short final message comes back, so the parent's context stays small. The price is more tokens.",
+      "slide": 10
     }
   ]
 }

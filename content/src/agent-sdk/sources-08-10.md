@@ -81,6 +81,14 @@ markdown of the docs with its links and code marks taken out, or the text of the
 | The fix is roll back, restart after approval, check latency                             | A story made up for the course ("Suppose"). The approval before a restart is from Part 1's example.                                                                                                                                                                                                                 | none |
 | One agent for the fix, subagents for the search                                         | Our view, labelled on the slide. A hand-off carries only what a prompt can hold: from the row on the prompt string being the only channel.                                                                                                                                                                          | none |
 
+### Check questions (Part 8)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk8-c-benefit`: teaches "Principle · Why a second agent". Rows: "The docs name four benefits", "Tool restrictions: a reviewer reads but never writes".
+- `sdk8-c-brief-part`: teaches "Rules · A brief that works". Rows: "What a good brief holds", "Without detail, agents duplicate and leave gaps".
+- `sdk8-c-eight-sources`: teaches "Cases · Six services at once". Rows: "The six-service search, and its price in tokens", "Parallelization: the time of the slowest", "Context isolation: only the final message returns", "A read-only subagent: Read, Grep, Glob".
+
 ## Part 9: Sessions, state and output
 
 | Fact on the slide                                                                              | Quote                                                                                                                                                                                                                                                               | Key  |
