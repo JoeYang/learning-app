@@ -13,6 +13,8 @@ import part11 from "../nfl-11-qb-before-the-snap";
 import part12 from "../nfl-12-qb-after-the-snap";
 import part13 from "../nfl-13-option-and-rpo";
 import part14 from "../nfl-14-play-calling";
+import part15 from "../nfl-15-situations";
+import part16 from "../nfl-16-a-drive";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -30,4 +32,6 @@ export const PARTS: readonly DeckSource[] = [
   part12,
   part13,
   part14,
+  part15,
+  part16,
 ];
