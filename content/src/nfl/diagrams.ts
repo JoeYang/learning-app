@@ -171,7 +171,7 @@ export function describePersonnel(code: string): string {
   ].join(", ");
 }
 
-const at = (
+export const at = (
   side: Player["side"],
   role: string,
   x: number,
@@ -617,8 +617,8 @@ export function scene(spec: FieldSpec): Scene {
   };
 }
 
-const SANS = "font-family:var(--font-sans);font-weight:700";
-const INK = "stroke:var(--ink);stroke-width:1.5";
+export const SANS = "font-family:var(--font-sans);font-weight:700";
+export const INK = "stroke:var(--ink);stroke-width:1.5";
 const SOLID = `fill:var(--paper);${INK}`;
 const cross = (x: number, y: number) =>
   `<path d="M${num(x - 6)} ${num(y - 6)}l12 12m0-12l-12 12" style="fill:none;stroke-linecap:round;stroke-width:2.5;stroke:var(--ink)"/>`;
@@ -629,7 +629,7 @@ const circle = (x: number, y: number) =>
 const text = (x: number, y: number, words: string, style = SANS) =>
   `<text x="${num(x)}" y="${num(y)}" text-anchor="middle" style="${style};font-size:11px">${words}</text>`;
 
-function drawPlayer(p: Player, losY: number, ringed = false): string {
+export function drawPlayer(p: Player, losY: number, ringed = false): string {
   const y = losY + p.dy;
   const shape = p.side === "defense" ? cross : p.role === "C" ? square : circle;
   // above his ring, if he has one
