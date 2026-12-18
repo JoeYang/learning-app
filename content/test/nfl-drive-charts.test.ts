@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   driveChart,
   driveRows,
+  roomStrips,
+  scorePanel,
   type DriveEvent,
   type DriveSpec,
+  type ScoreSpec,
   type Snap,
 } from "../src/nfl/drive-charts";
 
@@ -262,4 +265,175 @@ describe("the drive chart", () => {
     expect(() => driveChart({ ...DRIVE, from: 40 })).toThrow(RangeError);
     expect(() => driveChart({ ...DRIVE, to: 90 })).toThrow(RangeError);
   });
+});
+
+describe("the clock and score panel", () => {
+  const spec: ScoreSpec = {
+    quarter: 4,
+    clock: "2:00",
+    teams: [
+      { name: "US", score: 17, timeouts: 2 },
+      { name: "THEM", score: 20, timeouts: 3 },
+    ],
+  };
+  const lit = (svg: string, team: number) =>
+    (
+      svg.match(
+        new RegExp(`data-timeout="${String(team)}" data-left="1"`, "g"),
+      ) ?? []
+    ).length;
+  const dark = (svg: string, team: number) =>
+    (
+      svg.match(
+        new RegExp(`data-timeout="${String(team)}" data-left="0"`, "g"),
+      ) ?? []
+    ).length;
+
+  it("shows the quarter, the clock, each score, and the timeouts each team has left", () => {
+    const svg = scorePanel(spec);
+    for (const word of ["Q4", "2:00", "US", "17", "THEM", "20"]) {
+      expect(svg).toContain(`>${word}</text>`);
+    }
+    expect([lit(svg, 0), dark(svg, 0), lit(svg, 1), dark(svg, 1)]).toEqual([
+      2, 1, 3, 0,
+    ]);
+    expect(scorePanel({ ...spec, quarter: "OT" })).toContain(">OT</text>");
+  });
+
+  it("leaves the timeouts out when none are given, and says everything in its aria-label", () => {
+    const bare = scorePanel({
+      ...spec,
+      teams: [
+        { name: "US", score: 17 },
+        { name: "THEM", score: 20 },
+      ],
+    });
+    expect(bare).not.toContain("data-timeout");
+    expect(bare).toContain("US 17, THEM 20");
+    expect(bare).not.toContain("timeouts left");
+    const svg = scorePanel(spec);
+    expect(svg).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" role="img"/);
+    expect(svg).toContain("fourth quarter, 2:00 left");
+    expect(svg).toContain("US 17, THEM 20");
+    expect(svg).toContain("US has 2 timeouts left, THEM has 3");
+  });
+
+  it("keeps every mark inside the view box, escapes the names, and has no id or marker", () => {
+    const svg = scorePanel({
+      ...spec,
+      teams: [
+        { name: "<b>&", score: 100, timeouts: 0 },
+        { name: "THEM", score: 0, timeouts: 1 },
+      ],
+    });
+    expect(svg).toContain("&lt;b&gt;&amp;");
+    expect(svg).not.toContain("<b>");
+    expect(svg).not.toMatch(CLASH);
+    const height = Number(/viewBox="0 0 360 (\d+)"/.exec(svg)?.[1]);
+    for (const m of svg.matchAll(/\b(?:x|cx)="(-?[\d.]+)"/g)) {
+      expect(Number(m[1])).toBeGreaterThanOrEqual(0);
+      expect(Number(m[1])).toBeLessThanOrEqual(360);
+    }
+    for (const m of svg.matchAll(/\b(?:y|cy)="(-?[\d.]+)"/g)) {
+      expect(Number(m[1])).toBeLessThanOrEqual(height);
+    }
+  });
+
+  it.each([
+    ["a clock with no seconds", { clock: "2" }],
+    ["a clock past 15 minutes", { clock: "16:00" }],
+    ["a clock with 60 seconds", { clock: "1:60" }],
+    ["a quarter that does not exist", { quarter: 5 }],
+    [
+      "a negative score",
+      {
+        teams: [
+          { name: "A", score: -1 },
+          { name: "B", score: 0 },
+        ],
+      },
+    ],
+    [
+      "four timeouts",
+      {
+        teams: [
+          { name: "A", score: 0, timeouts: 4 },
+          { name: "B", score: 0, timeouts: 3 },
+        ],
+      },
+    ],
+    [
+      "timeouts for one team only",
+      {
+        teams: [
+          { name: "A", score: 0, timeouts: 1 },
+          { name: "B", score: 0 },
+        ],
+      },
+    ],
+    [
+      "a name with nothing in it",
+      {
+        teams: [
+          { name: "", score: 0 },
+          { name: "B", score: 0 },
+        ],
+      },
+    ],
+  ])("refuses %s", (_name, change) => {
+    expect(() =>
+      scorePanel({ ...spec, ...change } as unknown as ScoreSpec),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("the room behind the defense", () => {
+  const roomOf = (svg: string) =>
+    [
+      ...svg.matchAll(
+        /data-room="(\d+)" x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g,
+      ),
+    ].map((m) => [Number(m[1]), Number(m[3])]);
+
+  it("shows the same safety with less room behind him the closer the ball is to the goal line", () => {
+    const svg = roomStrips([55, 92]);
+    const [far, near] = roomOf(svg);
+    expect(far?.[0]).toBe(43);
+    expect(near?.[0]).toBe(6);
+    expect((far?.[1] ?? 0) / (near?.[1] ?? 1)).toBeCloseTo(43 / 6, 1);
+    expect(svg).toContain(">43 yards of room</text>");
+    expect(svg).toContain(">6 yards of room</text>");
+    expect(svg.match(/data-zone="red"/g)).toHaveLength(2);
+    expect(svg).toContain(">red zone</text>");
+  });
+
+  it("says what it shows in its aria-label, and is a sketch", () => {
+    const svg = roomStrips([55, 92]);
+    expect(svg).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" role="img"/);
+    expect(svg).toContain("a safety about 12 yards deep");
+    expect(svg).toContain("the opponent's 45");
+    expect(svg).toContain("the opponent's 8");
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("keeps every mark inside the view box", () => {
+    for (const spots of [[50], [55, 92], [50, 75, 97]]) {
+      const svg = roomStrips(spots);
+      const height = Number(/viewBox="0 0 360 (\d+)"/.exec(svg)?.[1]);
+      for (const m of svg.matchAll(/\b(?:x|x1|x2|cx)="(-?[\d.]+)"/g)) {
+        expect(Number(m[1])).toBeGreaterThanOrEqual(0);
+        expect(Number(m[1])).toBeLessThanOrEqual(360);
+      }
+      for (const m of svg.matchAll(/\b(?:y|y1|y2|cy)="(-?[\d.]+)"/g)) {
+        expect(Number(m[1])).toBeLessThanOrEqual(height);
+      }
+    }
+  });
+
+  it.each([[[]], [[49]], [[98]], [[55, 60, 70, 80]], [[Number.NaN]]])(
+    "refuses the spots %j",
+    (spots) => {
+      expect(() => roomStrips(spots)).toThrow(RangeError);
+    },
+  );
 });

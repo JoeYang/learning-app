@@ -297,3 +297,150 @@ export function driveChart(spec: DriveSpec): string {
     "</svg>"
   );
 }
+
+/** One side of the scoreboard: its name, its score, and if the panel shows them, its timeouts left. */
+export interface TeamLine {
+  readonly name: string;
+  readonly score: number;
+  readonly timeouts?: number;
+}
+
+export interface ScoreSpec {
+  readonly quarter: 1 | 2 | 3 | 4 | "OT";
+  /** Time left in the quarter: "2:00". */
+  readonly clock: string;
+  readonly teams: readonly [TeamLine, TeamLine];
+}
+
+const COUNTS = ["no timeouts", "1 timeout", "2 timeouts", "3 timeouts"];
+
+/** The quarter, the clock, each score and, if given for both teams, the timeouts each has left. */
+export function scorePanel(spec: ScoreSpec): string {
+  const { quarter, clock, teams } = spec;
+  const time = /^(\d{1,2}):([0-5]\d)$/.exec(clock);
+  const minutes = Number(time?.[1]);
+  if (time === null || minutes > 15 || (minutes === 15 && time[2] !== "00")) {
+    throw new RangeError(`there is no clock at ${JSON.stringify(clock)}`);
+  }
+  if (quarter !== "OT" && !(quarter >= 1 && quarter <= 4)) {
+    throw new RangeError(`there is no quarter ${String(quarter)}`);
+  }
+  const shown = teams.filter((t) => t.timeouts !== undefined).length;
+  for (const t of teams) {
+    const out = t.timeouts;
+    if (
+      t.name === "" ||
+      t.name.length > 5 ||
+      !Number.isInteger(t.score) ||
+      t.score < 0 ||
+      (out !== undefined && !(Number.isInteger(out) && out >= 0 && out <= 3)) ||
+      shown === 1
+    ) {
+      throw new RangeError(
+        `cannot draw the team ${JSON.stringify(t.name)} as given`,
+      );
+    }
+  }
+  const rows = teams.map((t, i) => {
+    const cy = 34 + i * 26;
+    const out = t.timeouts;
+    const boxes =
+      out === undefined
+        ? ""
+        : [0, 1, 2]
+            .map((k) => {
+              const left = k < out ? 1 : 0;
+              return `<rect data-timeout="${String(i)}" data-left="${String(left)}" x="${String(250 + k * 22)}" y="${num(cy - 4)}" width="16" height="8" style="fill:${left === 1 ? "var(--ink)" : "var(--paper)"};stroke:var(--ink)"/>`;
+            })
+            .join("");
+    return (
+      text(140, cy + 6, t.name, "start", `${BOLD};font-size:16px`) +
+      text(228, cy + 8, String(t.score), "end", `${BOLD};font-size:22px`) +
+      boxes
+    );
+  });
+  const words = (t: TeamLine) =>
+    `${t.name} has ${COUNTS[t.timeouts ?? 0] ?? ""} left`;
+  const said =
+    `Scoreboard: ${quarter === "OT" ? "overtime" : `${ORDINAL[quarter] ?? ""} quarter`}, ${clock} left. ${teams[0].name} ${String(teams[0].score)}, ${teams[1].name} ${String(teams[1].score)}.` +
+    (shown === 0 ? "" : ` ${teams.map(words).join(", ")}.`);
+  return (
+    `<svg viewBox="0 0 ${num(WIDTH)} 72" width="${num(WIDTH)}" role="img" aria-label="${esc(said)}">` +
+    `<rect width="${num(WIDTH)}" height="72" style="fill:var(--paper-shade);stroke:var(--rule-soft)"/>` +
+    text(
+      18,
+      30,
+      quarter === "OT" ? "OT" : `Q${String(quarter)}`,
+      "start",
+      `${BOLD};font-size:16px`,
+    ) +
+    text(18, 60, clock, "start", `${BOLD};font-size:26px`) +
+    `<line x1="122" y1="10" x2="122" y2="62" style="stroke:var(--rule-soft)"/>` +
+    (shown === 0
+      ? ""
+      : text(250, 14, "timeouts", "start", `${QUIET};font-size:11px`)) +
+    rows.join("") +
+    "</svg>"
+  );
+}
+
+/** How deep a safety stands, in yards: a sketch, the same in every row. */
+const SAFETY = 12;
+
+/**
+ * Strips from the 50 to the end line, one for each ball spot, to scale: the ball, a safety
+ * SAFETY yards deep, and the room behind him. A strip near the goal line has little room.
+ */
+export function roomStrips(spots: readonly number[]): string {
+  if (
+    spots.length < 1 ||
+    spots.length > 3 ||
+    spots.some((s) => !(s >= 50 && s + SAFETY < 110))
+  ) {
+    throw new RangeError(
+      "a strip takes a ball from the 50 to the 97, one to three of them",
+    );
+  }
+  const x = (yard: number) => 16 + ((yard - 50) / 60) * 328;
+  const rows = spots.map((spot, i) => {
+    const top = 8 + i * 66;
+    const cy = top + 35;
+    const room = 110 - spot - SAFETY;
+    const [a, b] = [x(spot + SAFETY), x(110)];
+    const cross = `<path d="M${num(a - 6)} ${num(cy - 6)}l12 12m0-12l-12 12" style="fill:none;stroke-linecap:round;stroke-width:2.5;stroke:var(--ink)"/>`;
+    return (
+      text(
+        16,
+        top + 14,
+        spot === 50
+          ? "Ball on the 50"
+          : `Ball on the opponent's ${num(100 - spot)}`,
+      ) +
+      text(344, top + 14, `${String(room)} yards of room`, "end", BOLD) +
+      `<rect x="16" y="${num(top + 22)}" width="328" height="26" style="fill:var(--paper);stroke:var(--rule-soft)"/>` +
+      `<rect data-zone="red" x="${num(x(80))}" y="${num(top + 22)}" width="${num(x(100) - x(80))}" height="26" style="fill:var(--red-tint)"/>` +
+      `<rect x="${num(x(100))}" y="${num(top + 22)}" width="${num(x(110) - x(100))}" height="26" style="fill:var(--paper-shade)"/>` +
+      `<line x1="${num(x(100))}" y1="${num(top + 22)}" x2="${num(x(100))}" y2="${num(top + 48)}" style="stroke:var(--ink);stroke-width:2"/>` +
+      `<rect data-room="${String(room)}" x="${num(a)}" y="${num(cy - 5)}" width="${num(b - a)}" height="10" style="fill:var(--amber-tint);stroke:var(--amber)"/>` +
+      `<circle cx="${num(x(spot))}" cy="${num(cy)}" r="5" style="fill:var(--ink)"/>` +
+      cross +
+      (i === 0
+        ? text(x(spot), top + 62, "ball", "middle", `${QUIET};font-size:11px`) +
+          text(a, top + 62, "safety", "middle", `${QUIET};font-size:11px`)
+        : "")
+    );
+  });
+  const height = 8 + spots.length * 66 + 10;
+  const said = spots
+    .map(
+      (s) =>
+        `ball on ${yardWords(s)}, ${String(110 - s - SAFETY)} yards of room behind the safety`,
+    )
+    .join("; ");
+  return (
+    `<svg viewBox="0 0 ${num(WIDTH)} ${String(height)}" width="${num(WIDTH)}" role="img" aria-label="${esc(`A sketch, to scale, from the 50 to the end line behind the end zone, with a safety about ${String(SAFETY)} yards deep in each strip, the ball a dot and the room behind him shaded: ${said}.`)}">` +
+    rows.join("") +
+    text((x(80) + x(100)) / 2, height - 2, "red zone", "middle", QUIET) +
+    "</svg>"
+  );
+}
