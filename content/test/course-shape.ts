@@ -1,8 +1,12 @@
 import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { DeckSource } from "@joes-learning-app/kits";
-import { validateDeck } from "@joes-learning-app/kits";
+import type {
+  CheckQuestionSource,
+  DeckSource,
+  QuestionSource,
+} from "@joes-learning-app/kits";
+import { validateDeck, visibleText } from "@joes-learning-app/kits";
 import {
   ITEM_MAX_BYTES,
   manifestSchema,
@@ -31,6 +35,20 @@ export interface Course {
 /** The step of a teaching slide, from its heading: "Rules · The ladder" is 1. */
 function stepOf(heading: string): number {
   return STEPS.findIndex((step) => heading.startsWith(`${step}${STEP_MARK}`));
+}
+
+/**
+ * The questions that the manifest of a built deck holds, in its order: the questions of the
+ * slides, then the check questions that no slide shows. A built folder is stale when its
+ * manifest has others.
+ */
+export function manifestQuestionsOf(
+  source: DeckSource,
+): (QuestionSource | CheckQuestionSource)[] {
+  const asked = source.slides.flatMap((s) =>
+    s.kind === "question" ? [s.question] : [],
+  );
+  return [...asked, ...(source.check ?? [])];
 }
 
 /** The tests of the shape of a course (docs/content.md, "Courses"). */
@@ -111,14 +129,12 @@ export function describeCourse(course: Course): void {
 
     run("matches its source, so it is not stale", async () => {
       const m = await manifest();
-      const asked = source.slides.flatMap((s) =>
-        s.kind === "question" ? [s.question] : [],
-      );
+      const asked = manifestQuestionsOf(source);
       expect(m.id).toBe(source.id);
       expect(m.version).toBe(source.version);
       expect(m.questions?.map((q) => q.id)).toEqual(asked.map((q) => q.id));
       expect(m.questions?.map((q) => q.prompt)).toEqual(
-        asked.map((q) => q.stem),
+        asked.map((q) => visibleText(q.stem)),
       );
     });
 
