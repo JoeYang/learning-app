@@ -142,7 +142,7 @@ export interface FieldSpec extends Look {
   readonly tags?: readonly (PlayerRef & { readonly text: string })[];
   /** Extra room above the line of scrimmage; the defense stands this much farther back. */
   readonly room?: number;
-  /** Roles or labels left out of the picture, to show only part of the formation: "CB", "S", "WR". */
+  /** Roles or labels left out of the picture, to show only part of the formation: "CB", "S", "WR"; or one player, by his role and x: "LB@250". */
   readonly omit?: readonly string[];
 }
 
@@ -554,7 +554,12 @@ export function scene(spec: FieldSpec): Scene {
   ];
   const omit = spec.omit ?? [];
   const players = tagged
-    .filter((p) => !omit.includes(p.role) && !omit.includes(p.label))
+    .filter(
+      (p) =>
+        ![p.role, p.label, `${p.role}@${num(p.x)}`].some((name) =>
+          omit.includes(name),
+        ),
+    )
     .map((p) => ({ ...p }));
   for (const t of spec.tags ?? []) {
     const i = find(players, t);
@@ -567,10 +572,19 @@ export function scene(spec: FieldSpec): Scene {
   const named = players.some((p) => p.side === "defense" && p.label !== "");
   const lift = named ? (ringed ? 35 : 28) : ringed ? 18 : 16;
   const top = Math.max(...players.map((p) => -p.dy)) + lift;
-  const losY =
+  // an arrow that goes higher than the defense brings the top of the picture up to it
+  const reach = Math.max(
+    0,
+    ...(spec.arrows ?? []).flatMap((a) =>
+      a.via.map(([, dy]) => 6 - dy + (a.label === undefined ? 0 : 14)),
+    ),
+  );
+  const losY = Math.max(
+    reach,
     omit.length > 0
       ? Math.max(22 + room, top)
-      : (spec.defense === undefined ? 22 : 98) + room;
+      : (spec.defense === undefined ? 22 : 98) + room,
+  );
   const arrows = (spec.arrows ?? []).map((a) => resolveArrow(a, players, losY));
   for (const a of arrows) {
     const [x] = labelSpot(a) ?? [WIDTH / 2];

@@ -171,6 +171,19 @@ describe("part of a formation", () => {
     expect(top).toBeGreaterThanOrEqual(MARKER / 2);
   });
 
+  it("leaves out one player by his role and where he stands, as LB@250", () => {
+    const before = scene(WIDE).players.filter((p) => p.role === "LB");
+    expect(before.map((p) => p.x)).toContain(250);
+    const s = scene({ ...WIDE, omit: ["LB@250"] });
+    const left = s.players.filter((p) => p.role === "LB");
+    expect(left.map((p) => p.x)).toEqual(
+      before.map((p) => p.x).filter((x) => x !== 250),
+    );
+    expect(fieldDiagram({ ...WIDE, omit: ["LB@250"] })).toContain(
+      "Only part of the formation is drawn.",
+    );
+  });
+
   it("leaves room above the highest defender when he is named or ringed", () => {
     const tag = [
       { who: "LB", side: "defense", near: 180, text: "MIKE" },
@@ -199,6 +212,43 @@ describe("part of a formation", () => {
       "Only part of the formation is drawn.",
     );
     expect(fieldDiagram(WIDE)).not.toContain("Only part");
+  });
+});
+
+describe("an arrow that goes above the defense", () => {
+  const high = (dy: number, label?: string): FieldSpec => ({
+    backfield: "shotgun",
+    set: "2x2",
+    defense: "base",
+    omit: ["CB", "S", "TE"],
+    arrows: [
+      {
+        who: "slot",
+        via: [
+          [70, -40],
+          [100, dy],
+        ],
+        note: "the slot receiver runs up the left, then in",
+        ...(label === undefined ? {} : { label }),
+      },
+    ],
+  });
+
+  it.each([-90, -120, -150])(
+    "is not cut off by the top of the picture, however deep it goes (%d)",
+    (dy) => {
+      const s = scene(high(dy, "throw"));
+      for (const a of s.arrows ?? []) {
+        for (const [, y] of a.points) expect(y).toBeGreaterThanOrEqual(0);
+      }
+      expect(s.losY + dy).toBeGreaterThanOrEqual(20);
+    },
+  );
+
+  it("does not make a picture taller when the arrow stays below the defense", () => {
+    expect(scene(high(-50)).losY).toBe(
+      scene({ ...high(-50), arrows: [] }).losY,
+    );
   });
 });
 
