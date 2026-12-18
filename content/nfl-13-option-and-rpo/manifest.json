@@ -1,0 +1,71 @@
+{
+  "id": "nfl-13-option-and-rpo",
+  "version": 1,
+  "title": "Option and RPO",
+  "track": "NFL football",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl13-end-crashes",
+      "prompt": "In a read option, the end the quarterback reads crashes inside, toward the back. What does the quarterback do?",
+      "options": [
+        "Gives the ball to the back, as he planned",
+        "Keeps the ball and runs around the end",
+        "Throws a quick route behind the end"
+      ],
+      "answer": 1,
+      "why": "A crashing end has taken the back away, so the quarterback keeps the ball and runs around him. If the end stayed wide, he would give.",
+      "slide": 4
+    },
+    {
+      "id": "nfl13-defender-stays",
+      "prompt": "In an RPO, the one defender the quarterback reads stays where he is and does not come down for the run. What does the quarterback do?",
+      "options": [
+        "Hands off to the back",
+        "Throws the route behind the defender",
+        "Keeps the ball and runs"
+      ],
+      "answer": 0,
+      "why": "If the read defender stays, the run has the numbers, so the quarterback hands off. If he comes down for the run, the quarterback throws behind him.",
+      "slide": 5
+    },
+    {
+      "id": "nfl13-unblocked",
+      "prompt": "A read option leaves one defender unblocked on purpose. Which one?",
+      "options": [
+        "The deep safety",
+        "The end the quarterback reads",
+        "The nose tackle in the middle"
+      ],
+      "answer": 1,
+      "why": "The line leaves the end alone because the quarterback is reading him: what the end does decides whether the ball is given or kept.",
+      "slide": 4
+    },
+    {
+      "id": "nfl13-lineman-downfield",
+      "prompt": "On an RPO, a guard is three yards past the line when the quarterback throws a pass that crosses it. Is that legal?",
+      "options": [
+        "Yes: a guard is allowed three yards downfield",
+        "No: one yard past the line is the most",
+        "Yes: the throw was quick, so it is exempt"
+      ],
+      "answer": 1,
+      "why": "A lineman may be no more than one yard past the line when the quarterback throws a pass that crosses it. A throw behind the line is exempt, but this one crossed it.",
+      "slide": 6
+    },
+    {
+      "id": "nfl13-fewer-rpos",
+      "prompt": "Why do offenses built on play action from under center tend to run fewer RPOs?",
+      "options": [
+        "RPOs are against the rules from under center",
+        "His back is turned at the fake, and play action sells deeper throws",
+        "RPOs only work when the quarterback is a runner"
+      ],
+      "answer": 1,
+      "why": "From under center the quarterback's back is turned at the fake, and an RPO's throws are quick because of the one-yard rule, while play action sells deeper ones. It is a tendency, not a law.",
+      "slide": 7
+    }
+  ]
+}
