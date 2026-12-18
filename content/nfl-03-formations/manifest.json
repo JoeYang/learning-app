@@ -1,0 +1,73 @@
+{
+  "id": "nfl-03-formations",
+  "version": 1,
+  "title": "Formations: where they line up",
+  "track": "NFL football",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl3-longest-look",
+      "prompt": "A quarterback wants the longest possible look at the defense before the snap. Where should he stand?",
+      "options": [
+        "Under center",
+        "In the pistol",
+        "In the shotgun"
+      ],
+      "answer": 2,
+      "why": "The shotgun puts the quarterback about 5 yards back, which gives the longest look at the defense. Under center is closest to the line, and the pistol is in between.",
+      "slide": 4
+    },
+    {
+      "id": "nfl3-name-the-backs",
+      "prompt": "How are the two backs standing in this picture?",
+      "options": [
+        "In an I",
+        "Offset",
+        "Split"
+      ],
+      "answer": 1,
+      "why": "The fullback stands a step to one side, and the running back stands behind the quarterback. That is offset backs. In an I both stand in a line, and in split backs both stand beside the quarterback.",
+      "slide": 5
+    },
+    {
+      "id": "nfl3-name-the-set",
+      "prompt": "What is this set called?",
+      "options": [
+        "Bunch",
+        "Stack",
+        "3x1 trips",
+        "Empty"
+      ],
+      "answer": 3,
+      "why": "The quarterback is alone in the backfield and all five receivers are spread out, one of them a back split wide. That is an empty set. A bunch and a stack pack receivers close, and trips has one receiver on the other side.",
+      "slide": 7
+    },
+    {
+      "id": "nfl3-which-side-strong",
+      "prompt": "By the common count, which side is strong in this picture?",
+      "options": [
+        "The right",
+        "The left",
+        "Neither side"
+      ],
+      "answer": 0,
+      "why": "Count the receivers on each side, the tight end included: two on the left and two on the right. On a tie most teams call the tight end's side strong, and he stands on the right.",
+      "slide": 8
+    },
+    {
+      "id": "nfl3-why-tight",
+      "prompt": "A receiver lines up just a few steps from the tackle. What does that tight split make easier?",
+      "options": [
+        "A deep route up the sideline",
+        "A longer look at the defense",
+        "A cut outside, and a block inside",
+        "A count of the strength"
+      ],
+      "answer": 2,
+      "why": "A tight split gives room to break outside, and puts the receiver close enough to block on the inside. A deep sideline route is no easier from there, and the other two do not depend on splits.",
+      "slide": 9
+    }
+  ]
+}
