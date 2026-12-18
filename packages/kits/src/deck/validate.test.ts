@@ -1,7 +1,12 @@
 import { SPEECH_MAX_CHARS, SPEECH_VOICES } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { EDGE_TTS_VOICES } from "../types";
-import type { DeckSource, QuestionSlideSource, SlideSource } from "../types";
+import type {
+  CheckQuestionSource,
+  DeckSource,
+  QuestionSlideSource,
+  SlideSource,
+} from "../types";
 import { figure, questionSlide, slide, table, titleSlide } from "./markup";
 import { MAX_WORDS, validateDeck } from "./validate";
 
@@ -544,5 +549,52 @@ describe("validateDeck: the slide that a question names as its teacher", () => {
       ask(3),
     ];
     expect(validateDeck(deck(slides)).map((p) => p.where)).toEqual(["slide 4"]);
+  });
+});
+
+describe("validateDeck: the manifest that the check questions would make", () => {
+  const checkQ = (
+    n: number,
+    over: Partial<CheckQuestionSource> = {},
+  ): CheckQuestionSource => ({
+    id: `chk-${String(n)}`,
+    stem: "Which one is the claim?",
+    options: ["the cat", "the dog", "the emu"],
+    answer: n % 3,
+    why: "Because of the rule.",
+    teaches: "An idea",
+    ...over,
+  });
+
+  it("refuses a check question whose text is too long, and names it", () => {
+    const found = validateDeck(
+      deck(sound(), {
+        check: [checkQ(4, { stem: `<p>${"w".repeat(501)}</p>` })],
+      }),
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.where).toBe("check question 1");
+    expect(found[0]?.message).toMatch(/question's text is too long/);
+  });
+
+  it("refuses an option that is too long, and names the second check question", () => {
+    const found = validateDeck(
+      deck(sound(), {
+        check: [checkQ(4), checkQ(5, { options: ["a".repeat(201), "b", "c"] })],
+      }),
+    );
+    expect(found.map((p) => p.where)).toEqual(["check question 2"]);
+  });
+
+  it("refuses more than 30 questions of both kinds together", () => {
+    const slides: SlideSource[] = [
+      titleSlide("x", "Hello."),
+      slide("An idea", "<p>Some words.</p>", "Here is an idea."),
+    ];
+    for (let i = 1; i <= 20; i++) slides.push(ask(i));
+    const check = Array.from({ length: 11 }, (_, i) => checkQ(i + 21));
+    const found = validateDeck(deck(slides, { check }));
+    expect(found.map((p) => p.where)).toEqual(["deck"]);
+    expect(found[0]?.message).toMatch(/too many questions/);
   });
 });

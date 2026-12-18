@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CheckQuestionSource, DeckSource, SlideSource } from "../types";
-import { deckQuestions } from "./manifest";
+import { deckQuestions, questionPlaces } from "./manifest";
 import { questionSlide, slide, titleSlide } from "./markup";
 
 function deck(slides: SlideSource[]): DeckSource {
@@ -127,5 +127,39 @@ describe("deckQuestions: the check questions, which no slide shows", () => {
       check: "oops",
     } as unknown as DeckSource;
     expect(deckQuestions(odd).map((q) => q.id)).toEqual(["q-1", "q-2"]);
+  });
+});
+
+describe("questionPlaces: where each manifest question is written", () => {
+  it("names the slides of the slide questions, then the check questions from 1", () => {
+    const source = {
+      ...deck([
+        titleSlide("A.", "A."),
+        slide("The rule", "<p>How.</p>", "How."),
+        ask("q-1"),
+        slide("More", "<p>More.</p>", "More."),
+        ask("q-2"),
+      ]),
+      check: [
+        {
+          id: "c-1",
+          stem: "?",
+          options: ["a", "b", "c"],
+          answer: 0,
+          why: "w",
+          teaches: "More",
+        },
+      ],
+    };
+    expect(questionPlaces(source)).toEqual([
+      "slide 3",
+      "slide 5",
+      "check question 1",
+    ]);
+    expect(deckQuestions(source)).toHaveLength(3);
+  });
+
+  it("has none for a deck with no question", () => {
+    expect(questionPlaces(deck([titleSlide("A.", "A.")]))).toEqual([]);
   });
 });
