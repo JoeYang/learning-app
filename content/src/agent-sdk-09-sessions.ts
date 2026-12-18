@@ -45,7 +45,7 @@ const OUTPUT_FORMAT = code(`outputFormat: {
 
 const deck: DeckSource = {
   id: "agent-sdk-09-sessions",
-  version: 1,
+  version: 2,
   title: "Sessions, state and output",
   track: TRACK,
   engine: ENGINE,
@@ -265,6 +265,46 @@ const deck: DeckSource = {
       say: "The team forks the incident session twice, to try two fixes. Both forks edit files in the same directory. What is true of those edits? Tap the answer you think is right.",
       teaches: heading("Cases", "Two fixes, one directory"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk9-c-persist",
+      stem: "A data-pipeline agent wrote report files during a session. Someone deletes those files, then resumes the session by its ID. What does the resumed session bring back?",
+      options: [
+        "Both the conversation and the files",
+        "The deleted files, but not the conversation",
+        "The conversation, but not the deleted files",
+        "Neither the conversation nor the files",
+      ],
+      answer: 2,
+      why: "A session is the conversation: prompts, tool calls, tool results and responses. Sessions persist the conversation, not the filesystem. Files have their own safety net, checkpointing, and it covers only some changes.",
+      teaches: heading("Principle", "Two things persist, separately"),
+    },
+    {
+      id: "sdk9-c-schema",
+      stem: "A billing program must read a support bot's decision as fields: refund_amount as a number, and approved as true or false. Which setup fits?",
+      options: [
+        "Ask for JSON in the prompt, then parse the text",
+        "Pass a JSON Schema, so the SDK validates it",
+        "Read the last message, and search it for numbers",
+      ],
+      answer: 1,
+      why: "Free-form text is wrong for a program. Pass a JSON Schema in the output format option: the result then carries structured_output, validated against your schema, and the SDK re-prompts on a mismatch.",
+      teaches: heading("Rules", "A program reads the answer"),
+    },
+    {
+      id: "sdk9-c-delete-folders",
+      stem: "A data-pipeline agent runs with checkpointing on. It may run shell commands that delete old output folders. What does the guidance say to do?",
+      options: [
+        "Rely on a rewind to bring the folders back",
+        "Fork the session before every command runs",
+        "Resume the session if a folder goes missing",
+        "Put a permission rule and a git commit first",
+      ],
+      answer: 3,
+      why: "A rewind does not undo a shell command or directories removed. Know before the agent acts: gate such commands with a permission rule, and commit to git first, so there is something to go back to.",
+      teaches: heading("Cases", "A shell command no rewind undoes"),
+    },
   ],
 };
 
