@@ -1,0 +1,75 @@
+{
+  "id": "nfl-01-down-and-distance",
+  "version": 1,
+  "title": "Down, distance and the scoreboard",
+  "track": "NFL football",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl1-was-it-a-success",
+      "prompt": "It is second and 10, and the offense gains 5 yards. Was the play a success?",
+      "options": [
+        "Yes: 5 is half of 10",
+        "No: it needed 6 yards",
+        "No: it needed all 10 yards",
+        "Yes: any gain is a success"
+      ],
+      "answer": 1,
+      "why": "On second down a play must gain 60 percent of the yards needed: 6 of the 10. Five falls one short. On third or fourth down it would need all 10.",
+      "slide": 5
+    },
+    {
+      "id": "nfl1-passing-down",
+      "prompt": "It is third and 6 at midfield. By the common definition, what kind of down is it?",
+      "options": [
+        "A passing down",
+        "A standard down",
+        "Neither: it depends on the score"
+      ],
+      "answer": 0,
+      "why": "On third and fourth down, 5 or more yards to go is a passing down. Third and 6 is one. It is a definition of the down and distance only, and the score does not change it.",
+      "slide": 4
+    },
+    {
+      "id": "nfl1-field-zone",
+      "prompt": "The ball is on the opponent's 12. Which zone is that?",
+      "options": [
+        "Open field",
+        "Backed up",
+        "Red zone",
+        "Goal line"
+      ],
+      "answer": 2,
+      "why": "The red zone is inside the opponent's 20. The 12 is inside it, but not inside the 5 or so that is the goal line.",
+      "slide": 7
+    },
+    {
+      "id": "nfl1-epa-sign",
+      "prompt": "Before a play the offense's expected points are 2.0. After it they are 1.4. What is the EPA?",
+      "options": [
+        "Plus 0.6",
+        "Plus 1.4",
+        "Zero, as the score did not change",
+        "Minus 0.6"
+      ],
+      "answer": 3,
+      "why": "EPA is expected points after the play minus before it: 1.4 minus 2.0 is minus 0.6. The play cost the offense, even with no change on the scoreboard.",
+      "slide": 6
+    },
+    {
+      "id": "nfl1-narrow-the-call",
+      "prompt": "It is third and 15. Before anyone lines up, what has the situation done?",
+      "options": [
+        "A short run rarely gains 15: a pass is the bet",
+        "Nothing: any play is as likely as another",
+        "The rules say a team must pass on third",
+        "The defense picks the offense's play"
+      ],
+      "answer": 0,
+      "why": "The situation narrows the call. Fifteen yards is more than a run usually gains, so the bet leans toward a pass. It is a tendency, not a rule, and the offense can still run.",
+      "slide": 3
+    }
+  ]
+}
