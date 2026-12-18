@@ -481,6 +481,31 @@ describe("rush paths", () => {
     expect(draw(man).title).toBeUndefined();
   });
 
+  it("starts a defender's path just outside his X mark and a route just outside the circle", () => {
+    const start = (kind: string) => {
+      const m = new RegExp(
+        `data-path="${kind}"><path d="M([\\d.]+) ([\\d.]+)`,
+      ).exec(
+        defenseDiagram({
+          offense: shotgun,
+          defense: ALIGNMENTS.light,
+          paths: [
+            BLITZ,
+            { kind: "route", who: "X", via: [[30, 40]], note: "x" },
+          ],
+        }),
+      );
+      return [Number(m?.[1]), Number(m?.[2])] as const;
+    };
+    const gap = (kind: string, x: number, y: number) =>
+      Math.hypot(start(kind)[0] - x, start(kind)[1] - y);
+    // an X mark reaches 6 from its center, and a circle 10
+    expect(gap("rush", 210, 98 - 50)).toBeGreaterThan(6);
+    expect(gap("rush", 210, 98 - 50)).toBeLessThan(MARKER / 2);
+    expect(gap("route", 30, 98 + 13)).toBeGreaterThan(MARKER / 2);
+    expect(gap("route", 30, 98 + 13)).toBeLessThan(MARKER);
+  });
+
   it("draws a route from an offensive player, in black", () => {
     const route: PathSpec = {
       kind: "route",
