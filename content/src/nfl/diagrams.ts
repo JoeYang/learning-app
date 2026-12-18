@@ -2,6 +2,8 @@
  * The diagrams of the NFL course, as inline SVG made from data, so a picture cannot disagree with
  * its words: the offense comes from a personnel code, the defense from its name, and the
  * `aria-label` from the same data. Offense is circles (the center a square), defenders are X marks.
+ * A look is named as the coach names it: where the quarterback and the backs stand (under center,
+ * shotgun, pistol; I, offset, split) and the receiver set (2x2, 3x1, bunch, stack, empty).
  * Arrows are paths with a small triangle for a head: dashed for motion before the snap, solid for a
  * player's path. A deck is one document: no `id`, no `<marker>`, and sizes and colours inline,
  * because `.slide svg text` sets 15px (`packages/kits/src/deck/deck.css`).
@@ -62,9 +64,27 @@ export interface Scene {
   readonly arrows?: readonly Arrow[];
 }
 
-export interface FieldSpec {
-  /** A personnel code such as "21". */
-  readonly offense: string;
+export const BACKFIELDS = [
+  "under",
+  "shotgun",
+  "pistol",
+  "I",
+  "offset",
+  "split",
+  "none",
+] as const;
+export type Backfield = (typeof BACKFIELDS)[number];
+export const SETS = ["pro", "2x2", "3x1", "bunch", "stack", "empty"] as const;
+export type ReceiverSet = (typeof SETS)[number];
+
+export interface Look {
+  readonly backfield?: Backfield;
+  readonly set?: ReceiverSet;
+}
+
+export interface FieldSpec extends Look {
+  /** A personnel code such as "21", arranged plainly; or else give a look. */
+  readonly offense?: string;
   readonly defense?: Defense;
   /** The last back or tight end is split out wide, and is still what he is. */
   readonly out?: "RB" | "TE" | undefined;
@@ -156,7 +176,10 @@ export function offenseFormation(
   ];
 }
 
-/** The 11 of a defense: 4 linemen, linebackers, corners and safeties. Base has 4 defensive backs, nickel 5, dime 6. */
+/**
+ * The 11 of a defense: 4 linemen, linebackers, corners and safeties. Base has 4 defensive backs,
+ * nickel 5, dime 6.
+ */
 export function defenseFormation(kind: Defense): Player[] {
   const extra = DEFENSES.indexOf(kind);
   const q = (role: string, x: number, dy: number, label?: string) =>
@@ -171,6 +194,144 @@ export function defenseFormation(kind: Defense): Player[] {
       .slice(0, extra)
       .map((x, i) => q("NB", x, -30, ["nickel", "dime"][i])),
     ...[120, 240].map((x) => q("S", x, -80)),
+  ];
+}
+
+/** Where a player stands: his role, x, down from the line of scrimmage, and his label. */
+type Spot = readonly [role: string, x: number, dy: number, label: string];
+
+/** The quarterback and the backs. */
+const BACKFIELD: Record<Backfield, readonly Spot[]> = {
+  under: [
+    ["QB", 180, 37, "QB"],
+    ["RB", 180, 63, "RB"],
+  ],
+  shotgun: [
+    ["QB", 180, 83, "QB"],
+    ["RB", 212, 83, "RB"],
+  ],
+  pistol: [
+    ["QB", 180, 61, "QB"],
+    ["RB", 180, 87, "RB"],
+  ],
+  I: [
+    ["QB", 180, 37, "QB"],
+    ["FB", 180, 63, "FB"],
+    ["RB", 180, 89, "RB"],
+  ],
+  offset: [
+    ["QB", 180, 37, "QB"],
+    ["FB", 208, 63, "FB"],
+    ["RB", 180, 89, "RB"],
+  ],
+  split: [
+    ["QB", 180, 37, "QB"],
+    ["FB", 150, 63, "FB"],
+    ["RB", 210, 63, "RB"],
+  ],
+  none: [["QB", 180, 83, "QB"]],
+};
+
+/** The tight end and the receivers. No one stands on the line outside a tight end. */
+const RECEIVERS: Record<ReceiverSet, readonly Spot[]> = {
+  pro: [
+    ["TE", 252, LINE, "TE"],
+    ["WR", 30, LINE, "X"],
+    ["WR", 330, 37, "Z"],
+  ],
+  "2x2": [
+    ["TE", 252, LINE, "TE"],
+    ["WR", 30, LINE, "X"],
+    ["WR", 78, 37, "slot"],
+    ["WR", 330, 37, "Z"],
+  ],
+  "3x1": [
+    ["TE", 108, LINE, "TE"],
+    ["WR", 330, LINE, "X"],
+    ["WR", 294, 37, "slot"],
+    ["WR", 258, 37, "slot"],
+  ],
+  bunch: [
+    ["TE", 108, LINE, "TE"],
+    ["WR", 306, LINE, "X"],
+    ["WR", 288, 37, "slot"],
+    ["WR", 324, 37, "slot"],
+  ],
+  stack: [
+    ["TE", 108, LINE, "TE"],
+    ["WR", 30, 37, "Z"],
+    ["WR", 330, LINE, "X"],
+    ["WR", 330, 39, "slot"],
+  ],
+  empty: [
+    ["TE", 252, LINE, "TE"],
+    ["WR", 30, LINE, "X"],
+    ["WR", 78, 37, "slot"],
+    ["RB", 294, 37, "RB"],
+    ["WR", 330, 37, "Z"],
+  ],
+};
+
+/** Which backfields each set goes with: two backs for the pro set, none for empty, else one. */
+const WITH: Record<ReceiverSet, readonly Backfield[]> = {
+  pro: ["I", "offset", "split"],
+  "2x2": ["under", "shotgun", "pistol"],
+  "3x1": ["under", "shotgun", "pistol"],
+  bunch: ["under", "shotgun", "pistol"],
+  stack: ["under", "shotgun", "pistol"],
+  empty: ["none"],
+};
+
+/** What a half is, when the other half is named and this one is left out. */
+const SET_OF: Record<Backfield, ReceiverSet> = {
+  under: "2x2",
+  shotgun: "2x2",
+  pistol: "2x2",
+  I: "pro",
+  offset: "pro",
+  split: "pro",
+  none: "empty",
+};
+const BACKFIELD_OF: Record<ReceiverSet, Backfield> = {
+  pro: "I",
+  "2x2": "shotgun",
+  "3x1": "shotgun",
+  bunch: "shotgun",
+  stack: "shotgun",
+  empty: "none",
+};
+
+/** The backfield and the receiver set of a look, with what was left out filled in. */
+export function resolveLook(look: Look): {
+  backfield: Backfield;
+  set: ReceiverSet;
+} {
+  const set =
+    look.set ??
+    (look.backfield === undefined ? undefined : SET_OF[look.backfield]);
+  const backfield =
+    look.backfield ?? (set === undefined ? undefined : BACKFIELD_OF[set]);
+  if (set === undefined || backfield === undefined) {
+    throw new RangeError("a look needs a backfield or a receiver set");
+  }
+  if (!WITH[set].includes(backfield)) {
+    throw new RangeError(
+      `no look has the ${backfield} backfield and the ${set} set`,
+    );
+  }
+  return { backfield, set };
+}
+
+/** The 11 of an offense in a named look: a quarterback and backs, then the receiver set. */
+export function lookFormation(look: Look): Player[] {
+  const { backfield, set } = resolveLook(look);
+  const spot = ([role, x, dy, label]: Spot): Player =>
+    at("offense", role, x, dy, label);
+  return [
+    ...[132, 156, 204, 228].map((x) => at("offense", "OL", x, LINE)),
+    at("offense", "C", 180, LINE),
+    ...BACKFIELD[backfield].map(spot),
+    ...RECEIVERS[set].map(spot),
   ];
 }
 
@@ -209,9 +370,35 @@ function resolveArrow(
 
 const below = (p: Player) => p.side === "offense" && p.label.length > 2;
 
+const named = (spec: FieldSpec) =>
+  spec.backfield !== undefined || spec.set !== undefined;
+
+/** The code of a group of players: the backs, then the tight ends. */
+function codeOf(players: readonly Player[]): string {
+  const n = (...names: string[]) =>
+    players.filter((p) => names.includes(p.role)).length;
+  return `${String(n("RB", "FB"))}${String(n("TE"))}`;
+}
+
+function offenseOf(spec: FieldSpec): Player[] {
+  if (named(spec)) {
+    const players = lookFormation(spec);
+    if (spec.offense !== undefined && codeOf(players) !== spec.offense) {
+      throw new RangeError(
+        `that look is ${codeOf(players)} personnel, not ${spec.offense}`,
+      );
+    }
+    return players;
+  }
+  if (spec.offense === undefined) {
+    throw new RangeError("a drawing needs a personnel code or a look");
+  }
+  return offenseFormation(spec.offense, spec);
+}
+
 export function scene(spec: FieldSpec): Scene {
   const players = [
-    ...offenseFormation(spec.offense, spec),
+    ...offenseOf(spec),
     ...(spec.defense === undefined ? [] : defenseFormation(spec.defense)),
   ];
   const legend = spec.legend ?? false;
@@ -310,18 +497,44 @@ export function renderScene(s: Scene, aria: string): string {
   );
 }
 
+const BACKFIELD_WORDS: Record<Backfield, string> = {
+  under: "quarterback under center",
+  shotgun: "shotgun",
+  pistol: "pistol",
+  I: "I formation",
+  offset: "offset backs",
+  split: "split backs",
+  none: "empty backfield",
+};
+const SET_WORDS: Record<ReceiverSet, string> = {
+  pro: "",
+  "2x2": "two by two",
+  "3x1": "three by one",
+  bunch: "bunch",
+  stack: "stack",
+  empty: "",
+};
+
 export function describeField(spec: FieldSpec): string {
+  const players = offenseOf(spec);
+  const code = codeOf(players);
   const out = { RB: "back", TE: "tight end" };
   const wide = spec.out ? `, with a ${out[spec.out]} split out wide` : "";
   const backs = defenseFormation(spec.defense ?? "base").filter((p) =>
     ["CB", "NB", "S"].includes(p.role),
   ).length;
   const against = ` Against it, a ${String(spec.defense)} defense with ${count(backs, "defensive back", "defensive backs")}.`;
+  const look = named(spec)
+    ? (({ backfield, set }) =>
+        `, ${[BACKFIELD_WORDS[backfield], SET_WORDS[set]].filter((w) => w !== "").join(", ")}`)(
+        resolveLook(spec),
+      )
+    : "";
   const arrows =
     spec.arrows === undefined || spec.arrows.length === 0
       ? ""
       : ` Dashed arrows are motion before the snap; solid arrows are a path.${spec.arrows.map((a) => ` ${a.note.replace(/^./, (c) => c.toUpperCase())}.`).join("")}`;
-  return `Offense in ${spec.offense} personnel: ${describePersonnel(spec.offense)}${wide}.${spec.defense === undefined ? "" : against} Circles are offensive players, the square is the center, X marks are defenders.${arrows}`;
+  return `Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against} Circles are offensive players, the square is the center, X marks are defenders.${arrows}`;
 }
 
 /** An offense, and a defense across the line of scrimmage if there is one. */
