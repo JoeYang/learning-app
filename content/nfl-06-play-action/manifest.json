@@ -1,0 +1,72 @@
+{
+  "id": "nfl-06-play-action",
+  "version": 1,
+  "title": "Play action and the bootleg",
+  "track": "NFL football",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl6-different-path",
+      "prompt": "On a play fake, the back runs a different path from the one he runs on the real run. What does the defense learn?",
+      "options": [
+        "Nothing: they cannot tell",
+        "That it is a fake",
+        "That it is a screen"
+      ],
+      "answer": 1,
+      "why": "The fake has to match the run: the same steps, the same path. A different path tells the defense it is a fake, so the linebackers do not step up.",
+      "slide": 4
+    },
+    {
+      "id": "nfl6-open-end",
+      "prompt": "No one blocks the end on the side the quarterback rolls to. What must he do?",
+      "options": [
+        "Hand the ball to the back",
+        "Wait for a guard to block him",
+        "Beat the end, or throw early"
+      ],
+      "answer": 2,
+      "why": "This is a naked boot: no one blocks the backside end, so the quarterback must beat him with his legs or throw before he arrives. A guard would have to pull to block him.",
+      "slide": 7
+    },
+    {
+      "id": "nfl6-step-up",
+      "prompt": "On a fake, the linebackers step up toward the line before they drop. What does that give the pass?",
+      "options": [
+        "More time on the play clock",
+        "One fewer defender on the field",
+        "Space behind them",
+        "A blocked backside end"
+      ],
+      "answer": 2,
+      "why": "A linebacker who steps up has left the middle of the field behind him. The pass is designed to use that space, with a route that crosses behind the linebackers.",
+      "slide": 5
+    },
+    {
+      "id": "nfl6-motion-or-fake",
+      "prompt": "By one tracker, through Week 15, how do the 49ers' motion and play action compare?",
+      "options": [
+        "They use play action far more often than motion",
+        "They use motion far more",
+        "They use both on about the same share of plays"
+      ],
+      "answer": 1,
+      "why": "By one tracker they move someone before the snap on about 60% of plays, the most in the league, and use play action on 22.5%, 18th of 32. So they lean on motion more. Trackers disagree on what counts.",
+      "slide": 10
+    },
+    {
+      "id": "nfl6-weak-run-game",
+      "prompt": "A team's run game is struggling. What do analysts find about its play action?",
+      "options": [
+        "Its value barely tracks the run game",
+        "It cannot work at all when the run game is weak",
+        "It works better than ever when the run game is weak"
+      ],
+      "answer": 0,
+      "why": "Analysts find that the value of play action barely tracks how well the run game is going. What matters is that the run look is believable to the defense.",
+      "slide": 3
+    }
+  ]
+}
