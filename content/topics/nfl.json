@@ -7,7 +7,11 @@
   "phases": [
     {
       "title": "What am I looking at before the snap?",
-      "items": ["nfl-01-down-and-distance", "nfl-02-personnel"]
+      "items": [
+        "nfl-01-down-and-distance",
+        "nfl-02-personnel",
+        "nfl-03-formations"
+      ]
     }
   ]
 }
