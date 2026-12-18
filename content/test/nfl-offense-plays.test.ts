@@ -9,14 +9,20 @@ import {
 } from "../src/nfl/diagrams";
 import { RUN_PLAYS, gaps, run, turn } from "../src/nfl/offense-plays";
 import { PASS_PLAYS, pass } from "../src/nfl/pass-plays";
-import { CHARTS, routeChart } from "../src/nfl/route-concepts";
+import {
+  CHARTS,
+  CONCEPTS,
+  concept,
+  routeChart,
+  type Concept,
+} from "../src/nfl/route-concepts";
 
 const times = (text: string, part: string) => text.split(part).length - 1;
 const CATCHERS = ["WR", "TE", "RB", "FB"];
 const CLASH = /\sid=|<marker|<defs|url\(#/;
 
 /** Every play, as drawn and turned around. */
-const PLAYS = { ...RUN_PLAYS, ...PASS_PLAYS };
+const PLAYS = { ...RUN_PLAYS, ...PASS_PLAYS, ...CONCEPTS };
 const DRAWN = Object.entries<FieldSpec>(PLAYS).flatMap(([name, spec]) => [
   [name, spec] as const,
   [`${name}, turned`, turn(spec)] as const,
@@ -266,7 +272,46 @@ describe("the pass plays of session 6", () => {
   });
 });
 
-describe("the route chart of session 7", () => {
+/** Whether two paths, as lists of points, cross. */
+const crosses = (
+  p: readonly (readonly number[])[],
+  q: readonly (readonly number[])[],
+) =>
+  p.slice(1).some((p2, i) =>
+    q.slice(1).some((q2, j) => {
+      const [p1, q1] = [p[i], q[j]];
+      const side = (
+        u: readonly number[],
+        v: readonly number[],
+        w: readonly number[],
+      ) =>
+        Math.sign(
+          ((v[0] ?? 0) - (u[0] ?? 0)) * ((w[1] ?? 0) - (u[1] ?? 0)) -
+            ((v[1] ?? 0) - (u[1] ?? 0)) * ((w[0] ?? 0) - (u[0] ?? 0)),
+        );
+      return (
+        p1 !== undefined &&
+        q1 !== undefined &&
+        side(p1, p2, q1) !== side(p1, p2, q2) &&
+        side(q1, q2, p1) !== side(q1, q2, p2)
+      );
+    }),
+  );
+
+describe("the routes and concepts of session 7", () => {
+  const depths = (s: {
+    losY: number;
+    arrows?: readonly { points: readonly (readonly number[])[] }[];
+  }) => (s.arrows ?? []).map((a) => s.losY - (a.points.at(-1)?.[1] ?? NaN));
+  const sides = (name: Concept) => {
+    const s = scene(CONCEPTS[name]);
+    return {
+      s,
+      x: (s.arrows ?? []).map((a) => s.players[a.player]?.x ?? NaN),
+      ring: s.players[s.rings?.[0] ?? -1],
+    };
+  };
+
   it("charts the eight routes, four a chart, each from its own receiver, named under him", () => {
     expect(CHARTS.flat()).toEqual([
       "flat",
@@ -300,5 +345,64 @@ describe("the route chart of session 7", () => {
       }
       expect(times(svg, 'Z" style')).toBe(4);
     }
+  });
+
+  it("smash: a hitch, and a corner behind it, to the side of the cornerback who is ringed", () => {
+    const { s, x, ring } = sides("smash");
+    const [hitch, corner] = depths(s);
+    expect(hitch).toBeLessThan(corner ?? NaN);
+    expect(x.every((v) => v > 180)).toBe(true);
+    expect(ring).toMatchObject({ role: "CB", x: 330 });
+  });
+
+  it("flood: three receivers to one side, at three depths", () => {
+    const { s, x } = sides("flood");
+    expect(x).toHaveLength(3);
+    expect(x.every((v) => v > 180)).toBe(true);
+    expect(new Set(depths(s).map((d) => Math.round(d / 10))).size).toBe(3);
+  });
+
+  it("mesh: two shallow routes that cross, passing close", () => {
+    const { s } = sides("mesh");
+    const [a, b] = s.arrows ?? [];
+    expect(Math.max(...depths(s))).toBeLessThan(25);
+    expect(crosses(a?.points ?? [], b?.points ?? [])).toBe(true);
+  });
+
+  it("drive: a dig over a shallow cross; dagger: a dig under the seam; both ring a defender", () => {
+    const drive = depths(scene(CONCEPTS.drive));
+    expect(drive[1]).toBeGreaterThan(drive[0] ?? NaN);
+    expect(sides("drive").ring?.role).toBe("LB");
+    const dagger = depths(scene(CONCEPTS.dagger));
+    expect(dagger[1]).toBeLessThan(dagger[0] ?? NaN);
+    expect(scene(CONCEPTS.dagger).rings).toHaveLength(2);
+  });
+
+  it("yankee: a fake, a tight end who stays in, and a deep post and cross against the deep safety", () => {
+    const s = scene(CONCEPTS.yankee);
+    expect((s.arrows ?? []).filter((a) => a.dotted === true)).toHaveLength(1);
+    expect((s.arrows ?? []).filter((a) => a.end === "bar")).toHaveLength(1);
+    const deep = depths(s).filter((d) => d > 70);
+    expect(deep).toHaveLength(2);
+    expect(sides("yankee").ring).toMatchObject({ role: "S", x: 240 });
+  });
+
+  it("draws a concept with its name, turns it, and leaves the ring out for a question", () => {
+    expect(concept("smash")).toContain(">smash</text>");
+    expect(concept("smash")).toContain("Ringed: the cornerback on the right.");
+    expect(concept("smash", { ring: false })).not.toContain("Ringed");
+    expect(concept("smash", { defense: "nickel" })).not.toContain("Ringed");
+    expect(concept("smash", { defense: "nickel" })).toContain(
+      "a nickel defense",
+    );
+    expect(concept("drive", { around: true })).not.toBe(concept("drive"));
+    expect(concept("drive", { title: "x" })).toContain(">x</text>");
+    expect(
+      concept("smash", {
+        zones: [
+          { x: 282, dy: -50, w: 70, h: 50, label: "flat", tone: "amber" },
+        ],
+      }),
+    ).toContain("Shaded: flat");
   });
 });
