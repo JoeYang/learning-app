@@ -35,23 +35,45 @@ type Pt = readonly [number, number];
 export interface Arrow {
   /** The index in `players` of the player it starts at. */
   readonly player: number;
-  /** The first point is the player's spot, the last is the tip of the head. */
+  /** The first point is the player's spot, the last is the tip of the head, or the bar of a block. */
   readonly points: readonly Pt[];
   readonly motion: boolean;
+  /** A block ends in a bar at its defender, not in a head. */
+  readonly end?: "bar";
+  /** The index in `players` of the defender a block ends at. */
+  readonly target?: number;
+  /** A fake, or a step after another: drawn as dots. */
+  readonly dotted?: boolean;
+  /** A word at the tip: "bang", "fake". */
+  readonly label?: string;
 }
 
-/** An arrow, as a drawing asks for it. */
-export interface ArrowSpec {
-  /** The label or role of its player: "slot", "RB", "CB". */
+/** A player named in a drawing: by label or role, as "slot", "RB", "CB". */
+export interface PlayerRef {
   readonly who: string;
   readonly side?: Player["side"];
   /** The x of the one wanted, when the label is on both sides of the field. */
   readonly near?: number;
+}
+
+/** An arrow, as a drawing asks for it. */
+export interface ArrowSpec extends PlayerRef {
   /** Where it goes after the player, as [x, down the page from the line of scrimmage]. */
   readonly via: readonly Pt[];
   /** Motion before the snap is dashed; a path after it is solid. */
   readonly motion?: boolean;
+  /** A block: after `via` it ends in a bar just short of this defender. */
+  readonly to?: Omit<PlayerRef, "side">;
+  /** Dotted: a fake, or a step after another. */
+  readonly dotted?: boolean;
+  /** A word at the tip. */
+  readonly label?: string;
   /** In words, for the `aria-label`. */
+  readonly note: string;
+}
+
+/** A defender with a ring around him: the one a play is aimed at. */
+export interface RingSpec extends Omit<PlayerRef, "side"> {
   readonly note: string;
 }
 
@@ -63,6 +85,8 @@ export interface Scene {
   readonly players: readonly Player[];
   readonly arrows?: readonly Arrow[];
   readonly zones?: readonly Zone[];
+  /** The indexes in `players` of the defenders with a ring. */
+  readonly rings?: readonly number[];
   readonly title?: string;
 }
 
@@ -112,6 +136,12 @@ export interface FieldSpec extends Look {
   readonly title?: string;
   readonly zones?: readonly Zone[];
   readonly arrows?: readonly ArrowSpec[];
+  /** Defenders with a ring around them. */
+  readonly rings?: readonly RingSpec[];
+  /** Words under or over a player: "MIKE". */
+  readonly tags?: readonly (PlayerRef & { readonly text: string })[];
+  /** Extra room above the line of scrimmage; the defense stands this much farther back. */
+  readonly room?: number;
 }
 
 const esc = (text: string) =>
@@ -413,18 +443,23 @@ export function strength(players: readonly Player[]): Strength {
 /** Room for a head, and for its start, at the two ends of an arrow. */
 const HEAD = 9;
 const GAP = MARKER / 2 + 3;
+/** How far a bar stops short of the centre of the defender it blocks: just off his X. */
+const STOP = 10.5;
+/** The least length of a block that is drawn, past the start. */
+const BLOCK_MIN = 6;
 const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const toward = (a: Pt, b: Pt): Pt => {
+  const d = dist(a, b);
+  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+};
 
-function resolveArrow(
-  spec: ArrowSpec,
-  players: readonly Player[],
-  losY: number,
-): Arrow {
-  const side = spec.side ?? "offense";
+/** The index of the player a reference names; the nearest to `near` when two share the name. */
+function find(players: readonly Player[], ref: PlayerRef): number {
+  const side = ref.side ?? "offense";
   const matches = players
     .map((p, player) => ({ p, player }))
-    .filter(({ p }) => p.side === side && [p.label, p.role].includes(spec.who));
-  const near = spec.near;
+    .filter(({ p }) => p.side === side && [p.label, p.role].includes(ref.who));
+  const near = ref.near;
   const chosen =
     near === undefined
       ? matches.at(0)
@@ -432,15 +467,57 @@ function resolveArrow(
           (a, b) => Math.abs(a.p.x - near) - Math.abs(b.p.x - near),
         )[0];
   if (chosen === undefined) {
-    throw new RangeError(`no ${side} player ${JSON.stringify(spec.who)}`);
+    throw new RangeError(`no ${side} player ${JSON.stringify(ref.who)}`);
   }
-  const from: Pt = [chosen.p.x, losY + chosen.p.dy];
-  const points = [from, ...spec.via.map(([x, dy]): Pt => [x, losY + dy])];
+  return chosen.player;
+}
+
+function resolveArrow(
+  spec: ArrowSpec,
+  players: readonly Player[],
+  losY: number,
+): Arrow {
+  const player = find(players, spec);
+  const chosen = players[player];
+  if (chosen === undefined) throw new RangeError("no player");
+  const from: Pt = [chosen.x, losY + chosen.dy];
+  const via = spec.via.map(([x, dy]): Pt => [x, losY + dy]);
+  const extra = {
+    ...(spec.dotted === true ? { dotted: true } : {}),
+    ...(spec.label === undefined ? {} : { label: spec.label }),
+  };
+  if (spec.to !== undefined) {
+    const target = find(players, { ...spec.to, side: "defense" });
+    const d = players[target];
+    const spot: Pt = [d?.x ?? 0, losY + (d?.dy ?? 0)];
+    const [ux, uy] = toward(via.at(-1) ?? from, spot);
+    const end: Pt = [spot[0] - ux * STOP, spot[1] - uy * STOP];
+    const points = [from, ...via, end];
+    const lengths = points.slice(1).map((b, i) => dist(points[i] ?? b, b));
+    if (
+      (lengths.at(0) ?? 0) < GAP + BLOCK_MIN ||
+      (lengths.at(-1) ?? 0) < BLOCK_MIN
+    ) {
+      throw new RangeError(`the block of ${spec.who} is too short to draw`);
+    }
+    return { player, points, motion: false, end: "bar", target, ...extra };
+  }
+  const points = [from, ...via];
   const lengths = points.slice(1).map((b, i) => dist(points[i] ?? b, b));
   if ((lengths.at(0) ?? 0) < GAP + HEAD || (lengths.at(-1) ?? 0) < 2 * HEAD) {
     throw new RangeError(`the arrow of ${spec.who} is too short to draw`);
   }
-  return { player: chosen.player, points, motion: spec.motion ?? false };
+  return { player, points, motion: spec.motion ?? false, ...extra };
+}
+
+/** The middle of the word at the tip of an arrow: beyond the head, in the way it points. */
+function labelSpot(a: Arrow): Pt | undefined {
+  const tip = a.points.at(-1);
+  const prev = a.points.at(-2);
+  if (a.label === undefined || !tip || !prev) return undefined;
+  const [dx, dy] = toward(prev, tip);
+  const off = 8 + Math.abs(dx) * a.label.length * 3.4 + Math.abs(dy) * 4;
+  return [tip[0] + dx * off, tip[1] + dy * off];
 }
 
 const below = (p: Player) => p.side === "offense" && p.label.length > 2;
@@ -475,15 +552,35 @@ function offenseOf(spec: FieldSpec): Player[] {
 }
 
 export function scene(spec: FieldSpec): Scene {
-  const players = [
+  const room = spec.room ?? 0;
+  const tagged = [
     ...offenseOf(spec),
     ...(spec.defense === undefined
       ? []
-      : defenseFormation(spec.defense, spec.shade)),
+      : defenseFormation(spec.defense, spec.shade).map((p) => ({
+          ...p,
+          dy: p.dy - room,
+        }))),
   ];
+  const players = tagged.map((p) => ({ ...p }));
+  for (const t of spec.tags ?? []) {
+    const i = find(players, t);
+    const p = players[i];
+    if (p !== undefined) players[i] = { ...p, label: t.text };
+  }
   const legend = spec.legend ?? false;
-  const losY = spec.defense === undefined ? 22 : 98;
+  const losY = (spec.defense === undefined ? 22 : 98) + room;
   const arrows = (spec.arrows ?? []).map((a) => resolveArrow(a, players, losY));
+  for (const a of arrows) {
+    const [x] = labelSpot(a) ?? [WIDTH / 2];
+    const half = (a.label?.length ?? 0) * 3.4;
+    if (x - half < 2 || x + half > WIDTH - 2) {
+      throw new RangeError(`the label ${JSON.stringify(a.label)} is cut off`);
+    }
+  }
+  const rings = (spec.rings ?? []).map((r) =>
+    find(players, { ...r, side: "defense" }),
+  );
   const zones = spec.zones ?? [];
   for (const z of zones) {
     if (
@@ -501,6 +598,10 @@ export function scene(spec: FieldSpec): Scene {
   const low = Math.max(
     ...players.map((p) => p.dy + MARKER / 2 + (below(p) ? 14 : 0)),
     ...arrows.flatMap((a) => a.points.map(([, y]) => y - losY + HEAD / 2)),
+    ...arrows.flatMap((a) => {
+      const spot = labelSpot(a);
+      return spot === undefined ? [] : [spot[1] - losY + 8];
+    }),
     ...zones.map((z) => z.dy + z.h),
   );
   return {
@@ -510,6 +611,7 @@ export function scene(spec: FieldSpec): Scene {
     players,
     arrows,
     zones,
+    ...(rings.length === 0 ? {} : { rings }),
     ...(spec.title === undefined ? {} : { title: spec.title }),
   };
 }
@@ -536,14 +638,10 @@ function drawPlayer(p: Player, losY: number): string {
 }
 
 const pt = ([x, y]: Pt) => `${num(x)} ${num(y)}`;
-const toward = (a: Pt, b: Pt): Pt => {
-  const d = dist(a, b);
-  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
-};
 
 /**
- * The path bends smoothly through its points, and ends in a head drawn as a small triangle:
- * a deck is one document, so there is no `<marker>` to point at.
+ * The path bends smoothly through its points, and ends in a head drawn as a small triangle, or
+ * in a bar if it is a block: a deck is one document, so there is no `<marker>` to point at.
  */
 function drawArrow(a: Arrow): string {
   const [from, second] = a.points;
@@ -553,7 +651,9 @@ function drawArrow(a: Arrow): string {
   const [sx, sy] = toward(from, second);
   const start: Pt = [from[0] + sx * GAP, from[1] + sy * GAP];
   const [dx, dy] = toward(prev, tip);
-  const base: Pt = [tip[0] - dx * HEAD, tip[1] - dy * HEAD];
+  const bar = a.end === "bar";
+  const lead = bar ? 0 : HEAD;
+  const base: Pt = [tip[0] - dx * lead, tip[1] - dy * lead];
   const bends = a.points.slice(1, -1).map((p, i) => {
     const next = a.points[i + 2] ?? tip;
     return `Q${pt(p)} ${pt([(p[0] + next[0]) / 2, (p[1] + next[1]) / 2])}`;
@@ -563,11 +663,32 @@ function drawArrow(a: Arrow): string {
     base[1] + dx * 4.5 * k,
   ];
   const colour = a.motion ? "var(--blue)" : "var(--ink)";
-  const dash = a.motion ? ";stroke-dasharray:5 4" : "";
+  const dash = a.motion
+    ? ";stroke-dasharray:5 4"
+    : a.dotted === true
+      ? ";stroke-dasharray:1 5"
+      : "";
+  const kind = bar
+    ? "block"
+    : a.motion
+      ? "motion"
+      : a.dotted === true
+        ? "dotted"
+        : "route";
+  const end = bar
+    ? `<path d="M${pt([tip[0] - dy * 7, tip[1] + dx * 7])}L${pt([tip[0] + dy * 7, tip[1] - dx * 7])}" style="fill:none;stroke:${colour};stroke-width:3;stroke-linecap:round"/>`
+    : `<path d="M${pt(tip)}L${pt(wing(1))}L${pt(wing(-1))}Z" style="fill:${colour};stroke:${colour};stroke-width:1;stroke-linejoin:round"/>`;
+  const spot = labelSpot(a);
+  const word =
+    spot === undefined || a.label === undefined
+      ? ""
+      : text(spot[0], spot[1] + 4, esc(a.label), `${SANS};fill:var(--ink)`);
   return (
-    `<g data-arrow="${a.motion ? "motion" : "route"}">` +
+    `<g data-arrow="${kind}">` +
     `<path d="M${pt(start)}${bends.join("")}L${pt(base)}" style="fill:none;stroke:${colour};stroke-width:2;stroke-linecap:round${dash}"/>` +
-    `<path d="M${pt(tip)}L${pt(wing(1))}L${pt(wing(-1))}Z" style="fill:${colour};stroke:${colour};stroke-width:1;stroke-linejoin:round"/></g>`
+    end +
+    word +
+    "</g>"
   );
 }
 
@@ -581,6 +702,12 @@ function drawZone(z: Zone, losY: number): string {
     `<rect x="${num(z.x)}" y="${num(losY + z.dy)}" width="${num(z.w)}" height="${num(z.h)}" style="fill:var(${tone});stroke:var(--rule-soft);stroke-dasharray:4 3"/>` +
     `<text x="${num(right ? z.x + z.w - 5 : z.x + 5)}" y="${num(losY + labelY)}" text-anchor="${right ? "end" : "start"}" style="${SANS};font-size:11px;fill:var(--ink)">${esc(z.label)}</text>`
   );
+}
+
+function drawRing(p: Player | undefined, losY: number): string {
+  return p === undefined
+    ? ""
+    : `<circle data-ring="${esc(p.role)}" cx="${num(p.x)}" cy="${num(losY + p.dy)}" r="16" style="fill:var(--amber-tint);stroke:var(--amber);stroke-width:2.5"/>`;
 }
 
 export function renderScene(s: Scene, aria: string): string {
@@ -603,6 +730,7 @@ export function renderScene(s: Scene, aria: string): string {
     (s.title === undefined
       ? ""
       : `<text x="${num(WIDTH - 6)}" y="15" text-anchor="end" style="${SANS};font-size:13px">${esc(s.title)}</text>`) +
+    (s.rings ?? []).map((i) => drawRing(s.players[i], s.losY)).join("") +
     s.players.map((p) => drawPlayer(p, s.losY)).join("") +
     (s.arrows ?? []).map(drawArrow).join("") +
     (s.legend ? legend : "") +
@@ -661,12 +789,17 @@ export function describeField(spec: FieldSpec): string {
     spec.zones === undefined || spec.zones.length === 0
       ? ""
       : ` Shaded: ${spec.zones.map((z) => z.label).join(", ")}.`;
+  const lines = spec.arrows ?? [];
   const arrows =
-    spec.arrows === undefined || spec.arrows.length === 0
+    lines.length === 0
       ? ""
-      : ` Dashed arrows are motion before the snap; solid arrows are a path.${spec.arrows.map((a) => ` ${a.note.replace(/^./, (c) => c.toUpperCase())}.`).join("")}`;
+      : ` Dashed arrows are motion before the snap; solid arrows are a path.${lines.some((a) => a.to !== undefined) ? " A line ending in a bar is a block." : ""}${lines.some((a) => a.dotted === true) ? " A dotted line is a fake, or a step after another." : ""}${lines.map((a) => ` ${a.note.replace(/^./, (c) => c.toUpperCase())}.`).join("")}`;
+  const rings =
+    spec.rings === undefined || spec.rings.length === 0
+      ? ""
+      : ` Ringed: ${spec.rings.map((r) => r.note).join(", ")}.`;
   const title = spec.title === undefined ? "" : `${spec.title}. `;
-  return `${title}Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against}${counted} Circles are offensive players, the square is the center, X marks are defenders.${zones}${arrows}`;
+  return `${title}Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against}${counted} Circles are offensive players, the square is the center, X marks are defenders.${zones}${rings}${arrows}`;
 }
 
 /** An offense, and a defense across the line of scrimmage if there is one. */
