@@ -232,3 +232,11 @@ Each tests a slide of this part in a new case, and states no fact that is not in
 | claude.ai connectors load with a claude.ai login                                                                        | "Loaded when the session authenticates with your claude.ai login."                                                                                                                                                                                                               | CCF       |
 | The cheapest token is the one never loaded; skills are one way                                                          | Our own reading, and the narration says so ("Our reading").                                                                                                                                                                                                                      | none      |
 | A narrow query loads only its matches                                                                                   | Our own reading, built from "The model can write targeted queries, store results, and leverage Bash commands like head and tail to analyze large volumes of data without ever loading the full data objects into context." and "Large tool outputs consume significant context." | CTX, LOOP |
+
+### Check questions (Part 7)
+
+Each tests a slide of this part in a new case, and states no fact that is not in a row above.
+
+- `sdk7-c-rot`: teaches "Principle · Context is a budget". Rows: "Context rot", "Context is a finite resource", "Everything accumulates in the window".
+- `sdk7-c-nested`: teaches "Rules · Lasting rules live in CLAUDE.md". Rows: "After compaction: system prompt applies; project-root CLAUDE.md reloaded", "Nested CLAUDE.md and path-scoped rules can be summarized away", "Move a must-keep rule to the project root".
+- `sdk7-c-clause`: teaches "Cases · Two megabytes of logs". Rows: "A paste joins the history and stays until compaction", "A narrow query loads only its matches", "A search that matches everything costs as much as the paste", "CLAUDE.md: session start, in every request".
