@@ -53,26 +53,24 @@ export function newSession(
 }
 
 /**
- * The ids of the check questions, chosen when the main step ends: at most `CHECK_MAX` of the
- * item's questions, first those missed in the main step (the first answer to them was not
- * right), then those that were not asked, then the rest. Each group is in the order of the
- * manifest. A quiz has no check step, and neither has an item with no questions.
+ * The ids of the check questions, chosen when the main step ends: the questions of the item that
+ * the main step did not ask, in the order of the manifest, `CHECK_MAX` at most. A question that
+ * was asked is not asked again, whether the first answer to it was right or wrong: the done screen
+ * lists the misses, and the check adds only what the main step left out. So a deck that asked all
+ * its questions has no check, and a deck left early with Finish, or a listen (which asks nothing),
+ * has the first of its questions. A quiz has no check step, and neither has an item with no
+ * questions.
  */
 export function pickCheck(
   manifest: Manifest,
   answers: readonly SessionAnswer[],
 ): string[] {
   if (manifest.kind === "quiz") return [];
-  const questions = manifest.questions ?? [];
-  const firstMain = new Map<string, SessionAnswer>();
-  for (const answer of answers) {
-    if (answer.step === "main" && !firstMain.has(answer.q)) {
-      firstMain.set(answer.q, answer);
-    }
-  }
-  const ids = questions.map((q) => q.id);
-  const missed = ids.filter((id) => firstMain.get(id)?.correct === false);
-  const unasked = ids.filter((id) => !firstMain.has(id));
-  const right = ids.filter((id) => firstMain.get(id)?.correct === true);
-  return [...missed, ...unasked, ...right].slice(0, CHECK_MAX);
+  const asked = new Set(
+    answers.filter((a) => a.step === "main").map((a) => a.q),
+  );
+  return (manifest.questions ?? [])
+    .map((q) => q.id)
+    .filter((id) => !asked.has(id))
+    .slice(0, CHECK_MAX);
 }

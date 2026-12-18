@@ -7,49 +7,21 @@ import {
 } from "./support/course-content";
 
 // The sessions of the Java course, built (content/<id>), run one by one from #/start/<id>
-// in the local app: the deck in its frame, the check and the done screen. The
-// spec has no project of its own, so it runs at iPhone size in Chromium and WebKit, and on the
-// desktop projects too.
+// in the local app: the deck in its frame, then the done screen (a deck that asks all its
+// questions has no check). The spec has no project of its own, so it runs at iPhone size in
+// Chromium and WebKit, and on the desktop projects too.
 
 const bar = (page: Page) =>
   page.getByRole("navigation", { name: "Session controls" });
 const title = (page: Page) => page.locator(".topbar__title");
 const frameOf = (page: Page) => page.frameLocator("iframe.item-frame");
 
-/** The text of the right option of a question of any built session, by its id. */
-function rightText(item: string, q: string): string {
-  const question = courseSession(item).manifest.questions?.find(
-    (x) => x.id === q,
-  );
-  if (question === undefined) throw new Error(`${item} has no question ${q}`);
-  const text = question.options[question.answer];
-  if (text === undefined) throw new Error(`${item} ${q} has no right option`);
-  return text;
-}
-
-const escapeRegExp = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Answer the question on the screen with its right option, and go on with the main button. */
-async function answerAndGoOn(page: Page, item: string, q: string) {
-  await page
-    .locator(".question")
-    .getByRole("button", {
-      name: new RegExp(`^\\([a-z]\\) ${escapeRegExp(rightText(item, q))}$`),
-    })
-    .click();
-  await expect(page.locator(".question__why")).toContainText("Right.");
-  await bar(page)
-    .getByRole("button", { name: /^(Next|Finish)/ })
-    .click();
-}
-
 for (const id of COURSE_IDS) {
   const session = courseSession(id);
   const own = session.manifest.questions ?? [];
 
   test.describe(id, () => {
-    test("runs from the deck through the check to the done screen", async ({
+    test("runs from the deck straight to the done screen: it asked every question, so it has no check", async ({
       page,
       context,
     }) => {
@@ -80,6 +52,7 @@ for (const id of COURSE_IDS) {
       await expect(title(page)).toHaveText(session.manifest.title);
 
       // The deck, in its frame: go to the last slide, tapping the right choice on each question.
+      const askedByDeck: string[] = [];
       await expect(frameOf(page).locator("#next")).toBeVisible();
       const slides = frameOf(page).locator(".slide");
       const count = await slides.count();
@@ -97,6 +70,7 @@ for (const id of COURSE_IDS) {
             .locator(`.pp-choice[data-index="${String(found.answer)}"]`)
             .click();
           await expect(q.locator(".pp-env--solution")).toBeVisible();
+          askedByDeck.push(found.id);
         }
         if (n < count) await frameOf(page).locator("#next").click();
       }
@@ -106,20 +80,19 @@ for (const id of COURSE_IDS) {
         .getByRole("button", { name: /^Continue/ })
         .click();
 
-      // The check: every manifest question, answered right.
-      await expect(title(page)).toHaveText("Check");
-      let asked = 0;
-      while ((await title(page).textContent()) === "Check") {
-        asked += 1;
-        const qid = await page
-          .locator("[data-question]")
-          .first()
-          .getAttribute("data-question");
-        if (qid === null) throw new Error("no question on the screen");
-        await answerAndGoOn(page, id, qid);
-      }
-      expect(asked).toBeGreaterThan(0);
+      // The deck asked every question of its manifest, so there is no check to run: Continue goes
+      // straight to the done screen, and the strip says the check is none.
+      expect(askedByDeck.sort()).toEqual(own.map((x) => x.id).sort());
       await expect(title(page)).toContainText("Done");
+      await expect(
+        page
+          .getByRole("list", { name: "Steps of this session" })
+          .locator('[data-step="check"]'),
+      ).toHaveAttribute("data-status", "skipped");
+      await expect(page.locator('[data-score="main"]')).toContainText(
+        `${String(own.length)} of ${String(own.length)} first try`,
+      );
+      await expect(page.locator('[data-score="check"]')).toHaveCount(0);
       expect(problems).toEqual([]);
     });
   });

@@ -159,9 +159,9 @@ test.describe("closing the page and opening it again", () => {
     expect(answers).toEqual(
       [
         "observer-deck main q-1",
-        "observer-deck check q-1",
         "observer-deck check q-2",
         "observer-deck check q-3",
+        "observer-deck check q-4",
       ].sort(),
     );
     expect(new Set(events.map((e) => e.id)).size).toBe(events.length);
