@@ -40,7 +40,7 @@ const CONTAINER = code(`docker run \\
 
 const deck: DeckSource = {
   id: "agent-sdk-10-production",
-  version: 1,
+  version: 2,
   title: "Running an agent for real",
   track: TRACK,
   engine: ENGINE,
@@ -253,6 +253,45 @@ const deck: DeckSource = {
       say: "Finance wants to charge each team using the total cost on the SDK's result messages. What do the docs say? Tap the answer you think is right.",
       teaches: heading("Rules", "Cost is an estimate"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk10-c-stateless",
+      stem: "A team plans to host the SDK like a stateless API wrapper: any request can go to any server. Is that a good fit, by the principle?",
+      options: [
+        "No: each agent is a long-lived process with local state",
+        "Yes: each request is a fresh, self-contained API call",
+        "Yes: the SDK keeps no state on the machine it runs on",
+      ],
+      answer: 0,
+      why: "Hosting the SDK is not like hosting a stateless API wrapper. Every running agent is a long-lived process tied to local state: a shell, a working directory and session files on disk. So where a request lands matters.",
+      teaches: heading("Principle", "A process, not an API call"),
+    },
+    {
+      id: "sdk10-c-key-proxy",
+      stem: "A data-pipeline agent runs in a locked-down container and must call a vendor API that needs a secret key. Which design follows the guide's example?",
+      options: [
+        "Set the key as an environment variable in the container",
+        "Mount a file that holds the key, read-only",
+        "Write the key into the system prompt",
+        "Let a proxy outside the container add the key",
+      ],
+      answer: 3,
+      why: "In the guide's example the only way out is a socket to a proxy, outside the container. The agent sends no credentials: the proxy adds them, so the agent never sees the actual credentials, even if it is steered by injected content.",
+      teaches: heading("Rules", "Credentials stay outside"),
+    },
+    {
+      id: "sdk10-c-failed-runs",
+      stem: "A team adds up total_cost_usd from result messages, to budget its agent runs roughly. Some runs end in an error. What should it do with those?",
+      options: [
+        "Skip them, because error results carry no cost",
+        "Read it from them too, because failed runs cost money",
+        "Count them as zero, because the estimate is unreliable",
+      ],
+      answer: 1,
+      why: "The field is a client-side estimate, fit for approximate budgeting. Failed runs cost too, so read it from error results as well, or the total will fall short of what the runs used.",
+      teaches: heading("Cases", "Charging from the estimate"),
+    },
   ],
 };
 
