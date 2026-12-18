@@ -174,7 +174,7 @@ Where things live:
 
 ## The NFL course
 
-The topic `nfl` (`content/topics/nfl.json`, a phone topic) is a course of narrated decks to watch the NFL like a coach: who is on the field and where they line up, how runs and passes are built, what the defense is doing, how a quarterback reads it, and why a play is called. It is planned as 16 sessions in 6 phases, with the 2026 San Francisco 49ers as the running example. Only the written sessions are in the topic, so far sessions 1 to 3 (session 2 was the pilot).
+The topic `nfl` (`content/topics/nfl.json`, a phone topic) is a course of narrated decks to watch the NFL like a coach: who is on the field and where they line up, how runs and passes are built, what the defense is doing, how a quarterback reads it, and why a play is called. It is planned as 16 sessions in 6 phases, with the 2026 San Francisco 49ers as the running example. Only the written sessions are in the topic, so far sessions 1 to 4 (session 2 was the pilot).
 
 Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. The last case slide is "Watch for": one thing to look for in the next 49ers game, which no question tests. `nfl.test.ts` runs `describeCourse` on it.
 
@@ -185,6 +185,7 @@ Every session has the shape of a course, as "The Agent SDK course" describes it:
 | 1   | `nfl-01-down-and-distance` | Down, distance and the scoreboard |
 | 2   | `nfl-02-personnel`         | Personnel: who is on the field    |
 | 3   | `nfl-03-formations`        | Formations: where they line up    |
+| 4   | `nfl-04-motion`            | Motion and shifts                 |
 
 Where things live:
 
