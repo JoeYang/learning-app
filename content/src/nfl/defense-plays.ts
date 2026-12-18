@@ -188,13 +188,28 @@ export interface Box {
   readonly count: number;
 }
 
+/** A numbered mark on a drawing: "1", "2", in the order the quarterback reads. */
+export interface Callout {
+  readonly n: number;
+  readonly x: number;
+  /** Down the page from the line of scrimmage. */
+  readonly dy: number;
+  /** What it points at, in words, for the `aria-label`. */
+  readonly note: string;
+}
+
 export interface DefenseScene extends Scene {
+  readonly callouts: readonly Callout[];
   readonly gaps: readonly Gap[];
   readonly paths: readonly Path[];
   readonly box?: Box;
 }
 
 const GAP_Y = LINE + SHOULDER + 15;
+/** The radius of a callout. */
+const CALLOUT = 8;
+const LEV_HEIGHT = 136;
+const SANS = "font-family:var(--font-sans);font-weight:700";
 /** Room for a head, and for its start, at the two ends of an arrow. */
 const HEAD = 9;
 const START = MARKER / 2 + 3;
@@ -297,6 +312,7 @@ export interface SceneOptions {
   readonly paths?: readonly PathSpec[];
   /** Shaded patches of the field, such as the deep zones of a coverage. */
   readonly zones?: readonly Zone[];
+  readonly callouts?: readonly Callout[];
   /** Outline the box and count it in the corner. */
   readonly box?: boolean;
   /** A word in the corner; else the box count, or how many rush. */
@@ -318,6 +334,20 @@ export function defenseScene(
     resolvePath(spec, players, losY),
   );
   const box = options.box === true ? boxOf(players) : undefined;
+  const callouts = options.callouts ?? [];
+  for (const [i, c] of callouts.entries()) {
+    const inside = Math.min(c.x, WIDTH - c.x, losY + c.dy) >= CALLOUT;
+    const clear = players.every(
+      (p) =>
+        Math.hypot(p.x - c.x, losY + p.dy - (losY + c.dy)) >=
+        CALLOUT + MARKER / 2,
+    );
+    if (c.n !== i + 1 || !inside || !clear) {
+      throw new RangeError(
+        `callout ${String(c.n)} is out of order, outside the field, or on a player`,
+      );
+    }
+  }
   const low = Math.max(
     ...players.map(
       (p) =>
@@ -343,6 +373,7 @@ export function defenseScene(
     players,
     gaps,
     paths,
+    callouts,
     zones: options.zones ?? [],
     ...(box === undefined ? {} : { box }),
     ...(title === undefined ? {} : { title }),
@@ -418,6 +449,13 @@ export function renderDefense(s: DefenseScene, aria: string): string {
         `<text data-gap="${g.letter}" x="${num(g.x)}" y="${num(s.losY + GAP_Y)}" text-anchor="middle" style="${QUIET};font-size:13px;font-weight:700">${g.letter}</text>`,
     )
     .join("");
+  const marks = s.callouts
+    .map(
+      (c) =>
+        `<g data-callout="${String(c.n)}"><circle cx="${num(c.x)}" cy="${num(s.losY + c.dy)}" r="${String(CALLOUT)}" style="fill:var(--ink)"/>` +
+        `<text x="${num(c.x)}" y="${num(s.losY + c.dy + 4)}" text-anchor="middle" style="font-family:var(--font-sans);font-weight:700;font-size:11px;fill:var(--paper)">${String(c.n)}</text></g>`,
+    )
+    .join("");
   const first = svg.indexOf('<g data-side="');
   const end = svg.lastIndexOf("</svg>");
   return (
@@ -425,6 +463,7 @@ export function renderDefense(s: DefenseScene, aria: string): string {
     under +
     svg.slice(first, end) +
     over +
+    marks +
     letters +
     svg.slice(end)
   );
@@ -475,6 +514,13 @@ export const ALIGNMENTS = {
     ...[150, 210].map((x) => stand("LB", x, BACKER)),
     ...[30, 330].map((x) => stand("CB", x, -30)),
     stand("NB", 78, -30, "nickel"),
+    ...[120, 240].map((x) => stand("S", x, -80)),
+  ],
+  /** A base 4-3 with both safeties deep: seven in the box. */
+  base: [
+    ...[120, 144, 216, 240].map((x) => stand("DL", x, DOWN)),
+    ...[130, 180, 230].map((x) => stand("LB", x, BACKER)),
+    ...[30, 330].map((x) => stand("CB", x, -30)),
     ...[120, 240].map((x) => stand("S", x, -80)),
   ],
   /** A base 4-3 with a safety walked down and one deep: eight in the box. */
@@ -664,7 +710,7 @@ function describe(s: DefenseScene, notes: readonly string[]): string {
       ? ""
       : ` Shaded deep zones: ${shaded.map((z) => ZONE_WORDS[z.label] ?? z.label).join(", ")}.`;
   const said = notes.map((n) => ` ${n.replace(/^./, (c) => c.toUpperCase())}.`);
-  return `${s.title === undefined || box !== "" ? "" : `${s.title}. `}${offense} ${defense}${box}${zones}${kinds.map((k) => ` ${KEY[k]}`).join("")}${said.join("")} Circles are offensive players, the square is the center, X marks are defenders.`;
+  return `${s.title === undefined || box !== "" ? "" : `${s.title}. `}${offense} ${defense}${box}${zones}${kinds.map((k) => ` ${KEY[k]}`).join("")}${said.join("")}${s.callouts.length === 0 ? "" : ` Numbered marks: ${s.callouts.map((c) => `${String(c.n)}, ${c.note}`).join("; ")}.`} Circles are offensive players, the square is the center, X marks are defenders.`;
 }
 
 /** An offense and a defense across the line, with a box and paths if asked. */
@@ -676,6 +722,68 @@ export function defenseDiagram(drawing: DefenseDrawing): string {
   const s = defenseScene(offense, drawing.defense, drawing);
   const notes = (drawing.paths ?? []).map((p) => p.note);
   return renderDefense(s, describe(s, notes));
+}
+
+export const LEVERAGES = ["inside", "head up", "outside"] as const;
+export type Leverage = (typeof LEVERAGES)[number];
+
+/** Where the receiver has room against each leverage: away from the defender. */
+const ROOM: Record<Leverage, string> = {
+  inside: "room outside",
+  "head up": "room either way",
+  outside: "room inside",
+};
+
+/**
+ * Three panels of a receiver near the sideline and a defender across from him: standing on his
+ * inside shoulder, head up, or on his outside shoulder. An arrow shows where the receiver has room.
+ */
+export function leveragePanels(): string {
+  const width = WIDTH / LEVERAGES.length;
+  const [losY, top] = [52, 8];
+  const offset: Record<Leverage, number> = {
+    inside: -24,
+    "head up": 0,
+    outside: 24,
+  };
+  const panels = LEVERAGES.map((lev, i) => {
+    const x0 = i * width;
+    const rx = x0 + 68;
+    const toward = lev === "inside" ? 100 : 38;
+    const arrow: Path = {
+      kind: "route",
+      player: -1,
+      points: [
+        [rx, losY + 18],
+        [x0 + toward, top + 8],
+      ],
+    };
+    const dx = rx + offset[lev];
+    return (
+      (i === 0
+        ? ""
+        : `<line x1="${num(x0)}" y1="0" x2="${num(x0)}" y2="${num(LEV_HEIGHT)}" style="stroke:var(--rule-soft)"/>`) +
+      `<line x1="${num(x0 + 6)}" y1="${num(losY)}" x2="${num(x0 + width - 6)}" y2="${num(losY)}" style="stroke:var(--ink);stroke-width:2"/>` +
+      `<line x1="${num(x0 + width - 8)}" y1="${num(top)}" x2="${num(x0 + width - 8)}" y2="${num(losY + 40)}" style="stroke:var(--blue);stroke-width:3"/>` +
+      `<g data-leverage="${lev}"><circle cx="${num(rx)}" cy="${num(losY + 18)}" r="10" style="fill:var(--paper);stroke:var(--ink);stroke-width:1.5"/>` +
+      `<path d="M${num(dx - 6)} ${num(losY - 24)}l12 12m0-12l-12 12" style="fill:none;stroke-linecap:round;stroke-width:2.5;stroke:var(--ink)"/></g>` +
+      (lev === "head up" ? "" : drawPath(arrow)) +
+      `<text x="${num(x0 + width / 2)}" y="${num(losY + 62)}" text-anchor="middle" style="${SANS};font-size:13px">${lev}</text>` +
+      `<text x="${num(x0 + width / 2)}" y="${num(losY + 77)}" text-anchor="middle" style="${QUIET};font-size:11px">${ROOM[lev]}</text>`
+    );
+  });
+  const aria =
+    "Leverage, in three panels. A receiver stands near the sideline with a defender across the line from him. " +
+    "Inside leverage: the defender is on the receiver's inside shoulder, so the receiver has room outside. " +
+    "Head up: the defender is square in front, so the receiver has room either way. " +
+    "Outside leverage: the defender is on the receiver's outside shoulder, so the receiver has room inside. " +
+    "The sideline is the thick line at the right of each panel.";
+  return (
+    `<svg viewBox="0 0 ${num(WIDTH)} ${num(LEV_HEIGHT)}" width="${num(WIDTH)}" role="img" aria-label="${esc(aria)}">` +
+    `<rect width="${num(WIDTH)}" height="${num(LEV_HEIGHT)}" style="fill:var(--paper-shade);stroke:var(--rule-soft)"/>` +
+    panels.join("") +
+    "</svg>"
+  );
 }
 
 /** The technique numbers along the line, with the gap letters under it: a key to the numbers. */

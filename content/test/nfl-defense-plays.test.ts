@@ -10,6 +10,7 @@ import {
 import {
   ALIGNMENTS,
   COVERAGES,
+  LEVERAGES,
   STEP,
   TECHNIQUES,
   blockers,
@@ -22,12 +23,14 @@ import {
   frontDefense,
   frontDiagram,
   frontKind,
+  leveragePanels,
   gapsOf,
   offensiveLine,
   techniqueLadder,
   techniqueX,
   type Down,
   type FrontSpec,
+  type Callout,
   type PathSpec,
 } from "../src/nfl/defense-plays";
 
@@ -625,5 +628,74 @@ describe("coverage shells", () => {
     expect(svg).toContain("The left receiver runs deep.");
     expect(svg).not.toMatch(CLASH);
     expect(coverageDiagram("1")).toContain("Dotted lines join a defender");
+  });
+});
+
+describe("callouts", () => {
+  const shotgun = lookFormation({ backfield: "shotgun", set: "2x2" });
+  const MIKE: Callout = {
+    n: 1,
+    x: 180,
+    dy: -73,
+    note: "the middle linebacker",
+  };
+  const SAFETIES: Callout = { n: 2, x: 148, dy: -84, note: "the safeties" };
+  const BOX: Callout = { n: 3, x: 262, dy: -50, note: "the box" };
+
+  it("number the marks 1, 2, 3 in order, and say what each points at in the aria-label", () => {
+    const svg = defenseDiagram({
+      offense: shotgun,
+      defense: ALIGNMENTS.base,
+      box: true,
+      callouts: [MIKE, SAFETIES, BOX],
+    });
+    expect(times(svg, "data-callout=")).toBe(3);
+    expect(svg).toContain(
+      "Numbered marks: 1, the middle linebacker; 2, the safeties; 3, the box.",
+    );
+    expect(svg).not.toMatch(CLASH);
+    expect(
+      defenseDiagram({ offense: shotgun, defense: ALIGNMENTS.base }),
+    ).not.toContain("data-callout");
+  });
+
+  it("refuse a mark out of order, outside the field or on top of a player", () => {
+    const draw = (...callouts: Callout[]) =>
+      defenseScene(shotgun, ALIGNMENTS.base, { callouts });
+    expect(() => draw(SAFETIES, MIKE)).toThrow(RangeError);
+    expect(() => draw({ ...MIKE, n: 2 })).toThrow(RangeError);
+    expect(() => draw({ ...MIKE, x: 2 })).toThrow(RangeError);
+    expect(() => draw({ ...MIKE, dy: -50 })).toThrow(RangeError);
+    expect(() => draw({ ...MIKE, dy: -96 })).toThrow(RangeError);
+  });
+});
+
+describe("the leverage panels", () => {
+  const svg = leveragePanels();
+  const spot = (lev: string) => {
+    const group = new RegExp(
+      `data-leverage="${lev}"><circle cx="([\\d.]+)"[^>]*/><path d="M([\\d.]+)`,
+    ).exec(svg);
+    return { receiver: Number(group?.[1]), defender: Number(group?.[2]) + 6 };
+  };
+
+  it("stand the defender on the receiver's inside shoulder, head up, or on his outside shoulder", () => {
+    expect(LEVERAGES).toEqual(["inside", "head up", "outside"]);
+    const [inside, head, outside] = LEVERAGES.map(spot);
+    // the sideline is at the right of each panel, so the middle of the field is to the left
+    expect(inside?.defender).toBeLessThan(inside?.receiver ?? 0);
+    expect(head?.defender).toBe(head?.receiver);
+    expect(outside?.defender).toBeGreaterThan(outside?.receiver ?? 0);
+  });
+
+  it("draws an arrow to where the receiver has room, except head up, and says so in words", () => {
+    expect(times(svg, 'data-path="route"')).toBe(2);
+    expect(svg).toContain("room outside");
+    expect(svg).toContain("room inside");
+    expect(svg).toContain(
+      "Inside leverage: the defender is on the receiver's inside shoulder, so the receiver has room outside.",
+    );
+    expect(svg).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" role="img"/);
+    expect(svg).not.toMatch(CLASH);
   });
 });
