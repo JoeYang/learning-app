@@ -9,6 +9,7 @@ import {
 } from "../src/nfl/diagrams";
 import { RUN_PLAYS, gaps, run, turn } from "../src/nfl/offense-plays";
 import { PASS_PLAYS, pass } from "../src/nfl/pass-plays";
+import { CHARTS, routeChart } from "../src/nfl/route-concepts";
 
 const times = (text: string, part: string) => text.split(part).length - 1;
 const CATCHERS = ["WR", "TE", "RB", "FB"];
@@ -99,13 +100,20 @@ describe.each(DRAWN)("the play %s", (_name, spec) => {
 describe("turning a play around", () => {
   it("turns twice back to the play, and mirrors the players", () => {
     for (const spec of Object.values<FieldSpec>(PLAYS)) {
-      expect(turn(turn(spec))).toEqual({ ...spec, mirror: false });
+      expect(turn(turn(spec))).toEqual({
+        ...spec,
+        mirror: spec.mirror === true,
+      });
       const where = (
         players: readonly { role: string; x: number; dy: number }[],
       ) =>
         players.map((p) => `${p.role} ${String(p.x)} ${String(p.dy)}`).sort();
-      const a = scene(spec).players.map((p) => ({ ...p, x: WIDTH - p.x }));
-      expect(where(scene(turn(spec)).players)).toEqual(where(a));
+      // the nickel back stays where a shade puts him: only the rest is turned
+      const kept = (p: { role: string }) => p.role !== "NB";
+      const a = scene(spec)
+        .players.filter(kept)
+        .map((p) => ({ ...p, x: WIDTH - p.x }));
+      expect(where(scene(turn(spec)).players.filter(kept))).toEqual(where(a));
     }
   });
 
@@ -255,5 +263,42 @@ describe("the pass plays of session 6", () => {
     expect(pass("boot", { around: true })).toBe(
       fieldDiagram(turn(PASS_PLAYS.boot)),
     );
+  });
+});
+
+describe("the route chart of session 7", () => {
+  it("charts the eight routes, four a chart, each from its own receiver, named under him", () => {
+    expect(CHARTS.flat()).toEqual([
+      "flat",
+      "slant",
+      "out",
+      "hitch",
+      "dig",
+      "corner",
+      "post",
+      "go",
+    ]);
+    for (const names of CHARTS) {
+      const svg = routeChart(names);
+      expect(times(svg, 'data-arrow="route"')).toBe(4);
+      for (const n of names) expect(svg).toContain(`>${n}</text>`);
+      expect(svg).toMatch(/viewBox="0 0 360 \d+"/);
+      expect(svg).toContain(`${String(names[0])}: `);
+      expect(svg).not.toMatch(CLASH);
+    }
+    expect(() => routeChart([])).toThrow(RangeError);
+  });
+
+  it("keeps every chart arrow inside the view box, ending in a head", () => {
+    for (const names of CHARTS) {
+      const svg = routeChart(names);
+      const [, h] = /viewBox="0 0 360 (\d+)"/.exec(svg) ?? [];
+      for (const m of svg.matchAll(/d="M([\d.]+) ([\d.]+)/g)) {
+        expect(Number(m[1])).toBeGreaterThan(4);
+        expect(Number(m[2])).toBeGreaterThan(4);
+        expect(Number(m[2])).toBeLessThan(Number(h));
+      }
+      expect(times(svg, 'Z" style')).toBe(4);
+    }
   });
 });
