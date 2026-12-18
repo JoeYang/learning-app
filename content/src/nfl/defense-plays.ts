@@ -19,6 +19,7 @@ import {
   type Scene,
   type Zone,
 } from "./diagrams";
+import { HEAD, dist, esc, head, num, stroke, type Pt } from "./svg";
 
 /** How far apart the linemen of an offensive line stand in these drawings. */
 export const STEP = 32;
@@ -37,13 +38,6 @@ export type Side = "left" | "right";
 /** A down lineman: his technique, and the side of the center he is on. */
 export type Down = readonly [Technique, Side];
 
-const esc = (text: string) =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-const num = (n: number) => String(Math.round(n * 10) / 10);
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven"];
 const count = (n: number, one: string, many: string) =>
   `${WORDS[n] ?? String(n)} ${n === 1 ? one : many}`;
@@ -148,8 +142,6 @@ export function gapsOf(): Gap[] {
   ];
 }
 
-type Pt = readonly [number, number];
-
 export type PathKind = "rush" | "move" | "route" | "man";
 
 /** A path, as a drawing asks for it: who starts it, where it goes, and what it says in words. */
@@ -210,11 +202,8 @@ const GAP_Y = LINE + SHOULDER + 15;
 const CALLOUT = 8;
 const LEV_HEIGHT = 136;
 const SANS = "font-family:var(--font-sans);font-weight:700";
-/** Room for a head, and for its start, at the two ends of an arrow. */
-const HEAD = 9;
 /** How far from his spot a path starts: past a circle for a route, past an X mark for a defender. */
 const startOf = (kind: PathKind) => (kind === "route" ? MARKER / 2 + 3 : 9);
-const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const BOX_DEPTH = 62;
 
 function pick(
@@ -388,12 +377,6 @@ const COLOUR = {
   route: "var(--ink)",
 } as const;
 
-const pt = ([x, y]: Pt) => `${num(x)} ${num(y)}`;
-const toward = (a: Pt, b: Pt): Pt => {
-  const d = dist(a, b);
-  return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
-};
-
 /**
  * A man line is dotted and has no head. Any other path bends smoothly through its points and ends
  * in a head drawn as a small triangle, as `diagrams.ts` draws an arrow: no `<marker>` in a deck.
@@ -402,29 +385,17 @@ function drawPath(path: Path): string {
   const { kind, points } = path;
   const [from, second] = points;
   const tip = points.at(-1);
-  const prev = points.at(-2);
-  if (!from || !second || !tip || !prev) return "";
+  if (!from || !second || !tip) return "";
   if (kind === "man") {
     return `<line data-path="man" x1="${num(from[0])}" y1="${num(from[1])}" x2="${num(tip[0])}" y2="${num(tip[1])}" style="stroke:var(--ink-muted);stroke-width:1.5;stroke-dasharray:2 3"/>`;
   }
-  const [sx, sy] = toward(from, second);
-  const gap = startOf(kind);
-  const start: Pt = [from[0] + sx * gap, from[1] + sy * gap];
-  const [dx, dy] = toward(prev, tip);
-  const base: Pt = [tip[0] - dx * HEAD, tip[1] - dy * HEAD];
-  const bends = points.slice(1, -1).map((p, i) => {
-    const next = points[i + 2] ?? tip;
-    return `Q${pt(p)} ${pt([(p[0] + next[0]) / 2, (p[1] + next[1]) / 2])}`;
-  });
-  const wing = (k: number): Pt => [
-    base[0] - dy * 4.5 * k,
-    base[1] + dx * 4.5 * k,
-  ];
+  const s = stroke(points, startOf(kind), HEAD);
+  if (s === undefined) return "";
   const colour = COLOUR[kind];
   const width = kind === "rush" ? 2.5 : 2;
   return (
-    `<g data-path="${kind}"><path d="M${pt(start)}${bends.join("")}L${pt(base)}" style="fill:none;stroke:${colour};stroke-width:${String(width)};stroke-linecap:round"/>` +
-    `<path d="M${pt(tip)}L${pt(wing(1))}L${pt(wing(-1))}Z" style="fill:${colour};stroke:${colour};stroke-width:1;stroke-linejoin:round"/></g>`
+    `<g data-path="${kind}"><path d="${s.line}" style="fill:none;stroke:${colour};stroke-width:${String(width)};stroke-linecap:round"/>` +
+    `${head(s.tip, s.dir, colour)}</g>`
   );
 }
 
