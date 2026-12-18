@@ -157,3 +157,26 @@ describe("a ring, a tag and room", () => {
     expect(scene({ offense: "11", room: 40 }).losY).toBe(62);
   });
 });
+
+describe("part of a formation", () => {
+  const part: FieldSpec = { ...WIDE, omit: ["CB", "S", "WR"] };
+
+  it("leaves out the roles asked, and brings the top of the picture down to the highest player left", () => {
+    const s = scene(part);
+    const roles = new Set(s.players.map((p) => p.role));
+    for (const gone of ["CB", "S", "WR"]) expect(roles.has(gone)).toBe(false);
+    expect(roles.has("LB")).toBe(true);
+    expect(s.losY).toBeLessThan(scene(WIDE).losY);
+    const top = Math.min(...s.players.map((p) => s.losY + p.dy));
+    expect(top).toBeGreaterThanOrEqual(MARKER / 2);
+  });
+
+  it("refuses an arrow or a ring for a player who is left out, and says what is drawn", () => {
+    const ring = { who: "S", note: "the safety" };
+    expect(() => scene({ ...part, rings: [ring] })).toThrow(RangeError);
+    expect(fieldDiagram(part)).toContain(
+      "Only part of the formation is drawn.",
+    );
+    expect(fieldDiagram(WIDE)).not.toContain("Only part");
+  });
+});
