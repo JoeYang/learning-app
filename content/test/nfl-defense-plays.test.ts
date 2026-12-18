@@ -9,10 +9,13 @@ import {
 } from "../src/nfl/diagrams";
 import {
   ALIGNMENTS,
+  COVERAGES,
   STEP,
   TECHNIQUES,
   blockers,
   boxOf,
+  coverageDiagram,
+  coverageShell,
   defenseDiagram,
   defenseScene,
   rushers,
@@ -491,5 +494,136 @@ describe("rush paths", () => {
         paths: [route],
       }),
     ).toContain("stroke:var(--ink);stroke-width:2");
+  });
+});
+
+describe("coverage shells", () => {
+  const look = lookFormation({ backfield: "under", set: "2x2" });
+  const DEEP = -70;
+  const scene = (name: (typeof COVERAGES)[number]) => {
+    const shell = coverageShell(name);
+    return defenseScene(look, shell.defense, {
+      zones: shell.zones,
+      paths: shell.paths,
+    });
+  };
+  const deepOnes = (name: (typeof COVERAGES)[number]) =>
+    coverageShell(name).defense.filter((p) => p.dy <= DEEP);
+
+  it.each(COVERAGES)(
+    "Cover %s: 11 defenders with five backs, inside the view box and apart",
+    (name) => {
+      const s = scene(name);
+      const team = s.players.filter((p) => p.side === "defense");
+      expect(team).toHaveLength(11);
+      expect(roles(team, "CB", "NB", "S")).toBe(5);
+      const at = s.players.map((p) => ({ x: p.x, y: s.losY + p.dy }));
+      for (const [i, a] of at.entries()) {
+        expect(
+          Math.min(a.x, a.y, WIDTH - a.x, s.height - a.y),
+        ).toBeGreaterThanOrEqual(MARKER / 2);
+        const apart = at
+          .slice(i + 1)
+          .map((b) => Math.hypot(a.x - b.x, a.y - b.y));
+        expect(Math.min(MARKER, ...apart)).toBe(MARKER);
+      }
+    },
+  );
+
+  it("shades deep zones that do not overlap, with each deep defender in one of them", () => {
+    const counts = { "0": 0, "1": 0, "2": 2, "3": 3, "4": 4, "6": 3 };
+    for (const name of COVERAGES) {
+      const { zones } = coverageShell(name);
+      expect(zones, name).toHaveLength(counts[name]);
+      for (const [i, a] of zones.entries()) {
+        expect(a.x).toBeGreaterThanOrEqual(0);
+        expect(a.x + a.w).toBeLessThanOrEqual(WIDTH);
+        for (const b of zones.slice(i + 1)) {
+          const apart =
+            a.x + a.w <= b.x ||
+            b.x + b.w <= a.x ||
+            a.dy + a.h <= b.dy ||
+            b.dy + b.h <= a.dy;
+          expect(apart, `${name}: ${a.label} and ${b.label}`).toBe(true);
+        }
+      }
+      if (zones.length === 0) continue;
+      expect(deepOnes(name), name).toHaveLength(zones.length);
+      for (const d of deepOnes(name)) {
+        const holding = zones.filter((z) => d.x >= z.x && d.x <= z.x + z.w);
+        expect(holding, `${name}: the defender at ${String(d.x)}`).toHaveLength(
+          1,
+        );
+      }
+    }
+  });
+
+  it("leaves the middle closed with one deep safety and open with two, as the course teaches", () => {
+    const safeties = (name: (typeof COVERAGES)[number]) =>
+      deepOnes(name).filter((p) => p.role === "S").length;
+    expect(COVERAGES.map(safeties)).toEqual([0, 1, 2, 1, 2, 2]);
+  });
+
+  it("covers man to man in Cover 0 and 1: each line joins a defender to a different receiver", () => {
+    for (const [name, lines] of [
+      ["0", 5],
+      ["1", 5],
+    ] as const) {
+      const s = scene(name);
+      const men = s.paths.filter((p) => p.kind === "man");
+      expect(men, name).toHaveLength(lines);
+      for (const m of men) {
+        expect(s.players[m.player]?.side).toBe("defense");
+        expect(s.players[m.target ?? -1]?.side).toBe("offense");
+      }
+      expect(new Set(men.map((m) => m.target)).size).toBe(lines);
+    }
+    expect(scene("2").paths).toEqual([]);
+  });
+
+  it("sends the two linebackers in Cover 0, which is man with a blitz", () => {
+    const s = scene("0");
+    expect(s.paths.filter((p) => p.kind === "rush")).toHaveLength(2);
+    expect(s.title).toBe("6 rush");
+    expect(scene("1").paths.some((p) => p.kind === "rush")).toBe(false);
+  });
+
+  it("rotates a safety at the snap: two deep before it, one deep after", () => {
+    const back = (x: number) =>
+      ({ kind: "move", who: "S", near: x, note: "a safety rotates" }) as const;
+    const s = defenseScene(look, ALIGNMENTS.light, {
+      paths: [
+        { ...back(120), via: [[182, -80]] },
+        { ...back(240), via: [[240, -48]] },
+      ],
+    });
+    const tips = s.paths.map((p) => p.points.at(-1));
+    expect(tips).toEqual([
+      [182, s.losY - 80],
+      [240, s.losY - 48],
+    ]);
+    expect(
+      ALIGNMENTS.light.filter((p) => p.role === "S" && p.dy <= DEEP),
+    ).toHaveLength(2);
+    expect(s.paths.map((p) => s.players[p.player]?.role)).toEqual(["S", "S"]);
+  });
+
+  it("says in its aria-label the coverage, the zones and the routes that run against it", () => {
+    const svg = coverageDiagram("3", {
+      routes: [
+        {
+          kind: "route",
+          who: "X",
+          via: [[30, 70]],
+          note: "the left receiver runs deep",
+        },
+      ],
+    });
+    expect(svg).toContain("Cover 3. Offense in 11 personnel");
+    expect(svg).toContain("Shaded deep zones: a third, a third, a third.");
+    expect(svg).toContain("Black arrows are routes");
+    expect(svg).toContain("The left receiver runs deep.");
+    expect(svg).not.toMatch(CLASH);
+    expect(coverageDiagram("1")).toContain("Dotted lines join a defender");
   });
 });

@@ -11,11 +11,13 @@ import {
   WIDTH,
   defenseFormation,
   describePersonnel,
+  lookFormation,
   offenseFormation,
   renderScene,
   type Defense,
   type Player,
   type Scene,
+  type Zone,
 } from "./diagrams";
 
 /** How far apart the linemen of an offensive line stand in these drawings. */
@@ -220,7 +222,11 @@ function pick(
   return chosen.i;
 }
 
-function resolvePath(spec: PathSpec, players: readonly Player[]): Path {
+function resolvePath(
+  spec: PathSpec,
+  players: readonly Player[],
+  losY: number,
+): Path {
   const player = pick(
     players,
     spec.kind === "route" ? "offense" : "defense",
@@ -229,7 +235,7 @@ function resolvePath(spec: PathSpec, players: readonly Player[]): Path {
   );
   const spot = (i: number): Pt => [
     players[i]?.x ?? 0,
-    LOS + (players[i]?.dy ?? 0),
+    losY + (players[i]?.dy ?? 0),
   ];
   const from = spot(player);
   if (spec.kind === "man") {
@@ -239,7 +245,7 @@ function resolvePath(spec: PathSpec, players: readonly Player[]): Path {
   }
   const points = [
     from,
-    ...(spec.via ?? []).map(([x, dy]): Pt => [x, LOS + dy]),
+    ...(spec.via ?? []).map(([x, dy]): Pt => [x, losY + dy]),
   ];
   const first = points.length > 1 ? dist(from, points[1] ?? from) : 0;
   const last = dist(points.at(-2) ?? from, points.at(-1) ?? from);
@@ -289,6 +295,8 @@ export interface SceneOptions {
   readonly gaps?: boolean;
   readonly legend?: boolean;
   readonly paths?: readonly PathSpec[];
+  /** Shaded patches of the field, such as the deep zones of a coverage. */
+  readonly zones?: readonly Zone[];
   /** Outline the box and count it in the corner. */
   readonly box?: boolean;
   /** A word in the corner; else the box count, or how many rush. */
@@ -304,7 +312,11 @@ export function defenseScene(
   const players = [...offense, ...defense];
   const gaps = options.gaps === true ? gapsOf() : [];
   const legend = options.legend ?? false;
-  const paths = (options.paths ?? []).map((spec) => resolvePath(spec, players));
+  // a row above the deep zones keeps the title clear of them
+  const losY = (options.zones ?? []).length > 0 ? LOS + 20 : LOS;
+  const paths = (options.paths ?? []).map((spec) =>
+    resolvePath(spec, players, losY),
+  );
   const box = options.box === true ? boxOf(players) : undefined;
   const low = Math.max(
     ...players.map(
@@ -314,7 +326,7 @@ export function defenseScene(
         (p.side === "offense" && p.label.length > 2 ? 14 : 0),
     ),
     ...gaps.map(() => GAP_Y + 3),
-    ...paths.flatMap((p) => p.points.map(([, y]) => y - LOS + HEAD / 2)),
+    ...paths.flatMap((p) => p.points.map(([, y]) => y - losY + HEAD / 2)),
   );
   const moving = paths.some((p) => p.kind === "rush" || p.kind === "move");
   const title =
@@ -325,12 +337,13 @@ export function defenseScene(
         : undefined
       : `${String(box.count)} in the box`);
   return {
-    height: LOS + low + 6 + (legend ? 24 : 0),
-    losY: LOS,
+    height: losY + low + 6 + (legend ? 24 : 0),
+    losY,
     legend,
     players,
     gaps,
     paths,
+    zones: options.zones ?? [],
     ...(box === undefined ? {} : { box }),
     ...(title === undefined ? {} : { title }),
   };
@@ -474,12 +487,153 @@ export const ALIGNMENTS = {
   ],
 } satisfies Record<string, Player[]>;
 
+export const COVERAGES = ["0", "1", "2", "3", "4", "6"] as const;
+export type Coverage = (typeof COVERAGES)[number];
+
+/** The deep zones of a coverage: shaded across the field behind the deepest defenders. */
+const deep = (...bounds: readonly (readonly [number, number, string])[]) =>
+  bounds.map(([x0, x1, label], i): Zone => ({
+    x: x0,
+    dy: -96,
+    w: x1 - x0,
+    h: 38,
+    label,
+    tone: i % 2 === 0 ? "blue" : "amber",
+  }));
+
+/** The man lines of a coverage: each defender to the receiver he covers in the 2x2 look. */
+const man = (
+  who: string,
+  near: number,
+  to: string,
+  note: string,
+): PathSpec => ({ kind: "man", who, near, to, note });
+
+/** A nickel defense, as it settles for a coverage: the deep zones, and the man lines or rushers. */
+export interface Shell {
+  readonly defense: readonly Player[];
+  readonly zones: readonly Zone[];
+  readonly paths: readonly PathSpec[];
+}
+
+const FRONT_SIX = [
+  ...[120, 144, 216, 240].map((x) => stand("DL", x, DOWN)),
+  ...[150, 210].map((x) => stand("LB", x, BACKER)),
+];
+const nickel = (...backs: readonly Player[]) => [
+  ...FRONT_SIX,
+  stand("NB", 78, -30, "nickel"),
+  ...backs,
+];
+const corners = [30, 330].map((x) => stand("CB", x, -30));
+const safeties = (...spots: readonly (readonly [number, number])[]) =>
+  spots.map(([x, dy]) => stand("S", x, dy));
+const lines = [
+  man("CB", 30, "X", "the left corner covers the left receiver"),
+  man("NB", 78, "slot", "the nickel back covers the slot"),
+  man("CB", 330, "Z", "the right corner covers the right receiver"),
+  man("S", 240, "TE", "a safety covers the tight end"),
+];
+
+/** Where the 11 settle in each coverage, against the 2x2 look of `coverageDiagram`. */
+export function coverageShell(name: Coverage): Shell {
+  const rush = (near: number, x: number): PathSpec => ({
+    kind: "rush",
+    who: "LB",
+    near,
+    via: [
+      [x, -8],
+      [x, 22],
+    ],
+    note: "a linebacker blitzes",
+  });
+  switch (name) {
+    case "0":
+      return {
+        defense: nickel(...corners, ...safeties([120, -46], [240, -46])),
+        zones: [],
+        paths: [
+          ...lines,
+          man("S", 120, "RB", "the other safety covers the back"),
+          rush(150, 170),
+          rush(210, 192),
+        ],
+      };
+    case "1":
+      return {
+        defense: nickel(...corners, ...safeties([180, -80], [240, -46])),
+        zones: [],
+        paths: [...lines, man("LB", 210, "RB", "a linebacker covers the back")],
+      };
+    case "2":
+      return {
+        defense: nickel(...corners, ...safeties([120, -80], [240, -80])),
+        zones: deep([6, 176, "1/2"], [184, 354, "1/2"]),
+        paths: [],
+      };
+    case "3":
+      return {
+        defense: nickel(
+          ...[62, 298].map((x) => stand("CB", x, -80)),
+          ...safeties([180, -80], [240, -46]),
+        ),
+        zones: deep([6, 118, "1/3"], [122, 238, "1/3"], [242, 354, "1/3"]),
+        paths: [],
+      };
+    case "4":
+      return {
+        defense: nickel(
+          ...[47, 313].map((x) => stand("CB", x, -80)),
+          ...safeties([135, -80], [225, -80]),
+        ),
+        zones: deep(
+          [6, 88, "1/4"],
+          [92, 178, "1/4"],
+          [182, 268, "1/4"],
+          [272, 354, "1/4"],
+        ),
+        paths: [],
+      };
+    case "6":
+      return {
+        defense: nickel(
+          stand("CB", 47, -80),
+          stand("CB", 330, -30),
+          ...safeties([135, -80], [270, -80]),
+        ),
+        zones: deep([6, 88, "1/4"], [92, 176, "1/4"], [184, 354, "1/2"]),
+        paths: [],
+      };
+  }
+}
+
+/** A coverage drawn against a 2x2 look with the quarterback under center, with routes if asked. */
+export function coverageDiagram(
+  name: Coverage,
+  options: { routes?: readonly PathSpec[] } = {},
+): string {
+  const shell = coverageShell(name);
+  return defenseDiagram({
+    offense: lookFormation({ backfield: "under", set: "2x2" }),
+    defense: shell.defense,
+    zones: shell.zones,
+    paths: [...shell.paths, ...(options.routes ?? [])],
+    title: `Cover ${name}`,
+  });
+}
+
 /** A drawing of a defense across an offense, with what it does after the snap. */
 export interface DefenseDrawing extends SceneOptions {
   /** A personnel code such as "21", drawn plainly, or the players. */
   readonly offense: string | readonly Player[];
   readonly defense: readonly Player[];
 }
+
+const ZONE_WORDS: Record<string, string> = {
+  "1/2": "a half",
+  "1/3": "a third",
+  "1/4": "a quarter",
+};
 
 const KEY: Record<PathKind, string> = {
   rush: "Red arrows are pass rushers.",
@@ -504,8 +658,13 @@ function describe(s: DefenseScene, notes: readonly string[]): string {
       ? ""
       : ` ${count(blockers(s.players.filter((p) => p.side === "offense")), "blocker", "blockers")}, ${count(s.box.count, "defender", "defenders")} in the box.`;
   const kinds = [...new Set(s.paths.map((p) => p.kind))];
+  const shaded = s.zones ?? [];
+  const zones =
+    shaded.length === 0
+      ? ""
+      : ` Shaded deep zones: ${shaded.map((z) => ZONE_WORDS[z.label] ?? z.label).join(", ")}.`;
   const said = notes.map((n) => ` ${n.replace(/^./, (c) => c.toUpperCase())}.`);
-  return `${s.title === undefined || box !== "" ? "" : `${s.title}. `}${offense} ${defense}${box}${kinds.map((k) => ` ${KEY[k]}`).join("")}${said.join("")} Circles are offensive players, the square is the center, X marks are defenders.`;
+  return `${s.title === undefined || box !== "" ? "" : `${s.title}. `}${offense} ${defense}${box}${zones}${kinds.map((k) => ` ${KEY[k]}`).join("")}${said.join("")} Circles are offensive players, the square is the center, X marks are defenders.`;
 }
 
 /** An offense and a defense across the line, with a box and paths if asked. */
