@@ -1,0 +1,71 @@
+{
+  "id": "nfl-11-qb-before-the-snap",
+  "version": 1,
+  "title": "The quarterback before the snap",
+  "track": "NFL football",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "nfl11-last-in-order",
+      "prompt": "A quarterback reads the front and the Mike, the safeties, the box, and then one more thing. What is last?",
+      "options": [
+        "The play clock",
+        "The safeties again",
+        "Leverage"
+      ],
+      "answer": 2,
+      "why": "The order is the front and the Mike, the safeties, the box count, and last the leverage of each defender on his receiver.",
+      "slide": 4
+    },
+    {
+      "id": "nfl11-room-inside",
+      "prompt": "A cornerback stands on the outside shoulder of his receiver. Where does the receiver have room?",
+      "options": [
+        "Inside",
+        "Outside",
+        "Neither: the corner covers both"
+      ],
+      "answer": 0,
+      "why": "A defender on the outside shoulder, outside leverage, leaves room on the other side, inside. A defender on the inside shoulder leaves room outside.",
+      "slide": 5
+    },
+    {
+      "id": "nfl11-kill-call",
+      "prompt": "Two plays are called in the huddle. At the line the quarterback calls kill. What happens?",
+      "options": [
+        "The offense runs the first play",
+        "The offense runs the second play",
+        "The offense calls a timeout instead"
+      ],
+      "answer": 1,
+      "why": "The kill call switches to the second of the two plays that were called in the huddle.",
+      "slide": 6
+    },
+    {
+      "id": "nfl11-helmet",
+      "prompt": "The play clock has 15 seconds left. What happens to the coach's voice in the quarterback's helmet?",
+      "options": [
+        "It gets louder",
+        "It switches to the defense",
+        "It cuts off"
+      ],
+      "answer": 2,
+      "why": "The coach's voice in the helmet cuts off when 15 seconds remain on the play clock, which is usually 40 seconds. From then on the quarterback is on his own.",
+      "slide": 7
+    },
+    {
+      "id": "nfl11-heavy-box-check",
+      "prompt": "The call is a run. The quarterback sees eight in the box against six blockers. What can he check to?",
+      "options": [
+        "A slower run",
+        "A pass",
+        "A kneel-down"
+      ],
+      "answer": 1,
+      "why": "Eight defenders in the box against six blockers favor the defense against a run, so a run-pass check can switch to a pass. A light box would favor the run.",
+      "slide": 9
+    }
+  ]
+}
