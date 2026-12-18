@@ -142,6 +142,8 @@ export interface FieldSpec extends Look {
   readonly tags?: readonly (PlayerRef & { readonly text: string })[];
   /** Extra room above the line of scrimmage; the defense stands this much farther back. */
   readonly room?: number;
+  /** Roles or labels left out of the picture, to show only part of the formation: "CB", "S", "WR". */
+  readonly omit?: readonly string[];
 }
 
 const esc = (text: string) =>
@@ -562,14 +564,22 @@ export function scene(spec: FieldSpec): Scene {
           dy: p.dy - room,
         }))),
   ];
-  const players = tagged.map((p) => ({ ...p }));
+  const omit = spec.omit ?? [];
+  const players = tagged
+    .filter((p) => !omit.includes(p.role) && !omit.includes(p.label))
+    .map((p) => ({ ...p }));
   for (const t of spec.tags ?? []) {
     const i = find(players, t);
     const p = players[i];
     if (p !== undefined) players[i] = { ...p, label: t.text };
   }
   const legend = spec.legend ?? false;
-  const losY = (spec.defense === undefined ? 22 : 98) + room;
+  // with players left out the top comes down to the highest one left, and his label
+  const top = Math.max(...players.map((p) => -p.dy)) + MARKER / 2 + 16;
+  const losY =
+    omit.length > 0
+      ? Math.max(22 + room, top)
+      : (spec.defense === undefined ? 22 : 98) + room;
   const arrows = (spec.arrows ?? []).map((a) => resolveArrow(a, players, losY));
   for (const a of arrows) {
     const [x] = labelSpot(a) ?? [WIDTH / 2];
@@ -799,7 +809,11 @@ export function describeField(spec: FieldSpec): string {
       ? ""
       : ` Ringed: ${spec.rings.map((r) => r.note).join(", ")}.`;
   const title = spec.title === undefined ? "" : `${spec.title}. `;
-  return `${title}Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against}${counted} Circles are offensive players, the square is the center, X marks are defenders.${zones}${rings}${arrows}`;
+  const part =
+    spec.omit === undefined || spec.omit.length === 0
+      ? ""
+      : " Only part of the formation is drawn.";
+  return `${title}Offense in ${code} personnel${look}: ${describePersonnel(code)}${wide}.${spec.defense === undefined ? "" : against}${part}${counted} Circles are offensive players, the square is the center, X marks are defenders.${zones}${rings}${arrows}`;
 }
 
 /** An offense, and a defense across the line of scrimmage if there is one. */
