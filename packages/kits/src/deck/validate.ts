@@ -1,9 +1,18 @@
 import { manifestSchema } from "@joes-learning-app/schema";
 import { narrationProblems, voiceProblems } from "../narration/rules";
 import { asRecord, list, text } from "../lenient";
-import { questionProblems, type QuestionEntry } from "../questions";
+import {
+  questionProblems,
+  type QuestionEntry,
+  type QuestionFacts,
+} from "../questions";
 import type { BuildProblem, DeckSource } from "../types";
-import { deckManifest, questionPlaces, teachingSlides } from "./manifest";
+import {
+  checkPlace,
+  deckManifest,
+  questionPlaces,
+  teachingSlides,
+} from "./manifest";
 import { visibleText } from "./markup";
 
 /** The most visible words on one slide; the voice carries the rest. Same limit as amanda-study. */
@@ -20,9 +29,11 @@ export const MAX_WORDS = 90;
  * - no slide has more than 90 visible words;
  * - each question has 3 to 5 different options, an answer that is one of them, a `why` and a
  *   unique slug id, and from 3 questions the key does not show in its place or its length
- *   (see `questions.ts`);
+ *   (see `questions.ts`). The questions of the slides and the check questions (`check`, which no
+ *   slide shows) are one list for these rules, and a problem of a check question says
+ *   `check question 2`;
  * - a question that names the slide that teaches it (`teaches`) names exactly one teaching slide
- *   before it;
+ *   before it; a check question must name one, and it may be any teaching slide of the deck;
  * - figures are numbered 1, 2, 3 in order;
  * - the engine is `polly` or `edge-tts`, and the voice is one of the voices of that engine
  *   (`SPEECH_VOICES` or `EDGE_TTS_VOICES`);
@@ -93,18 +104,20 @@ export function validateDeck(source: DeckSource): BuildProblem[] {
         });
       }
     }
-    if (asked !== undefined) {
-      entries.push({
-        where,
-        question: {
-          id: text(asked.id),
-          text: text(asked.stem),
-          options: list(asked.options).map(text),
-          answer: asked.answer as number,
-          why: text(asked.why),
-        },
-      });
-    }
+    if (asked !== undefined) entries.push({ where, question: facts(asked) });
+  });
+
+  if (source.check !== undefined && !Array.isArray(source.check)) {
+    out.push({
+      where: "deck",
+      message:
+        "check is not a list. Give a list of check questions, or leave it out.",
+    });
+  }
+  list(source.check).forEach((raw, index) => {
+    const where = checkPlace(index);
+    const asked = asRecord(raw);
+    entries.push({ where, question: facts(asked) });
   });
 
   out.push(...questionProblems(entries, { markup: true }));
@@ -116,6 +129,17 @@ export function validateDeck(source: DeckSource): BuildProblem[] {
   }
   out.push(...manifestProblems(source));
   return out;
+}
+
+/** What the question rules need of a question of the source, a slide's or a check question. */
+function facts(asked: Record<string, unknown>): QuestionFacts {
+  return {
+    id: text(asked.id),
+    text: text(asked.stem),
+    options: list(asked.options).map(text),
+    answer: asked.answer as number,
+    why: text(asked.why),
+  };
 }
 
 /** What an author calls the fields of a question in the manifest. */

@@ -65,7 +65,7 @@ A field that is not in the table is refused. A quiz has no `entry`.
 
 Give `slide` to a question that a deck teaches. When the learner misses it, the done screen of the app links to that slide: "Look again: slide 4". A question with no `slide` shows its `why` only. In a narrated deck, which is built, give the question slide `teaches`, the heading of the slide that teaches it; the build writes the number ([kits.md](kits.md)).
 
-**The order of the questions.** In a narrated deck the `questions` of the manifest are the questions of the slides, in the order of the slides, and then the **check questions**: the optional `check` list of the source, in its order. A check question is asked by no slide, only by the check at the end of the session (see [app.md](app.md)), so it is the way to ask a deck's learner a new question after the deck. It has `id`, `stem`, `options`, `answer`, `why` and `teaches` (required: the heading of the teaching slide that it tests, which gives its `slide`).
+**The order of the questions.** In a narrated deck the `questions` of the manifest are the questions of the slides, in the order of the slides, and then the **check questions**: the optional `check` list of the source, in its order. A check question is asked by no slide, only by the check at the end of the session (see [app.md](app.md)), so it is the way to ask a deck's learner a new question after the deck. It has `id`, `stem`, `options`, `answer`, `why` and `teaches` (required: the heading of the teaching slide that it tests, which gives its `slide`), and the same rules as a slide question ([kits.md](kits.md)).
 
 The checker words a missing or wrong key and a missing or blank `why` for an author, and names the question by its place and id: `manifest.json: question 2 ("obs-4") has no why. Add a "why": the reason that is shown after the answer.`
 
@@ -250,8 +250,8 @@ A deck is a `DeckSource`: `{ id, version, title, track, engine?, voice?, slides,
 - there are no slides, or a slide has blank `say`;
 - `say` is over 3000 characters, or has a symbol that a voice reads badly: use letters, numbers, spaces and `. , ; : ? ! ' ’ " “ ” ( ) - – —` only;
 - a slide has more than 90 visible words;
-- a question has no text, or no unique id (a slug), or fewer than 3 or more than 5 different options, or an `answer` that is not one of them, or no `why`;
-- with 3 or more questions, the right answer is always in one place, or is the longest option in most questions;
+- a question, on a slide or in `check`, has no text, or no unique id (a slug; an id is unique across both), or fewer than 3 or more than 5 different options, or an `answer` that is not one of them, or no `why`;
+- with 3 or more questions, counting the slide questions and the check questions together, the right answer is always in one place, or is the longest option in most questions;
 - the figures are not numbered 1, 2, 3 in order;
 - the `engine` is not `polly` or `edge-tts`, or the `voice` is not one of the voices of that engine.
 
