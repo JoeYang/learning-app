@@ -1,0 +1,13 @@
+{
+  "id": "nfl",
+  "version": 1,
+  "title": "NFL football, read like a coach",
+  "summary": "Sixteen short sessions to watch the NFL like a coach: who is on the field and where they line up, how runs and passes are built, what the defense is doing, how a quarterback reads it, and why a play was called. The running example is the 2026 San Francisco 49ers. Each session goes principle, rules, cases, then five questions.",
+  "screen": "phone",
+  "phases": [
+    {
+      "title": "What am I looking at before the snap?",
+      "items": ["nfl-02-personnel"]
+    }
+  ]
+}

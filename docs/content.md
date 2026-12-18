@@ -171,3 +171,20 @@ Where things live:
 - `content/src/java-low-latency-<nn>-<name>.ts` is the source of a session; `content/src/java-low-latency/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
 - `content/src/java/lowlatency/<package>/` is the Java of one session: the classes whose `// snippet:` regions its slides show, and a `Check` that runs every behaviour the slides state about the code. It uses the JDK alone, with no library.
 - `content/src/java-low-latency/sources-<nn>-<mm>.md` are the fact ledgers. A statement on a slide is one of three kinds: a sourced fact (what a Java release does, a JEP, a library's design, a measured number), with its quote and its source; common practice, which carries no specific number, version or name; or the course's own story and view, which the slide marks ("Suppose", "Our guidance"). Before a session is shown, a second agent checks it against the ledger, the sources and the running Java.
+
+## The NFL course
+
+The topic `nfl` (`content/topics/nfl.json`, a phone topic) is a course of narrated decks to watch the NFL like a coach: who is on the field and where they line up, how runs and passes are built, what the defense is doing, how a quarterback reads it, and why a play is called. It is planned as 16 sessions in 6 phases, with the 2026 San Francisco 49ers as the running example. Only the written sessions are in the topic, so far session 2, the pilot.
+
+Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. The last case slide is "Watch for": one thing to look for in the next 49ers game, which no question tests. `nfl.test.ts` runs `describeCourse` on it.
+
+**This course has no fact ledger**, because the person chose to go without ("dont need to be so precise"). The football concepts are written from sound knowledge. The 2026 specifics (names, numbers, games) come only from one dated research note, and a deck does not state a detail that the note does not have: it describes the idea in general. The title slide of a deck gives the date of those facts. In the narration the team is "Forty-Niners", and a hard name is respelled.
+
+| #   | Id                 | Subject                        |
+| --- | ------------------ | ------------------------------ |
+| 2   | `nfl-02-personnel` | Personnel: who is on the field |
+
+Where things live:
+
+- `content/src/nfl-<nn>-<name>.ts` is the source of a session; `content/src/nfl/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
+- `content/src/nfl/diagrams.ts` draws every figure of the course as inline SVG from data: a field strip with the line of scrimmage, offensive players as circles (the center a square), defenders as X marks, and a strip of the five boxes of a personnel code. An offense comes from a code such as "21", a defense from "base", "nickel" or "dime", and the `aria-label` is written from the same data, so a picture cannot disagree with its words. A drawing has no `id` and no `<marker>` and sets its colours inline, because a deck is one document. `content/test/nfl-diagrams.test.ts` tests it: every player is inside the view box and apart from the others, an offense has 11 with at least 7 on the line, a defense has 11 with 4, 5 or 6 defensive backs, and labels are escaped.
