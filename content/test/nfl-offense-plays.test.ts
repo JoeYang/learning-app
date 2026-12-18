@@ -369,6 +369,31 @@ describe("the routes and concepts of session 7", () => {
     expect(crosses(a?.points ?? [], b?.points ?? [])).toBe(true);
   });
 
+  it("smash from trips, for a question: a hitch and a corner on the left, from a new alignment", () => {
+    const { s, x, ring } = sides("smash trips");
+    const [hitch, corner] = depths(s);
+    expect(hitch).toBeLessThan(corner ?? NaN);
+    expect(x.every((v) => v < 180)).toBe(true);
+    expect(ring).toMatchObject({ role: "CB", x: 30 });
+    // trips: three receivers on the left, and the inner one runs nothing
+    const left = s.players.filter((p) => p.role === "WR" && p.x < 180);
+    expect(left).toHaveLength(3);
+    expect(x).toHaveLength(2);
+    expect(
+      scene(CONCEPTS.smash).players.filter((p) => p.role === "WR" && p.x > 180),
+    ).toHaveLength(2);
+  });
+
+  it("mesh from trips, for a question: the tight end and the inner receiver cross from opposite sides", () => {
+    const { s, x } = sides("mesh trips");
+    expect(Math.max(...depths(s))).toBeLessThan(25);
+    expect(Math.min(...x)).toBeLessThan(180);
+    expect(Math.max(...x)).toBeGreaterThan(180);
+    const [a, b] = s.arrows ?? [];
+    expect(crosses(a?.points ?? [], b?.points ?? [])).toBe(true);
+    expect(s.rings).toHaveLength(2);
+  });
+
   it("drive: a dig over a shallow cross; dagger: a dig under the seam; both ring a defender", () => {
     const drive = depths(scene(CONCEPTS.drive));
     expect(drive[1]).toBeGreaterThan(drive[0] ?? NaN);

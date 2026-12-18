@@ -256,6 +256,64 @@ export const CONCEPTS = {
       ),
     ],
   },
+  /** Smash from trips to the left, for a question: a new alignment, with the inner receiver not running. */
+  "smash trips": {
+    ...PART,
+    set: "3x1",
+    mirror: true,
+    defense: "base",
+    room: 14,
+    rings: [{ who: "CB", near: 30, note: "the cornerback on the left" }],
+    arrows: [
+      route(
+        "X",
+        [
+          [30, -24],
+          [38, -4],
+        ],
+        "the outside receiver runs a hitch: up, then back",
+      ),
+      route(
+        "slot",
+        [
+          [66, -76],
+          [34, -92],
+        ],
+        "the middle receiver runs a corner behind it",
+        66,
+      ),
+    ],
+  },
+  /** Mesh from trips, for a question: the single tight end and the inner receiver of the three cross. */
+  "mesh trips": {
+    ...PART,
+    set: "3x1",
+    defense: "base",
+    room: 14,
+    rings: [
+      { who: "LB", near: 110, note: "the linebacker on the left" },
+      { who: "LB", near: 250, note: "the linebacker on the right" },
+    ],
+    arrows: [
+      route(
+        "TE",
+        [
+          [150, -14],
+          [262, -18],
+        ],
+        "the tight end crosses to the right, shallow",
+      ),
+      route(
+        "slot",
+        [
+          [226, -8],
+          [104, -6],
+        ],
+        "the inner receiver crosses to the left, shallow, passing close to him",
+        258,
+      ),
+    ],
+  },
   /** Yankee: a deep post and a deep cross, off a play fake, with the tight end kept in to block. */
   yankee: {
     backfield: "I",
@@ -324,7 +382,7 @@ export function concept(name: Concept, options: ConceptOptions = {}): string {
     ...(keep && rings !== undefined ? { rings } : {}),
     ...(options.defense === undefined ? {} : { defense: options.defense }),
     ...(options.zones === undefined ? {} : { zones: options.zones }),
-    title: options.title ?? name,
+    ...(options.title === "" ? {} : { title: options.title ?? name }),
   };
   return fieldDiagram(options.around === true ? turn(spec) : spec);
 }
