@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFENSES,
+  backfieldPanels,
   defenseFormation,
   lookFormation,
   strength,
@@ -474,5 +475,103 @@ describe("named looks", () => {
     expect(fieldDiagram({ backfield: "I" })).toContain("I formation");
     expect(fieldDiagram({ set: "2x2" })).toContain("tight end");
     expect(fieldDiagram({ offense: "21" })).not.toContain("strength");
+  });
+
+  it("draws a title and shaded zones inside the view box, with escaped words", () => {
+    const spec = {
+      set: "3x1",
+      title: 'a<b>"',
+      zones: [
+        { x: 240, dy: -4, w: 110, h: 52, label: "strong <side>", tone: "blue" },
+        { x: 10, dy: 20, w: 100, h: 40, label: "space", tone: "amber" },
+      ],
+    } as const;
+    const svg = fieldDiagram(spec);
+    expect(svg).toContain("a&lt;b&gt;&quot;");
+    expect(svg).toContain("strong &lt;side&gt;");
+    expect(svg).not.toContain("<side>");
+    expect(svg).toContain("Shaded: strong &lt;side&gt;, space.");
+    expect(svg).not.toMatch(CLASH);
+    expect(() =>
+      scene({ ...spec, zones: [{ ...spec.zones[0], x: 300 }] }),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("zone labels", () => {
+  it("name a zone at its top when it lies above the line of scrimmage, and at its bottom when it lies below", () => {
+    const svg = fieldDiagram({
+      set: "3x1",
+      defense: "base",
+      zones: [
+        { x: 6, dy: -92, w: 166, h: 90, label: "above", tone: "amber" },
+        { x: 188, dy: 0, w: 166, h: 96, label: "below", tone: "blue" },
+      ],
+    });
+    const y = (label: string) =>
+      Number(
+        new RegExp(`<text x="[\\d.]+" y="([\\d.]+)"[^>]*>${label}</text>`).exec(
+          svg,
+        )?.[1],
+      );
+    const los = scene({ set: "3x1", defense: "base" }).losY;
+    expect(y("above")).toBe(los - 92 + 12);
+    expect(y("below")).toBe(los + 96 - 5);
+  });
+
+  it("sit at the outer corner of a zone: left of the middle at its left, right of it at its right", () => {
+    const svg = fieldDiagram({
+      set: "3x1",
+      zones: [
+        { x: 6, dy: 0, w: 158, h: 96, label: "left", tone: "amber" },
+        { x: 196, dy: 0, w: 158, h: 96, label: "right", tone: "blue" },
+      ],
+    });
+    const at = (label: string) =>
+      new RegExp(
+        `<text x="([\\d.]+)" y="[\\d.]+" text-anchor="(\\w+)"[^>]*>${label}</text>`,
+      )
+        .exec(svg)
+        ?.slice(1);
+    expect(at("left")).toEqual(["11", "start"]);
+    expect(at("right")).toEqual(["349", "end"]);
+  });
+});
+
+describe("the backfield panels", () => {
+  it("draw each name in a panel of its own: the center, the quarterback and the backs, with the name below", () => {
+    const names = ["under", "shotgun", "pistol"] as const;
+    const svg = backfieldPanels(names);
+    expect(svg).toMatch(
+      /^<svg viewBox="0 0 360 \d+" width="360" role="img" aria-label="[^"]+"/,
+    );
+    expect(times(svg, 'data-role="QB"')).toBe(3);
+    expect(times(svg, 'data-role="C"')).toBe(3);
+    expect(times(svg, 'data-role="RB"')).toBe(3);
+    for (const title of ["under center", "shotgun", "pistol"]) {
+      expect(svg).toContain(`>${title}</text>`);
+    }
+    expect(svg).toContain("The quarterback stands right behind the center");
+    expect(svg).not.toMatch(CLASH);
+    const two = backfieldPanels(["I", "offset", "split"]);
+    expect(times(two, 'data-role="FB"')).toBe(3);
+    expect(times(two, 'data-role="RB"')).toBe(3);
+    expect(two).toContain(">I formation</text>");
+  });
+
+  it("keeps every player inside its panel, and refuses what it cannot draw", () => {
+    const svg = backfieldPanels(["I", "offset", "split"]);
+    const xs = [...svg.matchAll(/<circle cx="([\d.]+)"/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(xs.length).toBeGreaterThan(10);
+    for (const [i, x] of xs.entries()) {
+      expect(x, `circle ${String(i)}`).toBeGreaterThanOrEqual(10);
+      expect(x).toBeLessThanOrEqual(350);
+    }
+    expect(() => backfieldPanels([])).toThrow(RangeError);
+    expect(() =>
+      backfieldPanels(["I", "I", "I", "I"] as unknown as ["I"]),
+    ).toThrow(RangeError);
   });
 });
