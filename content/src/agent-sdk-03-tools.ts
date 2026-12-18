@@ -31,7 +31,7 @@ const SOURCE_WTA = `<span class="small">Writing effective tools for AI agents, A
 
 const deck: DeckSource = {
   id: "agent-sdk-03-tools",
-  version: 1,
+  version: 2,
   title: "Tools: the agent-computer interface",
   track: TRACK,
   engine: ENGINE,
@@ -229,6 +229,45 @@ const deck: DeckSource = {
       say: "Two tools are both described as Get logs. One reads gateway logs, the other database logs, and the model picks by guess. What fixes it? Tap the answer you think is right.",
       teaches: heading("Cases", "Two tools, one job"),
     }),
+  ],
+  check: [
+    {
+      id: "sdk3-c-input-name",
+      stem: "A refund tool for a support bot has one input called id. A refund is always for an order, but the model sometimes sends a customer id. Which change follows the rule on names?",
+      options: [
+        "Keep id, and let the tool guess its kind",
+        "Rename the input to order_id",
+        "Keep id, and add a longer system prompt",
+      ],
+      answer: 1,
+      why: "Name inputs without ambiguity: not user, but user_id. A bare id leaves the model to guess which id is meant, so make the implicit explicit in the name itself, as you would explain it to a new hire.",
+      teaches: heading("Rules", "Names and descriptions"),
+    },
+    {
+      id: "sdk3-c-handler-error",
+      stem: "A code-review agent's read_file tool fails because the path does not exist, and the handler reports it as an error. What happens to the run?",
+      options: [
+        "The loop stops, and the run fails",
+        "The SDK retries the call until it works",
+        "The error is hidden, and the model never sees it",
+        "The model reads it, and may retry or switch tools",
+      ],
+      answer: 3,
+      why: "A handler error does not stop the loop. The model reads the message and can retry, try a different tool, or explain the failure. That is why the message should say what failed and what to try.",
+      teaches: heading("Rules", "Errors the model can act on"),
+    },
+    {
+      id: "sdk3-c-high-signal",
+      stem: "A customer-lookup tool for a support bot returns plan_uuid and agent_uuid fields, which mean nothing to the model. Which change follows the rule on results?",
+      options: [
+        "Return the plan name and agent name instead",
+        "Return every field of the database row",
+        "Return the same fields as longer JSON",
+      ],
+      answer: 0,
+      why: "Results join the conversation, so return only high-signal information. Names beat cryptic identifiers: a plan name tells the model something, and a uuid tells it nothing.",
+      teaches: heading("Rules", "Results that fit the window"),
+    },
   ],
 };
 
