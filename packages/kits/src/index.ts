@@ -4,6 +4,7 @@ export { bridgeClientScript } from "./bridge-client";
 export { checkItem } from "./check/check-item";
 export { checkTopic } from "./check/check-topic";
 export type { TopicCheckOptions } from "./check/check-topic";
+export { SCREEN_MINUTES } from "./check/screen-limit";
 export type {
   CheckName,
   CheckOptions,
