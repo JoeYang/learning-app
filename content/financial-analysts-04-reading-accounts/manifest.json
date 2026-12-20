@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-04-reading-accounts",
+  "version": 1,
+  "title": "Reading the accounts",
+  "track": "What financial analysts do",
+  "minutes": 17,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa4-posters",
+      "prompt": "A printer delivers $5,000 of posters in March. The customer will pay in May. What do March's statements show?",
+      "options": [
+        "Nothing yet: the sale counts in May",
+        "Cash is up $5,000, and so are sales",
+        "Sales are up $5,000, and cash has not moved",
+        "The printer owes $5,000 until May"
+      ],
+      "answer": 2,
+      "why": "The sale counts when the posters are delivered. Until May, the $5,000 sits on the balance sheet as money owed by the customer.",
+      "slide": 3
+    },
+    {
+      "id": "fa4-oven",
+      "prompt": "On 1 January a bakery pays $60,000 for an oven that lasts six years. What does that year show?",
+      "options": [
+        "Profit −$10,000, cash −$60,000",
+        "Profit −$60,000, cash −$60,000",
+        "Profit −$10,000, cash −$10,000",
+        "Profit −$60,000, cash −$10,000"
+      ],
+      "answer": 0,
+      "why": "All the cash leaves on 1 January. Profit takes a charge of $60,000 ÷ 6 = $10,000 in each year that the oven lasts.",
+      "slide": 9
+    },
+    {
+      "id": "fa4-five-million",
+      "prompt": "A company's cash rose by $5m. Operations −$2m, investing −$1m, financing +$8m. What happened?",
+      "options": [
+        "It sold more, and its customers paid",
+        "It sold equipment that it did not need",
+        "It made a profit of $5m",
+        "It borrowed, or sold shares, while its own business used up cash"
+      ],
+      "answer": 3,
+      "why": "The plus is all in financing: cash from lenders or owners. The first group, running the business, used up $2m. More cash is not always good news.",
+      "slide": 8
+    },
+    {
+      "id": "fa4-toys",
+      "prompt": "In October a toy shop buys and pays for twice its usual stock, ready for December. It sells no more than usual in October. How does October look?",
+      "options": [
+        "Profit falls, and cash stays the same",
+        "Profit stays the same, and cash falls",
+        "Both fall by the cost of the toys",
+        "Both stay the same until December"
+      ],
+      "answer": 1,
+      "why": "The money has gone, so cash falls. But toys on the shelf are stock, not a cost. They reach the profit statement when they are sold.",
+      "slide": 10
+    },
+    {
+      "id": "fa4-warning",
+      "prompt": "Four companies each grew sales by 10% and made the same profit. Which finding would you ask about first?",
+      "options": [
+        "Its stock grew by 9%",
+        "It opened two new shops",
+        "Its customers owe 55% more than last year",
+        "Its cash from operations is above its profit"
+      ],
+      "answer": 2,
+      "why": "Customers' debts should grow about as fast as sales. When they grow much faster, the profit is sitting in unpaid bills, and some may never be paid.",
+      "slide": 19
+    }
+  ]
+}
