@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-01-several-jobs",
+  "version": 1,
+  "title": "One title, several jobs",
+  "track": "What financial analysts do",
+  "minutes": 17,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa1-oil",
+      "prompt": "An analyst asks: “We have lent to 40 oil companies. What do we lose if the oil price halves?” What kind of analyst is this?",
+      "options": [
+        "Risk",
+        "Equity research",
+        "Planning and analysis",
+        "Investment banking"
+      ],
+      "answer": 0,
+      "why": "The question is about many loans going wrong together, not about one borrower. That is risk. Its reader sets the limits.",
+      "slide": 10
+    },
+    {
+      "id": "fa1-note",
+      "prompt": "A note on an airline goes to 300 fund managers at seven in the morning, with a target price. Who wrote it?",
+      "options": [
+        "An analyst at one of the funds",
+        "The airline's planning team",
+        "An analyst at a broker",
+        "A credit analyst at a bank"
+      ],
+      "answer": 2,
+      "why": "Many readers at many firms, and a target price: that is a broker's research. A fund's analyst writes for one portfolio manager, and publishes nothing.",
+      "slide": 6
+    },
+    {
+      "id": "fa1-know",
+      "prompt": "A chain's results come out next week. Who may already know its sales, and what must they do?",
+      "options": [
+        "A broker's analyst, who may publish them",
+        "Its own analyst, who must keep them secret",
+        "A fund's analyst, who may trade on them",
+        "Nobody at all, until results day"
+      ],
+      "answer": 1,
+      "why": "The company's own analysts see the numbers first. In return they may not trade on them or hint at them. Brokers and funds wait for the public results.",
+      "slide": 11
+    },
+    {
+      "id": "fa1-lender",
+      "prompt": "A company's plan could double its profit, or leave it unable to pay its debts. An owner likes it. Why might its lender not?",
+      "options": [
+        "The lender has not read the accounts",
+        "The lender wants the company to stay small",
+        "Owners see private numbers, and lenders don't",
+        "If it works, the lender gets only the interest"
+      ],
+      "answer": 3,
+      "why": "The lender shares the bad outcome and not the good one. So credit analysts look hardest at the worst year.",
+      "slide": 9
+    },
+    {
+      "id": "fa1-disagree",
+      "prompt": "Two good analysts study the same accounts. One says “lend less”. The other says “open more shops”. What should you ask first?",
+      "options": [
+        "Which of them has the better spreadsheet?",
+        "Who does each of them write for?",
+        "Which of them has more experience?",
+        "Whose numbers are more recent?"
+      ],
+      "answer": 1,
+      "why": "They have the same numbers and different questions. One answers a lender, the other the company. Both can be right.",
+      "slide": 18
+    }
+  ]
+}

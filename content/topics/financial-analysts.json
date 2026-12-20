@@ -1,10 +1,14 @@
 {
   "id": "financial-analysts",
-  "version": 1,
+  "version": 2,
   "title": "What financial analysts do",
   "summary": "Their day, their responsibilities, their tools, and what success looks like. The sessions follow one quarter of a made-up café chain from two desks: an analyst inside the company, and one at a broker who writes for investors. Each session goes principle, rules, cases, then five questions.",
   "screen": "desktop",
   "phases": [
+    {
+      "title": "What is the job?",
+      "items": ["financial-analysts-01-several-jobs"]
+    },
     {
       "title": "What are they responsible for?",
       "items": ["financial-analysts-05-explaining"]
