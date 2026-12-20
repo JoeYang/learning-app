@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   ACTUAL,
   CAFES_BY_RIVAL,
+  CONSENSUS_NEXT_SALES,
+  CONSENSUS_PER_SHARE,
+  FLASH,
+  GUIDANCE,
   LAST_YEAR,
   MIX,
+  ORDERS_BY_TIME,
   PLAN,
   ingredientSplit,
   ordersEffect,
@@ -57,6 +62,33 @@ describe("quarter: one quarter of Harbour Roast, from its drivers to its profit"
     ["an endless driver", { ordersPerDay: Infinity }],
   ])("refuses %s", (_what, over: Partial<Drivers>) => {
     expect(() => quarter({ ...PLAN, ...over })).toThrow(RangeError);
+  });
+});
+
+describe("what people expected, and what the quarter was made of", () => {
+  it("beats the consensus on profit per share, by 12%", () => {
+    expect(quarter(ACTUAL).perShare).toBeCloseTo(0.0471, 4);
+    expect(quarter(ACTUAL).perShare / CONSENSUS_PER_SHARE - 1).toBeCloseTo(
+      0.12,
+      2,
+    );
+  });
+
+  it("guides investors to next-quarter sales 4% under the consensus", () => {
+    const middle = (GUIDANCE.low + GUIDANCE.high) / 2;
+    expect(middle / CONSENSUS_NEXT_SALES - 1).toBeCloseTo(-0.042, 3);
+  });
+
+  it("has a flash with the profit inside its range", () => {
+    const { operatingProfit } = quarter(ACTUAL);
+    expect(operatingProfit).toBeGreaterThan(FLASH.low);
+    expect(operatingProfit).toBeLessThan(FLASH.high);
+  });
+
+  it("has orders by time of day that add up to the plan and to the quarter", () => {
+    const times = Object.values(ORDERS_BY_TIME);
+    expect(times.reduce((n, t) => n + t.plan, 0)).toBe(PLAN.ordersPerDay);
+    expect(times.reduce((n, t) => n + t.actual, 0)).toBe(ACTUAL.ordersPerDay);
   });
 });
 
