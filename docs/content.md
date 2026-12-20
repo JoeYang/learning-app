@@ -225,11 +225,12 @@ The topic `financial-analysts` is a course of narrated decks on what financial a
 
 Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `financial-analysts.test.ts` runs `describeCourse` on it, with the desktop as its screen. The test also checks that the tables of a session are numbered in order. Session 5 was written first, to try the desktop look. The topic lists the sessions that are written.
 
-| #   | Id                                   | Subject                  |
-| --- | ------------------------------------ | ------------------------ |
-| 1   | `financial-analysts-01-several-jobs` | One title, several jobs  |
-| 2   | `financial-analysts-02-inside-month` | Inside: a month with Sam |
-| 5   | `financial-analysts-05-explaining`   | Explaining what happened |
+| #   | Id                                      | Subject                      |
+| --- | --------------------------------------- | ---------------------------- |
+| 1   | `financial-analysts-01-several-jobs`    | One title, several jobs      |
+| 2   | `financial-analysts-02-inside-month`    | Inside: a month with Sam     |
+| 3   | `financial-analysts-03-outside-quarter` | Outside: a quarter with Alex |
+| 5   | `financial-analysts-05-explaining`      | Explaining what happened     |
 
 Where things live:
 
