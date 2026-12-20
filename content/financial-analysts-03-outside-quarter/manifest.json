@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-03-outside-quarter",
+  "version": 1,
+  "title": "Outside: a quarter with Alex",
+  "track": "What financial analysts do",
+  "minutes": 19,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa3-airline",
+      "prompt": "An airline reports profit up 20%. Analysts had expected 30%. Nothing else is new. What is the share most likely to do?",
+      "options": [
+        "Rise by about 20%",
+        "Fall: people expected more",
+        "Stay still: profit is profit",
+        "Rise a little, because it is still growth"
+      ],
+      "answer": 1,
+      "why": "The price already held a rise of 30%. The news is the gap, and the gap is bad, though the profit is higher than last year.",
+      "slide": 3
+    },
+    {
+      "id": "fa3-tax",
+      "prompt": "A company beat the consensus by 3 cents a share. A lower tax bill, this once, was worth 4 cents. What does that tell you?",
+      "options": [
+        "Without it, the result was 1 cent short",
+        "It will beat by about 3 cents again next quarter",
+        "The consensus was too high",
+        "The business itself did 7 cents better"
+      ],
+      "answer": 0,
+      "why": "Take out what will not come again: 3 − 4 = −1. Without the tax bill it was a small miss. Always ask how it beat.",
+      "slide": 8
+    },
+    {
+      "id": "fa3-first-thing",
+      "prompt": "It is 07:00, and the results of a company that you cover are out. What do you do first?",
+      "options": [
+        "Call your largest client with the headline",
+        "Change the rating before anybody else does",
+        "Read it from the top, starting with the managers' comments",
+        "Read the tables in your own order, beside the forecasts"
+      ],
+      "answer": 3,
+      "why": "Your own fixed order, set against what was expected, shows the news and what is missing. The top of the release shows what the company wants you to see.",
+      "slide": 7
+    },
+    {
+      "id": "fa3-gym",
+      "prompt": "A gym chain's sales grew, but its number of members was flat. You get one question on the call. Which is best?",
+      "options": [
+        "“Congratulations! What are you proudest of this year?”",
+        "“Where do you see the industry in ten years?”",
+        "“How much of the growth was price, and are members leaving faster?”",
+        "“Could you repeat the sales figure?”"
+      ],
+      "answer": 2,
+      "why": "Its answer changes the forecast: growth from price alone is hard to repeat, and leavers may be hidden behind new members. The others bring a speech, or something you can look up.",
+      "slide": 11
+    },
+    {
+      "id": "fa3-dinner",
+      "prompt": "A friend who works at a company you cover tells you next week's sales figure. It is very good. What do you do?",
+      "options": [
+        "Raise your forecast, without saying why",
+        "Don't use it or pass it on, and tell compliance",
+        "Tell only your largest client",
+        "Wait a day, then publish it"
+      ],
+      "answer": 1,
+      "why": "It is important, and it is not public. Using it in any form, even in a quiet change to a forecast, crosses the line. Stop, and tell compliance.",
+      "slide": 13
+    }
+  ]
+}

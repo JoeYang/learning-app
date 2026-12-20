@@ -11,7 +11,10 @@
     },
     {
       "title": "What is their day like?",
-      "items": ["financial-analysts-02-inside-month"]
+      "items": [
+        "financial-analysts-02-inside-month",
+        "financial-analysts-03-outside-quarter"
+      ]
     },
     {
       "title": "What are they responsible for?",
