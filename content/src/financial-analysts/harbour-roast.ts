@@ -6,9 +6,11 @@
 
 /** 13 weeks. */
 export const DAYS = 91;
-const CAFE_COST = 150_000;
-const HEAD_OFFICE = 3_000_000;
-const INTEREST = 300_000;
+/** What a café costs a quarter, besides ingredients: rent, staff and its equipment charge. */
+export const CAFE_COST = 150_000;
+export const HEAD_OFFICE = 3_000_000;
+/** A quarter of 6% a year on a loan of 20 million. */
+export const INTEREST = 300_000;
 const TAX_RATE = 0.25;
 const SHARES = 20_000_000;
 
