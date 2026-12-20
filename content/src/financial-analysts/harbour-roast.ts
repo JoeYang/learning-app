@@ -50,6 +50,23 @@ export const LAST_YEAR: Drivers = { ...PLAN, cafes: 110 };
 export const CONSENSUS_SALES = 31_600_000;
 export const JUNE_FORECAST_SALES = 31_200_000;
 
+/** What outside analysts expected of profit per share, and of sales in the quarter after. */
+export const CONSENSUS_PER_SHARE = 0.042;
+export const CONSENSUS_NEXT_SALES = 33_400_000;
+
+/** What the company told investors to expect of the next quarter's sales. */
+export const GUIDANCE = { low: 31_500_000, high: 32_500_000 } as const;
+
+/** Sam's first estimate of operating profit, on the day after the quarter. */
+export const FLASH = { low: 1_300_000, high: 1_700_000 } as const;
+
+/** Orders per café per day, by the time of day: the plan, and what happened. */
+export const ORDERS_BY_TIME = {
+  morning: { plan: 200, actual: 172 },
+  lunch: { plan: 130, actual: 140 },
+  later: { plan: 120, actual: 118 },
+} as const;
+
 /** The actual quarter in two groups: the cafés with a new rival close by, and the others. */
 export const CAFES_BY_RIVAL = {
   near: { cafes: 30, ordersPerDay: 386 },
