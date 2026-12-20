@@ -18,7 +18,10 @@
     },
     {
       "title": "What are they responsible for?",
-      "items": ["financial-analysts-05-explaining"]
+      "items": [
+        "financial-analysts-04-reading-accounts",
+        "financial-analysts-05-explaining"
+      ]
     }
   ]
 }

@@ -38,6 +38,16 @@ Common practice, with no source: the order of the month and of the year, the fla
 
 Common practice, with no source: coverage of one industry, the preview, the order of reading, the call and its one question, the full note. Made up: Alex's quarter and times, the three companies with profit up 10%, and Harbour Roast's consensus and guidance.
 
+## Session 4: Reading the accounts
+
+| Slide                                           | Fact                                                                                                                                                                                                                                    | Source, read on 20 Dec 2026                                                                                                         |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Rules · “Adjusted” means something was left out | A company that gives a figure outside the standard rules must give the most comparable standard figure, and a reconciliation of the two                                                                                                 | [SEC Regulation G, 17 CFR 244.100](https://www.law.cornell.edu/cfr/text/17/244.100)                                                 |
+| Cases · A real one: Target, spring 2022         | Three months ended 30 April 2022, in millions: net earnings 1,009; depreciation and amortization 679; inventory (1,181); accounts payable (1,560); cash required for operating activities (1,394). “Everything else” is our subtraction | [Target 10-Q for the quarter, filed 27 May 2022](https://www.sec.gov/Archives/edgar/data/27419/000002741922000015/tgt-20220430.htm) |
+| the same                                        | “Total revenue increased 4.0 percent”; inventory of 15,083 against 10,539 a year before, which is 43% more                                                                                                                              | the same                                                                                                                            |
+
+Common practice, with no source: the three statements and how they join, depreciation, working capital, the lines to read first, the notes and leases. Made up: the office's $1,000, North and South, and the questions.
+
 ## Session 5: Explaining what happened
 
 | Slide                         | Fact                                                                                                                                                                 | Source, read on 20 Dec 2026                                                                                                                                |
