@@ -223,7 +223,7 @@ Where things live:
 
 The topic `financial-analysts` is a course of narrated decks on what financial analysts do: their day, what they are responsible for, the tools they use, and what success looks like. It is the first **desktop** topic: 10 sessions of about 20 minutes, in the 16:9 look. It follows one quarter of Harbour Roast, a made-up café chain, from two desks: Sam, in planning and analysis inside the company, and Alex, in equity research at a broker.
 
-Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `financial-analysts.test.ts` runs `describeCourse` on it, with the desktop as its screen. Session 5 was written first, to try the desktop look. The topic lists the sessions that are written.
+Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `financial-analysts.test.ts` runs `describeCourse` on it, with the desktop as its screen. The test also checks that the tables of a session are numbered in order. Session 5 was written first, to try the desktop look. The topic lists the sessions that are written.
 
 | #   | Id                                 | Subject                  |
 | --- | ---------------------------------- | ------------------------ |
