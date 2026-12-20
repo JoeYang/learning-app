@@ -6,11 +6,16 @@ import type {
   DeckSource,
   QuestionSource,
 } from "@joes-learning-app/kits";
-import { validateDeck, visibleText } from "@joes-learning-app/kits";
+import {
+  SCREEN_MINUTES,
+  validateDeck,
+  visibleText,
+} from "@joes-learning-app/kits";
 import {
   ITEM_MAX_BYTES,
   manifestSchema,
   topicSchema,
+  type Screen,
 } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { ENGINE, STEP_MARK, STEPS, VOICE } from "../src/course/steps";
@@ -20,10 +25,12 @@ const CONTENT = join(import.meta.dirname, "..");
 /** Every part asks exactly this many questions, after its teaching. */
 const QUESTIONS = 5;
 
-/** A course: a phone topic of narrated decks that all have the same shape. */
+/** A course: a topic of narrated decks that all have the same shape. */
 export interface Course {
   /** The id of its topic: the file `content/topics/<topic>.json`. */
   readonly topic: string;
+  /** The screen of its topic, which also sets how long a session may be: the phone if left out. */
+  readonly screen?: Screen;
   /** The track that every part names. */
   readonly track: string;
   /** What the id of a part looks like. */
@@ -51,12 +58,21 @@ export function manifestQuestionsOf(
   return [...asked, ...(source.check ?? [])];
 }
 
+/** The screen of a course, and the most minutes of one session of it. */
+export function limitsOf({ screen = "phone" }: Pick<Course, "screen">): {
+  screen: Screen;
+  minutes: number;
+} {
+  return { screen, minutes: SCREEN_MINUTES[screen] };
+}
+
 /** The tests of the shape of a course (docs/content.md, "Courses"). */
 export function describeCourse(course: Course): void {
   const parts = course.parts.map((p) => [p.id, p] as const);
+  const limits = limitsOf(course);
 
   describe("the topic of the course", () => {
-    it("lists the written parts, in order, as a phone topic", async () => {
+    it(`lists the written parts, in order, as a ${limits.screen} topic`, async () => {
       const topic = topicSchema.parse(
         JSON.parse(
           await readFile(
@@ -65,7 +81,7 @@ export function describeCourse(course: Course): void {
           ),
         ),
       );
-      expect(topic.screen).toBe("phone");
+      expect(topic.screen).toBe(limits.screen);
       expect(topic.phases.flatMap((p) => p.items)).toEqual(
         course.parts.map((p) => p.id),
       );
@@ -152,13 +168,13 @@ export function describeCourse(course: Course): void {
     });
 
     run(
-      "links every question to its slide, and fits a phone topic",
+      `links every question to its slide, and fits a ${limits.screen} topic`,
       async () => {
         const m = await manifest();
         for (const q of m.questions ?? []) {
           expect(q.slide, q.id).toBeGreaterThan(1);
         }
-        expect(m.minutes).toBeLessThanOrEqual(10);
+        expect(m.minutes).toBeLessThanOrEqual(limits.minutes);
       },
     );
   });

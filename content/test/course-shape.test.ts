@@ -1,7 +1,7 @@
 import type { DeckSource } from "@joes-learning-app/kits";
 import { questionSlide, slide, titleSlide } from "@joes-learning-app/kits";
 import { describe, expect, it } from "vitest";
-import { manifestQuestionsOf } from "./course-shape";
+import { limitsOf, manifestQuestionsOf } from "./course-shape";
 
 const ask = (id: string) =>
   questionSlide({
@@ -60,5 +60,22 @@ describe("manifestQuestionsOf: the questions that the manifest of a built deck h
     expect(
       manifestQuestionsOf(source({ slides: [titleSlide("A.", "A.")] })),
     ).toEqual([]);
+  });
+});
+
+describe("limitsOf: the screen of a course, and the longest a session of it may be", () => {
+  it("is a phone topic of 10 minutes when the course names no screen", () => {
+    expect(limitsOf({})).toEqual({ screen: "phone", minutes: 10 });
+    expect(limitsOf({ screen: "phone" })).toEqual({
+      screen: "phone",
+      minutes: 10,
+    });
+  });
+
+  it("is a desktop topic of 45 minutes when the course names the desktop", () => {
+    expect(limitsOf({ screen: "desktop" })).toEqual({
+      screen: "desktop",
+      minutes: 45,
+    });
   });
 });
