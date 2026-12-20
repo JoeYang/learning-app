@@ -166,3 +166,44 @@ export function sameCafeGrowth(from: Drivers, to: Drivers): number {
   const perCafe = (d: Drivers) => d.ordersPerDay * d.averageOrder;
   return perCafe(to) / perCafe(from) - 1;
 }
+
+/** The amount in millions to two places, without its sign. */
+function millions(amount: number): { text: string; sign: -1 | 0 | 1 } {
+  if (!Number.isFinite(amount)) {
+    throw new RangeError(`an amount must be a number, not ${String(amount)}`);
+  }
+  const text = (Math.abs(amount) / 1e6).toFixed(2);
+  return { text, sign: text === "0.00" ? 0 : amount < 0 ? -1 : 1 };
+}
+
+/** An amount for a slide: "$31.40m", and "+$1.39m" for a gain when `sign` is set. */
+export function usd(amount: number, options: { sign?: boolean } = {}): string {
+  const { text, sign } = millions(amount);
+  const mark = sign < 0 ? "−" : sign > 0 && options.sign === true ? "+" : "";
+  return `${mark}$${text}m`;
+}
+
+/**
+ * The same amount for the voice, as a person would say it: "31.4 million dollars", and "200 thousand
+ * dollars" below a million. It says the rounded figure of the slide, so the two agree.
+ */
+export function usdSay(amount: number): string {
+  const { text, sign } = millions(amount);
+  if (sign === 0) return "nothing";
+  const shown = Number(text);
+  const said =
+    shown < 1
+      ? `${String(Math.round(shown * 1000))} thousand`
+      : `${String(shown)} million`;
+  return `${sign < 0 ? "minus " : ""}${said} dollars`;
+}
+
+/** A change for a slide, with its sign: "−1.7%". `digits` is the places after the point. */
+export function pct(change: number, digits = 1): string {
+  if (!Number.isFinite(change)) {
+    throw new RangeError(`a change must be a number, not ${String(change)}`);
+  }
+  const text = Math.abs(change * 100).toFixed(digits);
+  if (Number(text) === 0) return `${text}%`;
+  return `${change < 0 ? "−" : "+"}${text}%`;
+}

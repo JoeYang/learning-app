@@ -7,10 +7,13 @@ import {
   PLAN,
   ingredientSplit,
   ordersEffect,
+  pct,
   profitBridge,
   quarter,
   salesBridge,
   sameCafeGrowth,
+  usd,
+  usdSay,
   type Drivers,
 } from "../src/financial-analysts/harbour-roast";
 
@@ -145,5 +148,46 @@ describe("the facts that the cases turn on", () => {
       3,
     );
     expect(sameCafeGrowth(LAST_YEAR, ACTUAL)).toBeCloseTo(0, 3);
+  });
+});
+
+describe("usd and usdSay: one amount, for the slide and for the voice", () => {
+  it.each([
+    [31_397_912, "$31.40m", "31.4 million dollars"],
+    [-1_395_940, "−$1.40m", "minus 1.4 million dollars"],
+    [1_694_099, "$1.69m", "1.69 million dollars"],
+    [2_000_000, "$2.00m", "2 million dollars"],
+    [196_879, "$0.20m", "200 thousand dollars"],
+    [-72_645, "−$0.07m", "minus 70 thousand dollars"],
+    [999_999, "$1.00m", "1 million dollars"],
+    [0, "$0.00m", "nothing"],
+  ])("%d", (amount, shown, said) => {
+    expect(usd(amount)).toBe(shown);
+    expect(usdSay(amount)).toBe(said);
+  });
+
+  it("puts a plus before a gain when asked, and never signs a zero", () => {
+    expect(usd(1_385_202, { sign: true })).toBe("+$1.39m");
+    expect(usd(-532_350, { sign: true })).toBe("−$0.53m");
+    expect(usd(-4, { sign: true })).toBe("$0.00m");
+    expect(usdSay(-4)).toBe("nothing");
+  });
+
+  it("refuses an amount that is not a number", () => {
+    expect(() => usd(NaN)).toThrow(RangeError);
+    expect(() => usdSay(Infinity)).toThrow(RangeError);
+  });
+});
+
+describe("pct: a change, with its sign", () => {
+  it("rounds, signs a change and leaves nothing unsigned", () => {
+    expect(pct(-0.017)).toBe("−1.7%");
+    expect(pct(0.0723)).toBe("+7.2%");
+    expect(pct(0.145, 0)).toBe("+14%");
+    expect(pct(-0.0003)).toBe("0.0%");
+  });
+
+  it("refuses a change that is not a number", () => {
+    expect(() => pct(NaN)).toThrow(RangeError);
   });
 });

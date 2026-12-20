@@ -225,4 +225,4 @@ The topic `financial-analysts` is a course of narrated decks on what financial a
 
 Where things live:
 
-- `content/src/financial-analysts/harbour-roast.ts` is the model of the company: its drivers (cafés, orders per café per day, the average order, the ingredients) for the plan, the quarter that happened and the year before, and the sums that turn them into sales, profit and the causes of a change. Every figure on a slide comes from this file, and `harbour-roast.test.ts` recalculates it, so a slide cannot drift from the model.
+- `content/src/financial-analysts/harbour-roast.ts` is the model of the company: its drivers (cafés, orders per café per day, the average order, the ingredients) for the plan, the quarter that happened and the year before, and the sums that turn them into sales, profit and the causes of a change. `usd` and `usdSay` write one amount for the slide and for the voice. Every figure on a slide comes from this file, and `harbour-roast.test.ts` recalculates it, so a slide cannot drift from the model.
