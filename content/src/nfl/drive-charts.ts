@@ -3,11 +3,11 @@
  * snap of a drive. Gains run right and losses left, each row starts where the one before it
  * ended, and a flag moves the ball between two rows without a snap. `driveRows` is the data, the
  * yard where each row starts and ends; `driveChart` draws it. The pieces every NFL diagram shares
- * (`esc`, `num`, `stroke`, `head`) come from `svg.ts`. A deck is one document: no `id`, no
+ * (`esc`, `num`, `stroke`, `head`) come from `course/svg.ts`. A deck is one document: no `id`, no
  * `<marker>`, and colours inline.
  */
 
-import { HEAD, esc, head, num, stroke } from "./svg";
+import { HEAD, esc, head, num, stroke } from "../course/svg";
 
 /** A snap: the down and the yards to go before it, what the offense did, and the yards it gained. */
 export interface Snap {

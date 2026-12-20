@@ -9,7 +9,17 @@
  * because `.slide svg text` sets 15px (`packages/kits/src/deck/deck.css`).
  */
 
-import { HEAD, dist, esc, head, num, pt, stroke, toward, type Pt } from "./svg";
+import {
+  HEAD,
+  dist,
+  esc,
+  head,
+  num,
+  pt,
+  stroke,
+  toward,
+  type Pt,
+} from "../course/svg";
 
 export const WIDTH = 360;
 /** The width of a marker: no two players stand closer than this. */

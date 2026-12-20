@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HEAD, esc, head, num, pt, stroke, toward } from "../src/nfl/svg";
+import { HEAD, esc, head, num, pt, stroke, toward } from "../src/course/svg";
 
 describe("the shared SVG pieces of the NFL course", () => {
   it("escapes the characters that break markup or an attribute", () => {
