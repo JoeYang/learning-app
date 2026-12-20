@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { causeBars, levelBars } from "../src/financial-analysts/charts";
+import {
+  calendar,
+  causeBars,
+  chain,
+  levelBars,
+} from "../src/financial-analysts/charts";
 
 const rects = (svg: string) =>
   [
@@ -50,6 +55,21 @@ describe("causeBars: the causes of a change, as bars from zero", () => {
     });
     expect(odd).toContain("a&lt;b&gt; &amp; &quot;c&quot;");
     expect(odd).not.toMatch(/<marker|\sid=/);
+  });
+
+  it("writes the amounts as asked, such as in billions for a real company", () => {
+    const real = causeBars({
+      rows: [
+        { label: "Net earnings", amount: 1_009e6 },
+        { label: "Stock", amount: -1_181e6 },
+      ],
+      total: "Cash",
+      show: (a) => `${a < 0 ? "−" : "+"}$${Math.abs(a / 1e9).toFixed(2)}bn`,
+    });
+    expect(real).toContain("+$1.01bn</text>");
+    expect(real).toContain(
+      'aria-label="Net earnings +$1.01bn; Stock −$1.18bn; Cash −$0.17bn"',
+    );
   });
 
   it("draws causes that cancel out, with a total of nothing", () => {
@@ -120,6 +140,27 @@ describe("levelBars: levels from zero, beside a line to compare them with", () =
     expect(around).toContain('aria-label="Over 120; Under 90; last year 100"');
   });
 
+  it("draws no line when there is nothing to compare with, and writes a level as asked", () => {
+    const shares = levelBars({
+      rows: [
+        { label: "Collecting", value: 40 },
+        { label: "Deciding", value: 20 },
+      ],
+      show: (v) => `${String(v)}%`,
+    });
+    expect(shares).not.toContain("<line");
+    expect(shares).toContain(">40%</text>");
+    expect(shares).toContain('aria-label="Collecting 40%; Deciding 20%"');
+    const [a, b] = rects(shares);
+    expect((a?.w ?? 0) / (b?.w ?? 1)).toBeCloseTo(2, 2);
+  });
+
+  it("refuses levels that are all nothing, when no line gives a scale", () => {
+    expect(() => levelBars({ rows: [{ label: "a", value: 0 }] })).toThrow(
+      RangeError,
+    );
+  });
+
   it.each([
     ["no levels", { rows: [], mark: { label: "m", value: 1 }, unit: "u" }],
     [
@@ -140,5 +181,88 @@ describe("levelBars: levels from zero, beside a line to compare them with", () =
     ],
   ])("refuses %s", (_what, bad) => {
     expect(() => levelBars(bad)).toThrow(RangeError);
+  });
+});
+
+describe("calendar: days or weeks in rows, each with its work", () => {
+  const cells = [
+    { when: "Day 1", what: "Flash", tone: "amber" as const },
+    { when: "Day 2", what: "Check" },
+    { when: "Day 3", what: "Books\nclose", tone: "blue" as const },
+  ];
+  const svg = calendar({ cells, perRow: 2 });
+
+  it("fills a row, then starts the next, and no two cells overlap", () => {
+    const boxes = rects(svg);
+    expect(boxes).toHaveLength(3);
+    const [a, b, c] = boxes;
+    expect(a?.y).toBe(b?.y);
+    expect(b?.x).toBeGreaterThanOrEqual((a?.x ?? 0) + (a?.w ?? 0));
+    expect(c?.x).toBe(a?.x);
+    expect(c?.y).toBeGreaterThan(a?.y ?? 0);
+  });
+
+  it("tints a cell by its tone, and leaves one without a tone plain", () => {
+    expect(rects(svg).map((r) => r.fill)).toEqual([
+      "var(--amber-tint)",
+      "var(--paper)",
+      "var(--blue-tint)",
+    ]);
+  });
+
+  it("writes two lines of work as two lines, and as one for a screen reader", () => {
+    expect(svg).toContain(">Books</text>");
+    expect(svg).toContain(">close</text>");
+    expect(svg).toContain(
+      'aria-label="Day 1 Flash; Day 2 Check; Day 3 Books close"',
+    );
+  });
+
+  it.each([
+    ["no cells", { cells: [], perRow: 5 }],
+    ["rows of nothing", { cells, perRow: 0 }],
+    [
+      "words that are wider than the cell",
+      { cells: [{ when: "Day 1", what: "Reconciliation of all" }], perRow: 5 },
+    ],
+    [
+      "more than two lines",
+      { cells: [{ when: "Day 1", what: "a\nb\nc" }], perRow: 5 },
+    ],
+  ])("refuses %s", (_what, bad) => {
+    expect(() => calendar(bad)).toThrow(RangeError);
+  });
+});
+
+describe("chain: boxes from top to bottom, joined by arrows that say what passes", () => {
+  const boxes = [
+    { title: "Profit statement", lines: ["Net profit $0.94m"] },
+    { title: "Cash flow", lines: ["Starts at net profit", "Ends at −$2.10m"] },
+  ];
+  const svg = chain({ boxes, links: ["net profit"] });
+
+  it("stacks the boxes, with room for an arrow and its words between them", () => {
+    const [a, b] = rects(svg);
+    expect(a?.x).toBe(b?.x);
+    const heights = [...svg.matchAll(/ height="([\d.]+)" rx/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(b?.y).toBeGreaterThan((a?.y ?? 0) + (heights[0] ?? 0) + 20);
+    expect(svg).toContain(">net profit</text>");
+  });
+
+  it("says the same in words, and has no id and no marker", () => {
+    expect(svg).toContain(
+      'aria-label="Profit statement: Net profit $0.94m; then net profit; Cash flow: Starts at net profit, Ends at −$2.10m"',
+    );
+    expect(svg).not.toMatch(/<marker|\sid=/);
+  });
+
+  it.each([
+    ["one box", { boxes: boxes.slice(0, 1), links: [] }],
+    ["a missing link", { boxes, links: [] }],
+    ["a link too many", { boxes, links: ["a", "b"] }],
+  ])("refuses %s", (_what, bad) => {
+    expect(() => chain(bad)).toThrow(RangeError);
   });
 });
