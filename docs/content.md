@@ -228,6 +228,7 @@ Every session has the shape of a course, as "The Agent SDK course" describes it:
 | #   | Id                                   | Subject                  |
 | --- | ------------------------------------ | ------------------------ |
 | 1   | `financial-analysts-01-several-jobs` | One title, several jobs  |
+| 2   | `financial-analysts-02-inside-month` | Inside: a month with Sam |
 | 5   | `financial-analysts-05-explaining`   | Explaining what happened |
 
 Where things live:

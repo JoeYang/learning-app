@@ -10,6 +10,10 @@
       "items": ["financial-analysts-01-several-jobs"]
     },
     {
+      "title": "What is their day like?",
+      "items": ["financial-analysts-02-inside-month"]
+    },
+    {
       "title": "What are they responsible for?",
       "items": ["financial-analysts-05-explaining"]
     }
