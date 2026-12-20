@@ -1,6 +1,7 @@
 import type { DeckSource } from "@joes-learning-app/kits";
 import part01 from "../financial-analysts-01-several-jobs";
+import part02 from "../financial-analysts-02-inside-month";
 import part05 from "../financial-analysts-05-explaining";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
-export const PARTS: readonly DeckSource[] = [part01, part05];
+export const PARTS: readonly DeckSource[] = [part01, part02, part05];

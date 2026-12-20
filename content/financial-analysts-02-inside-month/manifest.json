@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-02-inside-month",
+  "version": 1,
+  "title": "Inside: a month with Sam",
+  "track": "What financial analysts do",
+  "minutes": 19,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa2-bill",
+      "prompt": "A hotel uses electricity in March. The bill arrives on 12 April, after March's books have closed. Where should the cost be?",
+      "options": [
+        "In April, when the bill arrived",
+        "In March, as an estimate",
+        "Half in March and half in April",
+        "In whichever month it is paid"
+      ],
+      "answer": 1,
+      "why": "The cost belongs to the month that used the power. Accounting puts in an estimate, an accrual, before the close, and corrects the small difference later.",
+      "slide": 6
+    },
+    {
+      "id": "fa2-flash",
+      "prompt": "It is the first working day. The finance chief asks for last month's profit. Supplier bills are still coming in. What is the best reply?",
+      "options": [
+        "“The books close on day 5, and nobody can say anything before then.”",
+        "“$2.14m.”",
+        "“It looks like a good month.”",
+        "“Between $1.9m and $2.3m. The last supplier bills are missing.”"
+      ],
+      "answer": 3,
+      "why": "That is a flash: early, a range, and honest about the gap. Waiting leaves the reader blind, and one exact figure claims more than anyone can know on day 1.",
+      "slide": 5
+    },
+    {
+      "id": "fa2-five-years",
+      "prompt": "A marketing manager asks for five years of sales, by product, by shop. What should the analyst do first?",
+      "options": [
+        "Ask what the manager will decide with it",
+        "Send it, so as not to keep them waiting",
+        "Refuse, because it is too much work",
+        "Send one year, and see if they complain"
+      ],
+      "answer": 0,
+      "why": "People ask for data when they need an answer. The decision shows which data matters, by when, and how exact. It may be one number.",
+      "slide": 11
+    },
+    {
+      "id": "fa2-cinema",
+      "prompt": "A cinema's tills show $40,000 more sales than its ledger. The days and the sites match. What is the most likely reason?",
+      "options": [
+        "The ledger was closed a week early",
+        "Tickets sold for films that have not been shown yet",
+        "One cinema was left out of the ledger",
+        "Visitors paid by card"
+      ],
+      "answer": 1,
+      "why": "If the days and the sites match, ask whether both mean the same by a sale. Money taken for a later film is owed to the visitor until the film is shown.",
+      "slide": 15
+    },
+    {
+      "id": "fa2-first",
+      "prompt": "Four things are waiting at one o'clock. Which comes first?",
+      "options": [
+        "The monthly report, due tomorrow",
+        "A director's question about a rival, “when you have time this week”",
+        "A buyer who signs a contract at three and needs a cost",
+        "A new chart for next month's meeting"
+      ],
+      "answer": 2,
+      "why": "A decision that is made today beats the monthly cycle and whatever is nice to know. At five past three, the cost is of no use to the buyer.",
+      "slide": 12
+    }
+  ]
+}
