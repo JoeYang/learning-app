@@ -1,5 +1,5 @@
 /**
- * The SVG pieces every diagram module of the NFL course shares: escaping, the number format, and
+ * The SVG pieces that the drawings of every course share: escaping, the number format, and
  * an arrow that bends smoothly through its points and ends in a small triangle. A deck is one
  * document, so an arrow draws its own head: there is no `<marker>` to point at.
  */

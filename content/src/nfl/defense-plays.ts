@@ -19,7 +19,7 @@ import {
   type Scene,
   type Zone,
 } from "./diagrams";
-import { HEAD, dist, esc, head, num, stroke, type Pt } from "./svg";
+import { HEAD, dist, esc, head, num, stroke, type Pt } from "../course/svg";
 
 /** How far apart the linemen of an offensive line stand in these drawings. */
 export const STEP = 32;

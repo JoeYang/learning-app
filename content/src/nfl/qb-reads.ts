@@ -18,7 +18,7 @@ import {
   type FieldSpec,
 } from "./diagrams";
 import { RUN_PLAYS, block, path } from "./offense-plays";
-import { esc, num, type Pt } from "./svg";
+import { esc, num, type Pt } from "../course/svg";
 
 export const DROPS = ["3-step", "5-step", "7-step", "shotgun"] as const;
 export type DropName = (typeof DROPS)[number];
