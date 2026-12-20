@@ -223,7 +223,15 @@ Where things live:
 
 The topic `financial-analysts` is a course of narrated decks on what financial analysts do: their day, what they are responsible for, the tools they use, and what success looks like. It is the first **desktop** topic: 10 sessions of about 20 minutes, in the 16:9 look. It follows one quarter of Harbour Roast, a made-up café chain, from two desks: Sam, in planning and analysis inside the company, and Alex, in equity research at a broker.
 
+Every session has the shape of a course, as "The Agent SDK course" describes it: principle, rules, cases, then five questions that each name their slide. `financial-analysts.test.ts` runs `describeCourse` on it, with the desktop as its screen. Session 5 was written first, to try the desktop look. The topic lists the sessions that are written.
+
+| #   | Id                                 | Subject                  |
+| --- | ---------------------------------- | ------------------------ |
+| 5   | `financial-analysts-05-explaining` | Explaining what happened |
+
 Where things live:
 
+- `content/src/financial-analysts-<nn>-<name>.ts` is the source of a session; `content/src/financial-analysts/parts.ts` lists the written sessions in order, and `common.ts` holds the track name.
+- `content/src/financial-analysts/sources.md` is the source list: every real number, quote and rule on a slide, with the page it was read on. The rest is common practice, or the course's own made-up examples. A second agent checks every session before it is published.
 - `content/src/financial-analysts/harbour-roast.ts` is the model of the company: its drivers (cafés, orders per café per day, the average order, the ingredients) for the plan, the quarter that happened and the year before, and the sums that turn them into sales, profit and the causes of a change. `usd` and `usdSay` write one amount for the slide and for the voice. Every figure on a slide comes from this file, and `harbour-roast.test.ts` recalculates it, so a slide cannot drift from the model.
 - `content/src/financial-analysts/charts.ts` draws the charts. `causeBars` shows the causes of a change as bars from zero, losses to the left and gains to the right, with their sum under a line. `levelBars` shows levels from zero beside a dashed line, such as the plan. Both write their `aria-label` from the same data and refuse data that cannot be drawn. `analyst-charts.test.ts` tests them: every bar starts at zero and is to scale.

@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-05-explaining",
+  "version": 1,
+  "title": "Explaining what happened",
+  "track": "What financial analysts do",
+  "minutes": 17,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa5-kiosk",
+      "prompt": "A kiosk planned 200 orders at $5. It served 180 at $6. Change orders first, then price. What was each one worth?",
+      "options": [
+        "Orders −$120, price +$200",
+        "Orders −$100, price +$180",
+        "Orders −$100, price +$200",
+        "Orders −$20, price +$100"
+      ],
+      "answer": 1,
+      "why": "Orders first, at the planned price: 20 fewer × $5 = −$100. Then the price, on the orders that were served: 180 × $1 = +$180. The plan was $1,000 and the result $1,080, so the parts add up.",
+      "slide": 7
+    },
+    {
+      "id": "fa5-cinema",
+      "prompt": "A cinema's average sale per visitor rose from $14 to $15. No price on its list changed. What happened?",
+      "options": [
+        "More visitors came than before",
+        "The cinema raised its prices by about 7%",
+        "Visitors chose more, or dearer, things",
+        "Its costs fell"
+      ],
+      "answer": 2,
+      "why": "An average can move with no price change: that is mix, what people chose. More visitors would raise total sales, not the average for each one.",
+      "slide": 8
+    },
+    {
+      "id": "fa5-repair",
+      "prompt": "A company's year ends in December. A repair planned for September is done in October instead, at the same cost. September is $80,000 under plan. What should the forecast for the full year say?",
+      "options": [
+        "No change: the cost comes in October",
+        "A saving of $80,000",
+        "A saving of $320,000, as it repeats each quarter",
+        "An extra cost of $80,000"
+      ],
+      "answer": 0,
+      "why": "This is timing. The cost moved from one month to the next, so September looks cheap and October looks dear. Over the year nothing has changed.",
+      "slide": 11
+    },
+    {
+      "id": "fa5-roadworks",
+      "prompt": "A manager says roadworks cut orders at the shops on one street. Which finding would count against that claim?",
+      "options": [
+        "Orders on the street fell in the week the works began",
+        "Orders came back when the works ended",
+        "The shops closest to the works lost the most",
+        "Orders fell as much on streets with no works"
+      ],
+      "answer": 3,
+      "why": "If the roadworks were the cause, streets without them should hold up. The same fall everywhere points to another cause. The other three are what the claim predicts.",
+      "slide": 12
+    },
+    {
+      "id": "fa5-outside",
+      "prompt": "A chain's sales per café grew 1%. Its menu prices rose 6%, and people buy the same things. What happened to orders per café?",
+      "options": [
+        "They rose about 1%",
+        "They fell about 5%",
+        "They rose about 7%",
+        "Nobody outside the company can tell"
+      ],
+      "answer": 1,
+      "why": "Sales per café are orders × price. 1.01 ÷ 1.06 = 0.953, so orders fell by about 5%. Two public numbers were enough.",
+      "slide": 18
+    }
+  ]
+}
