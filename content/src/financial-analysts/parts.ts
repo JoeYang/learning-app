@@ -5,6 +5,7 @@ import part03 from "../financial-analysts-03-outside-quarter";
 import part04 from "../financial-analysts-04-reading-accounts";
 import part05 from "../financial-analysts-05-explaining";
 import part06 from "../financial-analysts-06-what-comes-next";
+import part07 from "../financial-analysts-07-worth-the-money";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -14,4 +15,5 @@ export const PARTS: readonly DeckSource[] = [
   part04,
   part05,
   part06,
+  part07,
 ];
