@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-08-share-worth",
+  "version": 1,
+  "title": "Outside: what is the share worth?",
+  "track": "What financial analysts do",
+  "minutes": 17,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa8-peers",
+      "prompt": "A share costs $30 and should earn $2 a share next year. Similar companies cost 20 times next year's profit. What does that suggest?",
+      "options": [
+        "It is cheaper than its peers, and that settles it",
+        "It costs 60 times profit, so it is dear",
+        "It may be cheap at 15 times, unless it deserves less",
+        "It will rise by a third within a year"
+      ],
+      "answer": 2,
+      "why": "$30 ÷ $2 = 15 times, below its peers. That may mean it is cheap, or that investors see slower growth or more risk. The comparison is where the questions start.",
+      "slide": 5
+    },
+    {
+      "id": "fa8-assumes",
+      "prompt": "A share will earn $1 a share next year. Investors expect 10% a year. It costs $25. What does the price assume?",
+      "options": [
+        "That growth will add about $15 a share",
+        "That profit will fall",
+        "Nothing: $25 is its value with no growth",
+        "That investors now expect 25% a year"
+      ],
+      "answer": 0,
+      "why": "With no growth it would be worth $1 ÷ 10% = $10. The other $15 of the price pays for growth that has not happened yet.",
+      "slide": 7
+    },
+    {
+      "id": "fa8-exactly",
+      "prompt": "A company plans shops that will earn exactly the return its investors expect. Its profit will grow. Does the plan make a share worth more today?",
+      "options": [
+        "Yes, because its profit will grow",
+        "No: it adds nothing, as it earns only the rate",
+        "No, it is worth less, because the shops cost money",
+        "Yes, by as much as its profit grows"
+      ],
+      "answer": 1,
+      "why": "Each shop is worth exactly what it costs, so the plan adds nothing today: the owners could have had the same return elsewhere. Growth adds value only when it earns more than the rate.",
+      "slide": 8
+    },
+    {
+      "id": "fa8-mosaic",
+      "prompt": "Alex puts together the published accounts, the cafés listed on the company's website, and a café manager's passing remark that mornings are slow. Alex concludes that orders are still falling, which the company has not said. May Alex publish that view?",
+      "options": [
+        "No: only the company may say how its orders are going",
+        "Only after the company has agreed to it",
+        "Yes: it is built from public facts and a detail that matters little alone",
+        "No: anything a member of staff says is inside information"
+      ],
+      "answer": 2,
+      "why": "Putting public facts together, with a detail that is not important on its own, is the analyst's own work. What Alex may not use is important news that the company has told nobody else.",
+      "slide": 12
+    },
+    {
+      "id": "fa8-banker",
+      "prompt": "Which of these is not allowed before Alex's note is published?",
+      "options": [
+        "Compliance checks the disclosures at the end of the note",
+        "An editor shortens the reasons",
+        "The firm's bankers ask Alex to raise the rating",
+        "A colleague in research checks the sums in the model"
+      ],
+      "answer": 2,
+      "why": "Bankers may not review or approve research before it is published, and certainly may not push for a rating. Compliance, editors and fellow analysts may help.",
+      "slide": 13
+    }
+  ]
+}
