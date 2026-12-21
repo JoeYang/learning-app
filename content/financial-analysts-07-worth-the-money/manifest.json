@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-07-worth-the-money",
+  "version": 1,
+  "title": "Inside: is it worth the money?",
+  "track": "What financial analysts do",
+  "minutes": 16,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa7-sunk",
+      "prompt": "A company has spent $2m designing a product. Finishing it would cost $3m more, and bring in cash worth $2.5m today. What should it do?",
+      "options": [
+        "Finish it, or the $2m already spent is wasted",
+        "Stop: $3m more brings back only $2.5m",
+        "Finish it: $2.5m is more than $2m",
+        "Finish it: $2.5m of value beats none"
+      ],
+      "answer": 1,
+      "why": "The $2m is spent whatever happens. From here, $3m buys $2.5m of value, so finishing loses another $0.5m.",
+      "slide": 5
+    },
+    {
+      "id": "fa7-late",
+      "prompt": "The cost of a project is still paid today, but the cash it brings in will arrive two years later than planned. The total is the same. What happens to its net present value?",
+      "options": [
+        "Nothing: the total is the same",
+        "It falls",
+        "It rises, because there is more time",
+        "Only its payback changes"
+      ],
+      "answer": 1,
+      "why": "Later money is worth less today. The same cash, arriving later, is discounted more, while the cost is not, so the value falls. Payback gets longer too.",
+      "slide": 8
+    },
+    {
+      "id": "fa7-machines",
+      "prompt": "There is room for one machine. Each costs $50,000. A pays back within a year, then stops: it adds $5,000 of value. B pays back in three years and runs for ten: it adds $52,000. Cash is not short. Which?",
+      "options": [
+        "A, because it pays back sooner",
+        "Either: both add value",
+        "Neither, until B pays back faster",
+        "B, because it adds more value"
+      ],
+      "answer": 3,
+      "why": "When cash is not short, pick the project that adds more value. A quick payback wins only when cash is short.",
+      "slide": 12
+    },
+    {
+      "id": "fa7-rate",
+      "prompt": "Two plans promise the same cash: a café in a city where the chain has 40, and its first café in a new country. How should the analyst value them?",
+      "options": [
+        "At the same rate, since the cash is the same",
+        "At the rate of the loan that pays for them",
+        "The new country at a higher rate, for its higher risk",
+        "The new country at a lower rate, to encourage growth"
+      ],
+      "answer": 2,
+      "why": "The rate should match the risk of the project. A first café in a new country is less sure, so its cash is discounted more.",
+      "slide": 10
+    },
+    {
+      "id": "fa7-news",
+      "prompt": "Sam's yes rests on the 18 sites with no rival close by. Which news would most change it?",
+      "options": [
+        "The site surveys cost $0.1m more than planned",
+        "The rival will open next to 10 of those 18 sites",
+        "Head office will cost the same next year",
+        "The four cafés built in September cost a little more"
+      ],
+      "answer": 1,
+      "why": "The case turns on orders, and so on rivals. A café near the rival is barely worth its cost. The surveys and the four cafés are already spent, and head office does not change.",
+      "slide": 15
+    }
+  ]
+}
