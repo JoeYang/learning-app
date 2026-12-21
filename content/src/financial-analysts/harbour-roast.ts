@@ -11,8 +11,9 @@ export const CAFE_COST = 150_000;
 export const HEAD_OFFICE = 3_000_000;
 /** A quarter of 6% a year on a loan of 20 million. */
 export const INTEREST = 300_000;
-const TAX_RATE = 0.25;
-const SHARES = 20_000_000;
+export const TAX_RATE = 0.25;
+/** How many shares the owners hold between them. */
+export const SHARES = 20_000_000;
 
 /** What a quarter depends on. Money is in dollars. */
 export interface Drivers {
