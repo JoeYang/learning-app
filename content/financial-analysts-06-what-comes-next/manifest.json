@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-06-what-comes-next",
+  "version": 1,
+  "title": "Saying what comes next",
+  "track": "What financial analysts do",
+  "minutes": 17,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa6-three-numbers",
+      "prompt": "In December the board approves sales of $40m for next year. The chief executive tells staff to aim for $44m. In June, finance expects $38m. Which is the forecast?",
+      "options": [
+        "$40m",
+        "$44m",
+        "$38m",
+        "None: a forecast must be a range"
+      ],
+      "answer": 2,
+      "why": "$40m is the budget, fixed for the year. $44m is the target. $38m is today's best estimate, so it is the forecast.",
+      "slide": 4
+    },
+    {
+      "id": "fa6-check-first",
+      "prompt": "For a hotel, 1% on room prices moves profit 15%, 1% on rooms filled 10%, 1% on laundry 4%. Prices are fixed by contract for the year, and a large conference may move to another city. What do you check first?",
+      "options": [
+        "Room prices, because they move profit most",
+        "Rooms filled",
+        "Laundry, because it is a cost",
+        "None: each is only 1%"
+      ],
+      "answer": 1,
+      "why": "Room prices are large but already fixed. Rooms filled are large and unsure: the conference may go. Check what is both large and unsure.",
+      "slide": 7
+    },
+    {
+      "id": "fa6-gym",
+      "prompt": "Almost all of a gym's costs are rent and staff, and its profit is about a tenth of its fees. Its members fall by 5%. What happens to its profit?",
+      "options": [
+        "It falls by about 5%",
+        "It stays the same, because costs fall too",
+        "It falls by much more than 5%",
+        "It rises, because the gym is less crowded"
+      ],
+      "answer": 2,
+      "why": "Rent and staff cost the same with fewer members, so the lost fees come straight off the profit. A thin profit can lose far more than 5%.",
+      "slide": 14
+    },
+    {
+      "id": "fa6-too-low",
+      "prompt": "For eight quarters, a manager's sales forecasts were too low every time, by 1% to 3%. What is the most useful conclusion?",
+      "options": [
+        "They are biased: correct them for now, and find out why",
+        "The errors are small, so nothing at all needs doing",
+        "The manager has been unlucky in every one of them",
+        "Use last year plus 5% instead of the manager's forecasts"
+      ],
+      "answer": 0,
+      "why": "Being wrong the same way every time is bias, not luck. A steady bias can be corrected, and it has a cause, such as a bonus for beating the forecast.",
+      "slide": 17
+    },
+    {
+      "id": "fa6-beat",
+      "prompt": "A company reports profit 1% above the consensus. Its share price falls. Which is the likeliest reason?",
+      "options": [
+        "Beats are common, so a 1% beat was already expected",
+        "The consensus is set by the company itself, so it means little",
+        "Investors look only at sales, and never at profit",
+        "A beat of 1% is too small for anyone to notice"
+      ],
+      "answer": 0,
+      "why": "About three in four large companies beat each quarter, so a small beat is no surprise. What was expected, and what the company said about the future, move the price.",
+      "slide": 18
+    }
+  ]
+}

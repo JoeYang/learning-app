@@ -232,6 +232,7 @@ Every session has the shape of a course, as "The Agent SDK course" describes it:
 | 3   | `financial-analysts-03-outside-quarter`  | Outside: a quarter with Alex |
 | 4   | `financial-analysts-04-reading-accounts` | Reading the accounts         |
 | 5   | `financial-analysts-05-explaining`       | Explaining what happened     |
+| 6   | `financial-analysts-06-what-comes-next`  | Saying what comes next       |
 
 Where things live:
 
