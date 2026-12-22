@@ -1,6 +1,6 @@
 {
   "id": "financial-analysts",
-  "version": 3,
+  "version": 4,
   "title": "What financial analysts do",
   "summary": "Their day, their responsibilities, their tools, and what success looks like. The sessions follow one quarter of a made-up café chain from two desks: an analyst inside the company, and one at a broker who writes for investors. Each session goes principle, rules, cases, then five questions.",
   "screen": "desktop",
@@ -25,6 +25,10 @@
         "financial-analysts-07-worth-the-money",
         "financial-analysts-08-share-worth"
       ]
+    },
+    {
+      "title": "What tools do they use?",
+      "items": ["financial-analysts-09-toolkit"]
     }
   ]
 }
