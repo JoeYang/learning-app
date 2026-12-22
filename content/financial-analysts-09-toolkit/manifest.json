@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-09-toolkit",
+  "version": 1,
+  "title": "The toolkit, and how it goes wrong",
+  "track": "What financial analysts do",
+  "minutes": 15,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa9-tills",
+      "prompt": "Every month, a shop chain's analyst needs sales by shop, from the tills of 200 shops. Today each shop's file is copied in by hand. What is the best change?",
+      "options": [
+        "Ask each shop manager to email a total",
+        "Write a query that takes and adds up the tills' data",
+        "Buy planning software for the whole company",
+        "Keep copying, but more carefully"
+      ],
+      "answer": 1,
+      "why": "The task comes back every month and its steps are always the same: written steps run again, and leave a trace. Planning software is for many people typing into one model.",
+      "slide": 5
+    },
+    {
+      "id": "fa9-unsafe",
+      "prompt": "Which of these formulas in a profit model is unsafe?",
+      "options": [
+        "=Sales-Costs",
+        "=Profit*TaxRate",
+        "=Profit*0.25",
+        "=SUM(Costs)"
+      ],
+      "answer": 2,
+      "why": "0.25 is the tax rate, typed into the formula. If the rate changes, the input is updated and this cell is not. The others point only to named inputs and sums.",
+      "slide": 7
+    },
+    {
+      "id": "fa9-typed",
+      "prompt": "In a row of monthly costs, every month holds a formula except March, which holds a number someone typed in. The total is right today. What is the risk?",
+      "options": [
+        "None, as long as the total is right today",
+        "Excel will flag March when the inputs change",
+        "The total counts March twice",
+        "March won't move when the inputs do"
+      ],
+      "answer": 3,
+      "why": "A typed-in number does not move with the inputs, so the row and its total go quietly wrong later. With one formula across the row, checking one cell checks them all.",
+      "slide": 8
+    },
+    {
+      "id": "fa9-summary",
+      "prompt": "An AI tool sums up a company's results call and says that profit rose 12%. Alex wants to quote it in a note. What should Alex do first?",
+      "options": [
+        "Quote it: the tool read the whole call",
+        "Ask the tool whether it is sure",
+        "Check it in the company's release",
+        "Round it to 10%, to be safe"
+      ],
+      "answer": 2,
+      "why": "AI writes just as fluently when it is wrong. A number goes into a note only after it is checked against its source.",
+      "slide": 12
+    },
+    {
+      "id": "fa9-chatbot",
+      "prompt": "Sam wants help drafting the board memo on a plan that is not yet announced. Which is acceptable?",
+      "options": [
+        "A free public chatbot, if the plan's name is left out",
+        "A free public chatbot, if Sam deletes the chat afterwards",
+        "Any tool, as long as Sam checks the result",
+        "The AI tool the company has approved for its own data"
+      ],
+      "answer": 3,
+      "why": "Unpublished plans are confidential. Only a tool approved for the company's data may see them; a public tool may store what it is given.",
+      "slide": 13
+    }
+  ]
+}
