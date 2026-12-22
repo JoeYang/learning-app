@@ -1,0 +1,76 @@
+{
+  "id": "financial-analysts-10-what-good-looks-like",
+  "version": 1,
+  "title": "What good looks like",
+  "track": "What financial analysts do",
+  "minutes": 15,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "fa10-count",
+      "prompt": "A finance team ranks its analysts by how many reports each one sends a month. What is it most likely to get?",
+      "options": [
+        "Better forecasts",
+        "More reports, needed or not",
+        "Fewer, deeper reports",
+        "Analysts asked into more decisions"
+      ],
+      "answer": 1,
+      "why": "People aim at what they are counted on. A count of reports rewards reports, whether or not anyone uses them.",
+      "slide": 3
+    },
+    {
+      "id": "fa10-sign",
+      "prompt": "Which is the best sign that an analyst inside a company is doing well?",
+      "options": [
+        "Sends the most reports",
+        "Built the biggest model",
+        "Is asked before decisions are made",
+        "Works the longest hours"
+      ],
+      "answer": 2,
+      "why": "Being asked while the choice is still open means the work reaches decisions. The others can be true of an analyst whose work nobody uses.",
+      "slide": 6
+    },
+    {
+      "id": "fa10-paid",
+      "prompt": "At the same broker, one analyst has the most accurate forecasts in the industry. Another is ranked first by clients. On the evidence of this session, who is likely paid more?",
+      "options": [
+        "The most accurate",
+        "The one ranked first by clients",
+        "Both the same: pay is set by level",
+        "Neither: pay rests on banking deals"
+      ],
+      "answer": 1,
+      "why": "In the survey, rankings and votes were named far more often than accurate forecasts, and the study of pay found no evidence that pay rose with accuracy, though less accurate analysts were more likely to leave.",
+      "slide": 9
+    },
+    {
+      "id": "fa10-luck",
+      "prompt": "An analyst said buy because a new product would sell well. It flopped, but the share doubled when a rival bid for the company. How should the call be judged?",
+      "options": [
+        "A good call: the share doubled",
+        "Lucky: its reasons were wrong",
+        "A bad call, because the share should have fallen",
+        "It cannot be judged without the price target"
+      ],
+      "answer": 1,
+      "why": "The outcome was good for a reason the analyst did not foresee. A scorecard of reasons and outcomes shows whether the reasons tend to be right.",
+      "slide": 13
+    },
+    {
+      "id": "fa10-senior",
+      "prompt": "A senior analyst's forecasts are good, but each month a manager must tell them what to update and find the problems. What has the analyst not yet shown?",
+      "options": [
+        "Accuracy",
+        "Ownership: running the area unsteered",
+        "Speed",
+        "Enough years in the job"
+      ],
+      "answer": 1,
+      "why": "A senior analyst is judged on running an area without being steered: the work is reviewed, not redone. Correct work is taken for granted at that level.",
+      "slide": 12
+    }
+  ]
+}
