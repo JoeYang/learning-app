@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAB } from "../src/financial-analysts-lab";
 import { TRACK } from "../src/financial-analysts/common";
 import { PARTS } from "../src/financial-analysts/parts";
 import { describeCourse } from "./course-shape";
@@ -9,6 +10,7 @@ describeCourse({
   track: TRACK,
   id: /^financial-analysts-\d\d-[a-z0-9-]+$/,
   parts: PARTS,
+  extras: [{ id: LAB.id, after: "financial-analysts-09-toolkit" }],
 });
 
 describe("the tables of a session", () => {

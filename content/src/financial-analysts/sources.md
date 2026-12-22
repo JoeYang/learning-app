@@ -138,3 +138,11 @@ Made up: Harbour Roast's sheets, the times of the three ways, the four rows belo
 Common practice, with no source: success as a better decision by the reader; stand-ins and Goodhart's law in its common phrasing; how forecasters inside are judged; broker votes; how buy-side analysts are judged; judging decisions apart from outcomes.
 
 Made up: Kim and Lee, Sam's review, and how the café plan turned out.
+
+## Lab: work the Harbour Roast model
+
+No new real facts. Every figure comes from the model (`harbour-roast.ts`, `forecast.ts`, `the-case.ts`) through `lab-tables.ts`, which its tests recalculate.
+
+Common practice, with no source: predicting before trying; a check that divides one line by another; testing a downside; a higher rate for a riskier project.
+
+Made up: the colleague's sheet and its wrong reference, the 31 cafés near the rival at the start of step 4 (the 30 of session 3 and one of the new cafés), and the board's 12% for riskier sites.

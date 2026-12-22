@@ -37,6 +37,8 @@ export interface Course {
   readonly id: RegExp;
   /** The parts that are written so far, in the order of the topic. */
   readonly parts: readonly DeckSource[];
+  /** Items of the topic that are not parts, such as a lab: each comes right after the part it names. */
+  readonly extras?: readonly { readonly id: string; readonly after: string }[];
 }
 
 /** The step of a teaching slide, from its heading: "Rules · The ladder" is 1. */
@@ -72,7 +74,7 @@ export function describeCourse(course: Course): void {
   const limits = limitsOf(course);
 
   describe("the topic of the course", () => {
-    it(`lists the written parts, in order, as a ${limits.screen} topic`, async () => {
+    it(`lists the written parts and its extras, in order, as a ${limits.screen} topic`, async () => {
       const topic = topicSchema.parse(
         JSON.parse(
           await readFile(
@@ -82,8 +84,15 @@ export function describeCourse(course: Course): void {
         ),
       );
       expect(topic.screen).toBe(limits.screen);
+      const extras = course.extras ?? [];
+      expect(extras.map((e) => e.after)).toEqual(
+        extras.map((e) => course.parts.find((p) => p.id === e.after)?.id),
+      );
       expect(topic.phases.flatMap((p) => p.items)).toEqual(
-        course.parts.map((p) => p.id),
+        course.parts.flatMap((p) => [
+          p.id,
+          ...extras.filter((e) => e.after === p.id).map((e) => e.id),
+        ]),
       );
     });
   });
