@@ -140,7 +140,7 @@ async function make(source: ItemSource, options: BuildOptions): Promise<Made> {
     const problems = validateDeck(deck);
     if (problems.length > 0) throw new BuildError(problems);
     const narration = await narrate(
-      deck.slides.map((slide) => slide.say),
+      deck.slides.map((slide) => slide.say ?? ""),
       {
         speaker: options.speaker,
         ...(deck.engine === undefined ? {} : { engine: deck.engine }),

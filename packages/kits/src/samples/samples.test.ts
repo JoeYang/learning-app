@@ -148,7 +148,9 @@ describe("the narration is cached", () => {
     const changed: DeckSource = {
       ...deck,
       slides: deck.slides.map((slide, i) =>
-        i === 3 ? { ...slide, say: `${slide.say} Take your time.` } : slide,
+        i === 3
+          ? { ...slide, say: `${slide.say ?? ""} Take your time.` }
+          : slide,
       ),
     };
     const again = await build(changed, "second");
@@ -162,7 +164,7 @@ describe("the narration is cached", () => {
     const changed: DeckSource = {
       ...deck,
       slides: deck.slides.map((slide, i) =>
-        i === 0 ? { ...slide, say: `${slide.say} Welcome.` } : slide,
+        i === 0 ? { ...slide, say: `${slide.say ?? ""} Welcome.` } : slide,
       ),
     };
     await build(changed, "second");
