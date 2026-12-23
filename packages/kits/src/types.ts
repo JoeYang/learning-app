@@ -87,7 +87,11 @@ export interface QuestionSlideSource {
   heading: string;
   figure: string;
   question: QuestionSource;
-  say: string;
+  /**
+   * Question slides are not spoken: the slide shows everything that the question needs. A `say`
+   * here is left over from before, and the build ignores it; sources are taking it out.
+   */
+  say?: string;
 }
 
 export type SlideSource =

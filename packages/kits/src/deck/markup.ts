@@ -55,7 +55,8 @@ export interface QuestionSlideSpec {
   /** The index of the right option, from 0. */
   answer: number;
   why: string;
-  say: string;
+  /** Not spoken: question slides have no voice (see `QuestionSlideSource`). */
+  say?: string;
   /** A figure (markup), above the question or beside it. */
   figure?: string;
   /**
@@ -92,7 +93,7 @@ export function questionSlide(spec: QuestionSlideSpec): QuestionSlideSource {
     kind: "question",
     heading: spec.heading,
     figure: spec.figure ?? "",
-    say: spec.say,
+    ...(spec.say === undefined ? {} : { say: spec.say }),
     question: {
       id: spec.id,
       stem: spec.stem,
