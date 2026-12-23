@@ -43,7 +43,7 @@ const LINED_UP = renderScene(
 
 const deck: DeckSource = {
   id: "nfl-02-personnel",
-  version: 1,
+  version: 2,
   title: "Personnel: who is on the field",
   track: TRACK,
   engine: ENGINE,
@@ -158,7 +158,6 @@ const deck: DeckSource = {
       options: ["11", "12", "21", "22"],
       answer: 2,
       why: "The first digit counts the backs, the fullback too: 2. The second counts the tight ends: 1. The receivers are the rest of the 5: 2. So it is 21.",
-      say: "The Forty-Niners break the huddle with a running back, a fullback, a tight end and two receivers. What personnel is that? Tap the answer you think is right.",
       teaches: heading("Rules", "The two-digit code"),
     }),
     questionSlide({
@@ -169,7 +168,6 @@ const deck: DeckSource = {
       options: ["10", "12", "11", "21"],
       answer: 1,
       why: "The code counts roster positions, not where players stand. The TE out wide is still a tight end: 1 back (RB), 2 tight ends (TE, TE) and 2 receivers (X, Z). That is 12.",
-      say: "The offense lines up like the picture, with one back behind the quarterback. The labels are running back, tight end twice, X and Z. What personnel is it? Tap the answer you think is right.",
       teaches: heading("Rules", "The roster, not the spot"),
     }),
     questionSlide({
@@ -179,7 +177,6 @@ const deck: DeckSource = {
       options: ["Nickel", "Base", "Dime"],
       answer: 0,
       why: "Three corners and two safeties are 5 defensive backs. Base has 4 and dime has 6, so this is nickel.",
-      say: "The offense is in eleven personnel. The defense lines up with four linemen, two linebackers, a corner on each of three receivers, and two safeties. What is that defense? Tap the answer you think is right.",
       teaches: heading("Rules", "The defense answers"),
     }),
     questionSlide({
@@ -194,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Two backs and a tight end are more blockers, and nickel has fewer big defenders near the line. That tilts the odds toward the run. It is a tendency, never a certainty.",
-      say: "An offense sends out twenty-one personnel, and the defense answers with nickel: five defensive backs and two linebackers. What do the odds tilt toward? Tap the answer you think is right.",
       teaches: heading("Rules", "A tilt, not a rule"),
     }),
     questionSlide({
@@ -208,7 +204,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A back who catches, against a linebacker, tilts the odds toward the pass. The code still counts him as a back, and it is still only a tendency.",
-      say: "Kyle Yoos-check is the Forty-Niners' fullback, and he catches passes. A linebacker has to cover him. What does that matchup tilt toward? Tap the answer you think is right.",
       teaches: heading("Cases", "A fullback who catches"),
     }),
   ],

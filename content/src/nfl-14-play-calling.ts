@@ -116,7 +116,7 @@ const LATER = fieldDiagram({
 
 const deck: DeckSource = {
   id: "nfl-14-play-calling",
-  version: 1,
+  version: 2,
   title: "Play calling",
   track: TRACK,
   engine: ENGINE,
@@ -207,7 +207,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The opening script tests how the defense answers each look, so the coach learns early, while the plays are cheap to test.",
-      say: "Why do many coaches script their first fifteen or so plays? Tap the answer you think is right.",
       teaches: heading("Rules", "The script and the sheet"),
     }),
     questionSlide({
@@ -221,7 +220,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The boot punishes the end who chases the run: the quarterback fakes it and rolls away from him, to the side he left.",
-      say: "The defensive end chases the zone run down the line every time. Which call punishes him? Tap the answer you think is right.",
       teaches: heading("Rules", "Constraint plays"),
     }),
     questionSlide({
@@ -235,7 +233,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Breaking your own tendency is a call too. If the defense expects a run from that look, a pass from it has the best chance of any pass.",
-      say: "A defense has charted that an offense runs from one look. The offense calls a pass from it. What is that? Tap the answer you think is right.",
       teaches: heading("Rules", "Tendencies"),
     }),
     questionSlide({
@@ -249,7 +246,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "By our count of ESPN's play-by-play, about two thirds to three quarters of the snaps not in shotgun were runs, and about three quarters to nine tenths in shotgun were passes. A defense charts exactly that.",
-      say: "By our count of three games, what did the Forty-Niners mostly do when the quarterback was not in shotgun? Tap the answer you think is right.",
       teaches: heading("Cases", "What a defense would chart"),
     }),
     questionSlide({
@@ -263,7 +259,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A call is also a setup for later calls: the defense has charted the run, so linebackers and safeties step up, and the shot goes into the space behind them.",
-      say: "Early the offense runs outside zone from the I and gains. Later the same look is a deep pass off a run fake. What makes it work? Tap the answer you think is right.",
       teaches: heading("Cases", "Same look"),
     }),
   ],

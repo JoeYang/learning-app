@@ -53,7 +53,7 @@ const FIELD = { start: 29, from: 20, to: 100 } as const;
 
 const deck: DeckSource = {
   id: "nfl-16-a-drive",
-  version: 1,
+  version: 2,
   title: "A drive, read like a coach",
   track: TRACK,
   engine: ENGINE,
@@ -183,7 +183,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A play succeeds on first down with 40% of the yards needed: 4 of 10. Nine yards is more than that, even though it is not a first down.",
-      say: "Look at the picture. Twenty-ninth of November, fourth quarter. First and ten at the Seattle twenty-three. The Forty-Niners pass short right to Deebo Samuel for nine yards. Was it a success? Tap the answer you think is right.",
       teaches: heading("Rules", "Down and distance"),
     }),
     questionSlide({
@@ -194,7 +193,6 @@ const deck: DeckSource = {
       options: ["A pass", "A run", "A kick"],
       answer: 1,
       why: "In three 2026 games, by our count of ESPN's play-by-play, the 49ers mostly ran when not in shotgun. (On this snap Mac Jones ran up the middle for 1 yard.)",
-      say: "Look at the picture. Second and one at the Seattle fourteen. ESPN's line for the snap has no shotgun tag. By the tendency, what would a defense that charts the Forty-Niners expect? Tap the answer you think is right.",
       teaches: heading("Rules", "The look and the tag"),
     }),
     questionSlide({
@@ -205,7 +203,6 @@ const deck: DeckSource = {
       options: ["Open field", "Backed up", "Red zone"],
       answer: 2,
       why: "The red zone is inside the opponent's 20. Backed up is inside your own 10, and open field is the stretch in between.",
-      say: "Look at the picture. First and ten at the Seattle thirteen. Which zone of the field is that? Tap the answer you think is right.",
       teaches: heading("Rules", "The checklist"),
     }),
     questionSlide({
@@ -216,7 +213,6 @@ const deck: DeckSource = {
       options: ["Third and 2", "Third and 6", "First and 10"],
       answer: 1,
       why: "The next down follows from the yards: 2 to go, plus 4 lost, is 6. The ball is now at the Seattle 9.",
-      say: "Look at the picture. Second and two at the Seattle five. Kaelon Black runs left for a loss of four. What is the next down? Tap the answer you think is right.",
       teaches: heading("Rules", "Down and distance"),
     }),
     questionSlide({
@@ -227,7 +223,6 @@ const deck: DeckSource = {
       options: ["The tackler", "The kicker", "The defender on the pass"],
       answer: 2,
       why: "A name in square brackets is the defender on the pass. A tackler is named in parentheses, and a touchdown has none.",
-      say: "Look at the picture. ESPN's line ends: pass short right to C. McCaffrey for nine yards, touchdown, and then D. Hall in square brackets. Who is D. Hall? Tap the answer you think is right.",
       teaches: heading("Rules", "Brackets and scrambles"),
     }),
   ],

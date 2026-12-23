@@ -32,7 +32,7 @@ const SOURCE_TRACKER = `<span class="small">muffed.ai team page, through Week 15
 
 const deck: DeckSource = {
   id: "nfl-06-play-action",
-  version: 1,
+  version: 2,
   title: "Play action and the bootleg",
   track: TRACK,
   engine: ENGINE,
@@ -147,7 +147,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The fake has to match the run: the same steps, the same path. A different path tells the defense it is a fake, so the linebackers do not step up.",
-      say: "On a play fake, the back runs a different path from the one he runs on the real run. What does the defense learn? Tap the answer you think is right.",
       teaches: heading("Rules", "The fake"),
     }),
     questionSlide({
@@ -162,7 +161,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "This is a naked boot: no one blocks the backside end, so the quarterback must beat him with his legs or throw before he arrives. A guard would have to pull to block him.",
-      say: "Look at the picture. No one blocks the end on the side the quarterback rolls to. What must he do? Tap the answer you think is right.",
       teaches: heading("Rules", "Naked or guarded"),
     }),
     questionSlide({
@@ -177,7 +175,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A linebacker who steps up has left the middle of the field behind him. The pass is designed to use that space, with a route that crosses behind the linebackers.",
-      say: "On a fake, the linebackers step up toward the line before they drop. What does that give the pass? Tap the answer you think is right.",
       teaches: heading("Rules", "What the defense does"),
     }),
     questionSlide({
@@ -191,7 +188,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "By one tracker they move someone before the snap on about 60% of plays, the most in the league, and use play action on 22.5%, 18th of 32. So they lean on motion more. Trackers disagree on what counts.",
-      say: "By one tracker, through week fifteen, how do the Forty-Niners' motion and play action compare? Tap the answer you think is right.",
       teaches: heading("Cases", "Motion and play action"),
     }),
     questionSlide({
@@ -205,7 +201,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Analysts find that the value of play action barely tracks how well the run game is going. What matters is that the run look is believable to the defense.",
-      say: "A team's run game is struggling. What do analysts find about its play action? Tap the answer you think is right.",
       teaches: heading("Principle", "The same look, different plays"),
     }),
   ],

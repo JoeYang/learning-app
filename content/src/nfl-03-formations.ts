@@ -47,7 +47,7 @@ const SPACE_LEFT: Zone = {
 
 const deck: DeckSource = {
   id: "nfl-03-formations",
-  version: 1,
+  version: 2,
   title: "Formations: where they line up",
   track: TRACK,
   engine: ENGINE,
@@ -211,7 +211,6 @@ const deck: DeckSource = {
       options: ["Under center", "In the pistol", "In the shotgun"],
       answer: 2,
       why: "The shotgun puts the quarterback about 5 yards back, which gives the longest look at the defense. Under center is closest to the line, and the pistol is in between.",
-      say: "A quarterback wants the longest possible look at the defense before the snap. Where should he stand? Tap the answer you think is right.",
       teaches: heading("Rules", "Where the quarterback stands"),
     }),
     questionSlide({
@@ -222,7 +221,6 @@ const deck: DeckSource = {
       options: ["In an I", "Offset", "Split"],
       answer: 1,
       why: "The fullback stands a step to one side, and the running back stands behind the quarterback. That is offset backs. In an I both stand in a line, and in split backs both stand beside the quarterback.",
-      say: "Look at the picture. How are the two backs standing? Tap the answer you think is right.",
       teaches: heading("Rules", "Where the backs stand"),
     }),
     questionSlide({
@@ -233,7 +231,6 @@ const deck: DeckSource = {
       options: ["Bunch", "Stack", "3x1 trips", "Empty"],
       answer: 3,
       why: "The quarterback is alone in the backfield and all five receivers are spread out, one of them a back split wide. That is an empty set. A bunch and a stack pack receivers close, and trips has one receiver on the other side.",
-      say: "Look at the picture. What is this set called? Tap the answer you think is right.",
       teaches: heading("Rules", "Bunch, stack and empty"),
     }),
     questionSlide({
@@ -244,7 +241,6 @@ const deck: DeckSource = {
       options: ["The right", "The left", "Neither side"],
       answer: 0,
       why: "Count the receivers on each side, the tight end included: two on the left and two on the right. On a tie most teams call the tight end's side strong, and he stands on the right.",
-      say: "Look at the picture. By the common count, which side is strong? Tap the answer you think is right.",
       teaches: heading("Rules", "The strength"),
     }),
     questionSlide({
@@ -259,7 +255,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A tight split gives room to break outside, and puts the receiver close enough to block on the inside. A deep sideline route is no easier from there, and the other two do not depend on splits.",
-      say: "A receiver lines up just a few steps from the tackle. What does that tight split make easier? Tap the answer you think is right.",
       teaches: heading("Rules", "Tight splits"),
     }),
   ],

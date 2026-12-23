@@ -31,7 +31,7 @@ const SOURCE_KUBIAK = `<span class="small">ABC7, December 2026</span>`;
 
 const deck: DeckSource = {
   id: "nfl-05-run-blocking",
-  version: 1,
+  version: 2,
   title: "Run blocking, zone and gap",
   track: TRACK,
   engine: ENGINE,
@@ -146,7 +146,6 @@ const deck: DeckSource = {
       options: ["A zone run", "A gap run", "A pass play"],
       answer: 1,
       why: "A puller means gap: a lineman who runs behind the line is trapping or leading, which is gap blocking. In zone blocking the linemen step together and block areas.",
-      say: "Look at the picture. At the snap the left guard turns and runs behind the line. What does that suggest? Tap the answer you think is right.",
       teaches: heading("Rules", "The tell, at the snap"),
     }),
     questionSlide({
@@ -160,7 +159,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "When the first defender outside squeezes in, the edge is open, so the back goes around him: a bounce. A bang is for a defender who stays wide, and a bend is for a front side that is clogged.",
-      say: "On outside zone, the first defender outside the tight end squeezes down inside. What does the back choose? Tap the answer you think is right.",
       teaches: heading("Rules", "Bang, bend, bounce"),
     }),
     questionSlide({
@@ -171,7 +169,6 @@ const deck: DeckSource = {
       options: ["A", "B", "C", "D"],
       answer: 3,
       why: "The marked lane is outside the tight end: the D gap. A is between center and guard, B between guard and tackle, and C between tackle and tight end.",
-      say: "Look at the picture. Which gap is marked with the question mark? Tap the answer you think is right.",
       teaches: heading("Rules", "The gaps"),
     }),
     questionSlide({
@@ -181,7 +178,6 @@ const deck: DeckSource = {
       options: ["Inside zone", "Power", "Trap", "Split zone"],
       answer: 3,
       why: "A fullback or tight end who crosses the formation at the snap to block the backside end is the mark of split zone. Inside zone has no crossing blocker, and power and trap have a pulling lineman.",
-      say: "The linemen step together, and at the snap the fullback crosses behind the line to block the defensive end on the far side. Which run is it? Tap the answer you think is right.",
       teaches: heading("Rules", "Inside and split zone"),
     }),
     questionSlide({
@@ -191,7 +187,6 @@ const deck: DeckSource = {
       options: ["Trap", "Wide zone", "Counter", "Power"],
       answer: 1,
       why: "Shanahan-style offenses build their running game on outside zone, also called wide zone. Klay Kubiak, the 49ers' offensive coordinator, calls the run game the foundation.",
-      say: "In general words, which run is the base of a Shanahan-style offense? Tap the answer you think is right.",
       teaches: heading("Cases", "The base run"),
     }),
   ],

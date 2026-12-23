@@ -30,7 +30,7 @@ import { protect } from "./nfl/protection";
 
 const deck: DeckSource = {
   id: "nfl-08-protection",
-  version: 1,
+  version: 2,
   title: "Pass protection",
   track: TRACK,
   engine: ENGINE,
@@ -134,7 +134,6 @@ const deck: DeckSource = {
       options: ["None", "One", "Two"],
       answer: 0,
       why: "Six blockers match six rushers, so every rusher has a man and none is free. If the back had gone out for a pass, one rusher would be free.",
-      say: "The defense sends six rushers. The offense keeps in its five linemen and one back to block. How many rushers are free? Tap the answer you think is right.",
       teaches: heading("Principle", "The count"),
     }),
     questionSlide({
@@ -149,7 +148,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The Mike call names the middle linebacker. Once everyone knows where he is, each blocker can work out his own man from that one reference.",
-      say: "The center points at a defender and calls Mike. Whom does he mean? Tap the answer you think is right.",
       teaches: heading("Rules", "The Mike call"),
     }),
     questionSlide({
@@ -164,7 +162,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "With a free rusher the ball must come out at once, to the spot he left: a hot route. The quarterback has no time to wait, and running toward the rusher makes it worse.",
-      say: "Look at the picture. Six rush, five block, and the ringed rusher is free. What must the quarterback do? Tap the answer you think is right.",
       teaches: heading("Rules", "Hot routes"),
     }),
     questionSlide({
@@ -174,7 +171,6 @@ const deck: DeckSource = {
       options: ["Slide protection", "A hot route", "A chip"],
       answer: 2,
       why: "A chip is a quick hit on the edge rusher by a back or tight end, followed by his route. Slide protection moves the whole line, and a hot route is a receiver's early break.",
-      say: "A tight end hits the edge rusher, then runs his route. What is that called? Tap the answer you think is right.",
       teaches: heading("Rules", "The chip"),
     }),
     questionSlide({
@@ -188,7 +184,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Six rushers against five blockers means one rusher was free, which is where to start. It does not yet say why: the protection, a missed hot throw or the coverage can each be the reason.",
-      say: "Six rush and five block, and the quarterback is sacked. What does the count tell you first? Tap the answer you think is right.",
       teaches: heading("Cases", "A sack, counted"),
     }),
   ],

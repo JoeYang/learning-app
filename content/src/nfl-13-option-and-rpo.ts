@@ -30,7 +30,7 @@ import { readOption, rpo } from "./nfl/qb-reads";
 
 const deck: DeckSource = {
   id: "nfl-13-option-and-rpo",
-  version: 1,
+  version: 2,
   title: "Option and RPO",
   track: TRACK,
   engine: ENGINE,
@@ -134,7 +134,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A crashing end has taken the back away, so the quarterback keeps the ball and runs around him. If the end stayed wide, he would give.",
-      say: "In a read option, the end the quarterback reads crashes inside, toward the back. What does the quarterback do? Tap the answer you think is right.",
       teaches: heading("Rules", "The read option"),
     }),
     questionSlide({
@@ -148,7 +147,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "If the read defender stays, the run has the numbers, so the quarterback hands off. If he comes down for the run, the quarterback throws behind him.",
-      say: "In an R P O, the one defender the quarterback reads stays where he is and does not come down for the run. What does the quarterback do? Tap the answer you think is right.",
       teaches: heading("Rules", "The RPO"),
     }),
     questionSlide({
@@ -162,7 +160,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The line leaves the end alone because the quarterback is reading him: what the end does decides whether the ball is given or kept.",
-      say: "A read option leaves one defender unblocked on purpose. Which one? Tap the answer you think is right.",
       teaches: heading("Rules", "The read option"),
     }),
     questionSlide({
@@ -176,7 +173,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A lineman may be no more than one yard past the line when the quarterback throws a pass that crosses it. A throw behind the line is exempt, but this one crossed it.",
-      say: "On an R P O, a guard is three yards past the line when the quarterback throws a pass that crosses it. Is that legal? Tap the answer you think is right.",
       teaches: heading("Rules", "The one-yard rule"),
     }),
     questionSlide({
@@ -190,7 +186,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "From under center the quarterback's back is turned at the fake, and an RPO's throws are quick because of the one-yard rule, while play action sells deeper ones. It is a tendency, not a law.",
-      say: "Why do offenses built on play action from under center tend to run fewer R P Os? Tap the answer you think is right.",
       teaches: heading("Rules", "Under center"),
     }),
   ],

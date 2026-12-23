@@ -1,9 +1,9 @@
 {
   "id": "nfl-01-down-and-distance",
-  "version": 1,
+  "version": 2,
   "title": "Down, distance and the scoreboard",
   "track": "NFL football",
-  "minutes": 6,
+  "minutes": 7,
   "kind": "deck",
   "entry": "index.html",
   "questions": [

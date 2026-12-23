@@ -48,7 +48,7 @@ const DEEP = {
 
 const deck: DeckSource = {
   id: "nfl-07-route-concepts",
-  version: 1,
+  version: 2,
   title: "Route concepts",
   track: TRACK,
   engine: ENGINE,
@@ -165,7 +165,6 @@ const deck: DeckSource = {
       options: ["The cornerback", "The middle linebacker", "The deep safety"],
       answer: 0,
       why: "A hitch outside with a corner route behind it is smash: high and low on the cornerback. If he stays under the hitch, the corner is open behind him.",
-      say: "Look at the picture. A hitch, and a corner route behind it. Which defender are these two routes aimed at? Tap the answer you think is right.",
       teaches: heading("Rules", "Smash and flood"),
     }),
     questionSlide({
@@ -176,7 +175,6 @@ const deck: DeckSource = {
       options: ["Drive", "Dagger", "Smash", "Mesh"],
       answer: 3,
       why: "Two shallow crossers who pass close are mesh. Drive has a dig over one shallow cross, dagger a dig under a seam, and smash a hitch with a corner behind it.",
-      say: "Look at the picture. Two receivers cross at shallow depth, passing close to each other. What is this concept? Tap the answer you think is right.",
       teaches: heading("Rules", "Mesh and drive"),
     }),
     questionSlide({
@@ -186,7 +184,6 @@ const deck: DeckSource = {
       options: ["Flood, to the flat", "Dagger", "Smash, high and low"],
       answer: 1,
       why: "Dagger is aimed at the middle safety and the hook defenders: a seam route clears the middle, and a dig comes in under it. Smash targets the cornerback, and flood the flat or corner defender.",
-      say: "The quarterback is reading the middle safety and the hook defenders. Which concept is he running? Tap the answer you think is right.",
       teaches: heading("Rules", "Dagger and Yankee"),
     }),
     questionSlide({
@@ -196,7 +193,6 @@ const deck: DeckSource = {
       options: ["Smash", "Drive", "Flood"],
       answer: 1,
       why: "Drive targets a linebacker: a shallow cross, and a dig over it. Smash targets the cornerback, and flood the flat or corner defender.",
-      say: "The quarterback is reading a linebacker. Which of these concepts is built for that? Tap the answer you think is right.",
       teaches: heading("Rules", "Find the target"),
     }),
     questionSlide({
@@ -211,7 +207,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "That is Yankee: two deep routes from opposite sides, aimed at the deep safety, with the tight end or another blocker kept in to protect the throw.",
-      say: "Off play action, a deep post from one side and a deep crossing route from the other. Which defender is the target? Tap the answer you think is right.",
       teaches: heading("Cases", "Yankee, a shot play"),
     }),
   ],

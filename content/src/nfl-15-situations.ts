@@ -58,7 +58,7 @@ const STALL = driveChart({
 
 const deck: DeckSource = {
   id: "nfl-15-situations",
-  version: 1,
+  version: 2,
   title: "Situations: two minutes, red zone, fourth down",
   track: TRACK,
   engine: ENGINE,
@@ -243,7 +243,6 @@ const deck: DeckSource = {
       options: ["A timeout", "A down", "Five yards"],
       answer: 1,
       why: "A spike stops the clock, but it counts as a play: the offense gives up a down.",
-      say: "Ten seconds left and no timeouts. The quarterback takes the snap and spikes the ball. What does it cost? Tap the answer you think is right.",
       teaches: heading("Rules", "What stops the clock"),
     }),
     questionSlide({
@@ -257,7 +256,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "In the last two minutes of a half a catch out of bounds stops the clock until the snap. A run or a catch that stays in bounds keeps it running.",
-      say: "An offense is behind by four with one minute and thirty seconds left and no timeouts. Which play is most likely to stop the clock? Tap the answer you think is right.",
       teaches: heading("Rules", "The two-minute offense"),
     }),
     questionSlide({
@@ -267,7 +265,6 @@ const deck: DeckSource = {
       options: ["Room behind the defense", "The run", "The sideline"],
       answer: 0,
       why: "Near the goal line there is little field behind the defense, so deep zones become short ones and the windows close. Quick throws, fades, back-shoulder throws and rubs suit that space.",
-      say: "The ball is at the opponent's six. Compared with midfield, what does the short field take away from the offense? Tap the answer you think is right.",
       teaches: heading("Rules", "Red zone: less room"),
     }),
     questionSlide({
@@ -285,7 +282,6 @@ const deck: DeckSource = {
       options: ["One", "Two", "Three"],
       answer: 1,
       why: "One score adds at most 8, a touchdown and a two-point try, so 11 needs two. For example a touchdown with a two-point try, and a field goal.",
-      say: "Look at the scoreboard. US trail by eleven. What is the fewest number of scores that ties the game? Tap the answer you think is right.",
       teaches: heading("Rules", "Fourth down and the score"),
     }),
     questionSlide({
@@ -295,7 +291,6 @@ const deck: DeckSource = {
       options: ["A touchdown", "Two field goals", "A field goal"],
       answer: 2,
       why: "A field goal is worth 3, and the other team trails by 3. In the same way the 49ers' field goal on 29 Nov left Seattle needing a field goal to tie.",
-      say: "Tied twenty-four all, fourth and goal at the two, with one minute and thirty seconds left. A team kicks a field goal and makes it, twenty-seven to twenty-four. What does the other team need to tie? Tap the answer you think is right.",
       teaches: heading("Cases", "29 Nov: tied, fourth and goal"),
     }),
   ],

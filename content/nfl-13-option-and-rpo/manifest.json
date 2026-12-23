@@ -1,9 +1,9 @@
 {
   "id": "nfl-13-option-and-rpo",
-  "version": 1,
+  "version": 2,
   "title": "Option and RPO",
   "track": "NFL football",
-  "minutes": 6,
+  "minutes": 7,
   "kind": "deck",
   "entry": "index.html",
   "questions": [
