@@ -8,7 +8,7 @@ import { validateDeck } from "../deck/validate";
 import { BuildError, WriteError } from "../errors";
 import { LISTEN_ENTRY } from "../listen/manifest";
 import { buildListen } from "../listen/build-listen";
-import { narrate } from "../narration/narrate";
+import { type Clip, narrate } from "../narration/narrate";
 import type {
   BuildOptions,
   BuildResult,
@@ -139,8 +139,13 @@ async function make(source: ItemSource, options: BuildOptions): Promise<Made> {
     const deck = source as DeckSource;
     const problems = validateDeck(deck);
     if (problems.length > 0) throw new BuildError(problems);
+    // Question slides are not spoken: only the other slides are narrated, and each clip goes
+    // back to its slide. A fault names the slide by its place in the deck.
+    const spoken = deck.slides.flatMap((slide, at) =>
+      slide.kind === "question" ? [] : [{ at, say: slide.say }],
+    );
     const narration = await narrate(
-      deck.slides.map((slide) => slide.say ?? ""),
+      spoken.map((s) => s.say),
       {
         speaker: options.speaker,
         ...(deck.engine === undefined ? {} : { engine: deck.engine }),
@@ -148,12 +153,16 @@ async function make(source: ItemSource, options: BuildOptions): Promise<Made> {
         ...(options.cacheDir === undefined
           ? {}
           : { cacheDir: options.cacheDir }),
-        label: (i) => `slide ${String(i + 1)}`,
+        label: (i) => `slide ${String((spoken[i]?.at ?? i) + 1)}`,
       },
     );
+    const clips: (Clip | null)[] = deck.slides.map(() => null);
+    spoken.forEach((s, i) => {
+      clips[s.at] = narration.clips[i] ?? null;
+    });
     const rendered = renderDeck(
       deck,
-      narration.clips,
+      clips,
       options.silent === true
         ? "silent"
         : { engine: deck.engine ?? "polly", voice: narration.voice },

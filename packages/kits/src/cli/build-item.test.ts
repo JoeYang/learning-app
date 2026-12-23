@@ -77,7 +77,7 @@ describe("build-item: a good build exits 0", () => {
     expect(r.err).toEqual([]);
     expect(r.out).toHaveLength(1);
     expect(r.out[0]).toMatch(
-      /^build-item: .*content\/small-deck {2}\d+\.\d MB {2}7 slides {2}\d+ min {2}\(7 spoken, 0 from the cache\)$/,
+      /^build-item: .*content\/small-deck {2}\d+\.\d MB {2}7 slides {2}\d+ min {2}\(4 spoken, 0 from the cache\)$/,
     );
     expect(await readdir(join(root, "content", "small-deck"))).toEqual([
       "index.html",
@@ -115,7 +115,7 @@ describe("build-item: a good build exits 0", () => {
     await cli([file, "--cache", "cache"]);
     const requests = site.requests.length;
     const again = await cli([file, "--cache", "cache"]);
-    expect(again.out[0]).toMatch(/\(0 spoken, 7 from the cache\)/);
+    expect(again.out[0]).toMatch(/\(0 spoken, 4 from the cache\)/);
     expect(site.requests).toHaveLength(requests);
   });
 
@@ -346,7 +346,7 @@ describe("build-item --silent", () => {
     const file = give("deck.ts", smallDeck());
     await cli([file, "--silent", "--out", join(root, "silent")]);
     const spoken = await cli([file, "--cache", "cache"]);
-    expect(spoken.out[0]).toMatch(/\(7 spoken, 0 from the cache\)/);
+    expect(spoken.out[0]).toMatch(/\(4 spoken, 0 from the cache\)/);
   });
 });
 

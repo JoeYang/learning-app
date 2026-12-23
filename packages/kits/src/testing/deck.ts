@@ -51,7 +51,6 @@ export function smallDeck(over: Partial<DeckSource> = {}): DeckSource {
         options: ["The observers", "The subject", "Nobody"],
         answer: 0,
         why: "The subject notifies every observer it holds.",
-        say: "Who is told when the subject changes? Pick one.",
         figure: figure(BOXES, 2, "The list of the subject."),
         beside: true,
       }),
@@ -84,7 +83,6 @@ export function smallDeck(over: Partial<DeckSource> = {}): DeckSource {
         ],
         answer: 1,
         why: "The observer reads the new state from the subject.",
-        say: "What does an observer do when it is told? Pick one.",
         figure: BOXES,
         beside: "wide",
       }),
@@ -104,7 +102,6 @@ export function smallDeck(over: Partial<DeckSource> = {}): DeckSource {
         options: ["notify", "detach", "attach"],
         answer: 2,
         why: "An observer is attached before anything is notified.",
-        say: "Which call comes first? Pick one.",
         layout: "inline",
       }),
     ],
@@ -112,9 +109,13 @@ export function smallDeck(over: Partial<DeckSource> = {}): DeckSource {
   };
 }
 
-/** A clip of silent sound for each slide, a second and a bit longer for each slide. */
-export function clipsFor(deck: DeckSource, extra = 0): Clip[] {
-  return deck.slides.map((_slide, i) => {
+/**
+ * A clip of silent sound for each slide, a second and a bit longer for each slide; nothing for a
+ * question slide, which is not spoken.
+ */
+export function clipsFor(deck: DeckSource, extra = 0): (Clip | null)[] {
+  return deck.slides.map((slide, i) => {
+    if (slide.kind === "question") return null;
     const bytes = silentMp3(1 + i * 0.5 + extra);
     return { bytes, seconds: mp3Info(bytes).seconds };
   });

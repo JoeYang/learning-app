@@ -65,7 +65,8 @@ export function validateDeck(source: DeckSource): BuildProblem[] {
       });
       return;
     }
-    out.push(...narrationProblems(slide.say, where));
+    // A question slide is not spoken, so a say left on one is not read, and not checked.
+    if (kind !== "question") out.push(...narrationProblems(slide.say, where));
 
     const asked = kind === "question" ? asRecord(slide.question) : undefined;
     const body =
