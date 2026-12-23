@@ -102,7 +102,8 @@ describe("the samples build, and pass check-item", () => {
     expect(
       manifest.kind === "deck" ? manifest.questions?.map((q) => q.id) : [],
     ).toEqual(["observer-1", "observer-2"]);
-    expect(result).toMatchObject({ count: 7, spoken: 7, cached: 0 });
+    // 7 slides; the 2 question slides are not spoken.
+    expect(result).toMatchObject({ count: 7, spoken: 5, cached: 0 });
   }, 60_000);
 
   it("builds the listen into a folder that the checker passes", async () => {
@@ -126,12 +127,12 @@ describe("the narration is cached", () => {
   it("sends no request at all when the deck is built again with the same cache: no login, no speech", async () => {
     await build(deck, "first");
     expect(site.logins).toHaveLength(1);
-    expect(site.speeches).toHaveLength(7);
+    expect(site.speeches).toHaveLength(5);
     const before = site.requests.length;
 
     const again = await build(deck, "second");
     expect(site.requests).toHaveLength(before);
-    expect(again).toMatchObject({ spoken: 0, cached: 7 });
+    expect(again).toMatchObject({ spoken: 0, cached: 5 });
   }, 60_000);
 
   it("sends no request at all when the listen is built again", async () => {
@@ -148,14 +149,14 @@ describe("the narration is cached", () => {
     const changed: DeckSource = {
       ...deck,
       slides: deck.slides.map((slide, i) =>
-        i === 3
+        i === 4
           ? { ...slide, say: `${slide.say ?? ""} Take your time.` }
           : slide,
       ),
     };
     const again = await build(changed, "second");
     expect(site.speeches.length - before).toBe(1);
-    expect(again).toMatchObject({ spoken: 1, cached: 6 });
+    expect(again).toMatchObject({ spoken: 1, cached: 4 });
   }, 60_000);
 
   it("logs in once for that one call, with the passcode and the token", async () => {
@@ -175,13 +176,13 @@ describe("the narration is cached", () => {
     await build(deck, "first");
     const before = site.speeches.length;
     await build({ ...deck, voice: "Joanna" }, "second");
-    expect(site.speeches.length - before).toBe(7);
+    expect(site.speeches.length - before).toBe(5); // every spoken slide: the 2 questions have no sound
   }, 60_000);
 
   it("does not read the cache of another folder", async () => {
     await build(deck, "first", "cache-a");
     const before = site.speeches.length;
     await build(deck, "second", "cache-b");
-    expect(site.speeches.length - before).toBe(7);
+    expect(site.speeches.length - before).toBe(5);
   }, 60_000);
 });

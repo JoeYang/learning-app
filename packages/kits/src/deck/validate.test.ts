@@ -91,10 +91,26 @@ describe("validateDeck: slides and narration", () => {
     ]);
   });
 
-  it("refuses narration that is missing", () => {
+  it("refuses narration that is missing on a teaching slide", () => {
     const slides = sound();
-    slides[2] = { ...ask(1), say: undefined } as unknown as SlideSource;
-    expect(wheres(deck(slides))).toEqual(["slide 3"]);
+    slides[1] = {
+      ...slide("An idea", "<p>x</p>", "x"),
+      say: undefined,
+    } as unknown as SlideSource;
+    expect(wheres(deck(slides))).toEqual(["slide 2"]);
+  });
+
+  it("needs no narration on a question slide: question slides are not spoken", () => {
+    const slides = sound();
+    slides[2] = ask(1, { say: undefined });
+    expect(validateDeck(deck(slides))).toEqual([]);
+  });
+
+  it("does not check a question slide's leftover say, since nobody hears it", () => {
+    const slides = sound();
+    slides[2] = ask(1, { say: "50% of the 49ers & co." });
+    slides[3] = ask(2, { say: "" });
+    expect(validateDeck(deck(slides))).toEqual([]);
   });
 
   it("accepts narration of exactly the cap, and refuses one character more", () => {

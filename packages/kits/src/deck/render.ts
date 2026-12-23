@@ -31,6 +31,43 @@ function asset(path: string): string {
   return readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 }
 
+/**
+ * The time a question slide counts for in the deck's `minutes`. It has no sound, so the time to
+ * read it and tap is counted instead: 12 s, the median length of the spoken prompts that question
+ * slides had before they went quiet (450 clips, measured on 23 Dec 2026).
+ */
+export const QUESTION_SECONDS = 12;
+
+/** A clip on a question slide, or no clip on any other slide: each one named by its slide. */
+function clipProblems(
+  source: DeckSource,
+  clips: readonly (Clip | null)[],
+): BuildProblem[] {
+  return source.slides.flatMap((slide, i) => {
+    const where = `slide ${String(i + 1)}`;
+    const clip = clips[i] ?? null;
+    if (slide.kind === "question" && clip !== null) {
+      return [
+        {
+          where,
+          message:
+            "this is a question slide, and question slides have no sound, but a clip was given for it.",
+        },
+      ];
+    }
+    if (slide.kind !== "question" && clip === null) {
+      return [
+        {
+          where,
+          message:
+            "no clip of sound was given for this slide. Every slide but a question is spoken.",
+        },
+      ];
+    }
+    return [];
+  });
+}
+
 /** Who spoke the deck, as the data block says it: an engine and a voice, or `silent`. */
 export type NarrationVoice = { engine: SpeechEngine; voice: string } | "silent";
 
@@ -49,7 +86,7 @@ export type NarrationVoice = { engine: SpeechEngine; voice: string } | "silent";
  */
 export function renderDeck(
   source: DeckSource,
-  clips: readonly Clip[],
+  clips: readonly (Clip | null)[],
   narration: NarrationVoice = "silent",
   look?: DeckLook,
 ): RenderedDeck {
@@ -59,24 +96,34 @@ export function renderDeck(
     throw new BuildError([
       {
         where: "deck",
-        message: `the deck has ${String(source.slides.length)} slides, but ${String(clips.length)} clips of sound were given. Each slide has one clip.`,
+        message: `the deck has ${String(source.slides.length)} slides, but ${String(clips.length)} places for clips of sound were given. Each slide has one place: a clip, or nothing for a question slide.`,
       },
     ]);
   }
+  const misplaced = clipProblems(source, clips);
+  if (misplaced.length > 0) throw new BuildError(misplaced);
   const wrongLook = lookProblem(look);
   if (wrongLook !== undefined) throw new BuildError([wrongLook]);
-  const seconds = clips.reduce((sum, clip) => sum + clip.seconds, 0);
+  const questions = source.slides.filter((s) => s.kind === "question").length;
+  const seconds =
+    clips.reduce((sum, clip) => sum + (clip?.seconds ?? 0), 0) +
+    QUESTION_SECONDS * questions;
   const minutes = Math.max(1, Math.ceil(seconds / 60));
   const manifest = parseManifest(source, minutes, seconds);
 
   const data = {
     narration,
-    say: source.slides.map((slide) => slide.say),
-    audio: clips.map(
-      (clip) =>
-        `data:audio/mpeg;base64,${Buffer.from(clip.bytes).toString("base64")}`,
+    say: source.slides.map((slide) =>
+      slide.kind === "question" ? "" : slide.say,
     ),
-    secs: clips.map((clip) => Math.round(clip.seconds * 1000) / 1000),
+    audio: clips.map((clip) =>
+      clip === null
+        ? ""
+        : `data:audio/mpeg;base64,${Buffer.from(clip.bytes).toString("base64")}`,
+    ),
+    secs: clips.map((clip) =>
+      clip === null ? 0 : Math.round(clip.seconds * 1000) / 1000,
+    ),
   };
   const html = `<!doctype html>
 <html lang="en" data-theme="paper"${look === undefined ? "" : ` data-look="${look}"`}>
@@ -138,7 +185,7 @@ function parseManifest(
         : undefined;
     const message =
       top === "minutes"
-        ? `the narration lasts ${(seconds / 60).toFixed(1)} minutes, and an item may take at most 60. Shorten the deck.`
+        ? `the deck takes ${(seconds / 60).toFixed(1)} minutes (its narration, and ${String(QUESTION_SECONDS)} seconds for each question), and an item may take at most 60. Shorten the deck.`
         : `${issue.path.join(".") || "the manifest"}: ${issue.message}.`;
     return {
       where: place ?? "deck",

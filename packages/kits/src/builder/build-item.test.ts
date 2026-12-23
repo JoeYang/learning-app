@@ -90,7 +90,8 @@ describe("buildItem: a deck", () => {
     expect(await names(out)).toEqual(["index.html", "manifest.json"]);
     expect(result.path).toBe(out);
     expect(result.count).toBe(7);
-    expect(result.spoken).toBe(7);
+    // 7 slides, of which 3 are questions: those are not spoken.
+    expect(result.spoken).toBe(4);
     expect(result.cached).toBe(0);
     expect(result.bytes).toBe((await stat(join(out, "index.html"))).size);
     const manifest = manifestSchema.parse(
@@ -118,7 +119,33 @@ describe("buildItem: a deck", () => {
       speaker: again,
     });
     expect(again.calls).toEqual([]);
-    expect(result).toMatchObject({ spoken: 0, cached: 7 });
+    expect(result).toMatchObject({ spoken: 0, cached: 4 });
+  });
+
+  it("speaks no question slide, even one that still carries a say", async () => {
+    const plain = smallDeck();
+    const leftover = smallDeck({
+      slides: plain.slides.map((s) =>
+        s.kind === "question"
+          ? { ...s, say: "Tap the answer you think is right." }
+          : s,
+      ),
+    });
+    const result = await build(leftover);
+    const spokenSays = plain.slides.flatMap((s) =>
+      s.kind === "question" ? [] : [s.say],
+    );
+    expect(speaker.calls.map((c) => c.text)).toEqual(spokenSays);
+    expect(result).toMatchObject({ count: 7, spoken: 4, cached: 0 });
+    const page = await readFile(join(out, "index.html"), "utf8");
+    const data = JSON.parse(
+      /<script type="application\/json" id="deck-data">(.*?)<\/script>/s.exec(
+        page,
+      )?.[1] ?? "{}",
+    ) as { audio: string[] };
+    expect(data.audio.map((uri) => uri !== "")).toEqual(
+      plain.slides.map((s) => s.kind !== "question"),
+    );
   });
 
   it("passes the real checker, in headless Chromium", async () => {
@@ -243,6 +270,22 @@ describe("buildItem: a fault leaves the old folder as it was, and no new folder"
     speaker.failWith = new Error("the site is down");
     const error = await leavesOld(smallDeck(), {}, NarrationError);
     expect(error.message).toMatch(/^slide 1: /);
+  });
+
+  it("a speech fault past a question, which names the slide by its place in the deck", async () => {
+    const deck = smallDeck();
+    const at = deck.slides.findIndex(
+      (s, i) => i > 0 && deck.slides[i - 1]?.kind === "question",
+    );
+    const after = deck.slides[at];
+    if (after === undefined || after.kind === "question")
+      throw new Error("no slide after a question");
+    speaker.onCall = () => {
+      if (speaker.calls.at(-1)?.text === after.say)
+        throw new Error("the site is down");
+    };
+    const error = await leavesOld(deck, {}, NarrationError);
+    expect(error.message).toMatch(new RegExp(`^slide ${String(at + 1)}: `));
   });
 
   it("a check refusal, with the problems of the checker", async () => {

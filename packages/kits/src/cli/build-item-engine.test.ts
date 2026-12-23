@@ -79,7 +79,7 @@ describe("build-item: the speech engine", () => {
     expect(r.code).toBe(0);
     expect(r.err).toEqual([]);
     expect(site.requests).toHaveLength(0);
-    expect(f.voices).toHaveLength(7);
+    expect(f.voices).toHaveLength(4); // 7 slides, 3 of them quiet questions
     expect(new Set(f.voices)).toEqual(new Set(["en-GB-ThomasNeural"]));
   });
 
@@ -160,14 +160,14 @@ describe("build-item: the speech engine", () => {
       run: f.run,
     });
     expect(r.code).toBe(0);
-    expect(f.voices).toHaveLength(7);
+    expect(f.voices).toHaveLength(4); // 7 slides, 3 of them quiet questions
     const silent = await cli(
       smallDeck({ engine: "edge-tts" }),
       ["--out", out, "--silent"],
       { run: f.run },
     );
     expect(silent.code).toBe(0);
-    expect(f.voices).toHaveLength(7);
+    expect(f.voices).toHaveLength(4); // 7 slides, 3 of them quiet questions
     const html = await readFile(join(out, "index.html"), "utf8");
     expect(html).toContain('"narration":"silent"');
   });

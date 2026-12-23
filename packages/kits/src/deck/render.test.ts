@@ -10,7 +10,8 @@ import { checkItem } from "../check/check-item";
 import type { CheckQuestionSource } from "../types";
 import { clipsFor, smallDeck } from "../testing/deck";
 import { slide, titleSlide } from "./markup";
-import { dataBlock, renderDeck } from "./render";
+import { QUESTION_SECONDS, dataBlock, renderDeck } from "./render";
+import type { Clip } from "../narration/narrate";
 
 /** The JSON block of a rendered page, read back. */
 function readData(html: string) {
@@ -28,6 +29,32 @@ function readData(html: string) {
 const deck = smallDeck();
 const clips = clipsFor(deck);
 const { html, manifest } = renderDeck(deck, clips);
+const questionAt = deck.slides.flatMap((s, i) =>
+  s.kind === "question" ? [i] : [],
+);
+
+/** The clips of the small deck, each sounding one `seconds` long (or as `at` says). */
+function lasting(seconds: number | ((i: number) => number)): (Clip | null)[] {
+  return clipsFor(deck).map((clip, i) =>
+    clip === null
+      ? null
+      : {
+          ...clip,
+          seconds: typeof seconds === "number" ? seconds : seconds(i),
+        },
+  );
+}
+
+/** The problems that renderDeck throws for these clips. */
+function refusal(given: readonly (Clip | null)[]) {
+  try {
+    renderDeck(deck, given);
+  } catch (e) {
+    expect(e).toBeInstanceOf(BuildError);
+    return (e as BuildError).problems;
+  }
+  throw new Error("renderDeck did not refuse");
+}
 
 describe("renderDeck: what it refuses", () => {
   it("refuses a deck with problems, and answers them all", () => {
@@ -56,23 +83,43 @@ describe("renderDeck: what it refuses", () => {
           : [...clips, ...clips.slice(0, delta)];
       const run = () => renderDeck(deck, wrong);
       expect(run).toThrow(BuildError);
-      expect(run).toThrow(/7 slides, but \d+ clips/);
+      expect(run).toThrow(/7 slides, but \d+ places for clips/);
     },
   );
 
-  it("refuses a deck whose narration would last more than an hour", () => {
-    const long = clipsFor(deck).map((clip) => ({ ...clip, seconds: 600 }));
-    let error: unknown;
-    try {
-      renderDeck(deck, long);
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(BuildError);
-    const problems = (error as BuildError).problems;
+  it("refuses a deck that would last more than an hour, its questions counted", () => {
+    // 4 spoken slides of 1000 s, and 3 questions of 12 s: 4036 s, 67.3 minutes.
+    const problems = refusal(lasting(1000));
     expect(problems).toHaveLength(1);
     expect(problems[0]?.where).toBe("deck");
-    expect(problems[0]?.message).toMatch(/70\.0 minutes.*at most 60/);
+    expect(problems[0]?.message).toMatch(
+      /67\.3 minutes.*12 seconds for each question.*at most 60/,
+    );
+  });
+
+  it("refuses a clip of sound on a question slide, and names the slide", () => {
+    const given = clipsFor(deck);
+    const spoken = given[0];
+    given[questionAt[0] ?? -1] = spoken ?? null;
+    expect(refusal(given)).toEqual([
+      {
+        where: `slide ${String((questionAt[0] ?? -1) + 1)}`,
+        message:
+          "this is a question slide, and question slides have no sound, but a clip was given for it.",
+      },
+    ]);
+  });
+
+  it("refuses a slide with no clip of sound when it is not a question, and names it", () => {
+    const given = clipsFor(deck);
+    given[1] = null;
+    expect(refusal(given)).toEqual([
+      {
+        where: "slide 2",
+        message:
+          "no clip of sound was given for this slide. Every slide but a question is spoken.",
+      },
+    ]);
   });
 });
 
@@ -118,12 +165,36 @@ describe("renderDeck: the page is one file with no address", () => {
 });
 
 describe("renderDeck: the sound, the words and the length of each slide", () => {
-  it("gives every slide its narration, its clip as a data: URI and its seconds", () => {
+  it("gives a question slide no words, no sound and no seconds", () => {
     const data = readData(html);
-    expect(data.say).toEqual(deck.slides.map((s) => s.say));
+    expect(questionAt.length).toBeGreaterThan(0);
+    for (const i of questionAt) {
+      expect([data.say[i], data.audio[i], data.secs[i]]).toEqual(["", "", 0]);
+    }
+  });
+
+  it("ignores a question slide's leftover say: no words of it reach the page", () => {
+    const leftover = smallDeck({
+      slides: deck.slides.map((s) =>
+        s.kind === "question"
+          ? { ...s, say: "Tap the answer you think is right." }
+          : s,
+      ),
+    });
+    const page = renderDeck(leftover, clipsFor(leftover)).html;
+    expect(page).not.toContain("Tap the answer you think is right.");
+    expect(page).toBe(html);
+  });
+
+  it("gives every other slide its narration, its clip as a data: URI and its seconds", () => {
+    const data = readData(html);
+    expect(data.say).toEqual(
+      deck.slides.map((s) => (s.kind === "question" ? "" : s.say)),
+    );
     expect(data.audio).toHaveLength(deck.slides.length);
     expect(data.secs).toHaveLength(deck.slides.length);
     data.audio.forEach((uri, i) => {
+      if (questionAt.includes(i)) return;
       expect(uri.startsWith("data:audio/mpeg;base64,")).toBe(true);
       const bytes = Buffer.from(
         uri.slice("data:audio/mpeg;base64,".length),
@@ -366,21 +437,24 @@ describe("renderDeck: the manifest", () => {
     });
   });
 
-  it("has minutes from the clips, rounded up, and at least 1", () => {
-    const seconds = clips.reduce((sum, c) => sum + c.seconds, 0);
-    expect(manifest.minutes).toBe(Math.ceil(seconds / 60));
-    const tiny = clipsFor(deck).map((c) => ({ ...c, seconds: 0.5 }));
-    expect(renderDeck(deck, tiny).manifest.minutes).toBe(1);
-    const sixty = clipsFor(deck).map((c) => ({ ...c, seconds: 60 * 8 }));
-    expect(renderDeck(deck, sixty).manifest.minutes).toBe(56);
+  it("counts 12 seconds for each question slide, which has no clip", () => {
+    expect(QUESTION_SECONDS).toBe(12);
   });
 
-  it("rounds up a clip that makes a minute and a bit", () => {
-    const over = clipsFor(deck).map((c, i) => ({
-      ...c,
-      seconds: i === 0 ? 61 : 0,
-    }));
-    expect(renderDeck(deck, over).manifest.minutes).toBe(2);
+  it("has minutes from the clips and the questions, rounded up, and at least 1", () => {
+    const seconds = clips.reduce((sum, c) => sum + (c?.seconds ?? 0), 0);
+    expect(manifest.minutes).toBe(
+      Math.ceil((seconds + QUESTION_SECONDS * questionAt.length) / 60),
+    );
+    // 4 spoken slides and 3 questions.
+    expect(renderDeck(deck, lasting(0)).manifest.minutes).toBe(1);
+    expect(renderDeck(deck, lasting(60 * 8)).manifest.minutes).toBe(33);
+  });
+
+  it("rounds up at the minute: the questions' 36 seconds and 24 make 1, a bit more makes 2", () => {
+    const first = (s: number) => (i: number) => (i === 0 ? s : 0);
+    expect(renderDeck(deck, lasting(first(24))).manifest.minutes).toBe(1);
+    expect(renderDeck(deck, lasting(first(24.01))).manifest.minutes).toBe(2);
   });
 
   it("has the questions of the slides as plain text, with their ids, keys and reasons", () => {

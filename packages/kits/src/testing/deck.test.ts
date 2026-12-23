@@ -31,20 +31,32 @@ describe("smallDeck", () => {
 });
 
 describe("clipsFor", () => {
-  it("gives one clip of silent sound for each slide, each longer than the one before", () => {
+  it("gives each slide but a question a clip of silent sound, each longer than the one before", () => {
     const deck = smallDeck();
     const clips = clipsFor(deck);
     expect(clips).toHaveLength(deck.slides.length);
+    let before = 0;
     clips.forEach((clip, i) => {
-      expect(clip.seconds).toBeCloseTo(mp3Info(clip.bytes).seconds, 9);
-      if (i > 0) {
-        expect(clip.seconds).toBeGreaterThan(clips[i - 1]?.seconds ?? 0);
+      if (deck.slides[i]?.kind === "question") {
+        expect(clip).toBeNull();
+        return;
       }
+      expect(clip).not.toBeNull();
+      if (clip === null) return;
+      expect(clip.seconds).toBeCloseTo(mp3Info(clip.bytes).seconds, 9);
+      expect(clip.seconds).toBeGreaterThan(before);
+      before = clip.seconds;
     });
   });
 
   it("can make every clip longer", () => {
     const deck = smallDeck();
     expect(clipsFor(deck, 60)[0]?.seconds).toBeGreaterThan(60);
+  });
+
+  it("has question slides with no say, as a deck is written now", () => {
+    const questions = smallDeck().slides.filter((s) => s.kind === "question");
+    expect(questions).toHaveLength(3);
+    for (const q of questions) expect(q.say).toBeUndefined();
   });
 });
