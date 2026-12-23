@@ -245,9 +245,9 @@ The exit code is **0** when the item is built and passes the checker, **1** for 
 
 ### The rules of a deck
 
-A deck is a `DeckSource`: `{ id, version, title, track, engine?, voice?, slides, check? }`. A slide is a title slide, a teaching slide or a question slide, made with the helpers `titleSlide`, `slide` and `questionSlide`. The helpers `env`, `figure`, `table`, `hl`, `steps`, `cols` and `code` make the markup of a slide. The markup is yours: only `code` escapes its text. Each slide has `say`, the text that the voice reads, which is not the text on the slide. The build refuses a deck in which:
+A deck is a `DeckSource`: `{ id, version, title, track, engine?, voice?, slides, check? }`. A slide is a title slide, a teaching slide or a question slide, made with the helpers `titleSlide`, `slide` and `questionSlide`. The helpers `env`, `figure`, `table`, `hl`, `steps`, `cols` and `code` make the markup of a slide. The markup is yours: only `code` escapes its text. Each title slide and teaching slide has `say`, the text that the voice reads, which is not the text on the slide. **A question slide has no `say` and no voice**: the learner reads it, so its stem, options and figure must hold every fact the question needs. (A `say` still left on a question slide is ignored, and not checked, while the sources are converted.) A deck's `minutes` is the length of its narration plus 12 seconds for each question slide, rounded up to a whole minute. The build refuses a deck in which:
 
-- there are no slides, or a slide has blank `say`;
+- there are no slides, or a title or teaching slide has blank `say`;
 - `say` is over 3000 characters, or has a symbol that a voice reads badly: use letters, numbers, spaces and `. , ; : ? ! ' ’ " “ ” ( ) - – —` only;
 - a slide has more than 90 visible words;
 - a question, on a slide or in `check`, has no text, or no unique id (a slug; an id is unique across both), or fewer than 3 or more than 5 different options, or an `answer` that is not one of them, or no `why`;
