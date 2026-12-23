@@ -32,7 +32,7 @@ const SOURCE_PLAYS = `<span class="small">ESPN play-by-play, 17 Dec</span>`;
 
 const deck: DeckSource = {
   id: "nfl-01-down-and-distance",
-  version: 1,
+  version: 2,
   title: "Down, distance and the scoreboard",
   track: TRACK,
   engine: ENGINE,
@@ -168,7 +168,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "On second down a play must gain 60 percent of the yards needed: 6 of the 10. Five falls one short. On third or fourth down it would need all 10.",
-      say: "It is second and ten, and the offense gains five yards. Was the play a success? Tap the answer you think is right.",
       teaches: heading("Rules", "Success rate"),
     }),
     questionSlide({
@@ -182,7 +181,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "On third and fourth down, 5 or more yards to go is a passing down. Third and 6 is one. It is a definition of the down and distance only, and the score does not change it.",
-      say: "It is third and six at midfield. By the common definition, what kind of down is it? Tap the answer you think is right.",
       teaches: heading("Rules", "Standard and passing downs"),
     }),
     questionSlide({
@@ -193,7 +191,6 @@ const deck: DeckSource = {
       options: ["Open field", "Backed up", "Red zone", "Goal line"],
       answer: 2,
       why: "The red zone is inside the opponent's 20. The 12 is inside it, but not inside the 5 or so that is the goal line.",
-      say: "The ball is on the opponent's twelve yard line. Which zone is that? Tap the answer you think is right.",
       teaches: heading("Rules", "Field zones"),
     }),
     questionSlide({
@@ -208,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "EPA is expected points after the play minus before it: 1.4 minus 2.0 is minus 0.6. The play cost the offense, even with no change on the scoreboard.",
-      say: "Before a play the offense's expected points are two point zero. After it they are one point four. What is the E P A? Tap the answer you think is right.",
       teaches: heading("Rules", "Expected points and EPA"),
     }),
     questionSlide({
@@ -223,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The situation narrows the call. Fifteen yards is more than a run usually gains, so the bet leans toward a pass. It is a tendency, not a rule, and the offense can still run.",
-      say: "It is third and fifteen. Before anyone lines up, what has the situation done? Tap the answer you think is right.",
       teaches: heading("Principle", "Every call is a bet"),
     }),
   ],

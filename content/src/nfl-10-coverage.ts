@@ -73,7 +73,7 @@ const ROUTES: PathSpec[] = [
 
 const deck: DeckSource = {
   id: "nfl-10-coverage",
-  version: 1,
+  version: 2,
   title: "Coverage",
   track: TRACK,
   engine: ENGINE,
@@ -196,7 +196,6 @@ const deck: DeckSource = {
       options: ["Cover 1 or Cover 3", "Cover 2, 4 or 6", "Cover 0 only"],
       answer: 0,
       why: "One deep safety, with the middle closed, points to Cover 1 or Cover 3. Two deep safeties, with the middle open, point to Cover 2, 4 or 6. Cover 0 has no deep safety.",
-      say: "Look at the picture. Before the snap, one safety stands deep in the middle. Which coverages does that point to? Tap the answer you think is right.",
       teaches: heading("Rules", "One deep or two"),
     }),
     questionSlide({
@@ -210,7 +209,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Cover 3 splits the deep field in thirds, so three are deep and four are underneath. Two deep with five underneath is Cover 2, and four deep with three underneath is Cover 4.",
-      say: "A defense plays Cover three. How many defenders are deep, and how many are underneath? Tap the answer you think is right.",
       teaches: heading("Rules", "Cover 2 and Cover 3"),
     }),
     questionSlide({
@@ -220,7 +218,6 @@ const deck: DeckSource = {
       options: ["Cover 3", "Cover 0", "Cover 2"],
       answer: 2,
       why: "Cover 6 is a mix: quarters, as in Cover 4, to one side, and Cover 2, with a half, to the other.",
-      say: "Cover six plays quarters to one side of the field. What does it play to the other side? Tap the answer you think is right.",
       teaches: heading("Rules", "Cover 4 and Cover 6"),
     }),
     questionSlide({
@@ -230,7 +227,6 @@ const deck: DeckSource = {
       options: ["Cover 0", "Cover 1", "Cover 2"],
       answer: 0,
       why: "Man coverage with no deep safety is Cover 0, usually with a blitz. Cover 1 is man with one deep safety, and Cover 2 is zone.",
-      say: "Each defender follows one receiver, and no safety stands deep. Which coverage is it? Tap the answer you think is right.",
       teaches: heading("Rules", "Man, zone, Cover 0 and 1"),
     }),
     questionSlide({
@@ -244,7 +240,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The offense needs 14 yards, so a defense can give up a short catch if it tackles him short of the line to gain. The throws past the line to gain are the ones to protect.",
-      say: "It is third and fourteen. Which throws must a coverage protect most? Tap the answer you think is right.",
       teaches: heading("Cases", "Third and 14 against Seattle"),
     }),
   ],

@@ -149,7 +149,7 @@ const READS_TRIPS = fieldDiagram({
 
 const deck: DeckSource = {
   id: "nfl-12-qb-after-the-snap",
-  version: 1,
+  version: 2,
   title: "The quarterback after the snap",
   track: TRACK,
   engine: ENGINE,
@@ -275,7 +275,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The back foot hitting is the moment: either the ball comes out, or he hitches up and his eyes move on to the next read. He does not wait, because the rush is not waiting.",
-      say: "A quarterback finishes his drop, and his back foot hits. What does he do? Tap the answer you think is right.",
       teaches: heading("Rules", "The drop and the feet"),
     }),
     questionSlide({
@@ -290,7 +289,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "When the three reads are covered, the check-down is the answer: a short pass, here to the back, so that the play does not end with nothing.",
-      say: "Look at the picture. Reads one, two and three are all covered. Where does the ball go? Tap the answer you think is right.",
       teaches: heading("Rules", "The progression"),
     }),
     questionSlide({
@@ -304,7 +302,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Outside the tackle box, a throw that reaches the line of scrimmage is legal. Inside the box, the same throw with no eligible receiver nearby would be intentional grounding.",
-      say: "Under pressure, a quarterback rolls outside the tackle box and throws the ball out of bounds, past the line of scrimmage, with no receiver near. What is it? Tap the answer you think is right.",
       teaches: heading("Rules", "Nothing open"),
     }),
     questionSlide({
@@ -318,7 +315,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The safety followed the quarterback's eyes, so the space he left is on the right. The eyes move defenders: look one way, throw the other.",
-      say: "The quarterback stares at his receiver on the left, and the deep safety slides left. Where is the better throw? Tap the answer you think is right.",
       teaches: heading("Rules", "Anticipation and the eyes"),
     }),
     questionSlide({
@@ -332,7 +328,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "ESPN calls it short, a throw of about 15 yards or less past the line, so most of the 50 yards came after the catch. A short ball to a runner in space can win the drive.",
-      say: "On the seventeenth of December the Forty-Niners threw a short pass to Christian McCaffrey that went fifty yards for a touchdown. How is that possible? Tap the answer you think is right.",
       teaches: heading("Cases", "A short pass, fifty yards"),
     }),
   ],

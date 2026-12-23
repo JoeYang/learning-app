@@ -60,7 +60,7 @@ const RUN: PathSpec = {
 
 const deck: DeckSource = {
   id: "nfl-11-qb-before-the-snap",
-  version: 1,
+  version: 2,
   title: "The quarterback before the snap",
   track: TRACK,
   engine: ENGINE,
@@ -165,7 +165,6 @@ const deck: DeckSource = {
       options: ["The play clock", "The safeties again", "Leverage"],
       answer: 2,
       why: "The order is the front and the Mike, the safeties, the box count, and last the leverage of each defender on his receiver.",
-      say: "A quarterback reads the front and the Mike, the safeties, the box, and then one more thing. What is last? Tap the answer you think is right.",
       teaches: heading("Rules", "The order of the read"),
     }),
     questionSlide({
@@ -175,7 +174,6 @@ const deck: DeckSource = {
       options: ["Inside", "Outside", "Neither: the corner covers both"],
       answer: 0,
       why: "A defender on the outside shoulder, outside leverage, leaves room on the other side, inside. A defender on the inside shoulder leaves room outside.",
-      say: "A cornerback stands on the outside shoulder of his receiver. Where does the receiver have room? Tap the answer you think is right.",
       teaches: heading("Rules", "Leverage"),
     }),
     questionSlide({
@@ -189,7 +187,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The kill call switches to the second of the two plays that were called in the huddle.",
-      say: "Two plays are called in the huddle. At the line the quarterback calls kill. What happens? Tap the answer you think is right.",
       teaches: heading("Rules", "Checks and the kill call"),
     }),
     questionSlide({
@@ -199,7 +196,6 @@ const deck: DeckSource = {
       options: ["It gets louder", "It switches to the defense", "It cuts off"],
       answer: 2,
       why: "The coach's voice in the helmet cuts off when 15 seconds remain on the play clock, which is usually 40 seconds. From then on the quarterback is on his own.",
-      say: "The play clock has fifteen seconds left. What happens to the coach's voice in the quarterback's helmet? Tap the answer you think is right.",
       teaches: heading("Rules", "Motion, and the clock"),
     }),
     questionSlide({
@@ -214,7 +210,6 @@ const deck: DeckSource = {
       options: ["A slower run", "A pass", "A kneel-down"],
       answer: 1,
       why: "Eight defenders in the box against six blockers favor the defense against a run, so a run-pass check can switch to a pass. A light box would favor the run.",
-      say: "Look at the picture. The call is a run. The quarterback sees eight in the box against six blockers. What can he check to? Tap the answer you think is right.",
       teaches: heading("Cases", "Suppose: a check to a run"),
     }),
   ],

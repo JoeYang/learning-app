@@ -1,9 +1,9 @@
 {
   "id": "nfl-05-run-blocking",
-  "version": 1,
+  "version": 2,
   "title": "Run blocking, zone and gap",
   "track": "NFL football",
-  "minutes": 7,
+  "minutes": 8,
   "kind": "deck",
   "entry": "index.html",
   "questions": [

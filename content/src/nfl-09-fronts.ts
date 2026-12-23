@@ -77,7 +77,7 @@ const STUNT: PathSpec[] = [
 
 const deck: DeckSource = {
   id: "nfl-09-fronts",
-  version: 1,
+  version: 2,
   title: "Fronts and pressure",
   track: TRACK,
   engine: ENGINE,
@@ -256,7 +256,6 @@ const deck: DeckSource = {
       options: ["1", "3", "5", "9"],
       answer: 2,
       why: "He lines up on the outside shoulder of the offensive tackle: that is the 5 technique. A 3 is on the guard's outside shoulder, and a 9 is outside the tight end.",
-      say: "Look at the picture. Which technique is the lineman marked with a question mark on the right? Tap the answer you think is right.",
       teaches: heading("Rules", "Techniques and gaps"),
     }),
     questionSlide({
@@ -266,7 +265,6 @@ const deck: DeckSource = {
       options: ["Odd", "Even", "Neither: a front is only the linebackers"],
       answer: 0,
       why: "Count the down linemen: three or five is an odd front, and four is an even front.",
-      say: "A defense has five down linemen and two linebackers behind them. Is it an odd front or an even front? Tap the answer you think is right.",
       teaches: heading("Rules", "Odd and even fronts"),
     }),
     questionSlide({
@@ -281,7 +279,6 @@ const deck: DeckSource = {
       options: ["The offense", "The defense", "Neither: it is a tie"],
       answer: 1,
       why: "A run is favored when the blockers outnumber the box. Here the box has two more defenders than the offense has blockers, so the defense has the extra men.",
-      say: "Look at the picture. Six blockers face eight defenders in the box. Who has the numbers for a run? Tap the answer you think is right.",
       teaches: heading("Rules", "The box"),
     }),
     questionSlide({
@@ -295,7 +292,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Only four rush, so it is not a blitz. It comes from unexpected places: a linebacker rushes and a lineman drops. A stunt has two linemen swap paths.",
-      say: "A linebacker rushes, a lineman drops into coverage, and four rush in all. What is it called? Tap the answer you think is right.",
       teaches: heading("Rules", "Simulated pressure and stunts"),
     }),
     questionSlide({
@@ -309,7 +305,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A five-man front is where five defenders line up, on the line of scrimmage. It does not say who will rush: a blitz sends a player who normally covers.",
-      say: "Before the snap, a defense shows a five-man front. What does that tell you? Tap the answer you think is right.",
       teaches: heading("Cases", "A five-man front"),
     }),
   ],

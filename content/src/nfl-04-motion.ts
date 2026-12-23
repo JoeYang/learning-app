@@ -52,7 +52,7 @@ const JET_FAR: ArrowSpec = {
 
 const deck: DeckSource = {
   id: "nfl-04-motion",
-  version: 1,
+  version: 2,
   title: "Motion and shifts",
   track: TRACK,
   engine: ENGINE,
@@ -288,7 +288,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "At the snap only one player may be in motion, and not toward the line. After a shift, all 11 must be set for a full second, but that is before motion, not at the snap.",
-      say: "The ball is about to be snapped. How many offensive players may be in motion, and which way? Tap the answer you think is right.",
       teaches: heading("Rules", "Motion at the snap"),
     }),
     questionSlide({
@@ -315,7 +314,6 @@ const deck: DeckSource = {
       options: ["A jet", "An orbit", "A shift"],
       answer: 0,
       why: "One receiver runs flat across the formation, in front of the quarterback, at speed: a jet. An orbit loops behind the quarterback, and a shift moves two or more players at once.",
-      say: "Look at the picture. What kind of motion is this? Tap the answer you think is right.",
       teaches: heading("Rules", "Jet and orbit"),
     }),
     questionSlide({
@@ -355,7 +353,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A defender who follows the motion across suggests man coverage. It is a tendency, not a certainty, because teams disguise.",
-      say: "Look at the picture. A defender runs with the motion across the formation. What does that suggest? Tap the answer you think is right.",
       teaches: heading("Rules", "The tell: man or zone"),
     }),
     questionSlide({
@@ -370,7 +367,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A jet motion moves the defensive backs, one running with him or the safeties rotating. That can take a defender out of the run's way. It is a chance, not a guarantee.",
-      say: "A receiver goes in jet motion, and a defensive back runs with him. What can that do to the run that follows? Tap the answer you think is right.",
       teaches: heading("Cases", "A jet opens a run"),
     }),
     questionSlide({
@@ -384,7 +380,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "More receivers now stand on the right, so the strength changed. A move before the snap can also tell the offense something or give a running start, but this one changed which side has more receivers.",
-      say: "Before the snap the offense moves its tight end from the left side to the right, and now more receivers stand on the right. What did the motion do? Tap the answer you think is right.",
       teaches: heading("Principle", "Why move?"),
     }),
   ],
