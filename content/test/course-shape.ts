@@ -163,18 +163,23 @@ export function describeCourse(course: Course): void {
       );
     });
 
-    run("is narrated on every slide, and not too large", async () => {
-      const m = await manifest();
-      const entry = join(folder, "entry" in m ? m.entry : "index.html");
-      expect((await stat(entry)).size).toBeLessThan(ITEM_MAX_BYTES);
-      const html = await readFile(entry, "utf8");
-      expect(html).toContain(
-        `"narration":{"engine":"${ENGINE}","voice":"${VOICE}"}`,
-      );
-      expect(html.match(/data:audio\/mpeg;base64,/g)?.length ?? 0).toBe(
-        source.slides.length,
-      );
-    });
+    run(
+      "is narrated on every slide that has a say, and not too large",
+      async () => {
+        const m = await manifest();
+        const entry = join(folder, "entry" in m ? m.entry : "index.html");
+        expect((await stat(entry)).size).toBeLessThan(ITEM_MAX_BYTES);
+        const html = await readFile(entry, "utf8");
+        expect(html).toContain(
+          `"narration":{"engine":"${ENGINE}","voice":"${VOICE}"}`,
+        );
+        // A question slide is not spoken. One that still carries a say is from before question
+        // slides went quiet, and its built folder still has a clip for it.
+        expect(html.match(/data:audio\/mpeg;base64,/g)?.length ?? 0).toBe(
+          source.slides.filter((s) => s.say !== undefined).length,
+        );
+      },
+    );
 
     run(
       `links every question to its slide, and fits a ${limits.screen} topic`,
