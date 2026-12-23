@@ -18,8 +18,9 @@ import {
  * helper of a deck: a title slide, teaching slides with an environment, a figure with an inline
  * drawing, a table, steps, columns and code, and two questions that mark themselves.
  *
- * Every slide has its own narration (`say`): the text that the voice reads, which is not the text
- * on the slide. Write numbers as you would say them, and use no symbol that a voice reads badly.
+ * Every slide but a question has its own narration (`say`): the text that the voice reads, which is
+ * not the text on the slide. Write numbers as you would say them, and use no symbol that a voice
+ * reads badly. A question slide is not spoken: its stem and options hold all that it asks.
  */
 
 /** One subject with three observers, drawn with the classes of `deck.css` so that it follows the theme. */
@@ -83,7 +84,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The subject tells every observer that it holds, so each one can react.",
-      say: "Who is told when the subject changes? Tap the answer that you think is right.",
     }),
     slide(
       "How it works",
@@ -120,7 +120,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "An observer reads the new state, and does whatever it needs to do.",
-      say: "What does an observer do when it is told? Tap the answer that you think is right.",
       layout: "stacked",
     }),
   ],
