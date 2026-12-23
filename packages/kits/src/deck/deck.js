@@ -27,6 +27,8 @@
   var fill = el("fill");
   var clock = el("clock");
   var audio = el("narration");
+  // The controls of a slide's sound. A question slide has none of them.
+  var sound = [play, fill.parentNode, clock, speedBtn, wordsBtn];
   var last = slides.length - 1;
   var at = -1;
   var heard = {};
@@ -133,7 +135,13 @@
     label(speedBtn, fast ? "Normal speed" : "1.2× speed", fast ? "1×" : "1.2×");
   }
 
+  // A question slide has no sound (its audio is ""): the slide shows all that it asks.
+  function quiet(i) {
+    return !data.audio[i];
+  }
+
   function speak() {
+    if (quiet(at)) return;
     var playing = audio.play();
     // The browser wants a tap first: the button stays "Listen".
     if (playing && playing.catch) playing.catch(labels);
@@ -155,7 +163,19 @@
     p.textContent = data.say[at];
     words.appendChild(p);
     audio.pause();
-    audio.src = data.audio[at];
+    var still = quiet(at);
+    sound.forEach(function (control) {
+      control.hidden = still;
+    });
+    if (still) {
+      // Nothing to hear first, so Next lights up; no words to read, so they close.
+      heard[at] = true;
+      if (!words.hidden) wordsBtn.click();
+      audio.removeAttribute("src");
+      audio.load();
+    } else {
+      audio.src = data.audio[at];
+    }
     pace();
     try {
       history.replaceState(null, "", "#" + (at + 1));
@@ -165,6 +185,8 @@
     if (aloud) speak();
     meter();
     labels();
+    // The bar holds more or fewer controls, so the room for the slide may have changed.
+    fit();
     if (started) study.progress({ at: at + 1, of: slides.length });
   }
 
