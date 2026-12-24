@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-12-shadow-to-autonomy",
+  "version": 1,
+  "title": "From shadow to a narrow slice of autonomy",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa12-shadow-safe",
+      "prompt": "What must be true for a shadow run to do no harm?",
+      "options": [
+        "When a person reads each draft the next day",
+        "When the agent is given only old tickets",
+        "When every write is stubbed",
+        "When the refund limit is set very low"
+      ],
+      "answer": 2,
+      "why": "Only with every write stubbed is the output compared but unable to take effect. A shadow agent with real write tools is an unannounced launch.",
+      "slide": 5
+    },
+    {
+      "id": "wa12-six-things",
+      "prompt": "Which four are all among the six things pinned and released together?",
+      "options": [
+        "Instructions, tool schemas, model ID, test set",
+        "Instructions, model ID, audit log, test set",
+        "Tool schemas, SDK version, ticket table, model ID",
+        "Permissions, model ID, approval cards, test set"
+      ],
+      "answer": 0,
+      "why": "The six are the instructions, tool schemas, model ID, permission configuration, SDK version and test set.",
+      "slide": 6
+    },
+    {
+      "id": "wa12-canary-cost",
+      "prompt": "What makes an agent's canary dearer than a canary for ordinary software?",
+      "options": [
+        "Its error rates take much longer to collect",
+        "It must compare outcome quality, not just errors",
+        "It needs a second agent for every live ticket",
+        "It cannot run until the whole rollout is done"
+      ],
+      "answer": 1,
+      "why": "Error rates are cheap to measure. Outcome quality needs sampled review or an automated judge, which has to be budgeted first.",
+      "slide": 12
+    },
+    {
+      "id": "wa12-one-unsupported",
+      "prompt": "A made-up case. In 100 shadowed tickets, 7 drafts need a rewrite and 1 refund request is not supported by the policy. By the example bar, what now?",
+      "options": [
+        "Step up: rewrites are under the 10% bar",
+        "Step up: a person will see every refund",
+        "Stay in shadow: no such request is allowed",
+        "Skip to auto small, with a lower limit"
+      ],
+      "answer": 2,
+      "why": "The bar has two parts, and both must hold. The rewrites pass, but it allows no refund request that the policy does not support.",
+      "slide": 4
+    },
+    {
+      "id": "wa12-patch",
+      "prompt": "A made-up case. A developer says a new SDK patch release cannot break anything. What is advised?",
+      "options": [
+        "Take it: only major releases break",
+        "Take it, and check if results look odd",
+        "Never update the SDK on a live desk",
+        "Read the changelog first, and pin it"
+      ],
+      "answer": 3,
+      "why": "By the hosting guide, a patch release may break things, so read the changelog. This course adds pinning.",
+      "slide": 7
+    }
+  ]
+}
