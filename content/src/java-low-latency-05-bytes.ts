@@ -46,7 +46,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-05-bytes",
-  version: 1,
+  version: 2,
   title: "Bytes, not objects",
   track: TRACK,
   engine: ENGINE,
@@ -158,7 +158,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Tick n, counting from 0, starts at byte 16 times n. 48 is 16 times 3, so the flyweight reads tick number 3, the fourth tick.",
-      say: "Ticks of 16 bytes are packed back to back. A flyweight is wrapped at byte 48. Which tick does it read? Tap the answer you think is right.",
       teaches: heading("Cases", T.decode),
     }),
     questionSlide({
@@ -173,7 +172,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A flyweight is a window on the buffer, not a copy. When the next read refills the buffer, the kept window reads the new bytes: 5,031. Copy the 5,025 out first if you need it.",
-      say: "A handler keeps a flyweight on a tick; the next read refills the buffer. The prices are 5,025, then 5,031. What does it read? Tap the answer you think is right.",
       teaches: heading("Cases", T.kept),
     }),
     questionSlide({
@@ -188,7 +186,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Byte order is part of the layout. The same eight bytes in the other order are another number, and nothing fails: the flyweight just reads at the offset in the order it was told.",
-      say: "The price is 8 bytes at offset 0, little-endian. A sender writes 5,025 big-endian. What does the flyweight read? Tap the answer you think is right.",
       teaches: heading("Rules", T.layout),
     }),
     questionSlide({
@@ -203,7 +200,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The methods are deprecated for removal and warn at the first use in Java 25. They are not removed, and Java 26 and 27 still only warn by default.",
-      say: "A library on the engine's path calls the Unsafe memory methods. What happens on Java 25? Tap the answer you think is right.",
       teaches: heading("Rules", T.unsafe),
     }),
     questionSlide({
@@ -218,7 +214,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Off-heap memory ends with its arena, and an access after that fails with an exception. A segment cannot give back bytes that were freed.",
-      say: "A flyweight still points at a segment whose arena was closed. What does a read do? Tap the answer you think is right.",
       teaches: heading("Rules", T.segments),
     }),
   ],

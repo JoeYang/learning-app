@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-16-primitive-maps",
-  "version": 1,
+  "version": 2,
   "title": "Inside a primitive map",
   "track": "Java for low-latency trading",
   "minutes": 8,

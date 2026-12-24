@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-10-pauses",
-  "version": 1,
+  "version": 2,
   "title": "Pauses that are not the collector",
   "track": "Java for low-latency trading",
   "minutes": 9,

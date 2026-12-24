@@ -49,7 +49,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-26-clocks",
-  version: 1,
+  version: 2,
   title: "Two clocks, two questions",
   track: TRACK,
   engine: ENGINE,
@@ -184,7 +184,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The wall clock can be set, and then a duration taken from it is wrong by the size of the step. nanoTime cannot be set. It belongs to timeouts and heartbeats, and it is not used here at all.",
-      say: "A heartbeat timeout of one second is built on currentTimeMillis. One morning a dead session stays open for an hour. What is the likeliest cause? Tap the answer you think is right.",
       teaches: heading("Cases", T.back),
     }),
     questionSlide({
@@ -199,7 +198,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The difference is the delay plus the distance between the clocks. That can be 70 either way, so the delay is 90, give or take 70. Give the error with the number, or time a message there and back on one clock.",
-      say: "Your stamp minus the exchange's gives ninety microseconds. Your clock may be off by up to seventy. What do you know about the delay? Tap the answer you think is right.",
       teaches: heading("Rules", T.two),
     }),
     questionSlide({
@@ -214,7 +212,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A hundred orders can share a millisecond. More digits make a tie rarer, and not impossible, and a clock on the wall can go back. Two threads can read the same nanoTime, and after a restart it may start from another point. A number given by the one writer of the log says which came first.",
-      say: "Two orders in the log have the same time from currentTimeMillis. You must show which one came first. What should the log have had? Tap the answer you think is right.",
       teaches: heading("Rules", T.cost),
     }),
     questionSlide({
@@ -229,7 +226,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "One time for the whole pass is old by one pass at most, and a timeout of a second does not notice. The wall clock costs as much and can jump. Every tenth message checks nothing when messages stop, and that is when a timeout matters. Another thread would have to share state with this one.",
-      say: "A loop handles many messages in each pass, and checks a one second timeout for each, with its own call of nanoTime. What is the cheapest change that is still right? Tap the answer you think is right.",
       teaches: heading("Rules", T.pass),
     }),
     questionSlide({
@@ -244,7 +240,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The rule asks for two things: steps of 0.1 µs or finer, and a clock within 100 µs of UTC. The digits meet the first. The second is the work of the host that keeps the clock in step.",
-      say: "Your high frequency orders carry stamps with nine digits. A check finds the clock four hundred microseconds away from universal time. Do you meet the European limits? Tap the answer you think is right.",
       teaches: heading("Rules", T.law),
     }),
   ],

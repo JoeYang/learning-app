@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-05-bytes",
-  "version": 1,
+  "version": 2,
   "title": "Bytes, not objects",
   "track": "Java for low-latency trading",
   "minutes": 7,

@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-01-latency-distribution",
-  "version": 1,
+  "version": 2,
   "title": "Latency is a distribution",
   "track": "Java for low-latency trading",
   "minutes": 8,

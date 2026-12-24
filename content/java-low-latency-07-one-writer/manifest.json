@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-07-one-writer",
-  "version": 1,
+  "version": 2,
   "title": "One writer, and the ring buffer",
   "track": "Java for low-latency trading",
   "minutes": 8,

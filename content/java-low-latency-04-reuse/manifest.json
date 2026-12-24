@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-04-reuse",
-  "version": 1,
+  "version": 2,
   "title": "Reuse, don't allocate",
   "track": "Java for low-latency trading",
   "minutes": 7,

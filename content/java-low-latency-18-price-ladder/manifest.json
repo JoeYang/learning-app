@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-18-price-ladder",
-  "version": 1,
+  "version": 2,
   "title": "The price is the index",
   "track": "Java for low-latency trading",
   "minutes": 9,

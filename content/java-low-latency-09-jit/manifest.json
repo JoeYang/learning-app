@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-09-jit",
-  "version": 1,
+  "version": 2,
   "title": "The JIT: warm-up and dispatch",
   "track": "Java for low-latency trading",
   "minutes": 9,

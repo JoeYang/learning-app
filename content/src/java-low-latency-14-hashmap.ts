@@ -46,7 +46,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-14-hashmap",
-  version: 1,
+  version: 2,
   title: "The HashMap on the hot path",
   track: TRACK,
   engine: ENGINE,
@@ -160,7 +160,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The number is the size of the table, and the table grows past three quarters full. Three quarters of 2,048 is 1,536, so the map grows at entry 1,537. Use the method that takes a count of entries.",
-      say: "A hash map is built with the number two thousand and forty eight. During the day, two thousand orders are live at once. What happens? Tap the answer you think is right.",
       teaches: heading("Rules", T.capacity),
     }),
     questionSlide({
@@ -175,7 +174,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "When the table grows, one put moves every entry to the new table. At about 800 thousand entries that took about 9 ms on our machine. Size the map before the open.",
-      say: "Puts take well under a microsecond all day. One takes nine milliseconds, and the collector did not run. What is the likely cause? Tap the answer you think is right.",
       teaches: heading("Rules", T.resize),
     }),
     questionSlide({
@@ -190,7 +188,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Removing entries does not shrink the table. A loop takes time in proportion to the slots plus the entries, so it walks millions of empty slots to find 100 orders.",
-      say: "After the peak, a map that held three million orders holds a hundred. A loop over it still takes milliseconds. Why? Tap the answer you think is right.",
       teaches: heading("Rules", T.shrink),
     }),
     questionSlide({
@@ -205,7 +202,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "An enum's hash code belongs to the object, so it can differ between the main engine and its standby, and the loop follows the hash codes. An enum map loops in the declared order, always.",
-      say: "A standby replays the same events but sends its cancels in another order. They come from a hash map keyed by an enum. What is the fix? Tap the answer you think is right.",
       teaches: heading("Rules", T.order),
     }),
     questionSlide({
@@ -220,7 +216,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Nobody on the hot path waits for settings, so the clear and familiar map is right there. A dense index wants an array, and order ids on the hot path want a map with primitive keys.",
-      say: "A review lists four standard hash maps. Which one can stay as it is? Tap the answer you think is right.",
       teaches: heading("Rules", T.fine),
     }),
   ],

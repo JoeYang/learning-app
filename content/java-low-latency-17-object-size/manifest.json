@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-17-object-size",
-  "version": 1,
+  "version": 2,
   "title": "How big is an order?",
   "track": "Java for low-latency trading",
   "minutes": 8,

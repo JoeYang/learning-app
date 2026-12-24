@@ -48,7 +48,7 @@ const T_LAYOUT = "Eight cores, laid out";
 
 const deck: DeckSource = {
   id: "java-low-latency-08-cores",
-  version: 1,
+  version: 2,
   title: "Threads, cores and the machine",
   track: TRACK,
   engine: ENGINE,
@@ -176,7 +176,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Pinning keeps the thread on its core. It does not keep other tasks off that core. Isolating the core from the scheduler does. A higher priority only changes who wins on a shared core.",
-      say: "A hot thread is pinned to core 3, but the scheduler still runs other tasks on core 3. What is missing? Tap the answer you think is right.",
       teaches: heading("Rules", T_PIN),
     }),
     questionSlide({
@@ -191,7 +190,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Spinning reacts at once and costs a whole core, which the question says is free. Parking, sleeping and blocking free the core, but the wake-up goes through the kernel, and a timed sleep can end 50 µs late or more, far over 3 µs.",
-      say: "The gateway must answer within the 3 microsecond headroom, and a core is free to burn. How should it wait for work? Tap the answer you think is right.",
       teaches: heading("Rules", T_WAIT),
     }),
     questionSlide({
@@ -206,7 +204,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Two busy threads on one core slow each other, and sharing the cache does not pay for that. Give the gateway a different core.",
-      say: "CPUs 2 and 3 share one hyper-threaded core; the engine thread spins on CPU 2. Where does the busy gateway thread go? Tap the answer you think is right.",
       teaches: heading("Rules", T_SHAPE),
     }),
     questionSlide({
@@ -221,7 +218,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "JEP 444 says virtual threads are not faster threads: they exist to provide scale, not speed. And the scheduler may run one on a different platform thread each time, so it cannot be given a core of its own.",
-      say: "A team moves the engine's decision loop onto a virtual thread, hoping to cut latency. What is wrong with that? Tap the answer you think is right.",
       teaches: heading("Rules", T_VIRTUAL),
     }),
     questionSlide({
@@ -236,7 +232,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Core 0 is left to the operating system, its interrupts and logging. A log write on a hot core could stall the thread that spins there. The JVM's helper threads share cores 4 to 7.",
-      say: "Which core on our 8-core layout runs logging, away from the hot threads? Tap the answer you think is right.",
       teaches: heading("Cases", T_LAYOUT),
     }),
   ],

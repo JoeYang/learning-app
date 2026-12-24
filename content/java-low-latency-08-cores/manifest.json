@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-08-cores",
-  "version": 1,
+  "version": 2,
   "title": "Threads, cores and the machine",
   "track": "Java for low-latency trading",
   "minutes": 8,

@@ -34,7 +34,7 @@ const src = (text: string): string => `<span class="small">${text}</span>`;
 
 const deck: DeckSource = {
   id: "java-low-latency-11-network",
-  version: 1,
+  version: 2,
   title: "The network edge",
   track: TRACK,
   engine: ENGINE,
@@ -161,7 +161,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Multicast sends each packet once, whatever the number of listeners. TCP and plain UDP need one stream per firm. The price is that UDP gives no resend, so the feed needs sequence numbers.",
-      say: "Fifty firms want the same tick feed, with the least load on your sender. Which transport? Tap the answer you think is right.",
       teaches: heading("Rules", "Multicast in, TCP out"),
     }),
     questionSlide({
@@ -176,7 +175,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Nagle holds a small write while earlier data is unacknowledged, and the receiver may delay its acknowledgement. The link is idle, so the buffer is not full. Turn Nagle off, or send each message in one write.",
-      say: "On an idle link, a small second write waits tens of milliseconds. What holds it? Tap the answer you think is right.",
       teaches: heading("Rules", "Batching adds delay"),
     }),
     questionSlide({
@@ -191,7 +189,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A blocked thread pays for the kernel's wake-up. A polling thread is already running when the data arrives. The price is a core that is always busy. A timeout, more threads or a lower priority do not remove the wake-up.",
-      say: "The wake-up of a blocked reader costs more than the 2 microsecond network row. What do you change? Tap the answer you think is right.",
       teaches: heading("Rules", "Poll, do not wait"),
     }),
     questionSlide({
@@ -206,7 +203,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The next message should have been 7,006. The sender's next number is 7,009, so 7,006, 7,007 and 7,008 never arrived. Ask for exactly those, and do not trust the book until they are back.",
-      say: "The last message seen was 7,005. A heartbeat says the next number is 7,009. What do you do? Tap the answer you think is right.",
       teaches: heading("Rules", "Numbers and gaps"),
     }),
     questionSlide({
@@ -221,7 +217,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Aeron's recovery is negative acknowledgement based. The receiver tells the sender what is missing with a NAK, and the sender sends the data again, immediately if possible.",
-      say: "An Aeron receiver misses message 12 of a unicast stream. Who acts first? Tap the answer you think is right.",
       teaches: heading("Cases", "Aeron: reliable messages over UDP"),
     }),
   ],

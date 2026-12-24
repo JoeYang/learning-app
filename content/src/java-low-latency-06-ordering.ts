@@ -43,7 +43,7 @@ const T_STOP = "The stop flag never seen";
 
 const deck: DeckSource = {
   id: "java-low-latency-06-ordering",
-  version: 1,
+  version: 2,
   title: "What a thread may assume",
   track: TRACK,
   engine: ENGINE,
@@ -168,7 +168,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Two accesses to one field, at least one a write, with no happens-before order between them, are a data race, however small the field or early the write. The spec warns that counterintuitive results are often possible.",
-      say: "The engine thread writes a price field and the gateway thread reads it. Nothing orders the two. Is it safe? Tap the answer you think is right.",
       teaches: heading("Rules", T_SAFE),
     }),
     questionSlide({
@@ -183,7 +182,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "One writer handing one order over needs only an ordered write: a reader that sees the flag sees the data before it. A volatile field, compare-and-swap and a lock are correct too, but each costs more.",
-      say: "The engine writes one finished order, then hands it to the gateway thread. Which rule is the cheapest that is correct? Tap the answer you think is right.",
       teaches: heading("Rules", T_PICK),
     }),
     questionSlide({
@@ -198,7 +196,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "With ordered writes both threads may still read zero. Volatile reads and writes make all threads agree on one order, so at least one sees the other's flag. A lock would work too, but it costs more.",
-      say: "Two threads each set a ready flag, then read the other's. They must not both read zero. Which is the cheapest rule that works? Tap the answer you think is right.",
       teaches: heading("Rules", T_VOLATILE),
     }),
     questionSlide({
@@ -213,7 +210,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Several writers, one word, a check then an update: compare-and-swap lets one win and the others retry, with no suspended thread. Volatile and ordered writes lose updates, because two threads can read the same old total and both write back.",
-      say: "Three strategies raise an exposure total only under a limit; its lock is slow at the open. What is the cheapest correct change? Tap the answer you think is right.",
       teaches: heading("Rules", T_FIGHT),
     }),
     questionSlide({
@@ -228,7 +224,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "With no rule on the field, the compiler may read it once and reuse the value, so the loop never sees the write. It can pass tests and still hang in production. A paused thread only delays the stop.",
-      say: "A worker loops until a stop field turns true. In tests it ends. At the close it never does. What is the most likely cause? Tap the answer you think is right.",
       teaches: heading("Cases", T_STOP),
     }),
   ],

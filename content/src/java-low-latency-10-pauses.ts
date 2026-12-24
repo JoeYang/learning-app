@@ -35,7 +35,7 @@ const SRC_WAKART = `<span class="small">Nitsan Wakart, 2015</span>`;
 
 const deck: DeckSource = {
   id: "java-low-latency-10-pauses",
-  version: 1,
+  version: 2,
   title: "Pauses that are not the collector",
   track: TRACK,
   engine: ENGINE,
@@ -160,7 +160,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The stop lasts until the last thread has arrived and the work is done, so the slowest thread sets the pause: at least 12 ms. An average has no meaning here, and the work comes after the wait.",
-      say: "Seven threads reach a safepoint in five microseconds. The eighth takes twelve milliseconds to arrive. How long are the seven stopped? Tap the answer you think is right.",
       teaches: heading("Rules", "Safepoints: the slowest sets the pause"),
     }),
     questionSlide({
@@ -175,7 +174,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A class is initialised at its first use, so the first cancel paid for it. Initialising every class of the hot path at start-up moves that cost before the open. A core, a heap size or a log level does not change when a class loads.",
-      say: "The first cancel of the day takes four milliseconds. Later cancels take four microseconds. The class load log shows a class loading just then. What fixes it? Tap the answer you think is right.",
       teaches: heading("Rules", "Class loading on first use"),
     }),
     questionSlide({
@@ -190,7 +188,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The engine is warm, so the loop is compiled. The first touch of each page is a page fault, which the later laps do not pay. Touching every page at start-up moves it before the open.",
-      say: "A warm engine maps a new sixty four megabyte ring file in memory. Its first lap is slow, later laps fast. What is the likely cause? Tap the answer you think is right.",
       teaches: heading("Rules", "Page faults: touch memory first"),
     }),
     questionSlide({
@@ -205,7 +202,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Collector threads normally use more CPU time than the real time. Less means that they were off the CPU: Jones found the kernel blocking them. More threads or a bigger heap would not explain missing CPU time.",
-      say: "A collection took point seven seven seconds of real time. Its threads used point three six seconds of user time and point zero one seconds of system time. What does it point to? Tap the answer you think is right.",
       teaches: heading("Cases", "The four month bug"),
     }),
     questionSlide({
@@ -220,7 +216,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A faster disk or bigger blocks make a stall rarer or shorter, but the hot thread still waits for the disk. Only a hand-off through memory to another thread removes the disk from its path. Flushing every line adds waits.",
-      say: "The hot thread logs each order to a file. Once an hour a write waits twenty milliseconds. Which change takes the disk off the hot thread? Tap the answer you think is right.",
       teaches: heading("Cases", "A log write on the hot thread"),
     }),
   ],

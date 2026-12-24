@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-23-sbe-and-fix",
-  "version": 1,
+  "version": 2,
   "title": "Messages that grow",
   "track": "Java for low-latency trading",
   "minutes": 9,

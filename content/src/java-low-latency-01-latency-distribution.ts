@@ -35,7 +35,7 @@ const SOURCE_HDR = `<span class="small">HdrHistogram and wrk2 READMEs</span>`;
 
 const deck: DeckSource = {
   id: "java-low-latency-01-latency-distribution",
-  version: 1,
+  version: 2,
   title: "Latency is a distribution",
   track: TRACK,
   engine: ENGINE,
@@ -157,7 +157,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The budget is set at p99.9, and the report gives 900 µs there: 45 times over. The mean and the median are blind to the tail. The p99 of 40 is already over 20 too, so the worst is not the only number out.",
-      say: "A day's report: mean 12 microseconds, median 9, ninety ninth percentile 40, ninety ninth point nine percentile 900, worst 3,000. The budget is 20 microseconds at the ninety ninth point nine percentile. Does it hold? Tap the answer you think is right.",
       teaches: heading("Rules", "Percentiles, not means"),
     }),
     questionSlide({
@@ -172,7 +171,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Percentiles do not add. If stage A is slow for one order in 1,000 and stage B for a different one, each is clean at p99.9, but two orders in 1,000 are slow on the path. So measure the whole path as well as each stage.",
-      say: "Every stage meets its budget at the ninety ninth point nine percentile. The stage budgets add to twenty microseconds. Can the whole path still miss twenty microseconds at the ninety ninth point nine percentile? Tap the answer you think is right.",
       teaches: heading("Rules", "A budget for each stage"),
     }),
     questionSlide({
@@ -187,7 +185,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The test waits, so it sends nothing during the freeze. It records the one request that was in flight, and the requests that should have been sent in that second are never measured. That is coordinated omission.",
-      say: "A load test sends a request, waits for the reply, then sends the next. The system freezes for a second. What does it record? Tap the answer you think is right.",
       teaches: heading("Rules", "Where the clock starts"),
     }),
     questionSlide({
@@ -197,7 +194,6 @@ const deck: DeckSource = {
       options: ["1,340 µs", "20 µs", "1,320 µs", "940 µs"],
       answer: 3,
       why: "Measure from when the work was due: 1,340 minus 400 is 940 µs. The 20 µs is the time since it was sent, which hides the stall. The other two are not durations of this tick.",
-      say: "Tick four was due at four hundred microseconds. It was sent at one thousand three hundred twenty microseconds, after a stall, and its reply came at one thousand three hundred forty. What latency do you record? Tap the answer you think is right.",
       teaches: heading("Rules", "Start at the due time"),
     }),
     questionSlide({
@@ -207,7 +203,6 @@ const deck: DeckSource = {
       options: ["900 µs", "5 µs", "50 µs", "2 µs"],
       answer: 2,
       why: "p99.9 of 1,000 samples is rank 999. The running counts are 600, 900, 990 and 999, so the 999th sample is at 50 µs. The 900 µs is only the worst, and 5 µs is p99.",
-      say: "A histogram holds 1,000 samples: 600 at one microsecond, 300 at two, 90 at five, 9 at fifty, and one at nine hundred. What is the ninety ninth point nine percentile? Tap the answer you think is right.",
       teaches: heading("Rules", "The histogram"),
     }),
   ],

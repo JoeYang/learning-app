@@ -50,7 +50,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-24-journal",
-  version: 1,
+  version: 2,
   title: "The journal",
   track: TRACK,
   engine: ENGINE,
@@ -191,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The appends are in the kernel's memory, which does not die with the process. A new process reads them. Force matters when the machine itself goes down.",
-      say: "A JVM appends to a mapped journal, never calls force, and is killed. The machine stays up. What is in the file when a new JVM reads it? Tap the answer you think is right.",
       teaches: heading("Rules", T.where),
     }),
     questionSlide({
@@ -206,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A force covers everything appended before it, so one can serve many messages. Confirm only after the force that covers the message. A queue only hides the wait, and with no force a power cut takes confirmed messages.",
-      say: "A journal forces after every message, and reaches two thousand a second. It needs fifty thousand, and a power cut must not take a confirmed one. What helps? Tap the answer you think is right.",
       teaches: heading("Rules", T.force),
     }),
     questionSlide({
@@ -221,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A mapped file gets its memory piece by piece, at the first write, and the thread waits for the kernel meanwhile. A helper that fills and forces the next file ahead of time takes most of that wait.",
-      say: "Appends take thirty nanoseconds, but now and then one takes twenty microseconds. It makes no garbage and no system call, and never forces. What fits best? Tap the answer you think is right.",
       teaches: heading("Rules", T.touch),
     }),
     questionSlide({
@@ -236,7 +233,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The core takes an event only after the one before it. Without 900, the state after 901 would be wrong, and nobody would know. Stop at 899, keep a copy of the file, and get the rest from a standby or from the exchange.",
-      say: "After a power cut, record nine hundred fails its checksum. Records nine hundred and one to nine hundred and fifty look fine, and none of them was confirmed. What should the restart do? Tap the answer you think is right.",
       teaches: heading("Rules", T.replay),
     }),
     questionSlide({
@@ -251,7 +247,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The helper fills the next file with ordinary writes, and a write call reports a full disk as an exception that it can catch, while there is still room in the present file. An append to a mapped file cannot report it: the thread gets an InternalError, or the JVM dies.",
-      say: "The disk fills during the day, and the journal is a mapped file. Who should find out first? Tap the answer you think is right.",
       teaches: heading("Rules", T.full),
     }),
   ],
