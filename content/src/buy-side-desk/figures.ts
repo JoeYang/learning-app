@@ -129,3 +129,115 @@ export function paperGainSteps(order: Order): string {
     marks.join(""),
   );
 }
+
+// Session 2
+
+/** One step of the daily loop: its name, who owns it, what it asks and a number to watch. */
+export interface LoopStep {
+  readonly name: string;
+  readonly owner: string;
+  readonly question?: string;
+  readonly watch?: string;
+}
+
+/** The nine steps that a desk repeats every day, in order. */
+export const LOOP = [
+  {
+    name: "Idea",
+    owner: "Analyst, PM",
+    question: "Why should this make money?",
+    watch: "Expected return, hit rate",
+  },
+  {
+    name: "Size",
+    owner: "PM",
+    question: "How much?",
+    watch: "Risk per position",
+  },
+  {
+    name: "Pre-trade check",
+    owner: "Risk, compliance",
+    question: "Is it allowed?",
+    watch: "Limit usage",
+  },
+  {
+    name: "Execute",
+    owner: "Trader",
+    question: "What did getting in cost?",
+    watch: "Implementation shortfall",
+  },
+  {
+    name: "Book",
+    owner: "Operations",
+    question: "What do we own?",
+    watch: "Positions, cash, P&L",
+  },
+  {
+    name: "Reconcile",
+    owner: "Operations",
+    question: "Do records agree?",
+    watch: "Breaks, fails",
+  },
+  {
+    name: "Performance",
+    owner: "PM, investors",
+    question: "Good for the risk?",
+    watch: "Sharpe ratio, drawdown",
+  },
+  {
+    name: "Risk",
+    owner: "Risk manager",
+    question: "What can we lose?",
+    watch: "Exposure, VaR, stress",
+  },
+  {
+    name: "Review",
+    owner: "Everyone",
+    question: "Money from where?",
+    watch: "Attribution",
+  },
+] as const satisfies readonly LoopStep[];
+
+/** The pitch of the boxes of the loop, their height, their right edge and the way back. */
+const [PITCH, BOX, EDGE, BACK] = [36, 26, 304, 328];
+
+const head = (tip: string) =>
+  `<path d="${tip}" style="fill:var(--ink);stroke:none"/>`;
+
+/**
+ * The loop for a phone: the steps as boxes from the top down, each with its number, name and
+ * owner, an arrow from each to the next, and one from the last back to the first. Fewer than two
+ * steps, or a step without a name or an owner, is a RangeError.
+ */
+export function loopDrawing(steps: readonly LoopStep[] = LOOP): string {
+  if (
+    steps.length < 2 ||
+    !steps.every((s) => s.name.trim() !== "" && s.owner.trim() !== "")
+  ) {
+    throw new RangeError("a loop needs two steps, each with a name and owner");
+  }
+  const boxes = steps.map((s, i) => {
+    const top = 1 + i * PITCH;
+    const down =
+      i === steps.length - 1
+        ? ""
+        : line(30, top + BOX, 30, top + PITCH) +
+          head(`M26 ${num(top + PITCH - 5)}h8l-4 5z`);
+    return (
+      `<rect x="2" y="${num(top)}" width="${String(EDGE - 2)}" height="${String(BOX)}" rx="4" style="fill:none;stroke:${BLUE};stroke-width:1.5"/>` +
+      text(10, top + 18, `${String(i + 1)} ${s.name}`, "start", 14) +
+      text(EDGE - 8, top + 18, s.owner, "end", 12) +
+      down
+    );
+  });
+  const first = 1 + BOX / 2;
+  const last = first + (steps.length - 1) * PITCH;
+  const back =
+    `<path data-back="" d="M${String(EDGE)} ${num(last)}H${String(BACK)}V${num(first)}H${String(EDGE + 6)}" style="fill:none;stroke:var(--ink);stroke-width:1.5"/>` +
+    head(`M${String(EDGE)} ${num(first)}l8 -4v8z`);
+  return drawing(
+    (steps.length - 1) * PITCH + BOX + 2,
+    "The daily loop",
+    boxes.join("") + back,
+  );
+}
