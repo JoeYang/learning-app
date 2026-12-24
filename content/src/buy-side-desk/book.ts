@@ -293,3 +293,60 @@ export function largestLong(dailyValue: number): number {
     dailyValue * MANDATE.volumeShare * MANDATE.sellDays,
   );
 }
+
+// Session 4: what an edge is.
+
+function within0And1(value: number, name: string): void {
+  if (!(value >= 0 && value <= 1)) {
+    throw new RangeError(`${name} is from 0 to 1, and is ${String(value)}`);
+  }
+}
+
+/**
+ * Expectancy: the average result of one trade, from the share of trades that win (0.48 for 48%)
+ * and the average win and loss. The loss is given as a size above 0, in the unit of the win.
+ */
+export function expectancy(
+  hitRate: number,
+  averageWin: number,
+  averageLoss: number,
+): number {
+  within0And1(hitRate, "hitRate");
+  above0(averageWin, "averageWin");
+  above0(averageLoss, "averageLoss");
+  return hitRate * averageWin - (1 - hitRate) * averageLoss;
+}
+
+/** The hit rate at which the expectancy is nothing. */
+export function breakEvenHitRate(
+  averageWin: number,
+  averageLoss: number,
+): number {
+  above0(averageWin, "averageWin");
+  above0(averageLoss, "averageLoss");
+  return averageLoss / (averageWin + averageLoss);
+}
+
+/**
+ * The fundamental law of active management: skill (the correlation of forecasts with what
+ * happened) times the square root of the independent bets a year, times the share of what the
+ * forecasts want that limits and costs let through.
+ */
+export function informationRatio(
+  skill: number,
+  bets: number,
+  carried = 1,
+): number {
+  if (!(skill > 0 && skill <= 1)) {
+    throw new RangeError(
+      `skill is above 0 and at most 1, and is ${String(skill)}`,
+    );
+  }
+  if (!(Number.isInteger(bets) && bets > 0)) {
+    throw new RangeError(
+      `bets is a whole number above 0, and is ${String(bets)}`,
+    );
+  }
+  within0And1(carried, "carried");
+  return skill * Math.sqrt(bets) * carried;
+}
