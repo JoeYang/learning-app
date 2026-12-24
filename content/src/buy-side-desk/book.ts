@@ -239,3 +239,57 @@ export function recordGap(
   }
   return Math.max(...records) - Math.min(...records);
 }
+
+// Session 3: the mandate, rules before trades.
+
+/** The mandate of the practice book. A limit is a share of the capital, a fall a share of the peak. */
+export const MANDATE = {
+  capital: 10_000_000,
+  grossMax: 2,
+  /** Net exposure, adjusted for beta, either side of zero. */
+  netMax: 0.1,
+  longMax: 0.05,
+  shortMax: 0.03,
+  /** A position can be sold in this many days, at `volumeShare` of normal volume. */
+  sellDays: 2,
+  volumeShare: 0.1,
+  /** Daily 95% VaR. */
+  varMax: 0.01,
+  flag: 0.03,
+  cut: 0.05,
+  stop: 0.075,
+} as const;
+
+/** The gain that wins back a fall, both as shares: 0.25 after a fall of 0.2. */
+export function gainToRecover(fall: number): number {
+  if (!(fall >= 0 && fall < 1)) {
+    throw new RangeError(`a fall is from 0 to below 1, and is ${String(fall)}`);
+  }
+  return fall / (1 - fall);
+}
+
+export type DrawdownAction = "none" | "flag" | "cut" | "stop";
+
+/** What the mandate says of a book that was worth `peak` at its highest and is worth `value` now. */
+export function drawdownAction(peak: number, value: number): DrawdownAction {
+  above0(peak, "peak");
+  if (!(Number.isFinite(value) && value >= 0)) {
+    throw new RangeError(`a book cannot be worth ${String(value)}`);
+  }
+  const fall = (peak - value) / peak;
+  if (fall >= MANDATE.stop) return "stop";
+  if (fall >= MANDATE.cut) return "cut";
+  return fall >= MANDATE.flag ? "flag" : "none";
+}
+
+/**
+ * The largest long position in a share that trades `dailyValue` dollars in a normal day: the
+ * smaller of the limit on one position and the limit on liquidity.
+ */
+export function largestLong(dailyValue: number): number {
+  above0(dailyValue, "dailyValue");
+  return Math.min(
+    MANDATE.capital * MANDATE.longMax,
+    dailyValue * MANDATE.volumeShare * MANDATE.sellDays,
+  );
+}
