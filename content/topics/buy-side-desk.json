@@ -13,6 +13,10 @@
       ]
     },
     {
+      "title": "What happens before the order leaves?",
+      "items": ["buy-side-desk-03-the-mandate"]
+    },
+    {
       "title": "What did the trade cost, and what do we own?",
       "items": ["buy-side-desk-07-execution"]
     }
