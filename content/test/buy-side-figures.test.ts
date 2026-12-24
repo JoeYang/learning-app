@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import {
+  ORDER,
+  aud,
+  impactBps,
+  shortfall,
+  type Order,
+} from "../src/buy-side-desk/book";
+import { impactCurve, paperGainSteps } from "../src/buy-side-desk/figures";
+
+const CLASH = /\sid=|<marker|<defs|url\(#/;
+const SHARES = [0.01, 0.04, 0.1, 0.25];
+
+const widthOf = (svg: string) => Number(/viewBox="0 0 (\d+) /.exec(svg)?.[1]);
+const fontSizes = (svg: string) =>
+  [...svg.matchAll(/font-size:([\d.]+)px/g)].map((m) => Number(m[1]));
+const texts = (svg: string) =>
+  [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+
+describe.each([
+  ["the square-root curve", impactCurve(0.02, SHARES)],
+  ["the steps of the paper gain", paperGainSteps(ORDER)],
+])("%s, on a phone", (_name, svg) => {
+  it("is a phone wide, with a title, and no id that two drawings could share", () => {
+    expect(widthOf(svg)).toBe(340);
+    expect(svg).toMatch(/^<svg [^>]*role="img"[^>]*><title>[^<]+<\/title>/);
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("has no text too small to read, and styles every text itself", () => {
+    const sizes = fontSizes(svg);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+    expect(sizes).toHaveLength(texts(svg).length);
+  });
+
+  it("writes its labels in the text colour and draws its data in one hue", () => {
+    for (const m of svg.matchAll(/<text [^>]*style="([^"]*)"/g)) {
+      expect(m[1]).toContain("fill:var(--ink)");
+    }
+    const hues = new Set(
+      [...svg.matchAll(/var\(--(blue|amber|green|red)\)/g)].map((m) => m[1]),
+    );
+    expect([...hues]).toEqual(["blue"]);
+  });
+});
+
+describe("the square-root curve", () => {
+  const svg = impactCurve(0.02, SHARES);
+
+  it("labels each point with its share and the impact the book gives it", () => {
+    for (const s of SHARES) {
+      const bps = Math.round(impactBps(0.02, s));
+      expect(texts(svg)).toContain(`${String(s * 100)}%: ${String(bps)} bps`);
+    }
+  });
+
+  it("puts each point higher than the one before, to the right of it", () => {
+    const dots = [...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"/g)].map(
+      (m) => [Number(m[1]), Number(m[2])] as const,
+    );
+    expect(dots).toHaveLength(4);
+    expect([...dots].sort((a, b) => a[0] - b[0])).toEqual(dots);
+    expect([...dots].sort((a, b) => b[1] - a[1])).toEqual(dots);
+  });
+
+  it.each([
+    ["no points", 0.02, []],
+    ["a share above the axis", 0.02, [0.5]],
+    ["a share of nothing", 0.02, [0]],
+    ["a share that is no number", 0.02, [NaN]],
+    ["a volatility of zero", 0, SHARES],
+  ])("refuses %s", (_what, volatility, shares) => {
+    expect(() => impactCurve(volatility, shares)).toThrow(RangeError);
+  });
+});
+
+describe("where the paper gain went", () => {
+  const svg = paperGainSteps(ORDER);
+  const s = shortfall(ORDER);
+  const bars = [
+    ...svg.matchAll(
+      /<rect data-bar="(\w+)" x="([\d.]+)"[^>]*width="([\d.]+)"/g,
+    ),
+  ].map((m) => ({ name: m[1], x: Number(m[2]), w: Number(m[3]) }));
+
+  it("names each step and writes the book's amount beside it", () => {
+    expect(texts(svg)).toEqual([
+      `Paper gain ${aud(s.paper)}`,
+      `Delay ${aud(-s.delay.dollars)}`,
+      `Impact ${aud(-s.impact.dollars)}`,
+      `Not filled ${aud(-s.opportunity.dollars)}`,
+      `Commission ${aud(-s.commission.dollars)}`,
+      `Real gain ${aud(s.real)}`,
+    ]);
+  });
+
+  it("takes each loss off where the one before it ended, down to the real gain", () => {
+    const [paper, ...rest] = bars;
+    let end = (paper?.x ?? 0) + (paper?.w ?? 0);
+    for (const loss of rest.slice(0, 4)) {
+      expect(loss.x + loss.w).toBeCloseTo(end, 0);
+      end = loss.x;
+    }
+    const real = rest[4];
+    expect(real?.x).toBe(paper?.x);
+    expect((real?.x ?? 0) + (real?.w ?? 0)).toBeCloseTo(end, 0);
+    expect((real?.w ?? 0) / (paper?.w ?? 1)).toBeCloseTo(s.real / s.paper, 2);
+  });
+
+  it.each([
+    ["an order filled above what was decided", { filled: 200_000 }],
+    ["a paper gain of nothing", { close: 20 }],
+    ["losses past the whole paper gain", { averageFill: 20.4 }],
+    ["a fill better than the arrival", { averageFill: 20 }],
+  ] satisfies [string, Partial<Order>][])("refuses %s", (_what, change) => {
+    expect(() => paperGainSteps({ ...ORDER, ...change })).toThrow(RangeError);
+  });
+});
