@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-05-sizing",
+  "version": 1,
+  "title": "Sizing: how much",
+  "track": "How a buy-side desk works",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd5-volatility-size",
+      "prompt": "Capital is A$5 million, the budget is 15 basis points of capital a day, and the stock's volatility is 2.5% a day. Sizing by volatility, what is the position?",
+      "options": [
+        "A$7,500",
+        "A$125,000",
+        "A$300,000",
+        "A$3,000,000"
+      ],
+      "answer": 2,
+      "why": "The budget is 0.0015 × 5,000,000 = A$7,500. Divided by the daily volatility, 7,500 ÷ 0.025 = A$300,000.",
+      "slide": 3
+    },
+    {
+      "id": "bsd5-long-only",
+      "prompt": "A long-only book holds 100 shares. Why does it still swing with the market?",
+      "options": [
+        "Shares are correlated, and the shared move does not diversify away",
+        "A hundred is too few: a few hundred more would remove the swings",
+        "Each company's own news adds up as names are added",
+        "The stops on the positions are set too far away"
+      ],
+      "answer": 0,
+      "why": "Adding positions cuts risk only while they move independently. The shared market move leaves a floor that more names cannot break.",
+      "slide": 5
+    },
+    {
+      "id": "bsd5-below-kelly",
+      "prompt": "Why bet less than the Kelly size?",
+      "options": [
+        "Kelly leaves out how much the returns swing",
+        "The edge is an estimate, and overbetting a smaller edge destroys growth",
+        "Half the size grows faster, even when the edge is known exactly",
+        "Kelly is the size that loses the least, so it grows too slowly"
+      ],
+      "answer": 1,
+      "why": "Kelly assumes the edge is known exactly. If the true edge is half of the belief, full Kelly grows at zero. Half Kelly keeps about three quarters of the growth.",
+      "slide": 11
+    },
+    {
+      "id": "bsd5-floor",
+      "prompt": "A made-up case. Each position has 40% volatility and the average correlation is 0.25. With equal positions, however many, what can the book's volatility not go below?",
+      "options": [
+        "10%",
+        "0%",
+        "40%",
+        "20%"
+      ],
+      "answer": 3,
+      "why": "The floor is one stock's volatility times the square root of the correlation: 40% × √0.25 = 40% × 0.5 = 20%.",
+      "slide": 5
+    },
+    {
+      "id": "bsd5-stop-size",
+      "prompt": "A made-up case. Capital is A$4,000,000. You accept losing 0.5% of it on this idea, and the stop is 5% away. What is the position?",
+      "options": [
+        "A$400,000",
+        "A$200,000",
+        "A$20,000",
+        "A$1,000"
+      ],
+      "answer": 0,
+      "why": "The loss accepted is A$20,000. Divided by the distance to the stop, 20,000 ÷ 0.05 = A$400,000.",
+      "slide": 4
+    }
+  ]
+}
