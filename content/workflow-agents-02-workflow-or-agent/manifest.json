@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-02-workflow-or-agent",
+  "version": 1,
+  "title": "Workflow or agent: who chooses the next step",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa02-the-question",
+      "prompt": "Which single question separates a workflow step from an agent step?",
+      "options": [
+        "Is a model called anywhere in this step?",
+        "Who decides what happens next: code or model?",
+        "Can this step change any stored data?",
+        "How many tools are offered to this step?"
+      ],
+      "answer": 1,
+      "why": "In a workflow code decides what happens next. In an agent the model decides. A workflow may still call a model, use tools and change data.",
+      "slide": 3
+    },
+    {
+      "id": "wa02-pattern-names",
+      "prompt": "Which list holds only workflow patterns that Anthropic's essay names?",
+      "options": [
+        "Routing, blueprints, parallelisation",
+        "Prompt chaining, compaction, routing",
+        "Routing, parallelisation, prompt chaining",
+        "Orchestrator and workers, single writer, routing"
+      ],
+      "answer": 2,
+      "why": "The five are prompt chaining, routing, parallelisation, orchestrator and workers, and evaluator and optimiser. Blueprints are Stripe's name for the frames its coding agents run in, and a single writer is a rule, not a pattern.",
+      "slide": 4
+    },
+    {
+      "id": "wa02-extra-agents",
+      "prompt": "When do extra agents help, and when do they hurt?",
+      "options": [
+        "Help on two edits to one record; hurt on wide searches",
+        "Help whenever budget allows; hurt only through token cost",
+        "Help on long tasks; hurt on short ones",
+        "Help on wide read-only work; hurt when two change one thing"
+      ],
+      "answer": 3,
+      "why": "Extra agents pay off for wide work that only reads. They hurt when more than one of them changes the same thing, so keep writes single-threaded.",
+      "slide": 8
+    },
+    {
+      "id": "wa02-token-bill",
+      "prompt": "A made-up case. A chat about a ticket uses 2,000 tokens. By the ratios Anthropic reported for its own data, about how many would a multi-agent system use?",
+      "options": [
+        "About 30,000",
+        "About 8,000",
+        "About 17,000",
+        "About 4,000"
+      ],
+      "answer": 0,
+      "why": "Anthropic reported that multi-agent systems typically use about 15 times the tokens of a chat: 15 times 2,000 is 30,000. About 8,000 would be the figure for agents, at 4 times.",
+      "slide": 7
+    },
+    {
+      "id": "wa02-invoice-job",
+      "prompt": "A made-up case. A night job fetches an invoice, works out why its total is off, and files a report. What stays in code?",
+      "options": [
+        "Nothing; an agent picks every step",
+        "Fetching and filing",
+        "Only the working out",
+        "Fetching, but not filing"
+      ],
+      "answer": 1,
+      "why": "Fetching and filing are the same every time, so code runs them. Working out why totals differ is the open-ended part, which needs the model's judgement.",
+      "slide": 6
+    }
+  ]
+}
