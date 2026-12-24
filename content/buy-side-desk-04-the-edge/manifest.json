@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-04-the-edge",
+  "version": 1,
+  "title": "The idea: what an edge is",
+  "track": "How a buy-side desk works",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd4-expectancy",
+      "prompt": "A hit rate of 40%, an average win of 3 units and an average loss of 1 unit. What is the expectancy of a trade?",
+      "options": [
+        "+2.0 units",
+        "+1.4 units",
+        "+0.6 units",
+        "+1.2 units"
+      ],
+      "answer": 2,
+      "why": "0.4 × 3 − 0.6 × 1 = +0.6 units a trade. Each average counts only as often as it happens.",
+      "slide": 3
+    },
+    {
+      "id": "bsd4-breadth",
+      "prompt": "Managers A and B are equally skilled. A places 25 independent bets in a year and B places 400. Set B's information ratio against A's.",
+      "options": [
+        "Four times as high",
+        "Sixteen times as high",
+        "Twice as high",
+        "The same, as the skill is the same"
+      ],
+      "answer": 0,
+      "why": "The ratio grows with the square root of the bets: √400 ÷ √25 = 20 ÷ 5 = 4.",
+      "slide": 6
+    },
+    {
+      "id": "bsd4-other-side",
+      "prompt": "Why does it matter who is on the other side of your idea?",
+      "options": [
+        "Their trade sets the price your order will arrive at",
+        "With no reason for them to lose to you, the error is probably yours",
+        "If the other side is a professional, no edge can exist",
+        "You need their hit rate to work out your own expectancy"
+      ],
+      "answer": 1,
+      "why": "A gain for you is often a loss for them. If you cannot say why they accept it, check your own view first.",
+      "slide": 9
+    },
+    {
+      "id": "bsd4-right-often",
+      "prompt": "A made-up case. A strategy is right 55% of the time. Its average win is 2% and its average loss 3%. What does a trade make on average?",
+      "options": [
+        "+0.25%: it is right more often than not",
+        "+1.10%: the wins add up to that",
+        "+0.55%: the hit rate times one unit",
+        "−0.25%: it loses money"
+      ],
+      "answer": 3,
+      "why": "0.55 × 2 − 0.45 × 3 = −0.25%. With these sizes it would need to be right 60% of the time to break even.",
+      "slide": 3
+    },
+    {
+      "id": "bsd4-carried",
+      "prompt": "A made-up case. Skill is 0.04, with 225 independent bets a year. Limits and costs let you carry out 50% of what the forecasts want. What information ratio is left?",
+      "options": [
+        "0.6",
+        "0.3",
+        "4.5",
+        "0.02"
+      ],
+      "answer": 1,
+      "why": "0.04 × √225 = 0.6, and 50% of that is 0.3.",
+      "slide": 11
+    }
+  ]
+}

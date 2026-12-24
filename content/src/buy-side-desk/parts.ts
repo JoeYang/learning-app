@@ -2,7 +2,14 @@ import type { DeckSource } from "@joes-learning-app/kits";
 import part01 from "../buy-side-desk-01-the-buy-side";
 import part02 from "../buy-side-desk-02-the-daily-loop";
 import part03 from "../buy-side-desk-03-the-mandate";
+import part04 from "../buy-side-desk-04-the-edge";
 import part07 from "../buy-side-desk-07-execution";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
-export const PARTS: readonly DeckSource[] = [part01, part02, part03, part07];
+export const PARTS: readonly DeckSource[] = [
+  part01,
+  part02,
+  part03,
+  part04,
+  part07,
+];
