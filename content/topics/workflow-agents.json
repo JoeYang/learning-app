@@ -39,7 +39,8 @@
         "workflow-agents-14-evals",
         "workflow-agents-15-slos",
         "workflow-agents-16-guardrails",
-        "workflow-agents-17-when-it-goes-wrong"
+        "workflow-agents-17-when-it-goes-wrong",
+        "workflow-agents-18-one-page"
       ]
     }
   ]

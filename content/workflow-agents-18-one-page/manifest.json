@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-18-one-page",
+  "version": 1,
+  "title": "The whole course on one page",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa18-urgent-mail",
+      "prompt": "A made-up case. Two clerks often disagree on which supplier emails are urgent. There is much mail, and a team wants an agent to sort it. What does move one say?",
+      "options": [
+        "Start, since the high volume will repay the work",
+        "Not yet: the agent has nothing to aim at",
+        "Start, and let one clerk approve every result",
+        "Start, and let the model settle what is urgent"
+      ],
+      "answer": 1,
+      "why": "When the people doing the work would not agree on the answer, an agent has no target. High volume alone is not enough.",
+      "slide": 3
+    },
+    {
+      "id": "wa18-mailroom",
+      "prompt": "A made-up case. A mailroom job logs each letter, picks its team and files it. Only picking the team needs judgment. Which design fits move two?",
+      "options": [
+        "A free agent with all three tools",
+        "Three agents that all write to the same file",
+        "A free agent with the three steps in its prompt",
+        "A fixed workflow with one agent step"
+      ],
+      "answer": 3,
+      "why": "Make the model's box as small as the job allows. A fixed workflow with one agent step is better than a free agent, and there is one writer.",
+      "slide": 4
+    },
+    {
+      "id": "wa18-gym-desk",
+      "prompt": "A made-up case. An agent at a gym desk can read a booking, add a staff note that can be undone, and email the member. By move three, which asks first?",
+      "options": [
+        "The note and the email",
+        "All three of them",
+        "Only the email",
+        "None, if the model is sure"
+      ],
+      "answer": 2,
+      "why": "Reads run. Internal writes that can be undone run and are logged. A message to the outside asks first.",
+      "slide": 5
+    },
+    {
+      "id": "wa18-delete-tool",
+      "prompt": "A made-up case. The prompt says never delete a customer record, but the delete tool removes records for good. Which fix follows move four?",
+      "options": [
+        "Soft deletes, and a gate on every tool call",
+        "The same rule in capitals at the top of the prompt",
+        "A second request to the model to confirm",
+        "A better model that follows the prompt"
+      ],
+      "answer": 0,
+      "why": "An instruction in a prompt is guidance. The control is built outside the model: soft deletes and a gate on every tool call.",
+      "slide": 6
+    },
+    {
+      "id": "wa18-budget-spent",
+      "prompt": "A made-up case. An agent handles a narrow slice on its own. Sampling shows poor quality, and the error budget is spent. What does move five require?",
+      "options": [
+        "Keep the level and rewrite the prompt",
+        "Drop a level of autonomy",
+        "Widen the slice to get more samples",
+        "Pause the sampling until the next version"
+      ],
+      "answer": 1,
+      "why": "Each step of autonomy is earned with a number. When the error budget is spent, the agent drops a level.",
+      "slide": 7
+    }
+  ]
+}
