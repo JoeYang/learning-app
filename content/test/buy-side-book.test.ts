@@ -5,6 +5,8 @@ import {
   aud,
   impactBps,
   investorKeeps,
+  limitUsage,
+  recordGap,
   shareWhereImpactIs,
   shortfall,
   slippageBps,
@@ -192,5 +194,43 @@ describe("session 1: what is left of a return after the market", () => {
     expect(() => alphaPercent(NaN, 1, 8)).toThrow("fund");
     expect(() => alphaPercent(9, Infinity, 8)).toThrow("beta");
     expect(() => alphaPercent(9, 1, NaN)).toThrow("market");
+  });
+});
+
+describe("session 2: the check before the trade and the match after it", () => {
+  it("uses 105% of a limit of 4,000,000 with 3,800,000 held and 400,000 more", () => {
+    expect(limitUsage(3_800_000, 400_000, 4_000_000)).toBeCloseTo(1.05, 10);
+  });
+
+  it("is exactly at the limit with nothing to spare", () => {
+    expect(limitUsage(0, 4_000_000, 4_000_000)).toBe(1);
+  });
+
+  it.each([
+    ["a holding below nothing", -1, 1, 10],
+    ["a holding that is no number", Number.NaN, 1, 10],
+    ["an order of nothing", 1, 0, 10],
+    ["a limit of nothing", 1, 1, 0],
+    ["a limit without end", 1, 1, Number.POSITIVE_INFINITY],
+  ])("refuses %s", (_what, held, buy, limit) => {
+    expect(() => limitUsage(held, buy, limit)).toThrow(RangeError);
+  });
+
+  it("finds the gap between three records of one holding", () => {
+    expect(recordGap(40_000, 40_000, 38_500)).toBe(1_500);
+    expect(recordGap(38_500, 40_000, 40_000)).toBe(1_500);
+  });
+
+  it("finds no gap when the three agree, also on nothing held", () => {
+    expect(recordGap(40_000, 40_000, 40_000)).toBe(0);
+    expect(recordGap(0, 0, 0)).toBe(0);
+  });
+
+  it.each([
+    ["shares below nothing", -1, 1, 1],
+    ["part of a share", 1, 1.5, 1],
+    ["no number", 1, 1, Number.NaN],
+  ])("refuses a record with %s", (_what, fund, broker, admin) => {
+    expect(() => recordGap(fund, broker, admin)).toThrow(RangeError);
   });
 });

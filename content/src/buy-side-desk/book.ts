@@ -209,3 +209,33 @@ export function alphaPercent(
   finite(market, "market");
   return fund - beta * market;
 }
+
+// Session 2: the people and the daily loop.
+
+/** The share of a position limit in use once a buy is added: above 1 is over the limit. */
+export function limitUsage(held: number, buy: number, limit: number): number {
+  if (!(Number.isFinite(held) && held >= 0)) {
+    throw new RangeError(`held cannot be ${String(held)}`);
+  }
+  above0(buy, "buy");
+  above0(limit, "limit");
+  return (held + buy) / limit;
+}
+
+/**
+ * The reconciliation of one holding: the shares that the fund, the prime broker and the
+ * administrator each show. The answer is the largest gap between two of them, 0 when all agree.
+ */
+export function recordGap(
+  fund: number,
+  primeBroker: number,
+  administrator: number,
+): number {
+  const records = [fund, primeBroker, administrator];
+  for (const shares of records) {
+    if (!(Number.isInteger(shares) && shares >= 0)) {
+      throw new RangeError(`a record cannot show ${String(shares)} shares`);
+    }
+  }
+  return Math.max(...records) - Math.min(...records);
+}
