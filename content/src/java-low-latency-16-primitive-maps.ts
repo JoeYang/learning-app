@@ -52,7 +52,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-16-primitive-maps",
-  version: 1,
+  version: 2,
   title: "Inside a primitive map",
   track: TRACK,
   engine: ENGINE,
@@ -171,7 +171,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "An unknown id walks to the end of its run, and runs get long in a full table: about 50 slots at 90 percent, against 2.5 at half full. More empty slots end the walk sooner.",
-      say: "A primitive map is ninety percent full. Known ids are fast enough, but unknown ids are very slow. What is the fix? Tap the answer you think is right.",
       teaches: heading("Rules", T.load),
     }),
     questionSlide({
@@ -186,7 +185,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "In Agrona the number is slots, not entries. 1,000 becomes 1,024 slots, and at a load of 65 percent the map grows at entry 666. Ask for more slots than orders.",
-      say: "An Agrona map is built with the number one thousand, at its default load, for one thousand live orders. What happens? Tap the answer you think is right.",
       teaches: heading("Rules", T.size),
     }),
     questionSlide({
@@ -201,7 +199,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A live order with nothing filled also answers 0, so the caller cannot tell them apart. Let a value that can never be a quantity mean missing.",
-      say: "A map from order id to filled quantity answers zero for an id it has never seen. What is the danger? Tap the answer you think is right.",
       teaches: heading("Rules", T.missing),
     }),
     questionSlide({
@@ -216,7 +213,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The live order had walked past the slot that was emptied. Now its search stops at the hole. A remove must shift later entries back, or mark the slot as removed.",
-      say: "A home made primitive map loses a live order just after a different order is removed. What is the likely bug? Tap the answer you think is right.",
       teaches: heading("Cases", T.lost),
     }),
     questionSlide({
@@ -231,7 +227,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Through the standard interface each call takes an object, so the id is boxed. The method that takes a plain long is only on the map's own class.",
-      say: "A team swaps in a primitive map, but boxed ids still show in the profile. The field is declared as the standard map. What is the fix? Tap the answer you think is right.",
       teaches: heading("Rules", T.type),
     }),
   ],

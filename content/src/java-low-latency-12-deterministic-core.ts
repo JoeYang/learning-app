@@ -33,7 +33,7 @@ const src = (text: string): string => `<span class="small">${text}</span>`;
 
 const deck: DeckSource = {
   id: "java-low-latency-12-deterministic-core",
-  version: 1,
+  version: 2,
   title: "A deterministic core",
   track: TRACK,
   engine: ENGINE,
@@ -156,7 +156,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The same inputs in the same order give the same state. Replay the log up to the event at 10:03, on a test build, and you have the state the engine had. A snapshot alone is the state of an earlier time, not of 10:03.",
-      say: "A bad order went out at 10:03. How do you reproduce the engine's state at that moment, offline? Tap the answer you think is right.",
       teaches: heading("Principle", "Same inputs, same state"),
     }),
     questionSlide({
@@ -171,7 +170,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The core takes event n plus one only after event n. Event 43 is refused and the state is left as it was. Applying it first, or skipping 42, gives a state that no replay of the log can reproduce.",
-      say: "The core has applied event 41. Event 43 arrives next. What does it do? Tap the answer you think is right.",
       teaches: heading("Rules", "One sequenced stream"),
     }),
     questionSlide({
@@ -186,7 +184,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Only the event time is in the log, so only the event time gives the same answer on every replay. The machine clock, a random draw and a flag set by another thread all differ from one run to the next.",
-      say: "A core marks a quote stale 5 milliseconds after the last tick. Which test replays safely? Tap the answer you think is right.",
       teaches: heading("Rules", "No clocks, no randomness"),
     }),
     questionSlide({
@@ -201,7 +198,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The core sends a request as output and applies the answer as a later input event, so the answer is in the log and a replay sees it again. A call from inside the logic, or another thread, would change the state outside the log.",
-      say: "The core needs a risk service's answer. In a replayable core, how does it arrive? Tap the answer you think is right.",
       teaches: heading("Rules", "What breaks replay"),
     }),
     questionSlide({
@@ -211,7 +207,6 @@ const deck: DeckSource = {
       options: ["30 seconds", "300 seconds", "15 seconds", "60 seconds"],
       answer: 2,
       why: "30 million events at 2 million a second is 15 seconds. Load the snapshot, then replay only the tail. A full replay of the whole day would take far longer.",
-      say: "Replay runs at 2 million events a second. A snapshot is 30 million events behind the crash. How long to recover? Tap the answer you think is right.",
       teaches: heading("Cases", "A day, replayed"),
     }),
   ],

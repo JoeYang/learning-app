@@ -52,7 +52,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-19-symbols-and-ids",
-  version: 1,
+  version: 2,
   title: "Symbols and ids",
   track: TRACK,
   engine: ENGINE,
@@ -188,7 +188,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The saved hash code belongs to one String object. A String made from a message is a new object, so nothing is saved yet. Pack the letters, and make no String.",
-      say: "A String remembers its hash code. Yet a profile shows symbols being hashed on every message. Why? Tap the answer you think is right.",
       teaches: heading("Rules", T.two),
     }),
     questionSlide({
@@ -203,7 +202,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A long holds eight characters. Names that differ only in the ninth or tenth then get the same key. Refuse a longer name, or use two longs.",
-      say: "Orders for one option sometimes go out for another. Their ten character names are packed into one long. What is the likeliest cause? Tap the answer you think is right.",
       teaches: heading("Cases", T.strikes),
     }),
     questionSlide({
@@ -218,7 +216,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The view has no equals or hash code of its letters, so the map cannot match it. Packed letters are a plain number, and equal letters give an equal number.",
-      say: "A view over the message shows the right letters, but a map keyed by String never finds it. What is the fix? Tap the answer you think is right.",
       teaches: heading("Rules", T.view),
     }),
     questionSlide({
@@ -233,7 +230,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Every array was sized for the symbols of the day, and no limit is set for a new one. Number 0 would be another instrument's. Reject it, and say so.",
-      say: "At two in the afternoon, an order arrives for a symbol that is not in the table. What should the hot path do? Tap the answer you think is right.",
       teaches: heading("Rules", T.number),
     }),
     questionSlide({
@@ -248,7 +244,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Digits parse to a long where they lie, and a long is the key of a primitive map. The others are text: they need a String, or a key of several longs.",
-      say: "You choose how your order ids look. Each fill brings one back, and you must find the order. Which id is cheapest to look up? Tap the answer you think is right.",
       teaches: heading("Rules", T.id),
     }),
   ],

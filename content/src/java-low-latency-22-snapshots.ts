@@ -49,7 +49,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-22-snapshots",
-  version: 1,
+  version: 2,
   title: "Change by swapping",
   track: TRACK,
   engine: ENGINE,
@@ -167,7 +167,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Final protects the reference to an array, and not its slots. The two writes are plain ones, and an order can come between them. Publish a new version, with both limits changed.",
-      say: "The limits are final arrays in a published version. Someone corrects one instrument in place: first its quantity, then its price. What can go wrong? Tap the answer you think is right.",
       teaches: heading("Rules", T.never),
     }),
     questionSlide({
@@ -182,7 +181,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Read twice, the reference can lead to two versions, and the price limit of one met the quantity limit of the other. One read into a local variable keeps the whole check in one version.",
-      say: "Each version of the limits allows a hundred thousand dollars. During a swap, an order of one million passed. What is the likeliest cause? Tap the answer you think is right.",
       teaches: heading("Cases", T.mix),
     }),
     questionSlide({
@@ -197,7 +195,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Both threads built on the same old version, and the second store overwrote the first. Compare-and-set notices that the reference has moved. Then read the newer version and build again.",
-      say: "Two threads change limits, each with copy, change, and a plain store of the reference. Now and then one change is missing. What fixes it? Tap the answer you think is right.",
       teaches: heading("Rules", T.swap),
     }),
     questionSlide({
@@ -212,7 +209,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The top slot went away and came back, so the swap succeeded on old knowledge. A count that rises with each change makes the two tops different. The swap did not fail, so trying again when it fails changes nothing.",
-      say: "A pool shared by several threads keeps its free list with compare and set. Once a week, two orders share an object. What is the fix? Tap the answer you think is right.",
       teaches: heading("Cases", T.slot),
     }),
     questionSlide({
@@ -227,7 +223,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A LongAdder spreads the count over cells, so the threads do not fight for one cache line, and a total that is a little behind is fine here. A volatile field would lose counts, and a loop or a lock makes the threads fight.",
-      say: "Eight gateway threads each count the orders they send. A chart reads the total once a second, and it need not be exact. What fits best? Tap the answer you think is right.",
       teaches: heading("Rules", T.lose),
     }),
   ],

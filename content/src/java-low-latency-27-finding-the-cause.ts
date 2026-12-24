@@ -47,7 +47,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-27-finding-the-cause",
-  version: 1,
+  version: 2,
   title: "From alert to cause",
   track: TRACK,
   engine: ENGINE,
@@ -196,7 +196,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A few slow messages beside a good median look like a thread that was stopped. The log has the time, the name and the length of every stop, so it says yes or no in minutes. A stopped thread leaves no sample in a profile.",
-      say: "The median is point three microseconds, and a few messages a second take three milliseconds. Everything was switched on. What do you open first? Tap the answer you think is right.",
       teaches: heading("Rules", T.match),
     }),
     questionSlide({
@@ -211,7 +210,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Java's methods allocate because somebody calls them. The first line of your own code on each stack names the caller. More memory makes the collections rarer, and not shorter or gone.",
-      say: "The view of allocations lists Formatter, Arrays and StringBuilder at the top, and none of your classes. What is the next step? Tap the answer you think is right.",
       teaches: heading("Rules", T.who),
     }),
     questionSlide({
@@ -226,7 +224,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The compiler put the method inside the loop, and by default it notes which method a place came from only where a thread can stop. More samples of that kind give the same answer. With the flag, the work shows where it is done.",
-      say: "A profile gives a loop a hundred percent, and the small method that it calls zero. You expected the method to be expensive. What do you do? Tap the answer you think is right.",
       teaches: heading("Rules", T.blame),
     }),
     questionSlide({
@@ -241,7 +238,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The command runs a collection and then walks the heap, with all threads stopped: about 70 ms beside 16 million objects, and longer on a larger heap. GC.heap_info stops nothing, and shows whether the heap really grows. Count the classes on the standby, or after the close.",
-      say: "The market is open, and the engine's memory grows. Someone wants to run the class histogram on it, to see which class it is. What do you say? Tap the answer you think is right.",
       teaches: heading("Rules", T.price),
     }),
     questionSlide({
@@ -256,7 +252,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Every stop that the JVM makes has a line, unless an asynchronous log dropped it. So look next at what the JVM does not see: the core, the CPU limit of a container, a page that was not there, code that was thrown away and compiled again (session 9), or a wait of your own.",
-      say: "After the fix, one message in a run still takes two milliseconds. The log shows no stop at that time. What does that tell you? Tap the answer you think is right.",
       teaches: heading("Rules", T.match),
     }),
   ],

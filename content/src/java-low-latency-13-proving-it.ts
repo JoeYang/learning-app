@@ -34,7 +34,7 @@ const src = (text: string): string => `<span class="small">${text}</span>`;
 
 const deck: DeckSource = {
   id: "java-low-latency-13-proving-it",
-  version: 1,
+  version: 2,
   title: "Proving it",
   track: TRACK,
   engine: ENGINE,
@@ -163,7 +163,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A figure 2,000 times under budget is a bug in the benchmark until proved otherwise. The usual cause is a result nobody uses, which lets the compiler remove the work, so the loop times nothing.",
-      say: "A benchmark of the decode step reports 0.5 nanoseconds a call, against a row of 1 microsecond. What do you suspect first? Tap the answer you think is right.",
       teaches: heading("Cases", "A benchmark that measured nothing"),
     }),
     questionSlide({
@@ -178,7 +177,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "With a predictable input the compiler can compute the answer once and reuse it, so the loop times almost nothing. JMH's samples read their inputs from fields that can change.",
-      say: "A benchmark runs decode on the same constant message each time, and uses the result. Why can it still be too fast? Tap the answer you think is right.",
       teaches: heading("Rules", "The compiler drops unused work"),
     }),
     questionSlide({
@@ -193,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Samples fall at safepoint polls, so the hot code may lie anywhere between two of them. Check with a profiler that does not sample only at safepoints. A higher rate does not remove the bias.",
-      say: "A profiler that stops threads only at safepoints blames one small method. What is the sound next step? Tap the answer you think is right.",
       teaches: heading("Rules", "Profilers and safepoints"),
     }),
     questionSlide({
@@ -208,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The budget is wire to wire at the tail, so you need timestamps taken at the wire, over real or replayed traffic. A mean, a timer inside the process or an idle profile each measure something else.",
-      say: "You must show 20 microseconds at the 99.9th percentile, wire to wire. Which measurement answers it? Tap the answer you think is right.",
       teaches: heading("Rules", "Time on the wire"),
     }),
     questionSlide({
@@ -223,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The gate compares p99.9 with the cap, not with the last run: 19 is under 20, so it passes, whatever the mean did.",
-      say: "After a change the mean goes from 9.90 to 9.95 microseconds, and the 99.9th percentile from 18 to 19. The cap is 20. What does the gate do? Tap the answer you think is right.",
       teaches: heading("Rules", "A latency gate"),
     }),
   ],

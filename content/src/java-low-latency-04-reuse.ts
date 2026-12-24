@@ -44,7 +44,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-04-reuse",
-  version: 1,
+  version: 2,
   title: "Reuse, don't allocate",
   track: TRACK,
   engine: ENGINE,
@@ -146,7 +146,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "After release the object belongs to the next acquirer. The pool does not stop the read, so the handler may see another order's price. Read what you need before the release.",
-      say: "A handler releases an order to the pool, then reads its price for a log line. What is wrong? Tap the answer you think is right.",
       teaches: heading("Rules", T.owner),
     }),
     questionSlide({
@@ -161,7 +160,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A new order object for each message is an allocation for each message, which is what reuse is meant to remove. Copy the values you keep into arrays that were made once.",
-      say: "A handler keeps recent messages by building a new order object from each reused one. What is the hidden cost? Tap the answer you think is right.",
       teaches: heading("Rules", T.message),
     }),
     questionSlide({
@@ -176,7 +174,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Each key and value is a Long object, and the standard map makes an entry for each mapping. A map with long keys and long values, kept in arrays, avoids both.",
-      say: "The book keeps order quantities in a map from Long to Long, keyed by order id. Where is the hidden allocation? Tap the answer you think is right.",
       teaches: heading("Rules", T.boxing),
     }),
     questionSlide({
@@ -191,7 +188,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Any String is a new object. Writing the digits into a byte array that was made once allocates nothing, and the text can be made later, off the hot path.",
-      say: "A tick handler logs a line by joining text and the order id. What stops the line allocating? Tap the answer you think is right.",
       teaches: heading("Rules", T.strings),
     }),
     questionSlide({
@@ -206,7 +202,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A decimal class is exact, but each sum is a new object. A price as a whole number of ticks, in a long, adds with no allocation.",
-      say: "A path keeps prices as BigDecimal and adds two of them per tick. Where is the hidden allocation? Tap the answer you think is right.",
       teaches: heading("Rules", T.ticks),
     }),
   ],

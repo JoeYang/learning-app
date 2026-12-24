@@ -50,7 +50,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-23-sbe-and-fix",
-  version: 1,
+  version: 2,
   title: "Messages that grow",
   track: TRACK,
   engine: ENGINE,
@@ -177,7 +177,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The header of each message says how long its block is, so the reader finds the account in old and new messages alike. A new constant works until the next upgrade, and it breaks at once on a message of the old version.",
-      say: "Since the exchange's upgrade, prices are right, but account names are nonsense. Your reader adds its own block length to find them. What is the fix? Tap the answer you think is right.",
       teaches: heading("Cases", T.monday),
     }),
     questionSlide({
@@ -192,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The reader has one cursor, and a text starts where the part before it ended. It returns the next text, whatever you call it. Read the account first, or step over it.",
-      say: "A handler needs only the note, so it reads just that. It gets the account's text. The schema has the account first. Why? Tap the answer you think is right.",
       teaches: heading("Rules", T.cursor),
     }),
     questionSlide({
@@ -207,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The buffer is used again, and nothing clears it. A field that is skipped keeps what the last message wrote. Start each message with the null value in every optional field.",
-      say: "Some orders for three hundred shares reach the exchange with a minimum quantity of five hundred, which nobody set. They follow larger orders. What went wrong? Tap the answer you think is right.",
       teaches: heading("Cases", T.stale),
     }),
     questionSlide({
@@ -222,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "At the end, every old field keeps its place, and the block length in the header lets an old reader step over the new bytes. Anywhere else, old readers take one field for another.",
-      say: "You add a field to a binary order that other teams already read. Where does it go, so that their readers keep working? Tap the answer you think is right.",
       teaches: heading("Rules", T.grow),
     }),
     questionSlide({
@@ -237,7 +233,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "After the body is written, its length is known, and the front can be written backwards into the gap. A String makes garbage and a copy, and field 9 must be there, as the second field.",
-      say: "Field nine of a FIX message gives the length of the body, and stands before it. How do you write it with no garbage? Tap the answer you think is right.",
       teaches: heading("Rules", T.fix),
     }),
   ],

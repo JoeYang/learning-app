@@ -50,7 +50,7 @@ ${Array.from({ length: 8 }, (_, i) => `<rect class="part on" x="${String(2 + i *
 
 const deck: DeckSource = {
   id: "java-low-latency-07-one-writer",
-  version: 1,
+  version: 2,
   title: "One writer, and the ring buffer",
   track: TRACK,
   engine: ENGINE,
@@ -177,7 +177,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Adding to a queue is a write, and so is removing from it, so the producer and the consumer both write its state. The ring splits that state so that each counter has one writer.",
-      say: "A producer and a consumer share one plain queue. Why does it break the single-writer principle? Tap the answer you think is right.",
       teaches: heading("Rules", T_OWNER),
     }),
     questionSlide({
@@ -192,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The gateway, the consumer, moves the head as it takes messages. The engine, the producer, moves the tail. Each counter has one writer, which is why the ring needs no lock.",
-      say: "In the hop from engine to gateway, which thread writes the head counter of the ring? Tap the answer you think is right.",
       teaches: heading("Cases", T_WHO),
     }),
     questionSlide({
@@ -207,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Counters written by different threads on one cache line contend like one variable. Padding gives each its own line. A lock adds the cost the ring avoids, and merging the counters would give one item two writers.",
-      say: "Each ring counter has one writer, yet a profile shows two cores fighting over them. They share a cache line. What is the fix? Tap the answer you think is right.",
       teaches: heading("Rules", T_PAD),
     }),
     questionSlide({
@@ -222,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The consumer can take everything published since its last look in one call, with one ordered write, so a stalled consumer catches up quickly. Dropping orders loses them, and one per pass is slower.",
-      say: "The gateway stalled, and 400 orders now wait in the ring. How should it catch up? Tap the answer you think is right.",
       teaches: heading("Rules", T_BATCH),
     }),
     questionSlide({
@@ -237,7 +233,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A full ring is back-pressure: the offer is refused and nothing in the ring is overwritten. The caller then waits, slows the sender, or sheds on purpose and counts. Dropping silently or growing without limit hides the problem.",
-      say: "The ring is full and the engine has another order to send. What must the ring do? Tap the answer you think is right.",
       teaches: heading("Rules", T_FULL),
     }),
   ],

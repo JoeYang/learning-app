@@ -47,7 +47,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-20-warm-up",
-  version: 1,
+  version: 2,
   title: "Warm before the open",
   track: TRACK,
   engine: ENGINE,
@@ -221,7 +221,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "After 1,000 messages the compiler is still at work, and the first order through its newest code pays. It counts calls, so waiting or going slowly adds nothing. Send far more, then look at the first live orders to see that it was enough.",
-      say: "Warm-up sends a thousand messages. The first live order is still as slow as with no warm-up at all. What is the best next step? Tap the answer you think is right.",
       teaches: heading("Rules", T.enough),
     }),
     questionSlide({
@@ -236,7 +235,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The compiler leaves a trap where a branch was never taken, and the first sell springs it. More of the same orders still never take it. Both sides must be on the tape, each thousands of times.",
-      say: "Warm-up replays two hundred thousand messages. Live buys are fast from the start, but the first sell takes twenty five microseconds. What was missing? Tap the answer you think is right.",
       teaches: heading("Rules", T.kinds),
     }),
     questionSlide({
@@ -251,7 +249,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A fake order runs the real code and moves the position of the engine that it reaches. Marked for a spare engine, it warms the same compiled code, and the live position stays at zero. An even tape would only hide the mark.",
-      say: "At the open the engine shows a position of forty thousand shares, and nobody has traded. The warm-up ran at six. What was its mistake? Tap the answer you think is right.",
       teaches: heading("Rules", T.marks),
     }),
     questionSlide({
@@ -266,7 +263,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The compiler builds the code around the classes it has seen. With the real class nothing changes at the open, and the ring decides that nothing goes out. More of a mock, or more mocks, only train it for mocks.",
-      say: "Warm-up uses a mock gateway class so that no order goes out. The first live order takes thirty microseconds. Which change keeps orders in and fixes it? Tap the answer you think is right.",
       teaches: heading("Cases", T.mock),
     }),
     questionSlide({
@@ -281,7 +277,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The code is still compiled, so more warm-up or a saved profile changes nothing. The core went cold while the thread slept. A thread that spins stays on a core that stays warm.",
-      say: "A warm engine handles a message in sixty nanoseconds when busy. At lunch, one comes every twenty milliseconds, and each takes one and a half microseconds. The thread sleeps in between. What helps? Tap the answer you think is right.",
       teaches: heading("Cases", T.quiet),
     }),
   ],

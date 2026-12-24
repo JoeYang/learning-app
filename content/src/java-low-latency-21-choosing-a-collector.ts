@@ -49,7 +49,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-21-choosing-a-collector",
-  version: 1,
+  version: 2,
   title: "Choosing a collector",
   track: TRACK,
   engine: ENGINE,
@@ -205,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A thread that allocates faster than the collector frees must wait. That is a stall, and not a pause, so the pause lines stay clean. More room, or less garbage, cures it.",
-      say: "A gateway runs Z. No pause in the log is above a tenth of a millisecond, but at the peak one order waited sixty milliseconds for memory. What do you look for? Tap the answer you think is right.",
       teaches: heading("Rules", T.room),
     }),
     questionSlide({
@@ -220,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A young collection copies what is alive and never looks at the dead. In B, about 200 MB are alive at any moment. So the lifetime sets the pause, at the same rate of garbage.",
-      say: "Two services on G1 make a hundred megabytes of garbage a second. In A, every object dies at once. In B, each lives for two seconds. Which pauses longer? Tap the answer you think is right.",
       teaches: heading("Principle", "The pause follows what lives"),
     }),
     questionSlide({
@@ -235,7 +233,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Under 1,792 MB, Java 25 picks Serial, which does all its work in one thread while yours stand still, however many cores there are. Name the collector on the command line, and check it at start-up.",
-      say: "A service on Java twenty five moves to a container with the same cores, but one and a half gigabytes of memory. The flags name no collector. Its pauses grow from ten to forty five milliseconds. Why? Tap the answer you think is right.",
       teaches: heading("Cases", T.small),
     }),
     questionSlide({
@@ -250,7 +247,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Past 49,152 entries the map's table is larger than half a region, and G1 gives each new one whole regions of its own. Make the table once, at start-up, and empty it when you reuse it.",
-      say: "G1, with a heap of two gigabytes. A map is built a hundred times a second, and dropped. Since it has more than fifty thousand entries, there are many more pauses. What fixes it best? Tap the answer you think is right.",
       teaches: heading("Rules", T.big),
     }),
     questionSlide({
@@ -265,7 +261,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "G1 collects when memory fills up. An engine that allocates nothing while the market is open does not fill it, so two more collections mean that something allocates, and each pause landed on some order. Session 15 shows how to find it.",
-      say: "The engine runs G1. The guard counts three collections at the open, and five at the close. Every pause was short. What does it tell you? Tap the answer you think is right.",
       teaches: heading("Cases", T.two),
     }),
   ],

@@ -50,7 +50,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-17-object-size",
-  version: 1,
+  version: 2,
   title: "How big is an order?",
   track: TRACK,
   engine: ENGINE,
@@ -192,7 +192,6 @@ const deck: DeckSource = {
       options: ["57 bytes", "64 bytes", "56 bytes", "60 bytes"],
       answer: 2,
       why: "The total is rounded up to 8, and 54 still rounds up to 56: the flag uses a byte that was padding. A field of 4 bytes would have made it 64.",
-      say: "An order and its header use fifty three bytes, so Java gives it fifty six. You add a flag of one byte. What does each order take now? Tap the answer you think is right.",
       teaches: heading("Rules", T.field),
     }),
     questionSlide({
@@ -207,7 +206,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A new array of orders is a block of empty pointers. No order exists until someone makes one. Make the orders at start-up too, or keep one array for each field.",
-      say: "A team makes an array for a million orders at start-up, so that the day makes no garbage. New orders still allocate. Why? Tap the answer you think is right.",
       teaches: heading("Rules", T.array),
     }),
     questionSlide({
@@ -222,7 +220,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Orders made together sit side by side. As they are replaced, neighbours in the array end up far apart in memory, and more reads miss the cache.",
-      say: "A scan over an array of orders gets slower during the day. The code and the number of orders are the same. What changed? Tap the answer you think is right.",
       teaches: heading("Rules", T.scattered),
     }),
     questionSlide({
@@ -237,7 +234,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "ZGC has no 4-byte pointers, in any heap. The order holds two pointers, so it needs 8 bytes more. Measure with the flags of production.",
-      say: "A test on the default collector gives fifty six bytes an order. Production runs the same class on the Z collector, and gets sixty four. Why? Tap the answer you think is right.",
       teaches: heading("Rules", T.pointer),
     }),
     questionSlide({
@@ -252,7 +248,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The map is the largest part, and none of it is your data: nodes, boxed ids and a table. A map with primitive keys keeps ids and orders in two arrays.",
-      say: "A book's levels take eighty kilobytes, its orders two point eight megabytes, and its map from id to order three point three megabytes. Where can you save the most? Tap the answer you think is right.",
       teaches: heading("Cases", T.book),
     }),
   ],

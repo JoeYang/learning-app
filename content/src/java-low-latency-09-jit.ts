@@ -38,7 +38,7 @@ const SRC_RUN = `<span class="small">Java 25 on this code, PrintCompilation and 
 
 const deck: DeckSource = {
   id: "java-low-latency-09-jit",
-  version: 1,
+  version: 2,
   title: "The JIT: warm-up and dispatch",
   track: TRACK,
   engine: ENGINE,
@@ -183,7 +183,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A method starts in the interpreter and reaches C2 only after its counters grow, so the first orders of the day run slower. The fix is warm-up before the open. Nothing else in the stem points to a collection, a failed analysis or a mixed profile.",
-      say: "The strategy step meets its five microsecond budget all day, except for the first orders after the open. The code is correct. What fits? Tap the answer you think is right.",
       teaches: heading("Cases", "The first order of the day"),
     }),
     questionSlide({
@@ -198,7 +197,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "With three classes a call site is not inlined, except when one class takes more than 90 percent: C2 inlines that one behind a type check and keeps a real call for the rest.",
-      say: "At one call site, ninety five percent of calls reach Momentum. Two other classes share the rest. What does C2 do? Tap the answer you think is right.",
       teaches: heading("Rules", "One, two or three classes"),
     }),
     questionSlide({
@@ -213,7 +211,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The proof that an object never escapes stops at a call that was not inlined, so the allocation stays. HotSpot does not move objects to the stack, and no pool appears by itself.",
-      say: "A hot method makes a small object and passes it to a call that the compiler did not inline. What happens to the allocation? Tap the answer you think is right.",
       teaches: heading("Rules", "Escape analysis: not a promise"),
     }),
     questionSlide({
@@ -228,7 +225,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Compiled code ends a branch that it knows is unlikely in an uncommon trap. The first market order springs the trap, and the code is thrown away. The classes were loaded already, and a cold predictor costs far less than 2 ms.",
-      say: "Warm-up sent only limit orders, and every class was loaded at start-up. The first market order takes two milliseconds, the next four microseconds. Why? Tap the answer you think is right.",
       teaches: heading("Rules", "Deoptimisation"),
     }),
     questionSlide({
@@ -243,7 +239,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The profile is filled by what the warm-up replays. Replaying the same class for longer only strengthens a wrong guess. The live mix shows the compiler all three before the open, so the code is not thrown away and rebuilt on old counts while orders arrive.",
-      say: "Warm-up replays one strategy class. At the open three arrive, and the compiled code is thrown away. Which change helps? Tap the answer you think is right.",
       teaches: heading("Cases", "Warm-up that trained the wrong profile"),
     }),
   ],

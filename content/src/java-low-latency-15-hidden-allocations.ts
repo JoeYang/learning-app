@@ -50,7 +50,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-15-hidden-allocations",
-  version: 1,
+  version: 2,
   title: "Hidden allocations",
   track: TRACK,
   engine: ENGINE,
@@ -168,7 +168,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Java builds the boxes, and an array if the method needs one, before the call. The logger checks its level after that. Check the level before the call, and nothing is built.",
-      say: "Debug logging is off, yet a debug call with two long values shows up in the allocation profile. Why? Tap the answer you think is right.",
       teaches: heading("Rules", T.args),
     }),
     questionSlide({
@@ -183,7 +182,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A lambda that uses a local variable is a new object each time the line runs and the result is kept. Made once, it reads the id from a field, and nothing new is made for each order.",
-      say: "A handler keeps one timer, for the latest order. Each order stores a new lambda that uses its id. How do you stop the allocation? Tap the answer you think is right.",
       teaches: heading("Rules", T.lambda),
     }),
     questionSlide({
@@ -198,7 +196,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The iterator was always in the code. The compiler removed it while the loop saw one list class, and stopped when it saw more. Copy the listeners into an array once: a loop over an array makes no iterator, so it needs no help.",
-      say: "A for each loop over listeners allocated nothing for months. Now other list classes reach it, and it allocates. What is the best fix? Tap the answer you think is right.",
       teaches: heading("Rules", T.loop),
     }),
     questionSlide({
@@ -213,7 +210,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Each exception records the stack: 728 bytes in our measurement, and it arrives in a burst. A bad field is an expected result, and a code for it allocates nothing.",
-      say: "A feed sends a burst of messages with a bad field, and the parser throws for each one. What should it do instead? Tap the answer you think is right.",
       teaches: heading("Rules", T.exception),
     }),
     questionSlide({
@@ -228,7 +224,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Boxes for small numbers, up to 127, come from a cache and cost nothing. Real order ids are large, and each box is a new object. Test with ids like those of production.",
-      say: "A zero allocation test sends order ids one to a hundred, and passes. Production still allocates boxes. What did the test miss? Tap the answer you think is right.",
       teaches: heading("Cases", T.proof),
     }),
   ],

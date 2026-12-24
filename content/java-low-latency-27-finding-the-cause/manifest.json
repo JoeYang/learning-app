@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-27-finding-the-cause",
-  "version": 1,
+  "version": 2,
   "title": "From alert to cause",
   "track": "Java for low-latency trading",
   "minutes": 10,

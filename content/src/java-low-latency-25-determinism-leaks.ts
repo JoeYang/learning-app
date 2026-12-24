@@ -46,7 +46,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-25-determinism-leaks",
-  version: 1,
+  version: 2,
   title: "When a replay comes out different",
   track: TRACK,
   engine: ENGINE,
@@ -203,7 +203,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Equal maps can walk in different orders, because the order depends on how each table grew. The third order of one copy was not the third of the other. A list in order of arrival is the same on both.",
-      say: "After a failover in the middle of a cancel all, one order was cancelled twice, and one not at all. Both copies held the same orders. What is the likeliest cause? Tap the answer you think is right.",
       teaches: heading("Cases", T.standby),
     }),
     questionSlide({
@@ -218,7 +217,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Set.of mixes in a random number at start-up, so that nobody relies on its order. Within one run it stays the same, so tests pass. Take the first from a list that you define.",
-      say: "A router takes the first venue from a set made with Set dot of. It is the same all day, and often another one after a restart. Why? Tap the answer you think is right.",
       teaches: heading("Rules", T.codes),
     }),
     questionSlide({
@@ -233,7 +231,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The thread's cancel lands between two messages that nobody recorded. As an event on the log, it has one place, the same in every copy. A lock keeps the book whole, but it does not fix the place, and the machine's clock differs on a replay.",
-      say: "A separate thread cancels orders that are thirty seconds old. A replay does not match. Which change fixes it? Tap the answer you think is right.",
       teaches: heading("Rules", T.timer),
     }),
     questionSlide({
@@ -248,7 +245,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Each addition of doubles rounds, so another order gives another last digit. Whole numbers give one sum in any order. Rounding only moves the edge: two totals can still fall on either side of it. StrictMath changes nothing in an addition.",
-      say: "Two copies add up exposure in doubles, from the same positions. One passes the limit, and one does not. What is the best fix? Tap the answer you think is right.",
       teaches: heading("Rules", T.doubles),
     }),
     questionSlide({
@@ -263,7 +259,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The standby was built from a snapshot, and the test never was. A snapshot in the middle shows a map whose order depends on its past, and a counter that nobody saved. Repeating the same replay repeats the same answer.",
-      say: "Each night the day is replayed from the start, and the hash always matches. Yet the standby, restored at noon, went another way. What should the test add? Tap the answer you think is right.",
       teaches: heading("Cases", T.prove),
     }),
   ],

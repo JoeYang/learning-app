@@ -1,9 +1,9 @@
 {
   "id": "java-low-latency-20-warm-up",
-  "version": 1,
+  "version": 2,
   "title": "Warm before the open",
   "track": "Java for low-latency trading",
-  "minutes": 10,
+  "minutes": 9,
   "kind": "deck",
   "entry": "index.html",
   "questions": [

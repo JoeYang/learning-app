@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-14-hashmap",
-  "version": 1,
+  "version": 2,
   "title": "The HashMap on the hot path",
   "track": "Java for low-latency trading",
   "minutes": 8,

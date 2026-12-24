@@ -52,7 +52,7 @@ const LINE = `<svg viewBox="0 0 400 128" width="400" role="img" aria-label="One 
 
 const deck: DeckSource = {
   id: "java-low-latency-02-mechanical-sympathy",
-  version: 1,
+  version: 2,
   title: "Mechanical sympathy",
   track: TRACK,
   engine: ENGINE,
@@ -163,7 +163,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The 20 misses cost 2,000 ns. Halving them saves 1,000 ns. Halving the other work saves 100 ns, and dropping it saves 200. A second thread does not shorten a single update. Count the misses first.",
-      say: "A book update does 20 reads that miss the cache at 100 nanoseconds each, and 200 nanoseconds of other work. Which change helps most? Tap the answer you think is right.",
       teaches: heading("Principle", "Count the misses"),
     }),
     questionSlide({
@@ -178,7 +177,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "In an array of longs the prices sit side by side, so one line serves several reads. Levels made one by one are separate objects, and each hop may land on a different line.",
-      say: "A book's 16 levels were made one by one over the day. A strategy scans all 16 each tick. Which layout misses the cache least? Tap the answer you think is right.",
       teaches: heading("Rules", "Arrays beat chains"),
     }),
     questionSlide({
@@ -193,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Prices in one array put eight prices on each line. Objects with six fields bring the other fields along, so the scan touches many more lines. Final does nothing for layout, and padding every level makes it worse.",
-      say: "A scan reads the price of 1,000 levels but the size of two. Levels are objects with six fields. What cuts the lines it touches? Tap the answer you think is right.",
       teaches: heading("Rules", "Keep it together"),
     }),
     questionSlide({
@@ -208,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Fields of one small object usually sit next to each other, on one 64-byte line. Each write takes the line from the other core, so both threads wait. There is no lock in the description, and size and the collector are not the cause.",
-      say: "Two threads write their own counters, one writer each. Both slow down. The counters are fields of one object. Why? Tap the answer you think is right.",
       teaches: heading("Rules", "False sharing"),
     }),
     questionSlide({
@@ -223,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The JVM owns the field layout, and a new release may lay fields out differently. Java 27 also cuts every header from 96 to 64 bits by default (JEP 534), so objects shrink and fields shift. Check the layout and measure after each upgrade.",
-      say: "Seven unused longs sat between two hot counters, and it worked. After a JVM upgrade the slowdown is back. What is the likeliest cause? Tap the answer you think is right.",
       teaches: heading("Rules", "The JVM owns the layout"),
     }),
   ],

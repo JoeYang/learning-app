@@ -42,7 +42,7 @@ const T = {
 
 const deck: DeckSource = {
   id: "java-low-latency-03-garbage",
-  version: 1,
+  version: 2,
   title: "Why garbage hurts",
   track: TRACK,
   engine: ENGINE,
@@ -180,7 +180,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "G1, the default, aims at 200 ms, so a few hundred milliseconds needs no code change and no special collector. The other strategies cost more than this feed needs.",
-      say: "A quote feed allocates freely and can accept pauses of a few hundred milliseconds. What is the cheapest strategy? Tap the answer you think is right.",
       teaches: heading("Rules", T.choose),
     }),
     questionSlide({
@@ -195,7 +194,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "One millisecond is 1,000 microseconds, 50 times the whole 20 microsecond budget and 333 times the 3 of headroom. ZGC is a good low-pause collector, but the wrong strategy for this path.",
-      say: "A team picks ZGC for the 20 microsecond engine, since its pauses are under a millisecond. What is wrong with that? Tap the answer you think is right.",
       teaches: heading("Rules", T.pauses),
     }),
     questionSlide({
@@ -210,7 +208,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The load barrier is code in the application wherever it reads a reference field, and generational ZGC adds store barriers. So the choice of collector is paid on every read and store of a reference, even when no collection cycle happens. It is a steady cost, not a pause.",
-      say: "The path allocates nothing after warm-up, but the process runs ZGC. Does the collector still cost it something? Tap the answer you think is right.",
       teaches: heading("Rules", T.tax),
     }),
     questionSlide({
@@ -225,7 +222,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "10 MB a second for 23,400 seconds is 234 GB, more than the box holds, so the heap fills and a collector must pause, for longer than 20 microseconds. Only no garbage fits.",
-      say: "The path makes 10 megabytes of garbage a second over 6.5 hours, on a 64 gigabyte box. The budget is 20 microseconds. What fits? Tap the answer you think is right.",
       teaches: heading("Rules", T.choose),
     }),
     questionSlide({
@@ -240,7 +236,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "About a millisecond is a low-pause collector's goal. The default collector aims at 200 ms and its pauses range from milliseconds to seconds, and the other two ask for work that this service does not need.",
-      say: "A pricing service allocates freely and can accept pauses of about a millisecond. What is the cheapest strategy that fits? Tap the answer you think is right.",
       teaches: heading("Rules", T.choose),
     }),
   ],

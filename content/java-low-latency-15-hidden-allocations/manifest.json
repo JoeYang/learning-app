@@ -1,6 +1,6 @@
 {
   "id": "java-low-latency-15-hidden-allocations",
-  "version": 1,
+  "version": 2,
   "title": "Hidden allocations",
   "track": "Java for low-latency trading",
   "minutes": 8,
