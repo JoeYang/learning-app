@@ -28,7 +28,7 @@ import {
 
 const deck: DeckSource = {
   id: "trading-algos-13-measuring",
-  version: 1,
+  version: 2,
   title: "Measuring execution",
   track: TRACK,
   engine: ENGINE,
@@ -161,7 +161,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "For a buy, slippage is the average price paid minus the arrival price: 3 cents a share. Times 400,000 shares is 12,000 dollars of cost.",
-      say: "An algo buys four hundred thousand ACME. The arrival price was fifty dollars and its average price is fifty dollars and three cents. What is the slippage against arrival? Tap the answer you think is right.",
       teaches: heading("Rules", "Slippage against arrival"),
     }),
     questionSlide({
@@ -176,7 +175,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The VWAP includes the algo's own trades. When it is most of the volume, the VWAP is mostly its own price, so beating it says little. Read it beside the arrival price.",
-      say: "An algo traded sixty percent of the day's volume, and says it beat the day's VWAP by one cent. Why is that weak evidence? Tap the answer you think is right.",
       teaches: heading("Rules", "VWAP and the close"),
     }),
     questionSlide({
@@ -191,7 +189,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The part of a move that comes back after you finish was your own temporary impact. Five of the six cents came back, so most of the rise was the algo pushing the price.",
-      say: "After an algo's last fill, ACME had risen six cents. An hour later, five of those cents have come back. What does the reversion rule suggest? Tap the answer you think is right.",
       teaches: heading("Rules", "Reversion"),
     }),
     questionSlide({
@@ -206,7 +203,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Nine of A's ten orders were small and easy, nine of B's were large and hard. The overall average measured the mix of orders, so compare inside each size bucket.",
-      say: "Broker B is cheaper among small orders and among large orders, yet A has the lower average. Why? Tap the answer you think is right.",
       teaches: heading("Cases", "Two brokers"),
     }),
     questionSlide({
@@ -221,7 +217,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Slippage covers only the shares that filled. The 100,000 left undone are still wanted and now cost more, so the fill rate must be reported beside the slippage.",
-      say: "An algo reports half a cent of slippage. It filled three hundred thousand of four hundred thousand shares and stopped as the price rose. What must be reported beside it? Tap the answer you think is right.",
       teaches: heading("Rules", "The part not filled"),
     }),
   ],

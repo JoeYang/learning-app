@@ -43,7 +43,7 @@ const VENUES = `<svg viewBox="0 0 360 150" width="360" role="img" aria-label="On
 
 const deck: DeckSource = {
   id: "trading-algos-07-routing",
-  version: 1,
+  version: 2,
   title: "Finding liquidity: routing and dark pools",
   track: TRACK,
   engine: ENGINE,
@@ -174,7 +174,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Displayed orders are seen by everyone. Each one told the market that someone wants ACME, even with no fill. The spread and the rebate are paid only when a trade happens.",
-      say: "A router posts small displayed buy orders on three lit exchanges for a few seconds, hoping sellers will meet them. None fill, and all are cancelled. What may that have cost? Tap the answer you think is right.",
       teaches: heading("Principle", "Every look is a message"),
     }),
     questionSlide({
@@ -189,7 +188,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The pool trades only if the match is at least the minimum. A 200-share order is below 1,000, so it does not fill, and it shows you nothing about the seller.",
-      say: "One seller rests fifteen hundred ACME in a pool, with a minimum fill of a thousand shares. No one else is selling. You send a two hundred share probe. What happens? Tap the answer you think is right.",
       teaches: heading("Rules", "A minimum fill size"),
     }),
     questionSlide({
@@ -204,7 +202,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A buy at 50.01 while B shows 50.00 is a trade-through. The rule makes each trading center keep written policies reasonably designed to prevent them, with exceptions. It does not promise every order the best price. In June 2026 the SEC proposed to rescind it.",
-      say: "A US stock, in regular hours. Exchange B shows its best displayed offer, 50.00. Exchange A executes a buy at 50.01. No exception applies, and the order protection rule is in force. What does the rule require of exchange A? Tap the answer you think is right.",
       teaches: heading("Rules", "The duty to seek the best price"),
     }),
     questionSlide({
@@ -214,7 +211,6 @@ const deck: DeckSource = {
       options: ["40 cents", "4 dollars", "40 dollars", "400 dollars"],
       answer: 1,
       why: "The fees differ by 0.20 cent a share. On 2,000 shares that is 400 cents, which is 4 dollars. Same displayed price, but B costs less after fees.",
-      say: "Both exchanges offer ACME at 50.01. A charges takers a quarter of a cent a share, B charges a twentieth of a cent. You buy two thousand shares. How much cheaper is B? Tap the answer you think is right.",
       teaches: heading("Rules", "Fees bend the route"),
     }),
     questionSlide({
@@ -229,7 +225,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The limit is 50.02, and B now offers at 50.03. A buy with that limit cannot take it, so the leg does not fill. A limit on each leg caps what a moved quote can cost.",
-      say: "A router sends buy legs to A and B at once, each with a limit of 50.02. Both offers were 50.01. A fills. Before the B leg arrives, B's offer moves to 50.03. What happens when the B leg arrives? Tap the answer you think is right.",
       teaches: heading("Cases", "A quote that is already gone"),
     }),
   ],

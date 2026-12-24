@@ -28,7 +28,7 @@ import {
 
 const deck: DeckSource = {
   id: "trading-algos-05-shortfall",
-  version: 1,
+  version: 2,
   title: "Implementation shortfall: how urgent is it?",
   track: TRACK,
   engine: ENGINE,
@@ -150,7 +150,6 @@ const deck: DeckSource = {
       options: ["$400", "$800", "$4,000", "$40,000"],
       answer: 2,
       why: "The gap between the average price and the decision price is 5 cents. Five cents times 80,000 shares is 4,000 dollars.",
-      say: "The manager decided to buy ACME at fifty dollars. We bought eighty thousand shares at an average of fifty dollars and five cents. What is the shortfall on those shares? Tap the answer you think is right.",
       teaches: heading("Rules", "What the shortfall adds up"),
     }),
     questionSlide({
@@ -165,7 +164,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "News is due and the order is small against volume, so impact is cheap and waiting is dear. Front-load: do the order early.",
-      say: "A manager expects ACME to jump on news at two in the afternoon, and wants shares before it. The order is forty thousand shares, one percent of the day. Which urgency fits? Tap the answer you think is right.",
       teaches: heading("Rules", "Front-load when risk wins"),
     }),
     questionSlide({
@@ -179,7 +177,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The order is large against volume and there is no view, so waiting costs no edge. Giving up speed cuts impact.",
-      say: "A fund must buy one million two hundred thousand ACME shares, thirty percent of a normal day, to rebalance. It has no view on the price. Which urgency fits? Tap the answer you think is right.",
       teaches: heading("Rules", "Slow down when the order is big"),
     }),
     questionSlide({
@@ -194,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "VWAP spreads buying past the life of the idea: shortfall of 140,000 dollars against 80,000 for a one-hour plan. The algorithm did its job; the benchmark did not fit the reason.",
-      say: "The manager's idea fades by noon, but a VWAP algorithm spreads the order to the close. What is wrong with the setup? Tap the answer you think is right.",
       teaches: heading("Cases", "An idea that fades by noon"),
     }),
     questionSlide({
@@ -209,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Trading fast pays impact, as our own buying pushes the price up. Trading slowly takes timing risk. Urgency is the dial between them.",
-      say: "A desk doubles the speed of the ACME order, to carry less price risk. Which cost goes up? Tap the answer you think is right.",
       teaches: heading("Principle", "Urgency is the dial"),
     }),
   ],

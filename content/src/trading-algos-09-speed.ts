@@ -31,7 +31,7 @@ const SOURCE_BCS = `<span class="small">Budish, Cramton and Shim, Quarterly Jour
 
 const deck: DeckSource = {
   id: "trading-algos-09-speed",
-  version: 1,
+  version: 2,
   title: "Why speed pays",
   track: TRACK,
   engine: ENGINE,
@@ -154,7 +154,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The offer shows the old price, 50.01, while fair value is 50.10. The first buyer to take it gains about 9 cents a share. The maker loses, and a patient buyer's later fills are at the new price.",
-      say: "News lifts ACME's fair value from 50.00 to 50.10. A maker's offer at 50.01 has not moved yet. Who is most likely to profit in the next instant? Tap the answer you think is right.",
       teaches: heading("Principle", "The slow quote is the old price"),
     }),
     questionSlide({
@@ -164,7 +163,6 @@ const deck: DeckSource = {
       options: ["0", "500", "1,000", "2,500"],
       answer: 1,
       why: "The 2,000 shares ahead of you fill first. That leaves 500 of the seller's 2,500 for you. The other 500 of yours wait. Had you arrived first, all 1,000 would have filled.",
-      say: "A venue fills by arrival time at one price. Two thousand shares are bid at 49.99 when your thousand arrive behind them. A seller sells twenty five hundred shares there. How many of yours fill? Tap the answer you think is right.",
       teaches: heading("Rules", "Arrival time decides queue position"),
     }),
     questionSlide({
@@ -179,7 +177,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The venue goes by arrival, not by who sent first. The buy arrives first, so the offer is taken at the old price, and the cancel finds nothing to cancel.",
-      say: "A maker sends a cancel for its stale offer. A trader sends a buy for it. The cancel was sent first but takes a longer path, so the buy reaches the venue first. What happens? Tap the answer you think is right.",
       teaches: heading("Rules", "Cancelling in time matters"),
     }),
     questionSlide({
@@ -194,7 +191,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A parent order is worked over hours, and its cost comes from impact and drift. A price that stays good for a day does not reward a thousandth of a second. For makers and arbitrageurs, the price may be good for far less.",
-      say: "Which of these gains least from shaving a thousandth of a second? Tap the answer you think is right.",
       teaches: heading("Rules", "Who needs speed"),
     }),
     questionSlide({
@@ -204,7 +200,6 @@ const deck: DeckSource = {
       options: ["6 dollars", "30 dollars", "60 dollars", "600 dollars"],
       answer: 2,
       why: "The maker sold at 50.01 what is worth 50.04: 3 cents a share. 2,000 shares times 3 cents is 60 dollars, three quiet round trips of 20 dollars.",
-      say: "A maker offers two thousand ACME at 50.01 on venue B. Fair value becomes 50.04. A fast trader buys all two thousand before the maker's cancel arrives. What does the maker lose? Tap the answer you think is right.",
       teaches: heading("Cases", "ACME on two venues"),
     }),
   ],

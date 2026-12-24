@@ -1,9 +1,9 @@
 {
   "id": "trading-algos-10-arbitrage",
-  "version": 1,
+  "version": 2,
   "title": "Arbitrage: one thing, two prices",
   "track": "Trading algorithms",
-  "minutes": 8,
+  "minutes": 7,
   "kind": "deck",
   "entry": "index.html",
   "questions": [

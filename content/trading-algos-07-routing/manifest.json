@@ -1,9 +1,9 @@
 {
   "id": "trading-algos-07-routing",
-  "version": 1,
+  "version": 2,
   "title": "Finding liquidity: routing and dark pools",
   "track": "Trading algorithms",
-  "minutes": 9,
+  "minutes": 8,
   "kind": "deck",
   "entry": "index.html",
   "questions": [

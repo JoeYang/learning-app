@@ -30,7 +30,7 @@ const SOURCE_BB = `<span class="small">Bailey, Borwein, López de Prado and Zhu,
 
 const deck: DeckSource = {
   id: "trading-algos-12-backtests",
-  version: 1,
+  version: 2,
   title: "Backtests, and how they lie",
   track: TRACK,
   engine: ENGINE,
@@ -169,7 +169,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The rule was tuned until it looked good on those years, so the result is a claim about the past. It earns belief only from data it never saw, and then from small real trading.",
-      say: "A researcher tuned an ACME rule on five years of data and shows you a strong backtest of the same five years. Under the principle, what is it? Tap the answer you think is right.",
       teaches: heading("Principle", "Treat it as a hypothesis"),
     }),
     questionSlide({
@@ -184,7 +183,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The close does not exist at 10:00. A rule that reads it is using the future: look-ahead. For every input, ask whether it could have been read at that moment.",
-      say: "A backtest buys ACME at ten in the morning when the day's closing price is above the day's opening price. What is wrong with it? Tap the answer you think is right.",
       teaches: heading("Rules", "Look-ahead"),
     }),
     questionSlide({
@@ -199,7 +197,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Stocks that fell all the way to nothing were removed from today's list, so the rule never meets its worst buys. The result is too good. Ask of the data where the ones that died are.",
-      say: "A rule that buys stocks after a big fall is tested on twenty years of the stocks listed today. Which way is the result most likely wrong? Tap the answer you think is right.",
       teaches: heading("Rules", "Survivors only"),
     }),
     questionSlide({
@@ -214,7 +211,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Each share earns 1 cent and gives up 1 cent on each leg: 1 earned, 2 paid, so 1 cent lost a share. On 2,000 shares that is 20 dollars a trip, and 1,000 dollars over 50 trips.",
-      say: "A rule earns one cent a share a round trip at the mid. It trades two thousand shares, fifty times a day. Live, it pays one cent above the mid to buy and gets one cent below the mid to sell. What is a day? Tap the answer you think is right.",
       teaches: heading("Cases", "The mid-price fill"),
     }),
     questionSlide({
@@ -229,7 +225,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Once the researcher looks at year 5 and changes the rule, year 5 is part of the tuning. It is no longer data the rule never saw, so the good result proves nothing.",
-      say: "A rule is tuned on years one to four and tested on year five, and does badly. The researcher changes it and tests year five again, until it does well. What is wrong? Tap the answer you think is right.",
       teaches: heading("Rules", "Hold data back"),
     }),
   ],
