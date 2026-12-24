@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-07-the-builder",
+  "version": 1,
+  "title": "The builder: from a written policy to a narrow slice of autonomy",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa07-staircase",
+      "prompt": "Which is the staircase of five steps, in order?",
+      "options": [
+        "Data, policy, full autonomy, recommend only, review",
+        "Policy, data, recommend only, read reasoning, narrow slice",
+        "Policy, data, narrow slice, recommend only, read reasoning",
+        "Tools, model, recommend only, full autonomy, audit"
+      ],
+      "answer": 1,
+      "why": "First the policy and its data. Then advice with no action, then a study of real cases, and last a narrow slice.",
+      "slide": 3
+    },
+    {
+      "id": "wa07-past-decisions",
+      "prompt": "Ramp's engineers are reported to have met what problem with past human decisions as an answer key?",
+      "options": [
+        "The past cases were too few to measure anything",
+        "Staff refused to have their old decisions reviewed",
+        "People had said yes to things the policy ruled out",
+        "The agent copied old decisions word for word"
+      ],
+      "answer": 2,
+      "why": "People make exceptions and mistakes, so the engineers built test sets of their own. Secondhand: their post could not be opened.",
+      "slide": 6
+    },
+    {
+      "id": "wa07-bar",
+      "prompt": "In Anthropic's account of delivering agents for customers, what should be agreed before building starts?",
+      "options": [
+        "The acceptance criteria",
+        "The final wording of the instructions",
+        "The model and its price per ticket",
+        "The date for full autonomy"
+      ],
+      "answer": 0,
+      "why": "They are settled at design time. A target that shifts is a common cause of a late go-live.",
+      "slide": 8
+    },
+    {
+      "id": "wa07-disagree",
+      "prompt": "A made-up case. Of 40 cases, the agent and staff differ on 9: 5 lack a policy rule, 3 had wrong data, 1 is an agent error. Which work fixes most?",
+      "options": [
+        "Telling the agent to copy staff",
+        "Cleaning the order data",
+        "Going live and watching",
+        "Writing the missing rules"
+      ],
+      "answer": 3,
+      "why": "Most of the 9 are policy gaps. Studying real cases shows what to fix: policy, data or instructions.",
+      "slide": 3
+    },
+    {
+      "id": "wa07-slice",
+      "prompt": "A made-up case. In review mode, staff always approve late-delivery vouchers under 8 dollars, but often change furniture claims. What next?",
+      "options": [
+        "Automate both, check furniture later",
+        "Automate only those vouchers",
+        "Automate any claim under 8 dollars",
+        "Wait until furniture agrees too"
+      ],
+      "answer": 1,
+      "why": "Switch on only the pattern that is consistently approved: one category under one amount. The rest stays in review.",
+      "slide": 4
+    }
+  ]
+}
