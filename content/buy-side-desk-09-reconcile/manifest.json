@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-09-reconcile",
+  "version": 1,
+  "title": "Reconcile and run the day",
+  "track": "How a buy-side desk works",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd9-what-breaks",
+      "prompt": "Which of these is a break?",
+      "options": [
+        "A share price that fell since yesterday, shown by all three records",
+        "A dividend the prime broker has booked and the fund has not",
+        "A loss on a position that all three records agree on",
+        "An order staged this morning that has not yet traded"
+      ],
+      "answer": 1,
+      "why": "A break is a difference between the records: a position, cash, a trade's price or quantity, a missing trade, or a dividend booked on one side only. A price move or a loss that all records show is not one.",
+      "slide": 6
+    },
+    {
+      "id": "bsd9-cycle",
+      "prompt": "A market moves to a shorter settlement cycle. What does it give, and what does it take away?",
+      "options": [
+        "It gives a spare day to repair errors, and takes away free capital",
+        "It ends failed settlements, and takes away the need to reconcile",
+        "It frees capital and cuts risk, and takes away the spare day for repairs",
+        "It cuts the risk before settlement, and takes away same-day confirming"
+      ],
+      "answer": 2,
+      "why": "Capital and collateral are freed and there is less time at risk. There is also less time to fix a mistake. In the US review, fails stayed about the same.",
+      "slide": 8
+    },
+    {
+      "id": "bsd9-age",
+      "prompt": "Why is the age of the oldest break watched, and not only the count of breaks?",
+      "options": [
+        "Old breaks close by themselves, so age shows which to skip",
+        "A break grows by the same number of shares each day",
+        "Old breaks are usually just typing errors, which can wait",
+        "An old one is harder to fix and may hide a true loss"
+      ],
+      "answer": 3,
+      "why": "A five-minute fix on the day can become days of work, and a true loss may hide in an old break.",
+      "slide": 11
+    },
+    {
+      "id": "bsd9-sell-all",
+      "prompt": "A made-up case. The fund's records show 12,500 shares and the prime broker 11,750. The only difference is one fill the fund booked and the broker rejected. Selling all 12,500 now, what happens?",
+      "options": [
+        "The sale of 750 shares will fail",
+        "All of it settles, on the fund's own records",
+        "The sale of all 11,750 at the broker fails",
+        "Nothing: the administrator covers it"
+      ],
+      "answer": 0,
+      "why": "12,500 − 11,750 = 750. Those shares are in the fund's records but not at the broker, so that part of the sale will fail.",
+      "slide": 11
+    },
+    {
+      "id": "bsd9-settle-day",
+      "prompt": "A made-up case. No holidays. You buy shares in Australia on a Thursday. When do the shares and cash change hands?",
+      "options": [
+        "Thursday",
+        "Friday",
+        "Monday",
+        "Tuesday"
+      ],
+      "answer": 2,
+      "why": "Australia is T+2: two business days after the trade. Friday is the first and Monday the second.",
+      "slide": 7
+    }
+  ]
+}
