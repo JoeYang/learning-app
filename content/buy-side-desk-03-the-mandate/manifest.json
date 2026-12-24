@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-03-the-mandate",
+  "version": 1,
+  "title": "The mandate: rules before trades",
+  "track": "How a buy-side desk works",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd3-recover",
+      "prompt": "A fifth of a book's value is lost: a 20% fall. How much must it then rise to be whole again?",
+      "options": [
+        "20%",
+        "25%",
+        "40%",
+        "80%"
+      ],
+      "answer": 1,
+      "why": "After the fall, 0.8 of the book is left, and 0.8 × 1.25 = 1. It needs 25%.",
+      "slide": 7
+    },
+    {
+      "id": "bsd3-stop-volatility",
+      "prompt": "A book runs at 15% volatility with a stop at a 5% drawdown. Why can it not work?",
+      "options": [
+        "Only a manager with no skill would ever fall 5%",
+        "A 5% fall needs a 100% gain to win back",
+        "Chance moves would trip it in months, however skilled",
+        "Borrowing hides the swings, so the stop fires too late"
+      ],
+      "answer": 2,
+      "why": "A book that swings that widely will be 5% down by chance alone. The stop has to fit the volatility.",
+      "slide": 8
+    },
+    {
+      "id": "bsd3-guideline",
+      "prompt": "In the three tiers one firm is reported to use, how do a guideline and a hard limit differ?",
+      "options": [
+        "A guideline bends for a signed-off reason; a hard limit never does",
+        "A guideline starts a conversation; a hard limit needs a sign-off",
+        "A guideline is about size; a hard limit, only losses",
+        "A guideline is checked later; a hard limit is only written"
+      ],
+      "answer": 0,
+      "why": "A guideline needs a reason to exceed it. A hard limit cannot be crossed at all.",
+      "slide": 4
+    },
+    {
+      "id": "bsd3-drawdown-action",
+      "prompt": "A made-up case. The practice book reached a peak of A$10,800,000 and is now worth A$10,200,000. What does its mandate say?",
+      "options": [
+        "Nothing: it is still above its starting capital",
+        "Write down why, and keep the positions",
+        "Close everything and review",
+        "Halve every position"
+      ],
+      "answer": 3,
+      "why": "The fall is A$600,000 on a peak of A$10,800,000, about 5.6%. That is past 5% and short of 7.5%, so every position is halved.",
+      "slide": 11
+    },
+    {
+      "id": "bsd3-largest-long",
+      "prompt": "A made-up case. A share in the practice book's universe normally trades A$2,000,000 a day. What is the largest long position the mandate allows?",
+      "options": [
+        "A$500,000",
+        "A$400,000",
+        "A$200,000",
+        "A$4,000,000"
+      ],
+      "answer": 1,
+      "why": "Selling 10% of volume for 2 days moves A$400,000. That is below the A$500,000 limit on one long, so liquidity binds.",
+      "slide": 10
+    }
+  ]
+}
