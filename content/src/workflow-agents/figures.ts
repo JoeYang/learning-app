@@ -47,3 +47,26 @@ export const EIGHT_BOXES = `<svg viewBox="0 0 360 478" width="360" role="img" ar
 <rect class="part" x="2" y="368" width="356" height="48"/><text x="180" y="387" text-anchor="middle">6 Identity and policy:</text><text x="180" y="408" text-anchor="middle">who the agent is, what it may do</text>
 <rect class="part" x="2" y="428" width="356" height="48"/><text x="180" y="447" text-anchor="middle">8 Observability and evals:</text><text x="180" y="468" text-anchor="middle">traces, metrics, tests</text>
 </svg>`;
+
+// Session 10
+export const DESIGNED_DECISIONS = `<svg viewBox="0 0 360 468" width="360" role="img" aria-label="The refund desk: where each decision is made. Top to bottom: tickets, a worker, the agent, a gate hook, five tools, request_refund, an approval card and pay_refund. A request can also go straight to pay_refund, with no card. A box apart holds drafts and the audit log.">
+<rect class="part" x="2" y="2" width="200" height="42"/><text x="102" y="19" text-anchor="middle">tickets</text><text x="102" y="39" text-anchor="middle">table</text>
+<line class="line" x1="102" y1="44" x2="102" y2="48"/><polygon points="96,48 108,48 102,56"/>
+<rect class="part" x="2" y="56" width="200" height="42"/><text x="102" y="73" text-anchor="middle">Worker</text><text x="102" y="93" text-anchor="middle">one run per ticket</text>
+<line class="line" x1="102" y1="98" x2="102" y2="102"/><polygon points="96,102 108,102 102,110"/>
+<rect class="part on" x="2" y="110" width="200" height="42"/><text x="102" y="127" text-anchor="middle">Agent</text><text x="102" y="147" text-anchor="middle">SOP, 12 turns, $0.50</text>
+<line class="line" x1="102" y1="152" x2="102" y2="156"/><polygon points="96,156 108,156 102,164"/>
+<rect class="part" x="2" y="164" width="200" height="42"/><text x="102" y="181" text-anchor="middle">Gate hook</text><text x="102" y="201" text-anchor="middle">own ticket?</text>
+<line class="line" x1="102" y1="206" x2="102" y2="210"/><polygon points="96,210 108,210 102,218"/>
+<rect class="part" x="2" y="218" width="200" height="42"/><text x="102" y="235" text-anchor="middle">5 tools</text><text x="102" y="255" text-anchor="middle">in process</text>
+<line class="line" x1="102" y1="260" x2="102" y2="264"/><polygon points="96,264 108,264 102,272"/>
+<rect class="part" x="2" y="272" width="200" height="64"/><text x="102" y="290" text-anchor="middle">request_refund</text><text x="102" y="310" text-anchor="middle">amount, duplicates,</text><text x="102" y="330" text-anchor="middle">mode, limit</text>
+<rect class="part" x="224" y="164" width="134" height="92"/><text x="291" y="186" text-anchor="middle">drafts,</text><text x="291" y="206" text-anchor="middle">audit_log</text><text x="291" y="226" text-anchor="middle">every call</text><text x="291" y="246" text-anchor="middle">recorded</text>
+<line class="line" x1="102" y1="336" x2="102" y2="340"/><polygon points="96,340 108,340 102,348"/>
+<rect class="part" x="2" y="348" width="200" height="42"/><text x="102" y="365" text-anchor="middle">Approval card</text><text x="102" y="385" text-anchor="middle">approve or reject</text>
+<line class="line" x1="102" y1="390" x2="102" y2="394"/><polygon points="96,394 108,394 102,402"/>
+<line class="line" x1="202" y1="304" x2="300" y2="304"/>
+<line class="line" x1="300" y1="304" x2="300" y2="390"/>
+<polygon points="294,390 306,390 300,402"/>
+<rect class="part on" x="2" y="402" width="356" height="64"/><text x="180" y="420" text-anchor="middle">pay_refund: re-checks the order,</text><text x="180" y="440" text-anchor="middle">then pays once with</text><text x="180" y="460" text-anchor="middle">an idempotency key</text>
+</svg>`;
