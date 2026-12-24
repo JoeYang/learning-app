@@ -225,7 +225,7 @@ The path does not exist, or is not a folder (`... does not exist. Give the path 
 
 ## Code on a slide comes from `snippet()`
 
-A narrated deck that shows code never writes the code inline. The code lives in a real source file (for Java, a `.java` file under `content/src/java`), and the slide takes it with `snippet(file, name)` from `@joes-learning-app/kits`, which answers the lines between `// snippet:<name>` and `// end-snippet:<name>`. So the file that a test compiles is the file that the slide shows. A region that is unknown, opened twice, never closed, ended with no start, or empty is refused with a message that names the file and the region. See [content.md](content.md) for how the content tests compile the files.
+A narrated deck that shows code never writes the code inline. The code lives in a real source file (for Java, a `.java` file under `content/src/java`), and the slide takes it with `snippet(file, name)` from `@joes-learning-app/kits`, which answers the lines between `// snippet:<name>` and `// end-snippet:<name>` (in a Python file, `# snippet:<name>` and `# end-snippet:<name>`). So the file that a test compiles is the file that the slide shows. A region that is unknown, opened twice, never closed, ended with no start, or empty is refused with a message that names the file and the region. See [content.md](content.md) for how the content tests compile the files.
 
 ## Narrated decks and listens
 
