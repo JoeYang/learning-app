@@ -459,3 +459,98 @@ export function performanceChart(values: readonly number[] = SERIES): string {
       text(PERF_RIGHT, FALL_BOTTOM + 35, "Trading days", "end"),
   );
 }
+
+// Session 11
+import { dailyReturns } from "./series";
+
+/** The ends of the axes: the daily return in % of NAV, and the days in one bar's count. */
+const [RISK_LOW, RISK_HIGH, RISK_DAYS, RISK_BINS] = [-1.5, 1.5, 50, 40];
+const [RISK_LEFT, RISK_RIGHT, RISK_TOP, RISK_BOTTOM] = [30, 326, 72, 254];
+/** The two lines of the guide's drawing, in % of NAV. */
+const [RISK_VAR, RISK_ES] = [-0.62, -0.87];
+
+/**
+ * The daily returns of the simulated book as a histogram, with a line at the 95% VaR and one at
+ * the expected shortfall. Returns are shares (0.01 for 1%). A return off the axis, or none at all,
+ * is a RangeError.
+ */
+export function riskReturnHistogram(
+  returns: readonly number[] = dailyReturns(),
+): string {
+  const percents = returns.map((r) => r * 100);
+  if (
+    percents.length === 0 ||
+    !percents.every((r) => r >= RISK_LOW && r < RISK_HIGH)
+  ) {
+    throw new RangeError(
+      "the histogram needs returns from −1.5% to below 1.5%",
+    );
+  }
+  const width = (RISK_HIGH - RISK_LOW) / RISK_BINS;
+  const counts = Array.from({ length: RISK_BINS }, () => 0);
+  for (const r of percents) {
+    const bin = Math.floor((r - RISK_LOW) / width);
+    counts[bin] = (counts[bin] ?? 0) + 1;
+  }
+  if (Math.max(...counts) > RISK_DAYS) {
+    throw new RangeError(`a bar cannot pass ${String(RISK_DAYS)} days`);
+  }
+  const x = (r: number) =>
+    RISK_LEFT +
+    ((r - RISK_LOW) / (RISK_HIGH - RISK_LOW)) * (RISK_RIGHT - RISK_LEFT);
+  const y = (days: number) =>
+    RISK_BOTTOM - (days / RISK_DAYS) * (RISK_BOTTOM - RISK_TOP);
+  const minus = (value: string) => value.replace("-", "−");
+  const axes =
+    [0, 10, 20, 30, 40, 50]
+      .map(
+        (d) =>
+          line(RISK_LEFT, y(d), RISK_RIGHT, y(d)) +
+          text(RISK_LEFT - 5, y(d) + 4, String(d), "end", 12),
+      )
+      .join("") +
+    [-1.5, -1, -0.5, 0, 0.5, 1, 1.5]
+      .map((r) =>
+        text(x(r), RISK_BOTTOM + 17, minus(r.toFixed(1)), "middle", 12),
+      )
+      .join("");
+  const bar = (
+    data: string,
+    [left, right]: readonly [number, number],
+    top: number,
+    opacity: string,
+  ) =>
+    `<rect${data} x="${num(left)}" y="${num(top)}" width="${num(right - left)}" height="${num(RISK_BOTTOM - top)}" style="fill:${BLUE};fill-opacity:${opacity}"/>`;
+  const cut = x(RISK_VAR);
+  const bars = counts
+    .map((count, i) => {
+      if (count === 0) return "";
+      const from = RISK_LOW + i * width;
+      const [left, right, top] = [x(from), x(from + width) - 1, y(count)];
+      const data = ` data-count="${String(count)}"`;
+      if (left >= cut) return bar(data, [left, right], top, "0.55");
+      if (right <= cut) return bar(data, [left, right], top, "1");
+      // The line runs through this bar: only the part before it is beyond the VaR.
+      return (
+        bar(data, [left, cut], top, "1") + bar("", [cut, right], top, "0.55")
+      );
+    })
+    .join("");
+  const mark = (name: string, at: number, dash: string) =>
+    `<line data-line="${name}" x1="${num(x(at))}" y1="22" x2="${num(x(at))}" y2="${num(RISK_BOTTOM)}" style="stroke:var(--ink);stroke-width:1.5;stroke-dasharray:${dash}"/>`;
+  return drawing(
+    RISK_BOTTOM + 40,
+    "Daily returns and the 95% VaR",
+    axes +
+      bars +
+      mark("var", RISK_VAR, "5 4") +
+      mark("es", RISK_ES, "2 3") +
+      text(x(RISK_VAR) + 4, 34, "95% VaR") +
+      text(x(RISK_VAR) + 4, 50, minus(RISK_VAR.toFixed(2)) + "%") +
+      text(x(RISK_ES) - 4, 34, "expected", "end") +
+      text(x(RISK_ES) - 4, 50, "shortfall", "end") +
+      text(x(RISK_ES) - 4, 66, minus(RISK_ES.toFixed(2)) + "%", "end") +
+      text(0, 14, "Number of days") +
+      text(RISK_RIGHT, RISK_BOTTOM + 35, "Daily return, % of NAV", "end"),
+  );
+}

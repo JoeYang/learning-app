@@ -15,6 +15,12 @@ import {
   largestLong,
   limitUsage,
   recordGap,
+  RISK,
+  riskBreachesExpected,
+  riskDailyVolatility,
+  riskExpectedShortfall,
+  riskSpreadLoss,
+  riskValueAtRisk,
   shareWhereImpactIs,
   shortfall,
   slippageBps,
@@ -723,5 +729,58 @@ describe("session 10: performance, and the test of luck", () => {
   ])("refuses %s", (_name, call, message) => {
     expect(call).toThrow(RangeError);
     expect(call).toThrow(message);
+  });
+});
+
+describe("session 11: the risk report", () => {
+  const daily = riskDailyVolatility(RISK.annualVolatility);
+
+  it("turns 6% a year into 0.38% a day", () => {
+    expect(RISK.annualVolatility).toBe(0.06);
+    expect(daily * 100).toBeCloseTo(0.378, 3);
+  });
+
+  it("computes the three value-at-risk lines of the guide", () => {
+    const capital = MANDATE.capital;
+    expect(riskValueAtRisk(capital, daily, RISK.z95)).toBeCloseTo(62_174, -2);
+    expect(riskValueAtRisk(capital, daily, RISK.z99)).toBeCloseTo(87_914, -2);
+    expect(riskValueAtRisk(capital, daily, RISK.z99, 10)).toBeCloseTo(
+      278_009,
+      -2,
+    );
+    expect(riskValueAtRisk(5_000_000, 0.005, RISK.z95)).toBeCloseTo(41_125, 6);
+  });
+
+  it("loses on the spread of longs and shorts", () => {
+    const { longs, shorts } = RISK;
+    expect(riskSpreadLoss(longs, shorts, -0.05, 0.05)).toBeCloseTo(700_000, 6);
+    expect(riskSpreadLoss(longs, shorts, 0, 0.2)).toBeCloseTo(1_200_000, 6);
+  });
+
+  it("averages the days that cross the line, and only those", () => {
+    expect(riskExpectedShortfall([10, 55, 60, 50, 70, 95], 50)).toBeCloseTo(
+      70,
+      9,
+    );
+  });
+
+  it("expects 12 or 13 breaches in a year at 95%", () => {
+    expect(riskBreachesExpected(250, 0.95)).toBeCloseTo(12.5, 9);
+    expect(riskBreachesExpected(252, 0.95)).toBeCloseTo(12.6, 9);
+  });
+
+  it("refuses a value that cannot be, by name", () => {
+    expect(() => riskDailyVolatility(0)).toThrow(/annual/);
+    expect(() => riskValueAtRisk(0, 0.01, 1.645)).toThrow(/capital/);
+    expect(() => riskValueAtRisk(1, Number.NaN, 1.645)).toThrow(/daily/);
+    expect(() => riskValueAtRisk(1, 0.01, -1)).toThrow(/multiplier/);
+    expect(() => riskValueAtRisk(1, 0.01, 1.645, 0)).toThrow(/days/);
+    expect(() => riskSpreadLoss(0, 1, 0, 0)).toThrow(/longs/);
+    expect(() => riskSpreadLoss(1, 1, Number.NaN, 0)).toThrow(/longMove/);
+    expect(() => riskSpreadLoss(1, 1, 0, Number.NaN)).toThrow(/shortMove/);
+    expect(() => riskExpectedShortfall([1, 2], 5)).toThrow(/no day/);
+    expect(() => riskExpectedShortfall([Number.NaN], 0)).toThrow(/loss/);
+    expect(() => riskBreachesExpected(0, 0.95)).toThrow(/days/);
+    expect(() => riskBreachesExpected(250, 1)).toThrow(/level/);
   });
 });
