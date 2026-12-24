@@ -6,7 +6,12 @@ import {
   shortfall,
   type Order,
 } from "../src/buy-side-desk/book";
-import { impactCurve, paperGainSteps } from "../src/buy-side-desk/figures";
+import {
+  LOOP,
+  impactCurve,
+  loopDrawing,
+  paperGainSteps,
+} from "../src/buy-side-desk/figures";
 
 const CLASH = /\sid=|<marker|<defs|url\(#/;
 const SHARES = [0.01, 0.04, 0.1, 0.25];
@@ -114,5 +119,55 @@ describe("where the paper gain went", () => {
     ["a fill better than the arrival", { averageFill: 20 }],
   ] satisfies [string, Partial<Order>][])("refuses %s", (_what, change) => {
     expect(() => paperGainSteps({ ...ORDER, ...change })).toThrow(RangeError);
+  });
+});
+
+describe("session 2: the daily loop", () => {
+  const svg = loopDrawing();
+
+  it("has the nine steps of the guide, each with its owner", () => {
+    expect(LOOP.map((s) => [s.name, s.owner])).toEqual([
+      ["Idea", "Analyst, PM"],
+      ["Size", "PM"],
+      ["Pre-trade check", "Risk, compliance"],
+      ["Execute", "Trader"],
+      ["Book", "Operations"],
+      ["Reconcile", "Operations"],
+      ["Performance", "PM, investors"],
+      ["Risk", "Risk manager"],
+      ["Review", "Everyone"],
+    ]);
+  });
+
+  it("draws the steps in order, numbered, and the way back to the first", () => {
+    expect(texts(svg)).toEqual(
+      LOOP.flatMap((s, i) => [`${String(i + 1)} ${s.name}`, s.owner]),
+    );
+    expect(svg.match(/<rect /g)).toHaveLength(9);
+    expect(svg.match(/data-back/g)).toHaveLength(1);
+  });
+
+  it("fits a phone and clashes with nothing in the deck", () => {
+    expect(widthOf(svg)).toBeLessThanOrEqual(360);
+    expect(Math.min(...fontSizes(svg))).toBeGreaterThanOrEqual(12);
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("escapes what it writes", () => {
+    const odd = [
+      { name: "A<B", owner: 'C&"D"' },
+      { name: "E", owner: "F" },
+    ];
+    expect(loopDrawing(odd)).toContain("1 A&lt;B");
+    expect(loopDrawing(odd)).toContain("C&amp;&quot;D&quot;");
+  });
+
+  it.each([
+    ["no steps", []],
+    ["one step, which is no loop", [{ name: "A", owner: "B" }]],
+    ["a step with no name", [...LOOP, { name: " ", owner: "B" }]],
+    ["a step with no owner", [...LOOP, { name: "A", owner: "" }]],
+  ])("refuses %s", (_what, steps) => {
+    expect(() => loopDrawing(steps)).toThrow(RangeError);
   });
 });
