@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-04-the-dial",
+  "version": 1,
+  "title": "Autonomy is a dial, set per action",
+  "track": "Agents that run the daily work",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa04-four-questions",
+      "prompt": "Which four questions put a tool's action on its row of the dial?",
+      "options": [
+        "Which model runs it, how sure it is, how fast, and at what cost",
+        "Read or write, undoable, inside or outside, money or people",
+        "Who built it, who tested it, who runs it, who pays",
+        "How often used, how often wrong, how long, how new"
+      ],
+      "answer": 1,
+      "why": "The questions are about the action: read or write, can it be undone, does it leave your systems, does it move money or affect a person.",
+      "slide": 4
+    },
+    {
+      "id": "wa04-two-figures",
+      "prompt": "Anthropic reports 93% of permission prompts accepted, and 17% of overeager actions missed by a model reviewer. Each argues against what?",
+      "options": [
+        "93% against model review; 17% against people",
+        "93% against allow lists; 17% against any approval",
+        "93% against coding tools; 17% against tests",
+        "93% against approving all; 17% against a model as the only check"
+      ],
+      "answer": 3,
+      "why": "Anthropic calls it approval fatigue. A reviewer that misses some bad actions cannot be the only barrier before an irreversible one.",
+      "slide": 9
+    },
+    {
+      "id": "wa04-three-rules",
+      "prompt": "Which set is the session's three rules for an approval?",
+      "options": [
+        "Exact arguments, fail closed, check again after the wait",
+        "Two approvers, fail open, keep a log of each click",
+        "Approve the tool once, retry on timeout, review weekly",
+        "Exact arguments, pay if it times out, and check again next day"
+      ],
+      "answer": 0,
+      "why": "Bind the approval to the exact arguments, fail closed when review times out, and check after the wait that what was approved is still true.",
+      "slide": 7
+    },
+    {
+      "id": "wa04-supplier-order",
+      "prompt": "A made-up case. A stock agent gets a tool that sends a 740 dollar order to a supplier. A sent order cannot be cancelled. Which setting fits?",
+      "options": [
+        "Act: the agent has read the stock level first",
+        "Act, then tell: each order is logged and a buyer is told later",
+        "Ask first: it goes out, moves money and stays done",
+        "Act, with a second model as the only check"
+      ],
+      "answer": 2,
+      "why": "It writes, cannot be undone, goes to a supplier and moves money. A log or a second model alone is not enough in front of an irreversible action.",
+      "slide": 12
+    },
+    {
+      "id": "wa04-long-wait",
+      "prompt": "A made-up case. A 65 dollar refund is approved two days later, within the time allowed. Same arguments. What comes first?",
+      "options": [
+        "Nothing: same arguments, so the approval holds",
+        "Check that the order still calls for this refund",
+        "Let a second model read the approver's answer",
+        "Pay it, then tell the approver it was paid"
+      ],
+      "answer": 1,
+      "why": "Binding to the arguments is not enough. The world may have changed during the wait, so check that the thing approved is still true.",
+      "slide": 7
+    }
+  ]
+}

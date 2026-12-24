@@ -2,7 +2,14 @@ import type { DeckSource } from "@joes-learning-app/kits";
 import part01 from "../workflow-agents-01-minimum-human";
 import part02 from "../workflow-agents-02-workflow-or-agent";
 import part03 from "../workflow-agents-03-what-an-agent-is";
+import part04 from "../workflow-agents-04-the-dial";
 import part11 from "../workflow-agents-11-the-code";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
-export const PARTS: readonly DeckSource[] = [part01, part02, part03, part11];
+export const PARTS: readonly DeckSource[] = [
+  part01,
+  part02,
+  part03,
+  part04,
+  part11,
+];
