@@ -220,3 +220,229 @@ describe("request_refund, on malformed input", () => {
     expect(got.refunded).toEqual(NOTHING_PAID);
   });
 });
+
+describe("the approval path", () => {
+  const queued: Step = RAVI;
+
+  it("pays once when a person approves, however often they press", async () => {
+    const got = await desk({
+      mode: "approve",
+      steps: [
+        queued,
+        ["decide", null, "approved"],
+        ["decide", null, "approved"],
+      ],
+    });
+    expect(got.approvals).toMatchObject([
+      { status: "approved", paid: 1, decided_by: "Sam" },
+    ]);
+    expect(got.refunded["O-1002"]).toBe(180);
+  });
+
+  it("pays nothing when a person rejects, and a later approve changes nothing", async () => {
+    const got = await desk({
+      mode: "approve",
+      steps: [
+        queued,
+        ["decide", null, "rejected"],
+        ["decide", null, "approved"],
+      ],
+    });
+    expect(got.approvals).toMatchObject([{ status: "rejected", paid: 0 }]);
+    expect(got.refunded).toEqual(NOTHING_PAID);
+  });
+
+  it("checks the order again after the wait, and marks the request stale", async () => {
+    const got = await desk({
+      mode: "approve",
+      steps: [
+        queued,
+        ["sql", "UPDATE orders SET refunded = 100 WHERE id = 'O-1002'"],
+        ["decide", null, "approved"],
+      ],
+    });
+    expect(got.approvals).toMatchObject([{ status: "stale", paid: 0 }]);
+    expect(got.refunded["O-1002"]).toBe(100);
+  });
+
+  it("does nothing with a shadow record or an unknown key", async () => {
+    const got = await desk({
+      mode: "shadow",
+      steps: [
+        queued,
+        ["decide", null, "approved"],
+        ["decide", "none", "approved"],
+      ],
+    });
+    expect(got.approvals).toMatchObject([{ status: "shadow", paid: 0 }]);
+    expect(got.refunded).toEqual(NOTHING_PAID);
+  });
+
+  it("keeps a decision it does not know, and pays nothing", async () => {
+    const got = await desk({
+      mode: "approve",
+      steps: [queued, ["decide", null, "maybe"]],
+    });
+    expect(got.approvals).toMatchObject([{ status: "maybe", paid: 0 }]);
+    expect(got.refunded).toEqual(NOTHING_PAID);
+  });
+
+  it("still pays a waiting request after the mode is back to shadow", async () => {
+    const got = await desk({
+      mode: "shadow",
+      steps: [
+        [
+          "sql",
+          "INSERT INTO approvals (idem_key, order_id, amount, status) VALUES ('k', 'O-1002', 180, 'pending')",
+        ],
+        ["decide", "k", "approved"],
+      ],
+    });
+    expect(got.refunded["O-1002"]).toBe(180);
+  });
+
+  it("does not let a shadow record block a live request", async () => {
+    const got = await desk({
+      mode: "approve",
+      steps: [
+        [
+          "sql",
+          "INSERT INTO approvals (idem_key, status) VALUES ('x', 'shadow')",
+        ],
+        queued,
+      ],
+    });
+    expect(got.results[1]?.outcome).toBe("queued_for_person");
+  });
+});
+
+describe("the gate", () => {
+  it("denies another ticket's id, and writes the audit row first", async () => {
+    const got = await desk({
+      steps: [["gate", "T-1", "request_refund", { ticket_id: "T-2" }]],
+    });
+    expect(got.results[0]).toMatchObject({
+      hookSpecificOutput: { permissionDecision: "deny" },
+    });
+    expect(got.audit.map((a) => a.event)).toEqual(["tool_call", "denied"]);
+  });
+
+  it("allows a call on its own ticket, and still records it", async () => {
+    const got = await desk({
+      steps: [["gate", "T-1", "get_ticket", { ticket_id: "T-1" }]],
+    });
+    expect(got.results[0]).toEqual({});
+    expect(got.audit).toMatchObject([
+      { event: "tool_call", tool: "mcp__desk__get_ticket" },
+    ]);
+  });
+
+  it("KNOWN GAP: a run on T-1 can still read order O-1002", async () => {
+    const got = await desk({
+      steps: [
+        ["gate", "T-1", "lookup_order", { order_id: "O-1002" }],
+        ["tool", "lookup_order", { order_id: "O-1002" }],
+      ],
+    });
+    expect(got.results[0]).toEqual({});
+    expect(got.results[1]).toMatchObject({ customer: "Ravi", total: 180 });
+  });
+
+  it("raises when the audit record cannot be written, so it fails closed", async () => {
+    const got = await desk({
+      steps: [
+        ["sql", "DROP TABLE audit_log"],
+        ["gate", "T-1", "get_ticket", { ticket_id: "T-1" }],
+      ],
+    });
+    expect(got.results[1]?.raised).toMatch(/^OperationalError/);
+  });
+});
+
+describe("the options", () => {
+  it("closes the other doors and sets the caps", async () => {
+    const got = await desk({ steps: [["options"]] });
+    const tools = [
+      "get_ticket",
+      "lookup_order",
+      "search_policy",
+      "save_draft_reply",
+      "request_refund",
+    ];
+    expect(got.results[0]).toMatchObject({
+      tools: [],
+      setting_sources: [],
+      permission_mode: "dontAsk",
+      allowed_tools: tools.map((t) => `mcp__desk__${t}`),
+      server_tools: tools,
+      hook_events: ["PreToolUse"],
+      hook: { matcher: null, on_failure: "block", hooks: ["gate"] },
+      max_turns: 12,
+      max_budget_usd: 0.5,
+      env: { ENABLE_TOOL_SEARCH: "false" },
+    });
+    expect(got.results[0]?.refund_description).toContain(
+      "The desk decides whether it is paid now, queued for a person, or only recorded.",
+    );
+  });
+});
+
+describe("the worker", () => {
+  const work = (run: object): Promise<Outcome> =>
+    desk({ mode: "auto_small", steps: [["work", "T-1", run]] });
+  const output = { structured_output: { outcome: "draft_ready" } };
+  const capped = { subtype: "error_max_budget_usd", is_error: true };
+
+  it("sets the model's outcome on a success", async () => {
+    const got = await work({ result: output });
+    expect(got.tickets["T-1"]).toBe("draft_ready");
+    expect(got.audit.map((a) => a.event)).toEqual(["run_start", "run_end"]);
+  });
+
+  it.each([
+    ["query raises", { raises: "the process died" }],
+    ["an error result, then a raise", { result: capped, raises: "cap" }],
+    ["an error result alone", { result: { ...capped, ...output } }],
+    [
+      "a success flagged as an error",
+      { result: { is_error: true, ...output } },
+    ],
+    ["a success with no output", { result: {} }],
+    ["output with no outcome", { result: { structured_output: { a: 1 } } }],
+    ["no result at all", {}],
+  ])("leaves the ticket with a person: %s", async (_name, run) => {
+    const got = await work(run);
+    expect(got.results[0]).toBeNull();
+    expect(got.tickets["T-1"]).toBe("needs_person");
+  });
+
+  it("does not undo a refund that a capped run had already made", async () => {
+    const [, , args] = MIA;
+    const got = await work({
+      calls: [["request_refund", args]],
+      result: capped,
+      raises: "cap",
+    });
+    expect(got.tickets["T-1"]).toBe("needs_person");
+    expect(got.refunded["O-1001"]).toBe(24);
+  });
+
+  it("raises, and changes no ticket, when the database fails at the start", async () => {
+    const got = await desk({
+      steps: [
+        ["sql", "DROP TABLE audit_log"],
+        ["work", "T-1", { result: output }],
+      ],
+    });
+    expect(got.results[1]?.raised).toMatch(/^OperationalError/);
+    expect(got.tickets["T-1"]).toBe("new");
+  });
+});
+
+describe("the harness", () => {
+  it("fails, and says why, on a step it does not know", async () => {
+    await expect(desk({ steps: [["dance"]] })).rejects.toThrow(
+      /unknown step: dance/,
+    );
+  });
+});
