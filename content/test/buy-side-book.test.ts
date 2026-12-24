@@ -784,3 +784,57 @@ describe("session 11: the risk report", () => {
     expect(() => riskBreachesExpected(250, 1)).toThrow(/level/);
   });
 });
+
+// Session 12
+import {
+  REVIEW_MONTH,
+  reviewAttribution,
+  reviewCostShare,
+  reviewShortSelection,
+} from "../src/buy-side-desk/book";
+
+describe("session 12: where the P&L came from", () => {
+  const month = REVIEW_MONTH;
+
+  it("splits each side into the market's part and selection", () => {
+    const { longs, shorts, hedge } = reviewAttribution(month);
+    expect(longs.market).toBeCloseTo(176_000, 6);
+    expect(longs.selection).toBeCloseTo(72_000, 6);
+    expect(shorts.market).toBeCloseTo(-108_000, 6);
+    expect(shorts.selection).toBeCloseTo(24_000, 6);
+    expect(hedge).toEqual({ actual: -68_000, market: -68_000, selection: 0 });
+  });
+
+  it("adds up to the month of the guide", () => {
+    const result = reviewAttribution(month);
+    expect(result.market).toBeCloseTo(0, 6);
+    expect(result.selection).toBeCloseTo(96_000, 6);
+    expect(result.total).toBeCloseTo(74_000, 6);
+    expect(result.total / month.capital).toBeCloseTo(0.0074, 9);
+    expect(reviewCostShare(month.costs, result.selection)).toBeCloseTo(
+      0.229,
+      3,
+    );
+  });
+
+  it("judges a short against the market, not zero", () => {
+    expect(reviewShortSelection(1, 1, 2)).toBeCloseTo(1, 9);
+    expect(reviewShortSelection(3, 1, 2)).toBeCloseTo(-1, 9);
+  });
+
+  it("refuses a value that cannot be, by name", () => {
+    const { longs, shorts } = month;
+    const bad = (change: Partial<typeof month>) => () =>
+      reviewAttribution({ ...month, ...change });
+    expect(bad({ market: Number.NaN })).toThrow(/market/);
+    expect(bad({ longs: { ...longs, value: -1 } })).toThrow(/longs/);
+    expect(bad({ shorts: { ...shorts, value: 1 } })).toThrow(/shorts/);
+    expect(bad({ longs: { ...longs, beta: Number.NaN } })).toThrow(/beta/);
+    expect(bad({ shorts: { ...shorts, actual: Infinity } })).toThrow(/actual/);
+    expect(bad({ hedge: Number.NaN })).toThrow(/hedge/);
+    expect(bad({ costs: -1 })).toThrow(/costs/);
+    expect(() => reviewCostShare(-1, 1)).toThrow(/costs/);
+    expect(() => reviewCostShare(1, 0)).toThrow(/selection/);
+    expect(() => reviewShortSelection(Number.NaN, 1, 1)).toThrow(/fund/);
+  });
+});
