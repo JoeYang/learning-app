@@ -33,7 +33,7 @@ const MADE_UP = `<p class="small">A made-up case</p>`;
 
 const deck: DeckSource = {
   id: "workflow-agents-11-the-code",
-  version: 1,
+  version: 2,
   title: "The refund desk, part 2: the code that matters",
   track: TRACK,
   engine: ENGINE,
@@ -46,10 +46,10 @@ const deck: DeckSource = {
 
     principle(
       "Code takes the decision",
-      `<p>${hl("The parts worth learning take decisions away from the model.")}</p>` +
-        `<p>Four of them: the refund tool, the options, the gate and the fixed outcome.</p>` +
+      `<p>${hl("The parts worth learning are those that remove a decision from the model.")}</p>` +
+        `<p>Four of them: the refund tool, the agent's options, the gate, the fixed outcome.</p>` +
         `<p class="small">The tools, gate, modes and approval path were run against a local database. The model loop was not run: the agent options are checked against the SDK's documentation and types, not a live run.</p>`,
-      "Here is the principle. The parts worth learning are the ones that take decisions away from the model. There are four: the refund tool, the options, the gate and the fixed outcome. One warning first. The tools, the gate, the modes and the approval path were run against a local database. The model loop was not run. So treat the agent options as checked against the SDK's documentation and types, not a live run.",
+      "Here is the principle. The parts worth learning are those that remove a decision from the model. There are four: the refund tool, the agent's options, the gate, and then the fixed outcome. One warning first. The tools, the gate, the modes and the approval path were run against a local database. The model loop was not run. So for the agent options, the check was against the SDK's documentation and types, not a live run.",
     ),
 
     rule(
@@ -135,7 +135,7 @@ const deck: DeckSource = {
     ),
     example(
       "In ops terms",
-      `<p>Read the options as a firewall rule set:</p>` +
+      `<p>Think of the options as a firewall's rules:</p>` +
         table(
           2,
           "The same controls.",
@@ -148,8 +148,8 @@ const deck: DeckSource = {
             ["access log", "audit in the gate"],
           ],
         ) +
-        `<p class="small">In production, move the refund call to a service outside the agent, which holds the payment credentials.</p>`,
-      "In ops terms, read the options as a firewall rule set. Default deny. An explicit allow list. An inline check that fails closed. Rate limits. And the audit write in the gate is the access log. It is produced by the enforcement point, not by the thing being enforced. One simplification to remember: here the tools run inside the worker and hold the database. In production, the refund call should go to a service outside the agent, which holds the payment credentials.",
+        `<p class="small">In production, move the refund call to a separate service, outside the agent, which keeps the payment credentials.</p>`,
+      "In ops terms, think of the options as a firewall's list of rules. Default deny. An explicit allow list. An inline check that fails closed. Rate limits. And the audit write in the gate is the access log. The enforcement point writes it, not the thing under enforcement. One simplification to remember: here the tools run inside the worker and hold the database. In production, the refund call should move to a separate service, outside the agent, and that service keeps the payment credentials.",
     ),
 
     questionSlide({
@@ -163,13 +163,13 @@ const deck: DeckSource = {
         "It turns off tool search; without it tools load late",
       ],
       answer: 2,
-      why: "tools=[] removes the built-in tools. Without it the agent has a shell, file access and web tools. The desk's own tools come from its tool server.",
+      why: "With tools=[] there are no built-in tools. Leave it out and the agent gets a shell, file access and web tools. The desk's own tools come from its tool server.",
       teaches: heading("Rules", "Close every other door"),
     }),
     questionSlide({
       id: "wa11-constant",
       heading: "Where the limit lives",
-      stem: "Why is the 30 dollar limit a constant in the tool and not a sentence in the prompt?",
+      stem: "The 30 dollar limit sits in the tool as a constant, not in the prompt as a sentence. Why?",
       options: [
         "In code it always holds; a prompt is only guidance",
         "A constant costs fewer tokens on every model call",
@@ -177,7 +177,7 @@ const deck: DeckSource = {
         "The SDK refuses a prompt that names a money limit",
       ],
       answer: 0,
-      why: "In code the limit is a control that always holds. In the prompt it is guidance, which the model may not follow.",
+      why: "A limit in code is a control: it holds every time. A limit written in the prompt only guides, and the model may not follow it.",
       teaches: heading("Rules", "A control, not guidance"),
     }),
     questionSlide({
