@@ -29,7 +29,7 @@ const SOURCE_CME = `<span class="small">CME Group, Messaging Controls, read Dece
 
 const deck: DeckSource = {
   id: "trading-controls-05-speed-limits",
-  version: 1,
+  version: 2,
   title: "Limits on speed",
   track: TRACK,
   engine: ENGINE,
@@ -164,7 +164,6 @@ const deck: DeckSource = {
       options: ["6 a second", "30 a second", "12 a second", "300 a second"],
       answer: 1,
       why: "Our rule of thumb is about five times the normal rate: 5 times 6 is 30. The same as normal would block every small burst, and 300 would let a fault run 50 times faster than usual.",
-      say: "Another strategy normally sends 6 orders a second. By our rule of thumb, what rate limit do you set? Tap the answer you think is right.",
       teaches: heading("Rules", "Orders per second"),
     }),
     questionSlide({
@@ -179,7 +178,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Repeats are judged by rate, never by one repeat. Two a second is a normal slicer; forty a second is a loop. Blocking both would stop good trading; allowing both would see nothing.",
-      say: "A slicing algo sends the same 500 share buy twice a second all morning. A fault sends it 40 times a second. How should a duplicate check treat them? Tap the answer you think is right.",
       teaches: heading("Rules", "The same order again"),
     }),
     questionSlide({
@@ -194,7 +192,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The rate is normal and the orders differ, so the first two stay quiet. With no fills and one order open at a time, the worst-case position does not grow, so the position limit stays quiet. Only the ratio of orders to fills has changed.",
-      say: "A quoting engine always sends about 40 orders a second, so its rate looks normal. Each order is cancelled before the next is sent, and the prices differ. This morning it gets no fills at all. Which control sees it? Tap the answer you think is right.",
       teaches: heading("Rules", "Sent against filled"),
     }),
     questionSlide({
@@ -209,7 +206,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Rejecting and slowing leave the engine running, and the faulty engine keeps sending. A stop cuts the strategy off until a person restarts it. Raising the limit would let more orders through.",
-      say: "A strategy is over its rate limit and every order is rejected. The faulty engine keeps sending 40 a second. Which answer ends the fault? Tap the answer you think is right.",
       teaches: heading("Rules", "Slow down, reject or stop"),
     }),
     questionSlide({
@@ -224,7 +220,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "40 orders a second is 120 in three seconds, far under the 1,500 reject line. Such a limit protects the market, so a firm needs its own, lower limit.",
-      say: "CME rejects a session's new orders above 1,500 messages in three seconds. Would that catch the bad morning's 40 orders a second? Tap the answer you think is right.",
       teaches: heading("Cases", "CME Globex: the exchange's limits"),
     }),
   ],

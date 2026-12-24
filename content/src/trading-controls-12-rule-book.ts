@@ -30,7 +30,7 @@ const SRC_MAR = `<span class="small">17 CFR 240.15c3-5</span>`;
 
 const deck: DeckSource = {
   id: "trading-controls-12-rule-book",
-  version: 1,
+  version: 2,
   title: "The rule book",
   track: TRACK,
   engine: ENGINE,
@@ -167,7 +167,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Article 4 says the firm “shall remain fully responsible for its obligations” when it buys or outsources software. The firm answers for every order, whoever wrote the algo.",
-      say: "An EU investment firm buys a trading algo from a vendor. The vendor's code sends bad orders. Under R T S six, Article four, whose duties are they? Tap the answer you think is right.",
       teaches: heading("Principle", "Whoever wrote the algo"),
     }),
     questionSlide({
@@ -182,7 +181,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The controls must be under the broker's “direct and exclusive control”. The contract exception covers only some regulatory controls, and only for a customer that is a registered broker or dealer.",
-      say: "A US broker gives a trading firm, not a broker-dealer, market access. The firm's credit limits sit in its own platform, and the firm can edit them. May they stay there under Rule fifteen c three dash five? Tap the answer you think is right.",
       teaches: heading("Rules", "Direct and exclusive control"),
     }),
     questionSlide({
@@ -197,7 +195,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Article 12 asks for the ability to cancel “any or all of its unexecuted orders submitted to any or all trading venues”. Orders already resting at the exchange are unexecuted orders submitted to a venue. Closing the position is a separate decision.",
-      say: "A firm's kill button blocks new orders at its own gateway, but cannot cancel orders already resting at the exchange. Does it meet R T S six, Article twelve? Tap the answer you think is right.",
       teaches: heading("Rules", "RTS 6: kill and throttle"),
     }),
     questionSlide({
@@ -212,7 +209,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Article 10 sets the test at the highest number of messages in the previous six months, “multiplied by two”: twice 6 is 12 a second, not 6 plus 2, and not half.",
-      say: "Suppose a firm's highest message rate in the last six months, sent and received, was six a second. Under R T S six, Article ten, how fast must the yearly stress test send? Tap the answer you think is right.",
       teaches: heading("Rules", "RTS 6: the yearly check"),
     }),
     questionSlide({
@@ -227,7 +223,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Wedbush admitted it “did not have exclusive control over some of the regulatory risk settings” because “customers had access to set and revise the risk settings”. That breaks the duty of direct and exclusive control, rule 15c3-5(d).",
-      say: "A US broker's sponsored customer leases a platform that holds the regulatory risk settings. The customer can revise them; the broker can only view them. As in Wedbush, which duty does that break? Tap the answer you think is right.",
       teaches: heading("Cases", "Wedbush: whose settings?"),
     }),
   ],

@@ -43,7 +43,7 @@ const LAYERS = `<svg viewBox="0 0 360 214" width="360" role="img" aria-label="Fi
 
 const deck: DeckSource = {
   id: "trading-controls-13-design-review",
-  version: 1,
+  version: 2,
   title: "Design review: the bad morning, replayed",
   track: TRACK,
   engine: ENGINE,
@@ -196,7 +196,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A layer is a second chance only if it shares no cause with the first. One file, one release: the same fault can break the algo and the limit together.",
-      say: "A desk keeps its position limit in the same config file as its algo, and ships both in one release. The release breaks the algo's settings. What does the design review say about the limit? Tap the answer you think is right.",
       teaches: heading("Rules", "Do the layers fail together?"),
     }),
     questionSlide({
@@ -211,7 +210,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Stale data has input checks first, and the position limit behind. The engine's rate is normal, so the rate limit stays quiet, and the loss limit comes late.",
-      say: "A quoting engine keeps quoting from a price feed that stopped an hour ago. It still sends about two orders a second. By our map, which control catches it first? Tap the answer you think is right.",
       teaches: heading("Rules", "Two controls for each shape"),
     }),
     questionSlide({
@@ -226,7 +224,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Orders 11 and 12 are over the limit, so two good orders are refused. That is a price of the control: a trade refused.",
-      say: "A rate limit rejects orders above ten in a second. A real news burst sends twelve in one second. What does the limit do? Tap the answer you think is right.",
       teaches: heading("Cases", "The price of the set"),
     }),
     questionSlide({
@@ -241,7 +238,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Ten orders a second pass, 500 shares each. The 100 orders that make 50,000 shares take 10 seconds. At 2.5 seconds the position limit would trip on its own, and 0.25 seconds is the rate limit.",
-      say: "The rate limit only rejects above ten a second, and the faulty engine keeps sending forty. The position limit is fifty thousand shares, at five hundred an order. When does the position limit trip? Tap the answer you think is right.",
       teaches: heading("Cases", "One control at a time"),
     }),
     questionSlide({
@@ -256,7 +252,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A loss limit counts losses. While the buying lifts the price, the shares already held are worth more, so it shows a gain and stays quiet. It would fire only if the price fell back.",
-      say: "The gateway's limits are gone, and the buying lifts ACME's price. What does a one hundred thousand dollar loss limit, counted at the market price, do meanwhile? Tap the answer you think is right.",
       teaches: heading("Cases", "Gateway limits gone"),
     }),
   ],

@@ -29,7 +29,7 @@ const SOURCE_SS = `<span class="small">Korea Herald and JoongAng Daily, April 20
 
 const deck: DeckSource = {
   id: "trading-controls-02-how-systems-fail",
-  version: 1,
+  version: 2,
   title: "How trading systems fail",
   track: TRACK,
   engine: ENGINE,
@@ -157,7 +157,6 @@ const deck: DeckSource = {
       options: ["Price", "Size", "Side", "Symbol"],
       answer: 2,
       why: "The side: sell, not buy. Price, size and symbol match what was meant. The system sees a valid order; it is wrong only against what the trader meant.",
-      say: "A trader means to buy five hundred ACME at fifty dollars. The order sent says sell five hundred ACME at fifty dollars. Which field is wrong? Tap the answer you think is right.",
       teaches: heading("Rules", "The wrong order"),
     }),
     questionSlide({
@@ -172,7 +171,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "One order went out twice, and neither copy is wrong alone: a duplicate. A runaway loop keeps sending new orders and does not stop when they fill.",
-      say: "A link drops just after an order for five hundred ACME. The system resends it, but the first copy had arrived. Which shape is this? Tap the answer you think is right.",
       teaches: heading("Rules", "The duplicate"),
     }),
     questionSlide({
@@ -187,7 +185,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The algo is not broken; its input is old. The orders it sends are wrong because the data is: wrong or stale data names the cause.",
-      say: "ACME's feed froze at fifty dollars at nine thirty-one. At nine forty ACME trades at forty-five dollars, and an algo still prices off fifty. Which shape names the cause? Tap the answer you think is right.",
       teaches: heading("Rules", "Wrong or stale data"),
     }),
     questionSlide({
@@ -202,7 +199,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "610,000 shares at 1 yen is 610,000 yen, and 1 share at 610,000 yen is 610,000 yen too. A swap keeps the total, so a check on total value sees nothing wrong.",
-      say: "Mizuho's trader meant one share at six hundred ten thousand yen, but sent six hundred ten thousand shares at one yen. What does price times quantity give for the order sent? Tap the answer you think is right.",
       teaches: heading("Cases", "Mizuho Securities, 2005"),
     }),
     questionSlide({
@@ -217,7 +213,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "No single order is wrong. The count is: 40 orders a second, and no stop when they fill. That is a runaway loop.",
-      say: "In the bad morning every order is five hundred shares, the size the algo should send. Which shape is it? Tap the answer you think is right.",
       teaches: heading("Cases", "The bad morning: a runaway loop"),
     }),
   ],

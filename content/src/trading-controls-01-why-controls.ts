@@ -48,7 +48,7 @@ const LAYERS = `<svg viewBox="0 0 360 214" width="360" role="img" aria-label="Fi
 
 const deck: DeckSource = {
   id: "trading-controls-01-why-controls",
-  version: 1,
+  version: 2,
   title: "Why controls exist",
   track: TRACK,
   engine: ENGINE,
@@ -178,7 +178,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Mistakes arrive at machine speed, so a control that waits for a person works at human speed. The principle: the control must be automatic, and independent of the thing it guards.",
-      say: "A desk's only safeguard against a runaway algo is a trader watching a screen. The algo sends forty orders a second. What does the principle say? Tap the answer you think is right.",
       teaches: heading("Principle", "Automatic, and independent"),
     }),
     questionSlide({
@@ -193,7 +192,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The check reads the algo's own count, so a bug in the count blinds both. It is not independent: it fails with the thing it guards. An independent check would keep its own copy of the fills.",
-      say: "An algo checks its position against its limit, using its own count of fills. A bug makes it miss every fill. What happens to the check? Tap the answer you think is right.",
       teaches: heading("Rules", "Is it independent?"),
     }),
     questionSlide({
@@ -208,7 +206,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Failing closed means that when the control cannot decide, the order stops. Failing open would let an unchecked order through. The cost is that trading pauses until the price returns.",
-      say: "A gateway check needs a reference price for ACME. The price feed is down. The check is built to fail closed. A new buy order arrives. What happens? Tap the answer you think is right.",
       teaches: heading("Rules", "Fail closed"),
     }),
     questionSlide({
@@ -218,7 +215,6 @@ const deck: DeckSource = {
       options: ["20,000", "400", "1,200,000", "200,000"],
       answer: 3,
       why: "40 orders a second of 500 shares is 20,000 shares a second. In 10 seconds that is 200,000 shares, about 10 million dollars.",
-      say: "In the bad morning, with no controls, how many ACME shares have been bought after ten seconds? Tap the answer you think is right.",
       teaches: heading("Cases", "One minute, no controls"),
     }),
     questionSlide({
@@ -233,7 +229,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "People work at human speed and the fault ran at machine speed. The principle: the control must be automatic, and independent of the thing it guards. A louder alert or a quicker call still waits for a person.",
-      say: "While Knight's staff worked on the fault, the SEC's order says Knight remained connected to the markets and continued to send orders. By the principle, what was needed? Tap the answer you think is right.",
       teaches: heading("Cases", "Knight Capital: the headline"),
     }),
   ],
