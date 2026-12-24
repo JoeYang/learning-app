@@ -6,6 +6,7 @@ import {
   alphaPercent,
   aud,
   betaNetAfterBuy,
+  betaNetAfterSell,
   daysToLiquidate,
   exposure,
   futuresToSell,
@@ -514,6 +515,42 @@ describe("session 6: the exposure of the book and its hedge", () => {
       0.104,
       9,
     );
+  });
+
+  it("takes a sell or a short off the net", () => {
+    expect(betaNetAfterSell(0.08, 150_000, 1.6, 10_000_000)).toBeCloseTo(
+      0.056,
+      9,
+    );
+  });
+
+  it("leaves the net alone for a sell at a beta of 0", () => {
+    expect(betaNetAfterSell(0.02, 400_000, 0, 10_000_000)).toBe(0.02);
+  });
+
+  it("lets a sell take the net through zero", () => {
+    expect(betaNetAfterSell(0.02, 400_000, 1, 10_000_000)).toBeCloseTo(
+      -0.02,
+      9,
+    );
+  });
+
+  it.each<[string, Parameters<typeof betaNetAfterSell>]>([
+    ["netNow", [NaN, 1, 1, 1]],
+    ["netNow", [Infinity, 1, 1, 1]],
+    ["sell", [0, 0, 1, 1]],
+    ["sell", [0, -1, 1, 1]],
+    ["sell", [0, NaN, 1, 1]],
+    ["sell", [0, Infinity, 1, 1]],
+    ["beta", [0, 1, NaN, 1]],
+    ["beta", [0, 1, Infinity, 1]],
+    ["capital", [0, 1, 1, 0]],
+    ["capital", [0, 1, 1, -1]],
+    ["capital", [0, 1, 1, NaN]],
+    ["capital", [0, 1, 1, Infinity]],
+  ])("refuses a bad %s before a sell: %j", (name, args) => {
+    expect(() => betaNetAfterSell(...args)).toThrow(RangeError);
+    expect(() => betaNetAfterSell(...args)).toThrow(`${name} must be`);
   });
 
   it.each([0, -1, NaN, Infinity])("refuses a capital of %d", (capital) => {
