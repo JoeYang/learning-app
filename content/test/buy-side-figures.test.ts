@@ -11,6 +11,7 @@ import {
   impactCurve,
   loopDrawing,
   paperGainSteps,
+  correlationFloor,
 } from "../src/buy-side-desk/figures";
 
 const CLASH = /\sid=|<marker|<defs|url\(#/;
@@ -236,5 +237,49 @@ describe("session 4: the break-even line", () => {
     ["a hit rate that is no number", 2, NaN],
   ])("refuses %s", (_what, winToLoss, hitRate) => {
     expect(() => breakEvenLine({ winToLoss, hitRate })).toThrow(RangeError);
+  });
+});
+
+describe("session 5: the correlation floor", () => {
+  const svg = correlationFloor();
+
+  it("is a phone wide, with a title, readable, and no shared id", () => {
+    expect(widthOf(svg)).toBe(340);
+    expect(svg).toContain("<title>");
+    expect(Math.min(...fontSizes(svg))).toBeGreaterThanOrEqual(12);
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("keeps the labels of the guide's drawing, on short lines", () => {
+    expect(texts(svg)).toEqual(
+      expect.arrayContaining([
+        "Portfolio volatility, %",
+        "correlation 0.3",
+        "correlation 0",
+        "floor: 30% × √0.3 = 16.4%",
+        "Number of equal positions,",
+        "each with 30% volatility",
+        ...["10", "20", "30", "40", "50", "60"],
+        ...["0", "5", "15", "25"],
+      ]),
+    );
+  });
+
+  it("draws the correlated curve above its floor and the independent one below", () => {
+    const ys = (name: string) =>
+      (new RegExp(`data-curve="${name}" d="M([^"]+)"`).exec(svg)?.[1] ?? "")
+        .split("L")
+        .map((p) => Number(p.split(" ")[1]));
+    const floor = Number(
+      /data-floor="" x1="[\d.]+" y1="([\d.]+)"/.exec(svg)?.[1],
+    );
+    const together = ys("together");
+    const apart = ys("apart");
+    expect(together).toHaveLength(60);
+    expect(apart).toHaveLength(60);
+    // Higher on the page is a smaller y.
+    expect(together.every((y) => y < floor)).toBe(true);
+    expect(apart.at(-1)).toBeGreaterThan(floor);
+    expect(together[0]).toBeCloseTo(apart[0] ?? NaN, 5);
   });
 });

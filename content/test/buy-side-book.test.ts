@@ -15,6 +15,13 @@ import {
   shortfall,
   slippageBps,
   type Order,
+  kellyBet,
+  kellyLeverage,
+  logGrowth,
+  portfolioVolatility,
+  positionByStop,
+  positionByVolatility,
+  volatilityFloor,
 } from "../src/buy-side-desk/book";
 
 const order = (change: Partial<Order>): Order => ({ ...ORDER, ...change });
@@ -389,5 +396,68 @@ describe("session 4: what an edge is", () => {
 
   it.each([-0.1, 1.1, NaN])("refuses a carried share of %d", (carried) => {
     expect(() => informationRatio(0.05, 100, carried)).toThrow("carried");
+  });
+});
+
+describe("session 5: sizing", () => {
+  it("lets the dollar size fall out of a daily risk budget", () => {
+    expect(positionByVolatility(10_000, 0.02)).toBeCloseTo(500_000, 6);
+    expect(positionByVolatility(10_000, 0.04)).toBeCloseTo(250_000, 6);
+    expect(positionByVolatility(7_500, 0.025)).toBeCloseTo(300_000, 6);
+  });
+
+  it("sizes so that the stop costs the loss accepted", () => {
+    expect(positionByStop(25_000, 0.08)).toBeCloseTo(312_500, 6);
+    expect(positionByStop(20_000, 0.05)).toBeCloseTo(400_000, 6);
+  });
+
+  it("gives the volatility of equal positions, and its floor", () => {
+    expect(portfolioVolatility(30, 1, 0.3)).toBeCloseTo(30, 9);
+    expect(portfolioVolatility(30, 20, 0)).toBeCloseTo(6.708, 3);
+    expect(portfolioVolatility(30, 20, 0.3)).toBeCloseTo(17.364, 3);
+    expect(volatilityFloor(30, 0.3)).toBeCloseTo(16.432, 3);
+    expect(volatilityFloor(40, 0.25)).toBeCloseTo(20, 9);
+    expect(portfolioVolatility(30, 1e9, 0.3)).toBeCloseTo(16.432, 3);
+  });
+
+  it("gives the Kelly size of a bet and of an investment", () => {
+    expect(kellyBet(0.55, 1)).toBeCloseTo(0.1, 9);
+    expect(kellyLeverage(0.03, 0.06)).toBeCloseTo(8.333, 3);
+  });
+
+  it("grows fastest at Kelly, three quarters as fast at half, and not at all on half the edge", () => {
+    const full = kellyLeverage(0.03, 0.06);
+    expect(logGrowth(0.03, 0.06, full)).toBeCloseTo(0.125, 9);
+    expect(logGrowth(0.03, 0.06, full / 2)).toBeCloseTo(0.09375, 9);
+    expect(logGrowth(0.015, 0.06, full)).toBeCloseTo(0, 9);
+  });
+
+  it.each([0, -1, NaN, Infinity])("refuses %d as a size input", (bad) => {
+    expect(() => positionByVolatility(bad, 0.02)).toThrow("riskBudget");
+    expect(() => positionByVolatility(10_000, bad)).toThrow("dailyVolatility");
+    expect(() => positionByStop(bad, 0.08)).toThrow("lossAccepted");
+    expect(() => positionByStop(25_000, bad)).toThrow("stopDistance");
+    expect(() => kellyLeverage(0.03, bad)).toThrow("volatility");
+    expect(() => portfolioVolatility(bad, 20, 0.3)).toThrow("volatility");
+  });
+
+  it.each([-0.1, 1.1, NaN])(
+    "refuses a correlation or a chance of %d",
+    (bad) => {
+      expect(() => volatilityFloor(30, bad)).toThrow("correlation");
+      expect(() => portfolioVolatility(30, 20, bad)).toThrow("correlation");
+      expect(() => kellyBet(bad, 1)).toThrow("winChance");
+    },
+  );
+
+  it.each([0, -3, 2.5, NaN])("refuses %d positions", (count) => {
+    expect(() => portfolioVolatility(30, count, 0.3)).toThrow("positions");
+  });
+
+  it("refuses a bet with no odds or no edge, and a growth of no number", () => {
+    expect(() => kellyBet(0.55, 0)).toThrow("odds");
+    expect(() => kellyBet(0.45, 1)).toThrow("edge");
+    expect(() => kellyLeverage(NaN, 0.06)).toThrow("excessReturn");
+    expect(() => logGrowth(0.03, 0.06, NaN)).toThrow("leverage");
   });
 });

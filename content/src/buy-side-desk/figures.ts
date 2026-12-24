@@ -305,3 +305,64 @@ export function breakEvenLine({
       text(EDGE_RIGHT, EDGE_BOTTOM + 35, "Average win ÷ average loss", "end"),
   );
 }
+
+// Session 5
+import { portfolioVolatility, volatilityFloor } from "./book";
+
+/** The drawing of the guide: each position at 30% volatility, up to 60 of them. */
+const [SINGLE, TOGETHER, MOST_NAMES, MOST_VOL] = [30, 0.3, 60, 30];
+const [VOL_LEFT, VOL_RIGHT, VOL_TOP, VOL_BOTTOM] = [30, 326, 34, 254];
+
+/**
+ * The correlation floor: portfolio volatility against the number of equal positions, at a
+ * correlation of 0.3 and of 0, with the floor of the first as a dashed line.
+ */
+export function correlationFloor(): string {
+  const x = (n: number) =>
+    VOL_LEFT + ((n - 1) / (MOST_NAMES - 1)) * (VOL_RIGHT - VOL_LEFT);
+  const y = (vol: number) =>
+    VOL_BOTTOM - (vol / MOST_VOL) * (VOL_BOTTOM - VOL_TOP);
+  const curve = (name: string, correlation: number, style: string) => {
+    const path = Array.from({ length: MOST_NAMES }, (_, i) => {
+      const vol = portfolioVolatility(SINGLE, i + 1, correlation);
+      return `${i === 0 ? "M" : "L"}${num(x(i + 1))} ${num(y(vol))}`;
+    }).join("");
+    return `<path data-curve="${name}" d="${path}" style="fill:none;stroke:${BLUE};${style}"/>`;
+  };
+  const floor = volatilityFloor(SINGLE, TOGETHER);
+  const axes =
+    [0, 5, 10, 15, 20, 25, 30]
+      .map(
+        (v) =>
+          line(VOL_LEFT, y(v), VOL_RIGHT, y(v)) +
+          text(VOL_LEFT - 5, y(v) + 4, String(v), "end", 12),
+      )
+      .join("") +
+    [10, 20, 30, 40, 50, 60]
+      .map((n) => text(x(n), VOL_BOTTOM + 17, String(n), "middle", 12))
+      .join("");
+  return drawing(
+    VOL_BOTTOM + 58,
+    "The correlation floor",
+    axes +
+      `<line data-floor="" x1="${num(VOL_LEFT)}" y1="${num(y(floor))}" x2="${num(VOL_RIGHT)}" y2="${num(y(floor))}" style="stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4"/>` +
+      curve("together", TOGETHER, "stroke-width:2.5") +
+      curve("apart", 0, "stroke-width:2.5;stroke-opacity:0.55") +
+      text(VOL_RIGHT, y(21.6), `correlation ${num(TOGETHER)}`, "end") +
+      text(
+        VOL_RIGHT,
+        y(12.3),
+        `floor: ${num(SINGLE)}% × √${num(TOGETHER)} = ${num(floor)}%`,
+        "end",
+      ) +
+      text(VOL_RIGHT, y(1.3), "correlation 0", "end") +
+      text(0, 14, "Portfolio volatility, %") +
+      text(VOL_RIGHT, VOL_BOTTOM + 36, "Number of equal positions,", "end") +
+      text(
+        VOL_RIGHT,
+        VOL_BOTTOM + 53,
+        `each with ${num(SINGLE)}% volatility`,
+        "end",
+      ),
+  );
+}
