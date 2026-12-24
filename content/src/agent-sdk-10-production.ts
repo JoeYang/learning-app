@@ -40,7 +40,7 @@ const CONTAINER = code(`docker run \\
 
 const deck: DeckSource = {
   id: "agent-sdk-10-production",
-  version: 2,
+  version: 3,
   title: "Running an agent for real",
   track: TRACK,
   engine: ENGINE,
@@ -190,7 +190,6 @@ const deck: DeckSource = {
       options: ["Ephemeral", "Long-running", "Hybrid", "Multi-agent container"],
       answer: 2,
       why: "Hybrid containers hydrate from a session store on startup and persist updates back, so they suit sessions that sit idle between interactions. An ephemeral container is destroyed when its task ends, with nothing to resume.",
-      say: "Each incident gets its own container, which spins down while the engineer sleeps and later resumes the same session from a store. Which hosting pattern is this? Tap the answer you think is right.",
       teaches: heading("Rules", "Four ways to host"),
     }),
     questionSlide({
@@ -205,7 +204,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "By default, transcripts, CLAUDE.md memory files and working-directory files all live on the container's filesystem, and none of them survive a restart, a scale-down or a move to another node.",
-      say: "A container with default settings is replaced during a deploy. Which of the agent's state survives? Tap the answer you think is right.",
       teaches: heading("Rules", "Plan for failure"),
     }),
     questionSlide({
@@ -220,7 +218,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "“Not every deployment needs maximum security.” A laptop and a multi-tenant service have different requirements. Defense in depth is still good practice, so the answer is proportion, not none.",
-      say: "A developer runs the assistant on their own laptop, on their own repo. A teammate says every deployment needs a VM per run and no network. What does the security guide say? Tap the answer you think is right.",
       teaches: heading("Principle", "Contain it, and plan for failure"),
     }),
     questionSlide({
@@ -235,7 +232,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "“Even read-only access to a code directory can expose credentials.” Exclude or sanitize such files before mounting, and keep credentials in a proxy outside the boundary.",
-      say: "The code is mounted read only into the sandbox, and the repo holds a dot env file with a deploy token. What do the docs say? Tap the answer you think is right.",
       teaches: heading("Cases", "A token inside the sandbox"),
     }),
     questionSlide({
@@ -250,7 +246,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The total cost fields are client-side estimates, computed from a bundled price table unless a modelPricing table is in effect, and can drift from the bill. Use them for approximate budgeting; do not bill end users or trigger financial decisions from them.",
-      say: "Finance wants to charge each team using the total cost on the SDK's result messages. What do the docs say? Tap the answer you think is right.",
       teaches: heading("Rules", "Cost is an estimate"),
     }),
   ],

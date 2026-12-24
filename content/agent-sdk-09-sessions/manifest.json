@@ -1,6 +1,6 @@
 {
   "id": "agent-sdk-09-sessions",
-  "version": 2,
+  "version": 3,
   "title": "Sessions, state and output",
   "track": "The Claude Agent SDK",
   "minutes": 9,
