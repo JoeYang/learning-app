@@ -463,3 +463,27 @@ describe("the harness", () => {
     );
   });
 });
+
+describe("session 10: what the design says about the switch and the key", () => {
+  const keyOf = async (mode: Mode, step: Step): Promise<unknown> => {
+    const got = await desk({ mode, steps: [step] });
+    return got.results[0]?.approval_key;
+  };
+
+  it("builds the key from the order, the amount and shadow or live", async () => {
+    const live = await keyOf("approve", MIA);
+    expect(await keyOf("auto_small", MIA)).toBe(live);
+    expect(await keyOf("shadow", MIA)).not.toBe(live);
+    expect(await keyOf("approve", refund("T-1", "O-1001", 23))).not.toBe(live);
+    // Only the order differs: the same 24 dollars, on the other ticket.
+    expect(await keyOf("approve", refund("T-2", "O-1002", 24))).not.toBe(live);
+  });
+
+  it("reads the mode at start, so a running process keeps its mode", async () => {
+    const got = await desk({
+      mode: "auto_small",
+      steps: [["env", "shadow"], MIA],
+    });
+    expect(got.results[1]?.outcome).toBe("paid");
+  });
+});

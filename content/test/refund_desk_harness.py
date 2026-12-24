@@ -98,6 +98,9 @@ def step(kind, *rest):
     if kind == "sql":
         DESK.DB.executescript(rest[0])
         return None
+    if kind == "env":  # the mode is changed under a program that is already running
+        os.environ["DESK_MODE"] = rest[0]
+        return None
     if kind == "gate":
         run_ticket, name, args = rest
         DESK.RUN.update(run_id="run", ticket_id=run_ticket)
