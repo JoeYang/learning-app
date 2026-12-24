@@ -12,6 +12,8 @@ import {
   gainToRecover,
   impactBps,
   investorKeeps,
+  practiceFillPrice,
+  practiceGrossPercent,
   largestLong,
   limitUsage,
   recordGap,
@@ -892,5 +894,34 @@ describe("session 13: index arbitrage", () => {
     expect(() => arbitrageMarginCall(8000, 0.05, 100, 0)).toThrow(/point/);
     expect(() => arbitrageSide(Number.NaN, 3)).toThrow(/gap/);
     expect(() => arbitrageSide(1, -1)).toThrow(/costs/);
+  });
+});
+
+// Session 14
+describe("session 14: the practice desk", () => {
+  it("fills a buy at the next open plus the cost model", () => {
+    expect(practiceFillPrice(20.1, 30)).toBeCloseTo(20.1603, 6);
+    expect(practiceFillPrice(20.1, 0)).toBe(20.1);
+  });
+
+  it("adds an order to gross exposure as a share of capital", () => {
+    expect(practiceGrossPercent(140, 400_000, 10_084_000)).toBeCloseTo(
+      143.97,
+      2,
+    );
+    expect(practiceGrossPercent(140, 600_000, 10_084_000)).toBeCloseTo(
+      145.95,
+      2,
+    );
+    expect(practiceGrossPercent(0, 0, 1)).toBe(0);
+  });
+
+  it("refuses a value that cannot be, by name", () => {
+    expect(() => practiceFillPrice(0, 30)).toThrow(/open/);
+    expect(() => practiceFillPrice(20, -1)).toThrow(/cost/);
+    expect(() => practiceFillPrice(20, Number.NaN)).toThrow(/cost/);
+    expect(() => practiceGrossPercent(-1, 1, 1)).toThrow(/gross/);
+    expect(() => practiceGrossPercent(140, -1, 1)).toThrow(/order/);
+    expect(() => practiceGrossPercent(140, 1, 0)).toThrow(/capital/);
   });
 });

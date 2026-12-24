@@ -15,6 +15,8 @@ import {
   paperGainSteps,
   correlationFloor,
   arbitrageBasisChart,
+  PRACTICE_PIECES,
+  practicePiecesDrawing,
 } from "../src/buy-side-desk/figures";
 import { SERIES, drawdowns } from "../src/buy-side-desk/series";
 
@@ -580,5 +582,99 @@ describe("session 13: basis to expiry", () => {
     expect(() => arbitrageBasisChart({ ...ARBITRAGE, dividends: 90 })).toThrow(
       /axis/,
     );
+  });
+});
+
+describe("session 14: the pieces of the practice desk", () => {
+  const svg = practicePiecesDrawing();
+  const boxes = [
+    ...svg.matchAll(
+      /<rect data-row="(\d)" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g,
+    ),
+  ].map((m) => ({
+    row: Number(m[1]),
+    x: Number(m[2]),
+    y: Number(m[3]),
+    width: Number(m[4]),
+    height: Number(m[5]),
+  }));
+  const row = (n: number) => boxes.filter((b) => b.row === n);
+
+  it("says the labels of the guide's drawing, word for word, and no more", () => {
+    expect(texts(svg)).toEqual([
+      "Prices and reference data",
+      "Idea cards",
+      "Sizing",
+      "risk units",
+      "Pre-trade checks",
+      "your mandate",
+      "Order ticket",
+      "pass, flag, block",
+      "Paper broker, or your own fill simulator",
+      "plus your cost model",
+      "Ledger",
+      "trades, positions, cash",
+      "Reconcile",
+      "ledger against",
+      "broker statement",
+      "P&amp;L and NAV",
+      "explained daily",
+      "Risk report",
+      "limits, VaR, stress",
+      "Review",
+      "weekly, monthly",
+    ]);
+  });
+
+  it("sets the names in bold and the second lines plain", () => {
+    const bold = [
+      ...svg.matchAll(/<text [^>]*font-weight:700[^>]*>([^<]*)</g),
+    ].map((m) => m[1]);
+    expect(bold).toEqual(
+      PRACTICE_PIECES.flat().map((b) => b.name.replace("&", "&amp;")),
+    );
+  });
+
+  it("keeps five rows of 2, 3, 1, 2 and 3 boxes across the width", () => {
+    expect([0, 1, 2, 3, 4].map((n) => row(n).length)).toEqual([2, 3, 1, 2, 3]);
+    for (const n of [0, 1, 2, 3, 4]) {
+      const across = row(n);
+      expect(new Set(across.map((b) => b.y)).size).toBe(1);
+      expect(across[0]?.x).toBe(1);
+      const last = across.at(-1);
+      expect((last?.x ?? 0) + (last?.width ?? 0)).toBeCloseTo(339, 0);
+    }
+  });
+
+  it("draws four arrows, each from the middle of a row to the next", () => {
+    const arrows = [
+      ...svg.matchAll(
+        /<line data-arrow="" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g,
+      ),
+    ].map((m) => m.slice(1).map(Number));
+    expect(arrows).toEqual(
+      [0, 1, 2, 3].map((n) => [
+        170,
+        (row(n)[0]?.y ?? 0) + (row(n)[0]?.height ?? 0),
+        170,
+        row(n + 1)[0]?.y,
+      ]),
+    );
+    expect(svg.match(/<path /g)).toHaveLength(4);
+  });
+
+  it("fits a phone and clashes with no other drawing", () => {
+    expect(widthOf(svg)).toBeLessThanOrEqual(340);
+    expect(Math.min(...fontSizes(svg))).toBeGreaterThanOrEqual(11.5);
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("refuses fewer than two rows, an empty row or a box with no name", () => {
+    const box = { name: "Sizing", lines: [] };
+    expect(() => practicePiecesDrawing([[box]])).toThrow(/rows/);
+    expect(() => practicePiecesDrawing([[box], []])).toThrow(/box/);
+    expect(() =>
+      practicePiecesDrawing([[box], [{ name: " ", lines: [] }]]),
+    ).toThrow(/name/);
   });
 });

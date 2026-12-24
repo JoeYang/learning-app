@@ -704,3 +704,102 @@ export function arbitrageBasisChart(c: ArbitrageCase): string {
       text(BASIS_RIGHT, BASIS_BOTTOM + 35, "Days to expiry", "end"),
   );
 }
+
+// Session 14
+
+/** One box of the pieces of the practice desk: its name and the lines that describe it. */
+export interface PracticeBox {
+  readonly name: string;
+  readonly lines: readonly string[];
+}
+
+/** The five rows of the guide's drawing, from the top down, with its own words. */
+export const PRACTICE_PIECES: readonly (readonly PracticeBox[])[] = [
+  [
+    { name: "Prices and reference data", lines: [] },
+    { name: "Idea cards", lines: [] },
+  ],
+  [
+    { name: "Sizing", lines: ["risk units"] },
+    { name: "Pre-trade checks", lines: ["your mandate"] },
+    { name: "Order ticket", lines: ["pass, flag, block"] },
+  ],
+  [
+    {
+      name: "Paper broker, or your own fill simulator",
+      lines: ["plus your cost model"],
+    },
+  ],
+  [
+    { name: "Ledger", lines: ["trades, positions, cash"] },
+    { name: "Reconcile", lines: ["ledger against", "broker statement"] },
+  ],
+  [
+    { name: "P&L and NAV", lines: ["explained daily"] },
+    { name: "Risk report", lines: ["limits, VaR, stress"] },
+    { name: "Review", lines: ["weekly, monthly"] },
+  ],
+];
+
+/** The space between two boxes and between two rows, and the height of one line of text. */
+const [PIECE_GAP, PIECE_DROP, PIECE_LINE] = [4, 22, 15];
+
+/**
+ * The pieces of the practice desk for a phone: rows of boxes across the width, and one arrow from
+ * the middle of each row to the middle of the next. Fewer than two rows, an empty row or a box
+ * without a name is a RangeError.
+ */
+export function practicePiecesDrawing(
+  rows: readonly (readonly PracticeBox[])[] = PRACTICE_PIECES,
+): string {
+  if (rows.length < 2) {
+    throw new RangeError("the drawing needs two rows or more");
+  }
+  if (!rows.every((r) => r.length > 0)) {
+    throw new RangeError("every row needs a box");
+  }
+  if (!rows.flat().every((b) => b.name.trim() !== "")) {
+    throw new RangeError("every box needs a name");
+  }
+  const words = (x: number, y: number, what: string, style: string) =>
+    `<text x="${num(x)}" y="${num(y)}" text-anchor="middle" style="font-family:var(--font-sans);${style};fill:var(--ink)">${esc(what)}</text>`;
+  const middle = WIDTH / 2;
+  let top = 1;
+  const marks = rows.map((row, i) => {
+    const height =
+      12 + PIECE_LINE * (1 + Math.max(...row.map((b) => b.lines.length)));
+    const width = (WIDTH - 2 - PIECE_GAP * (row.length - 1)) / row.length;
+    const boxes = row.map((box, j) => {
+      const left = 1 + j * (width + PIECE_GAP);
+      const centre = left + width / 2;
+      return (
+        `<rect data-row="${String(i)}" x="${num(left)}" y="${num(top)}" width="${num(width)}" height="${num(height)}" rx="4" style="fill:none;stroke:${BLUE};stroke-width:1.5"/>` +
+        words(centre, top + 18, box.name, "font-size:12px;font-weight:700") +
+        box.lines
+          .map((what, k) =>
+            words(
+              centre,
+              top + 18 + PIECE_LINE * (k + 1),
+              what,
+              "font-size:11.5px",
+            ),
+          )
+          .join("")
+      );
+    });
+    const bottom = top + height;
+    const next = bottom + PIECE_DROP;
+    const arrow =
+      i === rows.length - 1
+        ? ""
+        : `<line data-arrow="" x1="${num(middle)}" y1="${num(bottom)}" x2="${num(middle)}" y2="${num(next)}" style="stroke:var(--ink);stroke-width:1.5"/>` +
+          head(`M${num(middle - 4)} ${num(next - 6)}h8l-4 6z`);
+    top = next;
+    return boxes.join("") + arrow;
+  });
+  return drawing(
+    top - PIECE_DROP + 1,
+    "The pieces of the practice desk",
+    marks.join(""),
+  );
+}

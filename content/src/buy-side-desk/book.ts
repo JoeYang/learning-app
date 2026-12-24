@@ -1074,3 +1074,24 @@ export function arbitrageSide(gap: number, costs: number) {
   if (Math.abs(gap) <= costs) return "no trade";
   return gap > 0 ? "sell the future" : "buy the future";
 }
+
+// Session 14
+
+/** The price of a buy on the spreadsheet desk: the next open plus the cost model. */
+export function practiceFillPrice(nextOpen: number, costBps: number): number {
+  above0(nextOpen, "next open");
+  atLeast0(costBps, "cost model");
+  return nextOpen * (1 + costBps / BPS);
+}
+
+/** Gross exposure in % of capital after an order of so many dollars. */
+export function practiceGrossPercent(
+  grossPercent: number,
+  orderDollars: number,
+  capital: number,
+): number {
+  atLeast0(grossPercent, "gross");
+  atLeast0(orderDollars, "order");
+  above0(capital, "capital");
+  return grossPercent + (orderDollars / capital) * 100;
+}
