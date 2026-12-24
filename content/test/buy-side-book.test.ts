@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import {
+  ORDER,
+  aud,
+  impactBps,
+  shareWhereImpactIs,
+  shortfall,
+  slippageBps,
+  type Order,
+} from "../src/buy-side-desk/book";
+
+const order = (change: Partial<Order>): Order => ({ ...ORDER, ...change });
+
+describe("session 7: the shortfall of the guide's buy order", () => {
+  const s = shortfall(ORDER);
+
+  it("sets the paper gain against the real one", () => {
+    expect(s.paper).toBeCloseTo(20_000, 6);
+    expect(Math.round(s.real)).toBe(8_797);
+    expect(s.decidedValue).toBe(2_000_000);
+  });
+
+  it("is the gap, in dollars and in basis points of the value decided", () => {
+    expect(Math.round(s.total.dollars)).toBe(11_203);
+    expect(Math.round(s.total.bps)).toBe(56);
+    expect(s.total.dollars).toBeCloseTo(s.paper - s.real, 6);
+  });
+
+  it.each([
+    ["delay", 1_600, 8],
+    ["impact", 4_800, 24],
+    ["opportunity", 4_000, 20],
+    ["commission", 803, 4],
+  ] as const)("has a %s part of %d dollars", (part, dollars, bps) => {
+    expect(Math.round(s[part].dollars)).toBe(dollars);
+    expect(Math.round(s[part].bps)).toBe(bps);
+  });
+
+  it("splits into the four parts with nothing left over", () => {
+    const sum = [s.delay, s.impact, s.opportunity, s.commission];
+    expect(sum.reduce((a, p) => a + p.dollars, 0)).toBeCloseTo(
+      s.total.dollars,
+      6,
+    );
+  });
+
+  it("gives 108 basis points for the guide's check question", () => {
+    const check = shortfall({
+      decided: 50_000,
+      decisionPrice: 10,
+      arrivalPrice: 10,
+      filled: 40_000,
+      averageFill: 10.06,
+      close: 10.3,
+      commissionBps: 0,
+    });
+    expect(Math.round(check.total.bps)).toBe(108);
+    expect(check.commission.dollars).toBe(0);
+  });
+
+  it("has no opportunity cost when all of the order fills", () => {
+    expect(shortfall(order({ filled: 100_000 })).opportunity.dollars).toBe(0);
+  });
+});
+
+describe("session 7: the square-root rule", () => {
+  it.each([
+    [0.01, 20],
+    [0.04, 40],
+    [0.1, 63],
+    [0.25, 100],
+  ])(
+    "costs a share %d of a day's volume %d bps at 2%% volatility",
+    (s, bps) => {
+      expect(Math.round(impactBps(0.02, s))).toBe(bps);
+    },
+  );
+
+  it("gives 45 basis points for the guide's check question", () => {
+    expect(impactBps(0.015, 0.09)).toBeCloseTo(45, 6);
+  });
+
+  it("costs nothing for no order, and one volatility for a whole day", () => {
+    expect(impactBps(0.02, 0)).toBe(0);
+    expect(impactBps(0.02, 1)).toBeCloseTo(200, 6);
+  });
+
+  it("finds where impact eats an edge: 30 bps is gone at 2.25% of volume", () => {
+    expect(shareWhereImpactIs(30, 0.02)).toBeCloseTo(0.0225, 9);
+  });
+});
+
+describe("session 7: slippage against a benchmark, and money", () => {
+  it("says a buy at 20.08 beat a VWAP of 20.10 by about 10 bps", () => {
+    expect(Math.round(slippageBps(ORDER.averageFill, 20.1))).toBe(-10);
+  });
+
+  it("writes Australian dollars to the whole dollar", () => {
+    expect(aud(11_203.2)).toBe("A$11,203");
+    expect(aud(-803.2)).toBe("−A$803");
+  });
+});
+
+describe("session 7: what the book refuses", () => {
+  it.each([
+    ["filled more than decided", { filled: 100_001 }, "100001"],
+    ["a decided volume of zero", { decided: 0 }, "decided.*0"],
+    ["a filled volume below zero", { filled: -5 }, "filled.*-5"],
+    ["a decision price of zero", { decisionPrice: 0 }, "decisionPrice.*0"],
+    ["an arrival price below zero", { arrivalPrice: -1 }, "arrivalPrice.*-1"],
+    ["a fill that is not a number", { averageFill: NaN }, "averageFill.*NaN"],
+    ["an endless close", { close: Infinity }, "close.*Infinity"],
+    ["a commission below zero", { commissionBps: -5 }, "commissionBps.*-5"],
+  ])("refuses %s", (_what, change, named) => {
+    expect(() => shortfall(order(change))).toThrow(new RegExp(named));
+  });
+
+  it.each([-0.01, 1.01, NaN])("refuses a share of volume of %d", (share) => {
+    expect(() => impactBps(0.02, share)).toThrow(String(share));
+  });
+
+  it.each([0, -0.02, NaN, Infinity])("refuses a volatility of %d", (vol) => {
+    expect(() => impactBps(vol, 0.1)).toThrow(String(vol));
+    expect(() => shareWhereImpactIs(30, vol)).toThrow(String(vol));
+  });
+
+  it.each([0, -30, NaN])("refuses an edge of %d bps", (edge) => {
+    expect(() => shareWhereImpactIs(edge, 0.02)).toThrow(String(edge));
+  });
+
+  it("refuses an edge that no order within one day's volume can eat", () => {
+    expect(() => shareWhereImpactIs(300, 0.02)).toThrow("300");
+  });
+
+  it("refuses a price of zero against a benchmark, and money that is no number", () => {
+    expect(() => slippageBps(20, 0)).toThrow("benchmark");
+    expect(() => slippageBps(0, 20)).toThrow("price");
+    expect(() => aud(NaN)).toThrow("NaN");
+  });
+});
