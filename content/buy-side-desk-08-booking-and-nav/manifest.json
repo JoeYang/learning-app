@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-08-booking-and-nav",
+  "version": 1,
+  "title": "Booking, P&L and NAV",
+  "track": "How a buy-side desk works",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd8-short-dividend",
+      "prompt": "A short position's stock pays a dividend. Who pays whom?",
+      "options": [
+        "The lender of the shares pays the short seller",
+        "The company pays the short seller",
+        "Nobody: the fall in the price settles it",
+        "The short seller pays the lender of the shares"
+      ],
+      "answer": 3,
+      "why": "Whoever is short owes it to whoever lent the shares. For the short it is part of carry.",
+      "slide": 3
+    },
+    {
+      "id": "bsd8-unexplained-gain",
+      "prompt": "A risk manager sees a gain that no line explains. Why worry?",
+      "options": [
+        "A gain raises the fees, which investors then dispute",
+        "Records or prices are wrong, or a risk is unmeasured",
+        "Only realised gains may be counted in a day's P&L",
+        "It should not: only an unexplained loss is a fault"
+      ],
+      "answer": 1,
+      "why": "Somewhere a record or a price is off, or the book carries a risk never measured. A surprise gain is a fault too.",
+      "slide": 4
+    },
+    {
+      "id": "bsd8-up-yet-lost",
+      "prompt": "A record shows +8% over two years, but the average investor is down. How?",
+      "options": [
+        "Fees build up in NAV, and the +8% leaves them out",
+        "The +8% counts only the positions already closed",
+        "Most money arrived after the gains, before the losses",
+        "Money-weighted returns ignore when money came in"
+      ],
+      "answer": 2,
+      "why": "Time-weighting leaves out when money arrived. The investors lived it: most of their money came in after the rise and before the fall.",
+      "slide": 7
+    },
+    {
+      "id": "bsd8-purchase-pnl",
+      "prompt": "A made-up case. You held 8,000 shares that closed yesterday at 5.00. Today you buy 2,000 more at 5.80, and the close is 5.50. No carry or costs. What is today's P&L?",
+      "options": [
+        "A$4,000",
+        "A$4,600",
+        "A$3,400",
+        "A$5,000"
+      ],
+      "answer": 2,
+      "why": "Position: 8,000 × 0.50 = A$4,000. Trading: 2,000 × (5.50 − 5.80) = −A$600. Together A$3,400.",
+      "slide": 8
+    },
+    {
+      "id": "bsd8-money-after-loss",
+      "prompt": "A made-up case. A fund makes −20% in year one and +30% in year two. An investor put in A$1m at the start and A$9m after year one. What is true?",
+      "options": [
+        "The investor beat the fund's +4% record",
+        "Year one was a loss, so the investor lost",
+        "Both returns match, as it is the same fund",
+        "Money-weighted is the lower return"
+      ],
+      "answer": 0,
+      "why": "Time-weighted: 0.8 × 1.3 − 1 = +4%. Most of the money arrived just before the gain, so the investor is up A$2.74m: A$0.8m + A$9m, × 1.3 = A$12.74m on A$10m. So the money-weighted return is the higher one.",
+      "slide": 11
+    }
+  ]
+}
