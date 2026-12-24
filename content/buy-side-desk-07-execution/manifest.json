@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-07-execution",
+  "version": 1,
+  "title": "Execution: what getting in costs",
+  "track": "How a buy-side desk works",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd7-shortfall-bps",
+      "prompt": "You decide to buy 50,000 shares at 10.00. You fill 40,000 at 10.06 and the stock closes at 10.30. Ignore commission. What is the shortfall?",
+      "options": [
+        "48 basis points",
+        "108 basis points",
+        "60 basis points",
+        "135 basis points"
+      ],
+      "answer": 1,
+      "why": "Fills: A$2,400. Unfilled shares: A$3,000. Together A$5,400, over the A$500,000 decided: 108 basis points.",
+      "slide": 9
+    },
+    {
+      "id": "bsd7-impact",
+      "prompt": "Daily volatility is 1.5% and the order is 9% of a day's volume. By the square-root rule, what impact do you expect?",
+      "options": [
+        "About 13.5 basis points",
+        "About 150 basis points",
+        "About 45 basis points",
+        "About 450 basis points"
+      ],
+      "answer": 2,
+      "why": "1.5% times the square root of 0.09, which is 0.3, gives about 45 basis points.",
+      "slide": 5
+    },
+    {
+      "id": "bsd7-arrival-hides",
+      "prompt": "A manager decided in the morning. The order reached the trader in the afternoon, after the price had run up, and filled at about the arrival price. What does a report against arrival leave out?",
+      "options": [
+        "The move between decision and arrival",
+        "The impact of the trader's own fills",
+        "The trader's volume inside the benchmark",
+        "Nothing: the order cost nothing"
+      ],
+      "answer": 0,
+      "why": "The arrival price judges the trader. It says nothing about delay before arrival, which belongs to the manager and the process. Measure from the decision price to see it.",
+      "slide": 4
+    },
+    {
+      "id": "bsd7-capacity",
+      "prompt": "An idea is worth 30 basis points a trade, in a stock with 1.5% daily volatility. Counting impact alone, at what share of a day's volume is the edge gone?",
+      "options": [
+        "2.25%",
+        "20%",
+        "0.4%",
+        "4%"
+      ],
+      "answer": 3,
+      "why": "Impact reaches 30 basis points when 1.5% × √share = 0.3%. So √share is 0.2, and the share is 4%. A calmer stock takes a bigger order.",
+      "slide": 7
+    },
+    {
+      "id": "bsd7-owner",
+      "prompt": "You decide to buy 60,000 shares at 8.00. The order reaches the market at 8.05 and all of it fills at 8.06. Ignore commission. Which part is biggest, and whose is it?",
+      "options": [
+        "Impact: the trader and algorithm",
+        "Delay: the manager and the process",
+        "Opportunity: too much patience",
+        "Delay: the trader and algorithm"
+      ],
+      "answer": 1,
+      "why": "Delay is A$3,000, from the decision to the market. Impact is only A$600. Delay belongs to the manager and the process.",
+      "slide": 3
+    }
+  ]
+}
