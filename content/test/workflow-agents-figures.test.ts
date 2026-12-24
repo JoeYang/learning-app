@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DESIGNED_DECISIONS,
   EIGHT_BOXES,
   FOUR_PEOPLE,
   ONE_AGENT_STEP,
@@ -173,5 +174,84 @@ describe("session 9: the eight boxes", () => {
   it("is as wide as a phone and describes itself", () => {
     expect(EIGHT_BOXES).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" /);
     expect(EIGHT_BOXES).toMatch(/role="img" aria-label="[^"]+"/);
+  });
+});
+
+// Session 10
+describe("session 10: where each decision is made", () => {
+  type Point = readonly [number, number];
+  const numbers = (text: string): number[] => text.split(/[ ,]+/).map(Number);
+  const boxes = [
+    ...DESIGNED_DECISIONS.matchAll(
+      /<rect [^>]*x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/><text[^>]*>([^<]*)</g,
+    ),
+  ].map(([, x, y, w, h, name]) => ({
+    name,
+    left: Number(x),
+    top: Number(y),
+    right: Number(x) + Number(w),
+    bottom: Number(y) + Number(h),
+  }));
+  const boxAt = ([x, y]: Point): string | undefined =>
+    boxes.find(
+      (b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom,
+    )?.name;
+  const lines = [
+    ...DESIGNED_DECISIONS.matchAll(
+      /<line [^>]*x1="(\d+)" y1="(\d+)" x2="(\d+)" y2="(\d+)"/g,
+    ),
+  ].map(([, a, b, c, d]) => ({
+    from: [Number(a), Number(b)] as Point,
+    to: [Number(c), Number(d)] as Point,
+  }));
+  const endingAt = ([x, y]: Point) =>
+    lines.find((l) => l.to[0] === x && l.to[1] === y);
+  /** Each arrow head, walked back along its lines to the box it leaves. */
+  const arrows = [
+    ...DESIGNED_DECISIONS.matchAll(/<polygon points="([^"]+)"/g),
+  ].map((match) => {
+    const [ax = 0, ay = 0, bx = 0, by = 0, x = 0, y = 0] = numbers(
+      match[1] ?? "",
+    );
+    let start: Point = [(ax + bx) / 2, (ay + by) / 2];
+    for (let line = endingAt(start); line; line = endingAt(start))
+      start = line.from;
+    return `${boxAt(start) ?? "nothing"} > ${boxAt([x, y]) ?? "nothing"}`;
+  });
+
+  it("links the boxes as the guide's drawing does", () => {
+    expect([...arrows].sort()).toEqual(
+      [
+        "tickets > Worker",
+        "Worker > Agent",
+        "Agent > Gate hook",
+        "Gate hook > 5 tools",
+        "5 tools > request_refund",
+        "request_refund > Approval card",
+        "Approval card > pay_refund: re-checks the order,",
+        "request_refund > pay_refund: re-checks the order,",
+      ].sort(),
+    );
+  });
+
+  it("leaves the drafts and audit box standing alone", () => {
+    const alone = boxes.find((b) => b.name === "drafts,");
+    expect(alone).toBeDefined();
+    const ends = lines.flatMap((l) => [l.from, l.to]);
+    expect(ends.map(boxAt)).not.toContain("drafts,");
+    expect(arrows.filter((arrow) => arrow.includes("drafts,"))).toEqual([]);
+  });
+
+  it("carries the labels of the guide's drawing", () => {
+    const text = [
+      ...DESIGNED_DECISIONS.matchAll(/<text[^>]*>([^<]*)<\/text>/g),
+    ].map((match) => match[1]);
+    expect(text.join(" ")).toBe(
+      "tickets table Worker one run per ticket Agent SOP, 12 turns, $0.50 " +
+        "Gate hook own ticket? 5 tools in process request_refund amount, duplicates, " +
+        "mode, limit drafts, audit_log every call recorded Approval card " +
+        "approve or reject pay_refund: re-checks the order, then pays once with " +
+        "an idempotency key",
+    );
   });
 });
