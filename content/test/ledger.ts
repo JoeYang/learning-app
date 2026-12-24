@@ -84,11 +84,15 @@ export function numbersIn(text: string): string[] {
   return found.map((token) => String(Number(token.replaceAll(",", ""))));
 }
 
-/** The words that some markup shows, with the labels of its drawings and with no code block. */
+/**
+ * The words that some markup shows, with the labels of its drawings. It leaves out a block of
+ * code, and the number that the kit gives a table or a figure ("Table 3"), which is no fact.
+ */
 function shown(markup: string): string {
   return markup
     .replace(/<pre><code>[\s\S]*?<\/code><\/pre>/g, " ")
     .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<b>(?:Table|Figure) \d+<\/b>/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&#?\w+;/g, " ");

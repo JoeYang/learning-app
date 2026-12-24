@@ -167,6 +167,16 @@ describe("ledgerProblems", () => {
     expect(problems(content(html, "Spoken: 99 times."))).toEqual([]);
   });
 
+  it("does not count the number of a table or of a figure", () => {
+    const html =
+      '<div class="pp-table__cap"><b>Table 3</b> Costs.</div>' +
+      '<figcaption class="pp-fig__cap"><b>Figure 2</b> The curve.</figcaption>';
+    expect(problems(content(html))).toEqual([]);
+    expect(problems(content("<p><b>Table 3</b> has 4 rows.</p>"))).toHaveLength(
+      1,
+    );
+  });
+
   it("gives a number once for a slide, however often the slide shows it", () => {
     expect(problems(content("<p>57 and 57 and 57.0</p>"))).toHaveLength(1);
   });
