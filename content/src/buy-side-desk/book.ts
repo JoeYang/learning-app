@@ -1,0 +1,155 @@
+/**
+ * The arithmetic of the course "How a buy-side desk works": every worked number of its slides is
+ * computed here, never typed. Money is in Australian dollars. One part of the file for each
+ * session. A value that cannot be is a RangeError that names it.
+ */
+
+/** A number as "A$11,203", to the whole dollar, with a minus sign before a loss. */
+export function aud(dollars: number): string {
+  if (!Number.isFinite(dollars)) {
+    throw new RangeError(`there is no amount of ${String(dollars)} dollars`);
+  }
+  const whole = Math.round(dollars);
+  return `${whole < 0 ? "−" : ""}A$${Math.abs(whole).toLocaleString("en-US")}`;
+}
+
+/** Basis points in a whole. */
+const BPS = 10_000;
+
+function above0(value: number, name: string): void {
+  if (!(Number.isFinite(value) && value > 0)) {
+    throw new RangeError(`${name} must be above 0, and is ${String(value)}`);
+  }
+}
+
+// Session 7: execution, what getting in costs.
+
+/** A buy order, from the decision to the close. */
+export interface Order {
+  /** Shares the manager decided to buy. */
+  readonly decided: number;
+  readonly decisionPrice: number;
+  /** The price when the order reached the market. */
+  readonly arrivalPrice: number;
+  /** Shares filled by the close. */
+  readonly filled: number;
+  readonly averageFill: number;
+  readonly close: number;
+  /** Commission, in basis points of the value filled. */
+  readonly commissionBps: number;
+}
+
+/** The order of the guide's worked case. */
+export const ORDER: Order = {
+  decided: 100_000,
+  decisionPrice: 20,
+  arrivalPrice: 20.02,
+  filled: 80_000,
+  averageFill: 20.08,
+  close: 20.2,
+  commissionBps: 5,
+};
+
+/** A cost, in dollars and in basis points of the value decided. */
+export interface Cost {
+  readonly dollars: number;
+  readonly bps: number;
+}
+
+export interface Shortfall {
+  /** What the shares were worth at the decision price. */
+  readonly decidedValue: number;
+  /** The gain of the paper portfolio: all the shares, at the decision price, for free. */
+  readonly paper: number;
+  /** The gain of the real one, after commission. */
+  readonly real: number;
+  /** Paper less real: the sum of the four parts. */
+  readonly total: Cost;
+  readonly delay: Cost;
+  readonly impact: Cost;
+  readonly opportunity: Cost;
+  readonly commission: Cost;
+}
+
+/** Implementation shortfall of a buy order, and its four parts. */
+export function shortfall(order: Order): Shortfall {
+  const { decided, decisionPrice, arrivalPrice, filled, averageFill } = order;
+  const { close, commissionBps } = order;
+  for (const [name, value] of Object.entries({
+    decided,
+    decisionPrice,
+    arrivalPrice,
+    filled,
+    averageFill,
+    close,
+  })) {
+    above0(value, name);
+  }
+  if (!(Number.isFinite(commissionBps) && commissionBps >= 0)) {
+    throw new RangeError(`commissionBps is ${String(commissionBps)}`);
+  }
+  if (filled > decided) {
+    throw new RangeError(
+      `filled ${String(filled)} shares, more than the ${String(decided)} decided`,
+    );
+  }
+  const decidedValue = decided * decisionPrice;
+  const cost = (dollars: number): Cost => ({
+    dollars,
+    bps: (dollars / decidedValue) * BPS,
+  });
+  const commission = (filled * averageFill * commissionBps) / BPS;
+  const paper = decided * (close - decisionPrice);
+  const real = filled * (close - averageFill) - commission;
+  return {
+    decidedValue,
+    paper,
+    real,
+    total: cost(paper - real),
+    delay: cost(filled * (arrivalPrice - decisionPrice)),
+    impact: cost(filled * (averageFill - arrivalPrice)),
+    opportunity: cost((decided - filled) * (close - decisionPrice)),
+    commission: cost(commission),
+  };
+}
+
+/**
+ * The square-root rule: the expected impact in basis points of an order that is `share` of a
+ * day's volume (0.04 for 4%), in a stock with this daily volatility (0.02 for 2%). The constant
+ * in front is taken as one.
+ */
+export function impactBps(dailyVolatility: number, share: number): number {
+  above0(dailyVolatility, "dailyVolatility");
+  if (!(share >= 0 && share <= 1)) {
+    throw new RangeError(
+      `a share of volume is from 0 to 1, and is ${String(share)}`,
+    );
+  }
+  return dailyVolatility * Math.sqrt(share) * BPS;
+}
+
+/** Capacity: the share of a day's volume at which the impact reaches an edge of this many bps. */
+export function shareWhereImpactIs(
+  edgeBps: number,
+  dailyVolatility: number,
+): number {
+  above0(edgeBps, "edgeBps");
+  above0(dailyVolatility, "dailyVolatility");
+  const share = (edgeBps / (dailyVolatility * BPS)) ** 2;
+  if (share > 1) {
+    throw new RangeError(
+      `an edge of ${String(edgeBps)} bps outlasts a whole day's volume`,
+    );
+  }
+  return share;
+}
+
+/**
+ * The price paid on a buy against a benchmark price, in basis points of the benchmark: above 0 is
+ * a cost, below 0 is a buy that beat it.
+ */
+export function slippageBps(price: number, benchmark: number): number {
+  above0(price, "price");
+  above0(benchmark, "benchmark");
+  return ((price - benchmark) / benchmark) * BPS;
+}
