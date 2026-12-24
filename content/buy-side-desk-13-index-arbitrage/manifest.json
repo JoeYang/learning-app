@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-13-index-arbitrage",
+  "version": 1,
+  "title": "Index arbitrage: a thin margin",
+  "track": "How a buy-side desk works",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd13-fair-value",
+      "prompt": "A made-up case. The index is 7,500, the rate 4%, expiry is 90 days away, and dividends to expiry are 60 points. What is fair value?",
+      "options": [
+        "7,574.0",
+        "7,514.0",
+        "7,634.0",
+        "7,740.0"
+      ],
+      "answer": 1,
+      "why": "7,500 + 7,500 × 0.04 × 90 ÷ 365 − 60 = 7,514.0.",
+      "slide": 3
+    },
+    {
+      "id": "bsd13-two-views",
+      "prompt": "Two firms work out fair value for the same future and get different answers. How can both be right?",
+      "options": [
+        "Fair value is one market figure, so one firm has slipped",
+        "Each uses its own funding rate, borrow cost and dividend forecast",
+        "The firm trading more contracts gets a higher fair value",
+        "Each may pick either the future or the index as fair value"
+      ],
+      "answer": 1,
+      "why": "Fair value depends on the rate you pay and the dividends you expect, and going short has its own borrow fee. These differ from firm to firm.",
+      "slide": 6
+    },
+    {
+      "id": "bsd13-forced-sale",
+      "prompt": "An arbitrage position is perfectly hedged. How can it still force the firm to sell?",
+      "options": [
+        "The hedge stops working when the market moves far",
+        "The future and the index never meet at expiry",
+        "Futures losses are due in cash daily; the share gains are only on paper",
+        "Share gains are paid out in cash daily, and tax takes them"
+      ],
+      "answer": 2,
+      "why": "The loss on the futures must be paid at once, while the matching gain on the shares has not been received. With no cash or credit, the position has to be cut.",
+      "slide": 8
+    },
+    {
+      "id": "bsd13-band",
+      "prompt": "A made-up case. Index 6,000, your rate 5%, 73 days, dividends 40 points. The future is at 6,022 and all costs are 3 points. What do you do?",
+      "options": [
+        "Sell the future and buy the basket",
+        "Buy the future and short the basket",
+        "Sell the future and short the basket",
+        "Nothing: the gap is inside the costs"
+      ],
+      "answer": 3,
+      "why": "Fair value is 6,000 + 60 − 40 = 6,020. The future is 2 points above, less than the 3 of costs: no trade.",
+      "slide": 4
+    },
+    {
+      "id": "bsd13-margin",
+      "prompt": "A made-up case. You are short 40 futures at A$25 a point against a basket of shares. The index is 7,000 and rises 3%. What cash must you pay on the futures?",
+      "options": [
+        "Nothing: the basket's gain covers it",
+        "A$5,250",
+        "A$210,000",
+        "A$2,100,000"
+      ],
+      "answer": 2,
+      "why": "3% of 7,000 is 210 points. Times A$25, times 40: A$210,000. The basket's gain is only on paper.",
+      "slide": 11
+    }
+  ]
+}

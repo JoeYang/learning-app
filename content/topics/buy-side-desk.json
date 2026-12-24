@@ -36,6 +36,10 @@
         "buy-side-desk-11-risk",
         "buy-side-desk-12-review"
       ]
+    },
+    {
+      "title": "What does arbitrage look like from here?",
+      "items": ["buy-side-desk-13-index-arbitrage"]
     }
   ]
 }
