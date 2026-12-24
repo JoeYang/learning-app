@@ -31,7 +31,11 @@
     },
     {
       "title": "Was it any good, and what could it lose?",
-      "items": ["buy-side-desk-10-performance", "buy-side-desk-11-risk"]
+      "items": [
+        "buy-side-desk-10-performance",
+        "buy-side-desk-11-risk",
+        "buy-side-desk-12-review"
+      ]
     }
   ]
 }
