@@ -925,3 +925,24 @@ describe("session 14: the practice desk", () => {
     expect(() => practiceGrossPercent(140, 1, 0)).toThrow(/capital/);
   });
 });
+
+// Session 15
+describe("session 15: the guide's answers to its exercises", () => {
+  it("gives each printed answer of the five problems of the deck", () => {
+    const net = investorKeeps({
+      gross: 10,
+      assetCharge: 1.5,
+      profitShare: 0.15,
+    });
+    expect(net.toFixed(1)).toBe("7.2");
+    expect((gainToRecover(0.15) * 100).toFixed(1)).toBe("17.6");
+    expect(kellyBet(0.52, 1)).toBeCloseTo(0.04, 10);
+    expect(daysToLiquidate(1_200_000, 2_000_000, 0.15)).toBeCloseTo(4, 10);
+    expect(performanceYearsNeeded(0.8)).toBeCloseTo(6.25, 10);
+  });
+
+  it("works the fresh inputs of the two questions that are not the guide's", () => {
+    expect(daysToLiquidate(2_400_000, 4_000_000, 0.2)).toBeCloseTo(3, 10);
+    expect(performanceYearsNeeded(0.4)).toBeCloseTo(25, 10);
+  });
+});
