@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-11-risk",
+  "version": 1,
+  "title": "Risk: how much can it lose?",
+  "track": "How a buy-side desk works",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd11-var-small",
+      "prompt": "Capital is A$5 million and daily volatility is 0.5%. What is the 95% one-day VaR?",
+      "options": [
+        "A$25,000",
+        "A$41,125",
+        "A$58,150",
+        "A$130,049"
+      ],
+      "answer": 1,
+      "why": "1.645 × 0.005 × 5,000,000 = A$41,125.",
+      "slide": 3
+    },
+    {
+      "id": "bsd11-breaches",
+      "prompt": "A 95% one-day VaR was breached 30 times last year. What does that tell you?",
+      "options": [
+        "Nothing: VaR says nothing about losses beyond the line",
+        "The model overstates risk: the line is too far out",
+        "The model understates risk",
+        "All is well: a 95% VaR is passed on about 30 days a year"
+      ],
+      "answer": 2,
+      "why": "About 12 or 13 breaches a year were expected. Many more means the model is wrong: it shows too little risk.",
+      "slide": 3
+    },
+    {
+      "id": "bsd11-neutral",
+      "prompt": "The index hardly moves, yet a market-neutral book has a large loss. How can that be?",
+      "options": [
+        "Its risk is the spread between longs and shorts, which can move on its own",
+        "It cannot: with no net market exposure, a flat market means no loss",
+        "Its VaR is measured over ten days, not one",
+        "Its broker asks for collateral only when the index is flat"
+      ],
+      "answer": 0,
+      "why": "A crowded unwind or a squeeze moves the spread between the longs and the shorts without moving the index.",
+      "slide": 5
+    },
+    {
+      "id": "bsd11-shortfall",
+      "prompt": "A made-up case. A book's VaR is A$50,000. On the four days that crossed it, the losses were A$55,000, A$60,000, A$70,000, A$95,000. What is the expected shortfall?",
+      "options": [
+        "A$20,000",
+        "A$65,000",
+        "A$95,000",
+        "A$70,000"
+      ],
+      "answer": 3,
+      "why": "Expected shortfall is the average loss on the days that cross the line: the four losses average A$70,000.",
+      "slide": 4
+    },
+    {
+      "id": "bsd11-unwind",
+      "prompt": "A made-up case. Capital A$8,000,000, longs A$7,000,000, shorts A$5,000,000. The longs fall 6% and the shorts rise 6%. What is lost, against a 7.5% stop on capital?",
+      "options": [
+        "1.5% of capital: well inside the stop",
+        "9% of capital: through the stop",
+        "5.25% of capital: inside the stop",
+        "3.75% of capital: inside the stop"
+      ],
+      "answer": 1,
+      "why": "Longs lose A$420,000 and shorts A$300,000: A$720,000, or 9% of capital. Both sides lose at once.",
+      "slide": 10
+    }
+  ]
+}
