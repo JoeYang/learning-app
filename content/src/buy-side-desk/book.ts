@@ -350,3 +350,96 @@ export function informationRatio(
   within0And1(carried, "carried");
   return skill * Math.sqrt(bets) * carried;
 }
+
+// Session 5: sizing, how much.
+
+/** Volatility sizing: the dollar position whose move on a typical day is the risk budget. */
+export function positionByVolatility(
+  riskBudget: number,
+  dailyVolatility: number,
+): number {
+  above0(riskBudget, "riskBudget");
+  above0(dailyVolatility, "dailyVolatility");
+  return riskBudget / dailyVolatility;
+}
+
+/** Stop sizing: the dollar position that loses this much when the price falls to the stop. */
+export function positionByStop(
+  lossAccepted: number,
+  stopDistance: number,
+): number {
+  above0(lossAccepted, "lossAccepted");
+  above0(stopDistance, "stopDistance");
+  return lossAccepted / stopDistance;
+}
+
+function correlationWithin(correlation: number): void {
+  within0And1(correlation, "correlation");
+}
+
+/**
+ * The volatility of equal positions of one volatility with one average correlation between each
+ * pair, in the unit of the volatility given.
+ */
+export function portfolioVolatility(
+  volatility: number,
+  positions: number,
+  correlation: number,
+): number {
+  above0(volatility, "volatility");
+  if (!(Number.isInteger(positions) && positions > 0)) {
+    throw new RangeError(
+      `positions is a whole number above 0, and is ${String(positions)}`,
+    );
+  }
+  correlationWithin(correlation);
+  return (
+    volatility * Math.sqrt((1 + (positions - 1) * correlation) / positions)
+  );
+}
+
+/** The volatility that no number of positions gets below: one volatility × √correlation. */
+export function volatilityFloor(
+  volatility: number,
+  correlation: number,
+): number {
+  above0(volatility, "volatility");
+  correlationWithin(correlation);
+  return volatility * Math.sqrt(correlation);
+}
+
+/**
+ * The Kelly size of a simple bet, as a share of capital: the edge divided by the odds. At odds
+ * of 1 a win pays what a loss costs.
+ */
+export function kellyBet(winChance: number, odds: number): number {
+  within0And1(winChance, "winChance");
+  above0(odds, "odds");
+  const size = winChance - (1 - winChance) / odds;
+  if (!(size > 0)) {
+    throw new RangeError("a bet with no edge has no Kelly size");
+  }
+  return size;
+}
+
+/** The Kelly leverage of an investment: expected return above cash divided by its variance. */
+export function kellyLeverage(
+  excessReturn: number,
+  volatility: number,
+): number {
+  above0(excessReturn, "excessReturn");
+  above0(volatility, "volatility");
+  return excessReturn / volatility ** 2;
+}
+
+/** The long-run growth a year above cash at a leverage, as a share (0.125 for 12.5%). */
+export function logGrowth(
+  excessReturn: number,
+  volatility: number,
+  leverage: number,
+): number {
+  above0(excessReturn, "excessReturn");
+  above0(volatility, "volatility");
+  above0(leverage, "leverage");
+  return leverage * excessReturn - (leverage * volatility) ** 2 / 2;
+}
