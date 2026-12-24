@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   ORDER,
+  alphaPercent,
   aud,
   impactBps,
+  investorKeeps,
   shareWhereImpactIs,
   shortfall,
   slippageBps,
@@ -136,5 +138,59 @@ describe("session 7: what the book refuses", () => {
     expect(() => slippageBps(20, 0)).toThrow("benchmark");
     expect(() => slippageBps(0, 20)).toThrow("price");
     expect(() => aud(NaN)).toThrow("NaN");
+  });
+});
+
+describe("session 1: what the investor keeps", () => {
+  const hedge = { gross: 12, assetCharge: 2, profitShare: 0.2 };
+  const pod = { gross: 15, assetCharge: 6.5, profitShare: 0.2 };
+
+  it.each([
+    ["2 and 20 on 12%", hedge, 8],
+    ["a pod shop's pass-through on 15%", pod, 6.8],
+    ["the new case on 16%", { ...pod, gross: 16, assetCharge: 7 }, 7.2],
+  ])("takes the charge, then the share: %s", (_name, fees, kept) => {
+    expect(investorKeeps(fees)).toBeCloseTo(kept, 9);
+  });
+
+  it("is 45% of what the pod shop earned", () => {
+    expect(Math.round((investorKeeps(pod) / pod.gross) * 100)).toBe(45);
+  });
+
+  it("takes no share when the charge leaves no profit", () => {
+    expect(investorKeeps({ ...hedge, gross: 1 })).toBe(-1);
+    expect(investorKeeps({ ...hedge, gross: -5 })).toBe(-7);
+  });
+
+  it.each([NaN, Infinity])("refuses a return of %d", (gross) => {
+    expect(() => investorKeeps({ ...hedge, gross })).toThrow("gross");
+  });
+
+  it.each([-1, NaN])("refuses an asset charge of %d", (assetCharge) => {
+    expect(() => investorKeeps({ ...hedge, assetCharge })).toThrow(
+      "assetCharge",
+    );
+  });
+
+  it.each([-0.1, 1.1, NaN])("refuses a profit share of %d", (profitShare) => {
+    expect(() => investorKeeps({ ...hedge, profitShare })).toThrow(
+      "profitShare",
+    );
+  });
+});
+
+describe("session 1: what is left of a return after the market", () => {
+  it.each([
+    [9, 0.5, 12, 3],
+    [10, 1.5, 8, -2],
+    [9, 1, 12, -3],
+  ])("fund %d%%, beta %d, market %d%%", (fund, beta, market, alpha) => {
+    expect(alphaPercent(fund, beta, market)).toBeCloseTo(alpha, 9);
+  });
+
+  it("refuses a value that is no number, and names it", () => {
+    expect(() => alphaPercent(NaN, 1, 8)).toThrow("fund");
+    expect(() => alphaPercent(9, Infinity, 8)).toThrow("beta");
+    expect(() => alphaPercent(9, 1, NaN)).toThrow("market");
   });
 });

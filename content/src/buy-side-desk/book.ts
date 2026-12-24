@@ -160,3 +160,52 @@ export function slippageBps(price: number, benchmark: number): number {
   above0(benchmark, "benchmark");
   return ((price - benchmark) / benchmark) * BPS;
 }
+
+// Session 1: what the investor keeps, and what is left after the market.
+
+/** How a fund is paid, for one year. Returns and charges are percent of assets. */
+export interface Fees {
+  /** The fund's return before fees and costs. */
+  readonly gross: number;
+  /** The management fee, or the costs passed through. */
+  readonly assetCharge: number;
+  /** The share of the profit that remains, from 0 to 1. */
+  readonly profitShare: number;
+}
+
+function finite(value: number, name: string): void {
+  if (!Number.isFinite(value)) {
+    throw new RangeError(`${name} must be a number, and is ${String(value)}`);
+  }
+}
+
+/** The investor's return: the charge comes off first, then the share of any profit left. */
+export function investorKeeps({
+  gross,
+  assetCharge,
+  profitShare,
+}: Fees): number {
+  finite(gross, "gross");
+  if (!(Number.isFinite(assetCharge) && assetCharge >= 0)) {
+    throw new RangeError(`assetCharge is ${String(assetCharge)}`);
+  }
+  if (!(profitShare >= 0 && profitShare <= 1)) {
+    throw new RangeError(
+      `profitShare is from 0 to 1, and is ${String(profitShare)}`,
+    );
+  }
+  const left = gross - assetCharge;
+  return left - Math.max(left, 0) * profitShare;
+}
+
+/** Alpha, roughly: the fund's return less its beta times the market's return, in percent. */
+export function alphaPercent(
+  fund: number,
+  beta: number,
+  market: number,
+): number {
+  finite(fund, "fund");
+  finite(beta, "beta");
+  finite(market, "market");
+  return fund - beta * market;
+}
