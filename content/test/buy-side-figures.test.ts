@@ -13,6 +13,7 @@ import {
   paperGainSteps,
   correlationFloor,
 } from "../src/buy-side-desk/figures";
+import { SERIES, drawdowns } from "../src/buy-side-desk/series";
 
 const CLASH = /\sid=|<marker|<defs|url\(#/;
 const SHARES = [0.01, 0.04, 0.1, 0.25];
@@ -281,5 +282,97 @@ describe("session 5: the correlation floor", () => {
     expect(together.every((y) => y < floor)).toBe(true);
     expect(apart.at(-1)).toBeGreaterThan(floor);
     expect(together[0]).toBeCloseTo(apart[0] ?? NaN, 5);
+  });
+});
+
+// Session 10
+import { performanceChart } from "../src/buy-side-desk/figures";
+
+describe("session 10: value and drawdown", () => {
+  const svg = performanceChart();
+  const points = (name: string) =>
+    (new RegExp(`data-curve="${name}" d="M([^"]+)"`).exec(svg)?.[1] ?? "")
+      .split("L")
+      .map((p) => p.split(" ").map(Number) as [number, number]);
+
+  it("is a phone wide, with a title, readable, and no shared id", () => {
+    expect(widthOf(svg)).toBe(340);
+    expect(svg).toContain("<title>");
+    expect(Math.min(...fontSizes(svg))).toBeGreaterThanOrEqual(12);
+    expect(fontSizes(svg)).toHaveLength(texts(svg).length);
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("keeps the labels of the guide's drawing, word for word", () => {
+    expect(texts(svg)).toEqual(
+      expect.arrayContaining([
+        ...["100.0", "102.5", "105.0", "107.5", "110.0", "112.5"],
+        "Value of 100",
+        "peak",
+        "trough",
+        "new high",
+        ...["0", "100", "200", "300", "400", "500"],
+        "Trading days",
+        ...["−5.0", "−2.5", "0.0"],
+        "Drawdown, %",
+        "−5% line: capital halved",
+      ]),
+    );
+  });
+
+  it("draws one point a day for value and drawdown, within the drawing", () => {
+    for (const name of ["value", "drawdown"]) {
+      const drawn = points(name);
+      expect(drawn).toHaveLength(SERIES.length);
+      expect(drawn.every(([x, y]) => x >= 0 && x <= 340 && y >= 0)).toBe(true);
+    }
+  });
+
+  it("marks the peak, the trough and the new high on the days of the series", () => {
+    const falls = drawdowns();
+    const trough = falls.indexOf(Math.min(...falls));
+    const top = Math.max(...SERIES.slice(0, trough + 1));
+    const days = {
+      peak: SERIES.indexOf(top),
+      trough,
+      "new high": SERIES.findIndex((v, i) => i > trough && v >= top),
+    };
+    const value = points("value");
+    for (const [name, day] of Object.entries(days)) {
+      const mark = new RegExp(
+        `data-mark="${name}" cx="([\\d.]+)" cy="([\\d.]+)"`,
+      ).exec(svg);
+      expect([Number(mark?.[1]), Number(mark?.[2])]).toEqual(value[day]);
+    }
+  });
+
+  it("draws the −5% line across the fall, which goes below it", () => {
+    const limit = Number(
+      /data-limit="" x1="[\d.]+" y1="([\d.]+)"/.exec(svg)?.[1],
+    );
+    const lowest = Math.max(...points("drawdown").map(([, y]) => y));
+    // Lower on the page is a larger y.
+    expect(lowest).toBeGreaterThan(limit);
+  });
+
+  it("sets the label of the −5% line clear of the curve", () => {
+    const baseline = Number(
+      /<text x="[\d.]+" y="([\d.]+)"[^>]*>−5% line: capital halved</.exec(
+        svg,
+      )?.[1],
+    );
+    // The label ends at the right edge and is under 160 wide and 10 high above its baseline.
+    const beneath = points("drawdown")
+      .filter(([x]) => x >= 166)
+      .map(([, y]) => y);
+    expect(baseline - 10).toBeGreaterThan(Math.max(...beneath));
+  });
+
+  it("refuses a series with no fall or no new high, and a value that cannot be", () => {
+    expect(() => performanceChart([101, 102, 103])).toThrow(/no fall/);
+    expect(() => performanceChart([101, 99, 100])).toThrow(/new high/);
+    expect(() => performanceChart([101, 0, 103])).toThrow(RangeError);
+    expect(() => performanceChart([])).toThrow(RangeError);
+    expect(() => performanceChart([101, 120, 110, 121])).toThrow(/axes/);
   });
 });

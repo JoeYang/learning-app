@@ -366,3 +366,96 @@ export function correlationFloor(): string {
       ),
   );
 }
+
+// Session 10
+import { MANDATE } from "./book";
+import { SERIES, drawdowns } from "./series";
+
+/** The ends of the axes: the days, the value of 100, and the drawdown in percent. */
+const PERFORMANCE_DAYS = 504;
+const [LOW_VALUE, HIGH_VALUE, DEEPEST] = [99, 112.5, -7];
+const [PERF_LEFT, PERF_RIGHT] = [40, 326];
+const [VALUE_TOP, VALUE_BOTTOM, FALL_TOP, FALL_BOTTOM] = [34, 224, 270, 374];
+
+const signed = (value: number) =>
+  `${value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}`;
+
+/**
+ * The value of the simulated fund above its drawdown, with the deepest fall marked at its peak,
+ * trough and new high, and the line where the mandate halves the capital. A series with no fall,
+ * one that never gets back, or one off the axes is a RangeError.
+ */
+export function performanceChart(values: readonly number[] = SERIES): string {
+  const falls = drawdowns(values).map((f) => f * 100);
+  const trough = falls.indexOf(Math.min(...falls));
+  if (!((falls[trough] ?? 0) < 0)) {
+    throw new RangeError("the series has no fall to mark");
+  }
+  const top = Math.max(100, ...values.slice(0, trough + 1));
+  const peak = values.indexOf(top);
+  const newHigh = values.findIndex((v, i) => i > trough && v >= top);
+  if (peak === -1 || newHigh === -1) {
+    throw new RangeError("the series needs a peak and a new high after it");
+  }
+  if (
+    values.length > PERFORMANCE_DAYS ||
+    values.some((v) => v < LOW_VALUE || v > HIGH_VALUE) ||
+    (falls[trough] ?? 0) < DEEPEST
+  ) {
+    throw new RangeError("the series does not fit the axes");
+  }
+  const x = (day: number) =>
+    PERF_LEFT + (day / PERFORMANCE_DAYS) * (PERF_RIGHT - PERF_LEFT);
+  const y = (value: number) =>
+    VALUE_BOTTOM -
+    ((value - LOW_VALUE) / (HIGH_VALUE - LOW_VALUE)) *
+      (VALUE_BOTTOM - VALUE_TOP);
+  const fallY = (fall: number) =>
+    FALL_TOP + (fall / DEEPEST) * (FALL_BOTTOM - FALL_TOP);
+  const curve = (
+    name: string,
+    series: readonly number[],
+    at: (v: number) => number,
+  ) =>
+    `<path data-curve="${name}" d="M${series
+      .map((v, i) => `${num(x(i + 1))} ${num(at(v))}`)
+      .join(
+        "L",
+      )}" style="fill:none;stroke:${BLUE};stroke-width:1.5;stroke-linejoin:round"/>`;
+  const axis = (value: number, at: number) =>
+    line(PERF_LEFT, at, PERF_RIGHT, at) +
+    text(PERF_LEFT - 5, at + 4, signed(value), "end", 12);
+  const mark = (
+    name: string,
+    index: number,
+    dx: number,
+    dy: number,
+    anchor: "start" | "middle" | "end",
+  ) => {
+    const [px, py] = [x(index + 1), y(values[index] ?? 0)];
+    return (
+      `<circle data-mark="${name}" cx="${num(px)}" cy="${num(py)}" r="4" style="fill:var(--ink)"/>` +
+      text(px + dx, py + dy, name, anchor)
+    );
+  };
+  const limit = fallY(-MANDATE.cut * 100);
+  return drawing(
+    FALL_BOTTOM + 40,
+    "Value and drawdown",
+    [100, 102.5, 105, 107.5, 110, 112.5].map((v) => axis(v, y(v))).join("") +
+      [0, -2.5, -5].map((v) => axis(v, fallY(v))).join("") +
+      [0, 100, 200, 300, 400, 500]
+        .map((d) => text(x(d), FALL_BOTTOM + 17, String(d), "middle", 12))
+        .join("") +
+      curve("value", values, y) +
+      curve("drawdown", falls, fallY) +
+      `<line data-limit="" x1="${num(PERF_LEFT)}" y1="${num(limit)}" x2="${num(PERF_RIGHT)}" y2="${num(limit)}" style="stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4"/>` +
+      mark("peak", peak, -4, -8, "end") +
+      mark("trough", trough, 6, 16, "start") +
+      mark("new high", newHigh, -8, -2, "end") +
+      text(0, 14, "Value of 100") +
+      text(0, FALL_TOP - 14, "Drawdown, %") +
+      text(PERF_RIGHT, limit + 23, "−5% line: capital halved", "end") +
+      text(PERF_RIGHT, FALL_BOTTOM + 35, "Trading days", "end"),
+  );
+}
