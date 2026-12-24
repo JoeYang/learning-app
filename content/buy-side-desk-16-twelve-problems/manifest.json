@@ -1,0 +1,154 @@
+{
+  "id": "buy-side-desk-16-twelve-problems",
+  "version": 1,
+  "title": "Twelve problems",
+  "track": "How a buy-side desk works",
+  "minutes": 9,
+  "kind": "quiz",
+  "questions": [
+    {
+      "id": "bsd16-exposure",
+      "prompt": "A made-up case. A fund has capital of A$20 million. It is long A$22 million and short A$14 million. What are its gross and net exposure, as a share of capital?",
+      "options": [
+        "Gross 180%, net 40%",
+        "Gross 40%, net 180%",
+        "Gross 110%, net 40%",
+        "Gross 180%, net −40%"
+      ],
+      "answer": 0,
+      "why": "Session 6: gross is longs plus shorts over capital, 180%. Net is longs less shorts over capital, 40%."
+    },
+    {
+      "id": "bsd16-sizing",
+      "prompt": "A made-up case. The daily risk budget for one position is 20 basis points of capital of A$10 million. The stock typically moves 4% a day. Sizing by volatility, how large is the position?",
+      "options": [
+        "A$20,000",
+        "A$800",
+        "A$500,000",
+        "A$5,000,000"
+      ],
+      "answer": 2,
+      "why": "Session 5: the budget is A$20,000 a day. A$20,000 ÷ 0.04 = A$500,000."
+    },
+    {
+      "id": "bsd16-expectancy",
+      "prompt": "A made-up case. A strategy wins on 30% of its trades. A win averages 6 units and a loss 2 units. What is the expectancy of one trade?",
+      "options": [
+        "+1.8 units",
+        "+0.4 units",
+        "−0.2 units",
+        "+3.6 units"
+      ],
+      "answer": 1,
+      "why": "Session 4: 0.3 × 6 − 0.7 × 2 = +0.4 units."
+    },
+    {
+      "id": "bsd16-shortfall",
+      "prompt": "A made-up case. A manager chooses to buy 20,000 shares with the price at A$25.00. Only 15,000 are filled, at A$25.10. The close is A$25.60 and there is no commission. What is the implementation shortfall?",
+      "options": [
+        "A$1,500, which is 30 basis points",
+        "A$3,000, which is 60 basis points",
+        "A$4,500, which is 120 basis points",
+        "A$4,500, which is 90 basis points"
+      ],
+      "answer": 3,
+      "why": "Session 7: A$1,500 on the filled shares plus A$3,000 on those missed is A$4,500, over the A$500,000 decided: 90 basis points."
+    },
+    {
+      "id": "bsd16-var",
+      "prompt": "A made-up case. Capital is A$20 million and daily volatility is 0.4%. What is the 95% one-day VaR?",
+      "options": [
+        "A$80,000",
+        "A$186,080",
+        "A$131,600",
+        "A$1,316,000"
+      ],
+      "answer": 2,
+      "why": "Session 11: 1.645 × 0.004 × A$20,000,000 = A$131,600."
+    },
+    {
+      "id": "bsd16-recover",
+      "prompt": "A made-up case. A book is 37.5% below its peak. What gain does it need to get back there?",
+      "options": [
+        "60.0%",
+        "37.5%",
+        "27.3%",
+        "160.0%"
+      ],
+      "answer": 0,
+      "why": "Session 3: 0.375 ÷ 0.625 = 60.0%."
+    },
+    {
+      "id": "bsd16-years",
+      "prompt": "A made-up case. A track record has a Sharpe ratio of 0.5. After roughly how many years does its confidence score reach 2?",
+      "options": [
+        "4 years",
+        "1 year",
+        "8 years",
+        "16 years"
+      ],
+      "answer": 3,
+      "why": "Session 10: years ≈ (2 ÷ 0.5)², which is 16, roughly."
+    },
+    {
+      "id": "bsd16-fair-value",
+      "prompt": "A made-up case. An index stands at 7,300. The interest rate is 5% a year, the future expires in 73 days, and dividends due before then are worth 40 points. What is the fair value of the future?",
+      "options": [
+        "7,413.0",
+        "7,333.0",
+        "7,373.0",
+        "7,625.0"
+      ],
+      "answer": 1,
+      "why": "Session 13: 7,300 × (1 + 0.05 × 73 ÷ 365) − 40 = 7,333.0."
+    },
+    {
+      "id": "bsd16-net-return",
+      "prompt": "A made-up case. In one year a fund earns 14% before fees. It charges 2% of assets first, and then 25% of the profit that remains. What is the net return?",
+      "options": [
+        "8.5%",
+        "12.0%",
+        "9.0%",
+        "10.5%"
+      ],
+      "answer": 2,
+      "why": "Session 1: (14 − 2) × 0.75 = 9.0%."
+    },
+    {
+      "id": "bsd16-liquidate",
+      "prompt": "A made-up case. A fund holds A$6 million of a stock that trades A$5 million a day. It will sell no more than 10% of a day's volume. How many days does selling the whole position take?",
+      "options": [
+        "1.2 days",
+        "0.12 days",
+        "8.3 days",
+        "12 days"
+      ],
+      "answer": 3,
+      "why": "Session 6: A$6 million ÷ (0.1 × A$5 million) = 12 days."
+    },
+    {
+      "id": "bsd16-kelly",
+      "prompt": "A made-up case. A bet at even odds comes off 58% of the time. What fraction of capital does the Kelly rule stake?",
+      "options": [
+        "16%",
+        "58%",
+        "42%",
+        "8%"
+      ],
+      "answer": 0,
+      "why": "Session 5: at even odds, 58% − 42% = 16% of capital."
+    },
+    {
+      "id": "bsd16-impact",
+      "prompt": "A made-up case. A stock has daily volatility of 3%. An order is 4% of its daily volume. By the square-root rule, roughly what impact should it expect?",
+      "options": [
+        "About 12 basis points",
+        "About 60 basis points",
+        "About 300 basis points",
+        "About 600 basis points"
+      ],
+      "answer": 1,
+      "why": "Session 7: 3% × √0.04 = 3% × 0.2, about 60 basis points."
+    }
+  ]
+}
