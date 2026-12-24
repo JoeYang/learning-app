@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-11-the-code",
+  "version": 1,
+  "title": "The refund desk, part 2: the code that matters",
+  "track": "Agents that run the daily work",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa11-no-tools",
+      "prompt": "What does the setting tools=[] do in the desk's options, and what happens without it?",
+      "options": [
+        "It removes the five desk tools; without it they load twice",
+        "It denies prompts; without it every call waits for a person",
+        "It removes built-in tools; without it there is a shell",
+        "It turns off tool search; without it tools load late"
+      ],
+      "answer": 2,
+      "why": "tools=[] removes the built-in tools. Without it the agent has a shell, file access and web tools. The desk's own tools come from its tool server.",
+      "slide": 5
+    },
+    {
+      "id": "wa11-constant",
+      "prompt": "Why is the 30 dollar limit a constant in the tool and not a sentence in the prompt?",
+      "options": [
+        "In code it always holds; a prompt is only guidance",
+        "A constant costs fewer tokens on every model call",
+        "A model cannot read numbers written in a prompt",
+        "The SDK refuses a prompt that names a money limit"
+      ],
+      "answer": 0,
+      "why": "In code the limit is a control that always holds. In the prompt it is guidance, which the model may not follow.",
+      "slide": 4
+    },
+    {
+      "id": "wa11-errored-run",
+      "prompt": "What does the worker do with a run that ends in an error or hits its limit?",
+      "options": [
+        "It runs the ticket again with a higher cap",
+        "It marks the ticket needs_person",
+        "It keeps the outcome the model last named",
+        "It closes the ticket and logs a warning"
+      ],
+      "answer": 1,
+      "why": "The worker starts at needs_person and changes it only on a success with a structured answer. Unknown always fails to a person.",
+      "slide": 8
+    },
+    {
+      "id": "wa11-second-refund",
+      "prompt": "Mode auto_small. An order of 55 dollars has had 10 refunded. The model asks for 12 more on its ticket. What happens?",
+      "options": [
+        "It is paid, since 12 is under the limit",
+        "It is refused, since one refund was made",
+        "It is only recorded, to compare with staff",
+        "It is queued for a person to decide"
+      ],
+      "answer": 3,
+      "why": "The amount is within what is left, so it is not refused. An automatic payment also needs nothing refunded before, so this one waits for a person.",
+      "slide": 9
+    },
+    {
+      "id": "wa11-new-tool",
+      "prompt": "A developer adds a tool that changes a delivery note. It takes only an order id. What would keep a run to its own ticket's order?",
+      "options": [
+        "The gate, which checks each call",
+        "The allow list of safe orders",
+        "A check inside the new tool, against the ticket",
+        "dontAsk, which denies other customers"
+      ],
+      "answer": 2,
+      "why": "The gate checks only calls that carry a ticket id, so it lets this one pass. The tool must check the order against the ticket itself, as the refund tool does.",
+      "slide": 10
+    }
+  ]
+}
