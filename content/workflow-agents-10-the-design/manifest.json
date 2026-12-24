@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-10-the-design",
+  "version": 1,
+  "title": "The refund desk, part 1: design",
+  "track": "Agents that run the daily work",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa10-refund-due",
+      "prompt": "The model concludes that a customer should get money back. What is its move?",
+      "options": [
+        "It pays it, if the amount is under the limit",
+        "It calls request_refund, and code decides",
+        "It writes to the order, then logs the change",
+        "It emails staff and waits for their reply"
+      ],
+      "answer": 1,
+      "why": "The model only asks. Code decides whether the request is recorded only, queued for a person, or paid.",
+      "slide": 3
+    },
+    {
+      "id": "wa10-where-wait",
+      "prompt": "Where does a pending approval live in this design, and why?",
+      "options": [
+        "In a paused run, which keeps the whole context",
+        "In the model's memory, so it can follow up",
+        "In the ticket text, where staff will see it",
+        "In a database row, which survives restarts"
+      ],
+      "answer": 3,
+      "why": "The wait can last hours. A row survives restarts, where a paused process may not.",
+      "slide": 6
+    },
+    {
+      "id": "wa10-rollback",
+      "prompt": "The desk runs in auto_small and something looks wrong. What is the design's rollback?",
+      "options": [
+        "Tell the model in its prompt to stop refunding",
+        "Delete the rows that wait in the approvals table",
+        "Set the mode back to shadow, from the next ticket",
+        "Lower the automatic limit and keep the mode"
+      ],
+      "answer": 2,
+      "why": "The mode is read when a worker starts, one process per ticket, so shadow applies from the next ticket.",
+      "slide": 5
+    },
+    {
+      "id": "wa10-stale",
+      "prompt": "A made-up case. A 35 dollar refund waits on a 90 dollar order. Then 60 is refunded on that order. Sam presses approve. What happens?",
+      "options": [
+        "Nothing is paid; the request is marked stale",
+        "35 is paid, since Sam has approved it",
+        "30 is paid, which is what is left",
+        "35 is paid, since the check ran when it was filed"
+      ],
+      "answer": 0,
+      "why": "pay_refund checks the order again after the wait. Only 30 is left, less than 35, so it pays nothing and marks the request stale.",
+      "slide": 11
+    },
+    {
+      "id": "wa10-after-shadow",
+      "prompt": "A made-up case. Shadow mode recorded a 15 dollar refund. In approve mode, the same refund is asked. What happens?",
+      "options": [
+        "It is called a duplicate and dropped",
+        "It is queued for a person",
+        "It is paid, as shadow saw it",
+        "It is only recorded again"
+      ],
+      "answer": 1,
+      "why": "The key holds shadow or live as well as order and amount, so a shadow record never blocks a real request. Approve mode queues it.",
+      "slide": 8
+    }
+  ]
+}

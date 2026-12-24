@@ -25,7 +25,11 @@
     },
     {
       "title": "How is one built?",
-      "items": ["workflow-agents-09-eight-boxes", "workflow-agents-11-the-code"]
+      "items": [
+        "workflow-agents-09-eight-boxes",
+        "workflow-agents-10-the-design",
+        "workflow-agents-11-the-code"
+      ]
     }
   ]
 }
