@@ -50,6 +50,13 @@ export const ORDER: Order = {
   commissionBps: 5,
 };
 
+/** The day's VWAP in the worked case, the volume-weighted average price. */
+export const VWAP = 20.1;
+/** The stock of the drawing and of the capacity example: 2% daily volatility. */
+export const VOLATILITY = 0.02;
+/** The edge of the capacity example, in basis points a trade. */
+export const EDGE_BPS = 30;
+
 /** A cost, in dollars and in basis points of the value decided. */
 export interface Cost {
   readonly dollars: number;
