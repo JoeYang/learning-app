@@ -318,3 +318,76 @@ describe("session 3: the mandate of the practice book", () => {
     },
   );
 });
+
+// Session 4
+import {
+  breakEvenHitRate,
+  expectancy,
+  informationRatio,
+} from "../src/buy-side-desk/book";
+
+describe("session 4: what an edge is", () => {
+  it.each([
+    ["the guide's worked case", 0.48, 1.8, 1, 0.344],
+    ["the guide's check question", 0.4, 3, 1, 0.6],
+    ["the new case, right more than half", 0.55, 2, 3, -0.25],
+  ])("finds the expectancy of %s", (_name, hit, win, loss, result) => {
+    expect(expectancy(hit, win, loss)).toBeCloseTo(result, 9);
+  });
+
+  it("is the average loss when never right, and the average win when always", () => {
+    expect(expectancy(0, 3, 1)).toBe(-1);
+    expect(expectancy(1, 3, 1)).toBe(3);
+  });
+
+  it("breaks even at a hit rate of 35.7% when a win is 1.8 and a loss 1", () => {
+    const even = breakEvenHitRate(1.8, 1);
+    expect(even).toBeCloseTo(0.357, 3);
+    expect(expectancy(even, 1.8, 1)).toBeCloseTo(0, 9);
+  });
+
+  it.each([
+    [0.05, 100, 1, 0.5],
+    [0.05, 400, 1, 1],
+    [0.05, 400, 0.6, 0.6],
+    [0.04, 225, 0.5, 0.3],
+  ])(
+    "gives skill %d on %d bets, %d carried out, a ratio of %d",
+    (skill, bets, carried, ratio) => {
+      expect(informationRatio(skill, bets, carried)).toBeCloseTo(ratio, 9);
+    },
+  );
+
+  it("carries out all of a forecast unless told less", () => {
+    expect(informationRatio(0.05, 100)).toBeCloseTo(0.5, 9);
+  });
+
+  it("is four times as high on 400 bets as on 25", () => {
+    expect(
+      informationRatio(0.05, 400) / informationRatio(0.05, 25),
+    ).toBeCloseTo(4, 9);
+  });
+
+  it.each([-0.1, 1.1, NaN])("refuses a hit rate of %d", (hit) => {
+    expect(() => expectancy(hit, 2, 1)).toThrow("hitRate");
+  });
+
+  it.each([0, -1, NaN, Infinity])("refuses a win or a loss of %d", (size) => {
+    expect(() => expectancy(0.5, size, 1)).toThrow("averageWin");
+    expect(() => expectancy(0.5, 1, size)).toThrow("averageLoss");
+    expect(() => breakEvenHitRate(size, 1)).toThrow("averageWin");
+    expect(() => breakEvenHitRate(1, size)).toThrow("averageLoss");
+  });
+
+  it.each([0, -0.05, 1.1, NaN])("refuses a skill of %d", (skill) => {
+    expect(() => informationRatio(skill, 100)).toThrow("skill");
+  });
+
+  it.each([0, -4, 2.5, NaN, Infinity])("refuses %d bets a year", (bets) => {
+    expect(() => informationRatio(0.05, bets)).toThrow("bets");
+  });
+
+  it.each([-0.1, 1.1, NaN])("refuses a carried share of %d", (carried) => {
+    expect(() => informationRatio(0.05, 100, carried)).toThrow("carried");
+  });
+});

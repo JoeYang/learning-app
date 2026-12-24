@@ -241,3 +241,67 @@ export function loopDrawing(steps: readonly LoopStep[] = LOOP): string {
     boxes.join("") + back,
   );
 }
+
+// Session 4
+import { breakEvenHitRate } from "./book";
+
+/** The ends of the axes: the average win over the average loss, and the hit rate. */
+const [LOW_RATIO, HIGH_RATIO, LOW_HIT, HIGH_HIT] = [0.5, 4, 0.2, 0.8];
+const [EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, EDGE_BOTTOM] = [38, 326, 34, 254];
+
+/**
+ * The break-even hit rate for each ratio of the average win to the average loss, with the two
+ * sides of the line named and one case as a point. A case off the axes is a RangeError.
+ */
+export function breakEvenLine({
+  winToLoss,
+  hitRate,
+}: {
+  readonly winToLoss: number;
+  readonly hitRate: number;
+}): string {
+  if (
+    !(winToLoss >= LOW_RATIO && winToLoss <= HIGH_RATIO) ||
+    !(hitRate >= LOW_HIT && hitRate <= HIGH_HIT)
+  ) {
+    throw new RangeError(
+      `the axes do not reach a ratio of ${String(winToLoss)} at a hit rate of ${String(hitRate)}`,
+    );
+  }
+  const x = (ratio: number) =>
+    EDGE_LEFT +
+    ((ratio - LOW_RATIO) / (HIGH_RATIO - LOW_RATIO)) * (EDGE_RIGHT - EDGE_LEFT);
+  const y = (hit: number) =>
+    EDGE_BOTTOM -
+    ((hit - LOW_HIT) / (HIGH_HIT - LOW_HIT)) * (EDGE_BOTTOM - EDGE_TOP);
+  const curve = Array.from({ length: 71 }, (_, i) => {
+    const ratio = LOW_RATIO + (HIGH_RATIO - LOW_RATIO) * (i / 70);
+    return `${i === 0 ? "M" : "L"}${num(x(ratio))} ${num(y(breakEvenHitRate(ratio, 1)))}`;
+  }).join("");
+  const axes =
+    [0.2, 0.4, 0.6, 0.8]
+      .map(
+        (h) =>
+          line(EDGE_LEFT, y(h), EDGE_RIGHT, y(h)) +
+          text(EDGE_LEFT - 5, y(h) + 4, `${num(h * 100)}%`, "end", 12),
+      )
+      .join("") +
+    [0.5, 1, 2, 3, 4]
+      .map((r) => text(x(r), EDGE_BOTTOM + 17, num(r), "middle", 12))
+      .join("");
+  const [px, py] = [x(winToLoss), y(hitRate)];
+  return drawing(
+    EDGE_BOTTOM + 40,
+    "The break-even hit rate",
+    axes +
+      `<path d="${curve}" style="fill:none;stroke:${BLUE};stroke-width:2.5"/>` +
+      `<circle cx="${num(px)}" cy="${num(py)}" r="4" style="fill:${BLUE}"/>` +
+      text(px + 8, py + 4, `This case: ${num(Math.round(hitRate * 100))}%`) +
+      text(EDGE_LEFT + 6, y(0.77), "Often right, small wins") +
+      text(EDGE_RIGHT, y(0.31), "Rarely right, big wins", "end") +
+      text(EDGE_RIGHT, y(0.66), "Makes money", "end", 14) +
+      text(EDGE_LEFT + 6, y(0.24), "Loses money", "start", 14) +
+      text(0, 14, "Hit rate") +
+      text(EDGE_RIGHT, EDGE_BOTTOM + 35, "Average win ÷ average loss", "end"),
+  );
+}

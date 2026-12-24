@@ -171,3 +171,70 @@ describe("session 2: the daily loop", () => {
     expect(() => loopDrawing(steps)).toThrow(RangeError);
   });
 });
+
+// Session 4
+import { breakEvenHitRate } from "../src/buy-side-desk/book";
+import { breakEvenLine } from "../src/buy-side-desk/figures";
+
+describe("session 4: the break-even line", () => {
+  const svg = breakEvenLine({ winToLoss: 1.8, hitRate: 0.48 });
+  const dot = /<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(svg);
+  const curve = [...(/<path d="M([^"]+)"/.exec(svg)?.[1] ?? "").split("L")].map(
+    (p) => p.split(" ").map(Number) as [number, number],
+  );
+
+  it("is a phone wide, readable, in one hue and with no id", () => {
+    expect(widthOf(svg)).toBe(340);
+    expect(svg).toMatch(/^<svg [^>]*role="img"[^>]*><title>[^<]+<\/title>/);
+    expect(svg).not.toMatch(CLASH);
+    expect(Math.min(...fontSizes(svg))).toBeGreaterThanOrEqual(12);
+    expect(fontSizes(svg)).toHaveLength(texts(svg).length);
+    expect(svg).not.toMatch(/var\(--(amber|green|red)\)/);
+  });
+
+  it("says which side makes money, and names the point and both ends", () => {
+    for (const words of [
+      "Makes money",
+      "Loses money",
+      "This case: 48%",
+      "Often right, small wins",
+      "Rarely right, big wins",
+    ]) {
+      expect(texts(svg)).toContain(words);
+    }
+  });
+
+  it("falls from left to right, and the case sits above it", () => {
+    expect(curve.length).toBeGreaterThan(10);
+    expect([...curve].sort((a, b) => a[0] - b[0])).toEqual(curve);
+    expect([...curve].sort((a, b) => a[1] - b[1])).toEqual(curve);
+    const [x, y] = [Number(dot?.[1]), Number(dot?.[2])];
+    const under = curve.find(([cx]) => cx >= x);
+    expect(y).toBeLessThan(under?.[1] ?? 0);
+  });
+
+  it("puts a case that breaks even on the line", () => {
+    const even = breakEvenLine({
+      winToLoss: 1,
+      hitRate: breakEvenHitRate(1, 1),
+    });
+    const at = /<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(even);
+    const path = /<path d="M([^"]+)"/.exec(even)?.[1] ?? "";
+    const near = path
+      .split("L")
+      .map((p) => p.split(" ").map(Number))
+      .find(([cx]) => (cx ?? 0) >= Number(at?.[1]));
+    expect(Math.abs((near?.[1] ?? 0) - Number(at?.[2]))).toBeLessThan(4);
+  });
+
+  it.each([
+    ["a ratio left of the axis", 0.4, 0.5],
+    ["a ratio right of the axis", 4.1, 0.5],
+    ["a hit rate under the axis", 2, 0.1],
+    ["a hit rate over the axis", 2, 0.9],
+    ["a ratio that is no number", NaN, 0.5],
+    ["a hit rate that is no number", 2, NaN],
+  ])("refuses %s", (_what, winToLoss, hitRate) => {
+    expect(() => breakEvenLine({ winToLoss, hitRate })).toThrow(RangeError);
+  });
+});
