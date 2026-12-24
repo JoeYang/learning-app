@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-06-exposure",
+  "version": 1,
+  "title": "Exposure and the pre-trade check",
+  "track": "How a buy-side desk works",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd6-gross-net",
+      "prompt": "A fund has A$5 million of capital. It is long A$5.5 million and short A$4.0 million. What are its gross and net, as percent of capital?",
+      "options": [
+        "Gross 30%, net 190%",
+        "Gross 110%, net 30%",
+        "Gross 190%, net 30%",
+        "Gross 95%, net 15%"
+      ],
+      "answer": 2,
+      "why": "Gross is longs plus shorts, 9.5 ÷ 5 = 190%. Net is longs minus shorts, 1.5 ÷ 5 = 30%.",
+      "slide": 3
+    },
+    {
+      "id": "bsd6-matched-book",
+      "prompt": "A book is 100% long and 100% short, as percent of capital. Is it free of market risk?",
+      "options": [
+        "Only if the betas of the two sides match",
+        "Yes: the net is zero",
+        "No: 200% gross is itself the market bet",
+        "Yes, if the two sides hold as many names"
+      ],
+      "answer": 0,
+      "why": "Beta-adjusted net weights each side. With longs at a beta of 1.2 and shorts at 0.8, it behaves like a 40% long position.",
+      "slide": 3
+    },
+    {
+      "id": "bsd6-days",
+      "prompt": "You hold A$1.2 million of a share that trades A$2 million a day, and will be no more than 15% of that. How many days to get out?",
+      "options": [
+        "0.6 days",
+        "0.25 days",
+        "6 days",
+        "4 days"
+      ],
+      "answer": 3,
+      "why": "15% of A$2 million is A$300,000 a day. A$1.2 million ÷ A$300,000 = 4 days.",
+      "slide": 6
+    },
+    {
+      "id": "bsd6-hedge",
+      "prompt": "A made-up case. Capital A$20 million, longs A$10 million at a beta of 1.3, shorts A$8 million at 1.0. SPI 200 at 8,000, A$25 a point. How many futures sold bring beta-adjusted net to zero?",
+      "options": [
+        "10",
+        "25",
+        "65",
+        "625"
+      ],
+      "answer": 1,
+      "why": "Beta-adjusted net is 10 × 1.3 − 8 × 1.0 = A$5m. One contract covers A$200,000, so 25 contracts. Plain net would hedge too little.",
+      "slide": 10
+    },
+    {
+      "id": "bsd6-as-if-filled",
+      "prompt": "A made-up case. Capital A$10m, beta-adjusted net 8% long, limit ±10%. An order would buy A$150,000 of a stock with a beta of 1.6. What does the pre-trade check find?",
+      "options": [
+        "A breach: 10.4% of capital after the trade",
+        "No breach: 9.5% of capital after the trade",
+        "No breach: the book is at 8% now",
+        "No breach: the order is only 1.5% of capital"
+      ],
+      "answer": 0,
+      "why": "The book is tested as if the order had filled. A$150,000 × 1.6 is 2.4% of capital, so 8% becomes 10.4%, past 10%.",
+      "slide": 2
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import part02 from "../buy-side-desk-02-the-daily-loop";
 import part03 from "../buy-side-desk-03-the-mandate";
 import part04 from "../buy-side-desk-04-the-edge";
 import part05 from "../buy-side-desk-05-sizing";
+import part06 from "../buy-side-desk-06-exposure";
 import part07 from "../buy-side-desk-07-execution";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
@@ -13,5 +14,6 @@ export const PARTS: readonly DeckSource[] = [
   part03,
   part04,
   part05,
+  part06,
   part07,
 ];
