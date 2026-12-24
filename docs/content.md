@@ -255,7 +255,7 @@ Where things live:
 
 ## The buy-side desk course
 
-The topic `buy-side-desk` (`content/topics/buy-side-desk.json`, a phone topic) is a course of narrated decks on the daily loop of a buy-side desk, written from a private study guide. It is planned as 15 sessions and a closing quiz; `parts.ts` lists the sessions written so far. Session 7, `buy-side-desk-07-execution` (what getting in costs, as the client of an algorithm marks it), was written first. A session has the shape of a course, as "The Agent SDK course" describes it.
+The topic `buy-side-desk` (`content/topics/buy-side-desk.json`, a phone topic) is a course of narrated decks on the daily loop of a buy-side desk, written from a private study guide. It has 15 sessions and a closing quiz, all written; `parts.ts` lists the sessions in order. Session 7, `buy-side-desk-07-execution` (what getting in costs, as the client of an algorithm marks it), was written first. A session has the shape of a course, as "The Agent SDK course" describes it.
 
 - `content/src/buy-side-desk-<nn>-<name>.ts` is the source of a session; `content/src/buy-side-desk/parts.ts` lists the written sessions in order, and `common.ts` holds the track.
 - The closing quiz, `buy-side-desk-16-twelve-problems`, asks the twelve problems of session 15 on made-up numbers. Its source is `content/src/buy-side-desk-quiz.ts`; `npx tsx content/src/buy-side-desk/write-quiz.ts` checks and writes its folder, which holds `manifest.json` only. `content/test/buy-side-quiz.test.ts` keeps the folder equal to the source and each key equal to the book's result.
@@ -266,7 +266,7 @@ The topic `buy-side-desk` (`content/topics/buy-side-desk.json`, a phone topic) i
 
 ## The workflow agents course
 
-The topic `workflow-agents` (`content/topics/workflow-agents.json`, a phone topic) is a course of narrated decks on agents that run a company's daily work, written from a private study guide. It is planned as 18 sessions around one made-up case, a refund desk for an online shop; `parts.ts` lists the sessions written so far. Session 11, `workflow-agents-11-the-code` (the code that takes decisions away from the model), was written first. A session has the shape of a course, as "The Agent SDK course" above describes it.
+The topic `workflow-agents` (`content/topics/workflow-agents.json`, a phone topic) is a course of narrated decks on agents that run a company's daily work, written from a private study guide. It has 18 sessions, all written, around one made-up case, a refund desk for an online shop; `parts.ts` lists the sessions in order. Session 11, `workflow-agents-11-the-code` (the code that takes decisions away from the model), was written first. A session has the shape of a course, as "The Agent SDK course" above describes it.
 
 - `content/src/workflow-agents-<nn>-<name>.ts` is the source of a session; `content/src/workflow-agents/parts.ts` lists the written sessions in order, and `common.ts` holds the track.
 - `content/src/workflow-agents/refund_desk_phone.py` is the example program of the course. The regions that slides quote are marked with `# snippet:<name>` comments and wrapped to fit a phone. `content/test/refund-desk.test.ts` runs it with `python3`, with the agent SDK replaced by a stub (`content/test/refund_desk_harness.py`) and a database of its own, and holds what the slides say it does: the three modes, the refusals, the gate, the options and the worker. A machine with no `python3` fails that test.

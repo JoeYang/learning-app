@@ -1,6 +1,6 @@
 {
   "id": "workflow-agents",
-  "version": 8,
+  "version": 9,
   "title": "Agents that run the daily work",
   "summary": "Short sessions on building agents that do routine work, where code and people keep the decisions that matter.",
   "screen": "phone",
