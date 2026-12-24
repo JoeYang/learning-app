@@ -23,7 +23,7 @@
     },
     {
       "title": "What did the trade cost, and what do we own?",
-      "items": ["buy-side-desk-07-execution"]
+      "items": ["buy-side-desk-07-execution", "buy-side-desk-09-reconcile"]
     }
   ]
 }
