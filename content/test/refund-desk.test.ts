@@ -145,6 +145,23 @@ describe("request_refund, by mode", () => {
   });
 });
 
+describe("request_refund, on an order with money already back", () => {
+  it("auto_small: queues 12 dollars on an order that has had 10 of its 55", async () => {
+    const got = await desk({
+      mode: "auto_small",
+      steps: [
+        [
+          "sql",
+          "UPDATE orders SET total = 55, refunded = 10 WHERE id = 'O-1001'",
+        ],
+        refund("T-1", "O-1001", 12),
+      ],
+    });
+    expect(got.results[1]?.outcome).toBe("queued_for_person");
+    expect(got.refunded["O-1001"]).toBe(10);
+  });
+});
+
 describe("request_refund, refused or duplicate", () => {
   it.each([
     ["an unknown order", refund("T-1", "O-9", 5), "no such order or ticket"],
