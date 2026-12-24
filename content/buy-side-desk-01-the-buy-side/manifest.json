@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-01-the-buy-side",
+  "version": 1,
+  "title": "The buy-side: who it is, how it is paid",
+  "track": "How a buy-side desk works",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd1-up-nine",
+      "prompt": "Over one year a fund gains 9% and its market gains 12%. Is there any alpha here?",
+      "options": [
+        "No: it trailed the market, so alpha is below zero",
+        "Yes: any gain above zero is the manager's skill",
+        "Not on these facts: you also need the fund's beta",
+        "Yes: a lower return than the market means less risk"
+      ],
+      "answer": 2,
+      "why": "Alpha is what is left after the market's part, about beta × 12%. With a beta of 0.5, the market explains only about 6%, so 9% did add alpha.",
+      "slide": 5
+    },
+    {
+      "id": "bsd1-high-water",
+      "prompt": "A hedge fund has just lost heavily. What does its high-water mark do to the manager's choices?",
+      "options": [
+        "The management fee stops, so the manager must cut costs",
+        "Past performance fees must be repaid, so trading stops",
+        "Each new gain pays a fee at once, so less risk is needed",
+        "No performance fee until the old peak, so risk may go up"
+      ],
+      "answer": 3,
+      "why": "The manager works without a performance fee until the old peak is passed. So the manager may take more risk to get back, or close the fund and start again.",
+      "slide": 7
+    },
+    {
+      "id": "bsd1-why-pay",
+      "prompt": "A pod shop's charges can exceed 2 and 20. Why do investors still put money in?",
+      "options": [
+        "Investors pay for a steady result after fees",
+        "The managers pay the passed-through costs",
+        "Investors judge the fund on its return before costs",
+        "Costs are charged only after a new high-water mark"
+      ],
+      "answer": 0,
+      "why": "Low volatility and small losses are worth a lot to investors, as long as the net return holds up.",
+      "slide": 8
+    },
+    {
+      "id": "bsd1-keeps",
+      "prompt": "A pod shop makes 16% before costs. It passes through 7% of assets, then takes 20% of what is left. What does the investor keep?",
+      "options": [
+        "5.8%",
+        "7.2%",
+        "9.0%",
+        "12.8%"
+      ],
+      "answer": 1,
+      "why": "Costs first: 16 − 7 = 9. Then the investor keeps 0.8 of that: 7.2%.",
+      "slide": 10
+    },
+    {
+      "id": "bsd1-beta-above-one",
+      "prompt": "A fund with a beta of 1.5 is up 10% in a year when its market is up 8%. Counting the market's part as beta × its return, what is the alpha?",
+      "options": [
+        "About 2: it beat the market",
+        "About 4.7: 10 less (8 ÷ 1.5)",
+        "About −2 points: short of its market part",
+        "None: above a beta of 1, all is beta"
+      ],
+      "answer": 2,
+      "why": "The market explains about 1.5 × 8 = 12%. The fund made 10%, so it fell short although it beat the market.",
+      "slide": 5
+    }
+  ]
+}

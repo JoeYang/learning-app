@@ -6,6 +6,10 @@
   "screen": "phone",
   "phases": [
     {
+      "title": "Who is on the desk, and how is it paid?",
+      "items": ["buy-side-desk-01-the-buy-side"]
+    },
+    {
       "title": "What did the trade cost, and what do we own?",
       "items": ["buy-side-desk-07-execution"]
     }
