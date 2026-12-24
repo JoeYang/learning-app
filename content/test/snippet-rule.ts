@@ -15,6 +15,8 @@ export interface SnippetLimits {
   readonly maxColumns: number;
   /** The most blocks of code in a whole deck; left out, any number. */
   readonly maxBlocks?: number;
+  /** The most characters of inline code in a sentence; left out, no inline code at all. */
+  readonly maxInline?: number;
 }
 
 /** Every `<pre><code>` block of some markup, unescaped. */
@@ -30,6 +32,19 @@ function codeBlocks(markup: string): string[] {
   );
 }
 
+/** What is wrong with the inline code of some markup, for a course that allows `max`. */
+function inlineProblems(markup: string, max: number | undefined): string[] {
+  if (!/<code[\s>]/.test(markup)) return [];
+  if (max === undefined) return ["inline code"];
+  return [...markup.matchAll(/<code[^>]*>([\s\S]*?)<\/code>/g)]
+    .map(([, inner]) => visibleText(inner ?? ""))
+    .filter((text) => text.length > max)
+    .map(
+      (text) =>
+        `inline code of ${String(text.length)} characters, over ${String(max)}: "${text}"`,
+    );
+}
+
 /** The markup of a slide, apart from the question: its heading, body and figure. */
 function bodyOf(deck: DeckSource, index: number): string {
   const slide = deck.slides[index];
@@ -41,8 +56,9 @@ function bodyOf(deck: DeckSource, index: number): string {
 
 /**
  * What breaks the snippet rule in a deck, one line for each problem, and none when it holds.
- * The rule: a block of code on a slide is a region of the Java (one of `regions`), inside the
- * limits; there is no `<code>` outside a block; and the words of a slide, a stem, an option or
+ * The rule: a block of code on a slide is a region of the course's source (one of `regions`),
+ * inside the limits; there is no `<code>` outside a block, unless the course allows it up to
+ * `maxInline` characters; and the words of a slide, a stem, an option or
  * a `why` hold no Java punctuation. So a slide cannot show code that does not compile.
  */
 export function snippetProblems(
@@ -75,9 +91,10 @@ export function snippetProblems(
         }
       }
     }
-    // No inline Java: no <code> outside a block, and no Java punctuation in the words.
+    // Inline code only as the course allows, and no Java punctuation in the words.
     const outside = markup.replace(/<pre><code>[\s\S]*?<\/code><\/pre>/g, " ");
-    if (/<code[\s>]/.test(outside)) problems.push(`${where}: inline code`);
+    const found = inlineProblems(outside, limits.maxInline);
+    problems.push(...found.map((problem) => `${where}: ${problem}`));
     const asked = slide.kind === "question" ? slide.question : undefined;
     const words = [
       visibleText(outside),
@@ -93,9 +110,8 @@ export function snippetProblems(
   for (const [i, asked] of (deck.check ?? []).entries()) {
     const where = `${deck.id} check question ${String(i + 1)}`;
     const texts = [asked.stem, ...asked.options, asked.why];
-    if (texts.some((text) => /<code[\s>]/.test(text))) {
-      problems.push(`${where}: inline code`);
-    }
+    const found = inlineProblems(texts.join(" "), limits.maxInline);
+    problems.push(...found.map((problem) => `${where}: ${problem}`));
     if (/[{}]|\);|=>|\w\(\)/.test(texts.map(visibleText).join(" "))) {
       problems.push(`${where}: Java in the words`);
     }
@@ -108,28 +124,32 @@ export function snippetProblems(
   return problems;
 }
 
-/** Every region of every `.java` file under content/src/java: the only code a slide may show. */
-async function allRegions(): Promise<Set<string>> {
+/** Every region of the files that a course names: the only code its slides may show. */
+export function regionsOf(files: readonly string[]): Set<string> {
   const out = new Set<string>();
-  for (const file of await javaFiles(JAVA_ROOT)) {
+  for (const file of files) {
     for (const region of listSnippets(file)) out.add(region.code);
   }
   return out;
 }
 
-/** The tests of the snippet rule for some decks (docs/content.md, "The snippet rule"). */
+/**
+ * The tests of the snippet rule for some decks (docs/content.md, "The snippet rule"). A course
+ * that is not about Java names the `files` that it quotes.
+ */
 export function describeSnippets(
   decks: readonly DeckSource[],
   limits: SnippetLimits,
+  files?: readonly string[],
 ): void {
   describe("the snippet rule", () => {
     let regions: Set<string>;
     beforeAll(async () => {
-      regions = await allRegions();
+      regions = regionsOf(files ?? (await javaFiles(JAVA_ROOT)));
     });
 
     it.each(decks.map((deck) => [deck.id, deck] as const))(
-      "%s shows code only as snippet() regions of the Java, inside the limits",
+      "%s shows code only as snippet() regions of its source, inside the limits",
       (_id, deck) => {
         expect(snippetProblems(deck, regions, limits)).toEqual([]);
       },

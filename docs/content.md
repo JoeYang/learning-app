@@ -38,7 +38,7 @@ content/
 
 ## The snippet rule
 
-Code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)). There is no `<code>` outside a block, and no Java punctuation in the words of a slide or a question. So a slide cannot show code that does not compile. `content/test/snippet-rule.ts` holds the rule: `snippetProblems(deck, regions, limits)` lists what breaks it, and `describeSnippets(decks, limits)` tests some decks against the regions of `content/src/java`. A course gives its own limits: the most lines of a block, the most columns of a line, and the most blocks in a deck. `snippet-rule.test.ts` tests the rule on made-up decks, each way of breaking it included.
+Code on a slide comes only from a `// snippet:name` region of the Java, read with `snippet()` (see [kits.md](kits.md)). There is no `<code>` outside a block, and no Java punctuation in the words of a slide or a question. So a slide cannot show code that does not compile. `content/test/snippet-rule.ts` holds the rule: `snippetProblems(deck, regions, limits)` lists what breaks it, and `describeSnippets(decks, limits)` tests some decks against the regions of `content/src/java`. A course gives its own limits: the most lines of a block, the most columns of a line, and the most blocks in a deck. A course that is not about Java also names the files that it quotes (`describeSnippets(decks, limits, files)`), and may allow short inline code, for names in a sentence, with `maxInline`, the most characters of one. `snippet-rule.test.ts` tests the rule on made-up decks, each way of breaking it included.
 
 ## Building a narrated deck
 
