@@ -1,14 +1,15 @@
 /** The drawings of the workflow agents course that are not tied to one deck. */
 
 // Session 1
-export const FOUR_PEOPLE = `<svg viewBox="0 0 360 416" width="360" role="img" aria-label="One refund desk case seen by four people, top to bottom: the customer, the agent, the approver and the supervisor. Only some cases go from the agent to the approver. The builder set up the desk before it ran.">
-<rect class="part" x="2" y="2" width="356" height="58"/><text x="180" y="24" text-anchor="middle">Customer</text><text x="180" y="48" text-anchor="middle">writes in; an answer or a person</text>
-<line class="line" x1="180" y1="60" x2="180" y2="74"/><polygon points="174,72 186,72 180,80"/>
-<rect class="part on" x="2" y="80" width="356" height="82"/><text x="180" y="102" text-anchor="middle">Agent</text><text x="180" y="126" text-anchor="middle">reads, checks policy, drafts,</text><text x="180" y="150" text-anchor="middle">asks for refund</text>
-<line class="line" x1="180" y1="162" x2="180" y2="188"/><polygon points="174,186 186,186 180,194"/><text x="192" y="182">some cases</text>
-<rect class="part" x="2" y="194" width="356" height="58"/><text x="180" y="216" text-anchor="middle">Approver</text><text x="180" y="240" text-anchor="middle">one card: approve, edit, reject</text>
-<rect class="part" x="2" y="272" width="356" height="82"/><text x="180" y="294" text-anchor="middle">Supervisor</text><text x="180" y="318" text-anchor="middle">reads samples, fixes policy,</text><text x="180" y="342" text-anchor="middle">turns the dial</text>
-<text x="180" y="382" text-anchor="middle">Builder: wrote the policy,</text><text x="180" y="406" text-anchor="middle">tools and gate beforehand</text>
+export const FOUR_PEOPLE = `<svg viewBox="0 0 360 470" width="360" role="img" aria-label="One refund desk case seen by four people, top to bottom: the customer, the agent, the approver and the supervisor, each joined to the next by an arrow. Under them, apart: the builder wrote the policy, the tools and the gate before any of this ran.">
+<rect class="part" x="2" y="2" width="356" height="82"/><text x="180" y="24" text-anchor="middle">Customer</text><text x="180" y="48" text-anchor="middle">Writes in</text><text x="180" y="72" text-anchor="middle">Gets an answer or a person</text>
+<line class="line" x1="180" y1="84" x2="180" y2="94"/><polygon points="174,92 186,92 180,100"/>
+<rect class="part on" x="2" y="100" width="356" height="82"/><text x="180" y="122" text-anchor="middle">Agent</text><text x="180" y="146" text-anchor="middle">Reads, checks policy, drafts,</text><text x="180" y="170" text-anchor="middle">asks for refund</text>
+<line class="line" x1="180" y1="182" x2="180" y2="192"/><polygon points="174,190 186,190 180,198"/>
+<rect class="part" x="2" y="198" width="356" height="82"/><text x="180" y="220" text-anchor="middle">Approver</text><text x="180" y="244" text-anchor="middle">Sees one card</text><text x="180" y="268" text-anchor="middle">Approve, edit or reject</text>
+<line class="line" x1="180" y1="280" x2="180" y2="290"/><polygon points="174,288 186,288 180,296"/>
+<rect class="part" x="2" y="296" width="356" height="106"/><text x="180" y="318" text-anchor="middle">Supervisor</text><text x="180" y="342" text-anchor="middle">Reads samples</text><text x="180" y="366" text-anchor="middle">Fixes policy</text><text x="180" y="390" text-anchor="middle">Turns the dial</text>
+<rect class="part" x="2" y="410" width="356" height="58"/><text x="180" y="432" text-anchor="middle">Builder: wrote the policy, the tools</text><text x="180" y="456" text-anchor="middle">and the gate before any of this ran</text>
 </svg>`;
 
 // Session 2

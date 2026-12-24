@@ -37,7 +37,7 @@ const ACCOUNTS = `<svg viewBox="0 0 360 300" width="360" role="img" aria-label="
 
 const deck: DeckSource = {
   id: "workflow-agents-01-minimum-human",
-  version: 1,
+  version: 2,
   title: "What “minimum human intervention” really means",
   track: TRACK,
   engine: ENGINE,
