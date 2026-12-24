@@ -34,6 +34,11 @@ import {
   volatilityFloor,
   settlementDay,
   type Weekday,
+  ARBITRAGE,
+  arbitrageFairValue,
+  arbitrageMarginCall,
+  arbitrageSide,
+  arbitrageTrade,
 } from "../src/buy-side-desk/book";
 
 const order = (change: Partial<Order>): Order => ({ ...ORDER, ...change });
@@ -836,5 +841,56 @@ describe("session 12: where the P&L came from", () => {
     expect(() => reviewCostShare(-1, 1)).toThrow(/costs/);
     expect(() => reviewCostShare(1, 0)).toThrow(/selection/);
     expect(() => reviewShortSelection(Number.NaN, 1, 1)).toThrow(/fund/);
+  });
+});
+
+describe("session 13: index arbitrage", () => {
+  const trade = arbitrageTrade(ARBITRAGE);
+
+  it("prices the future as index plus interest less dividends", () => {
+    expect(arbitrageFairValue(8000, 0.044, 60, 45)).toBeCloseTo(8012.9, 1);
+    expect(arbitrageFairValue(7500, 0.04, 90, 60)).toBeCloseTo(7514, 1);
+    expect(arbitrageFairValue(7500, 0.04, 0, 0)).toBe(7500);
+  });
+
+  it("works the guide's case of sixty days", () => {
+    expect(trade.interest).toBeCloseTo(57.9, 1);
+    expect(trade.fair).toBeCloseTo(8012.9, 1);
+    expect(trade.rich).toBeCloseTo(8.1, 1);
+    expect(trade.net).toBeCloseTo(5.1, 1);
+    expect(Math.round(trade.perContract)).toBe(128);
+    expect(Math.round(trade.profit)).toBe(12_842);
+    expect(trade.basket).toBe(20_000_000);
+    expect(trade.bps).toBeCloseTo(6.4, 1);
+    expect(Math.round(trade.yearlyBps)).toBe(39);
+  });
+
+  it("calls A$1.0m of margin when the index rises 5%", () => {
+    expect(arbitrageMarginCall(8000, 0.05, 100, 25)).toBeCloseTo(1_000_000, 6);
+    expect(arbitrageMarginCall(7000, 0.03, 40, 25)).toBeCloseTo(210_000, 6);
+    expect(arbitrageMarginCall(8000, 0, 100, 25)).toBe(0);
+  });
+
+  it("trades only outside the cost band", () => {
+    expect(arbitrageSide(8.1, 3)).toBe("sell the future");
+    expect(arbitrageSide(-8.1, 3)).toBe("buy the future");
+    expect(arbitrageSide(3, 3)).toBe("no trade");
+    expect(arbitrageSide(-3, 3)).toBe("no trade");
+    expect(arbitrageSide(0, 0)).toBe("no trade");
+  });
+
+  it("refuses a value that cannot be, by name", () => {
+    expect(() => arbitrageFairValue(0, 0.04, 60, 45)).toThrow(/index/);
+    expect(() => arbitrageFairValue(8000, Number.NaN, 60, 45)).toThrow(/rate/);
+    expect(() => arbitrageFairValue(8000, 0.04, -1, 45)).toThrow(/days/);
+    expect(() => arbitrageFairValue(8000, 0.04, 60, -1)).toThrow(/dividends/);
+    expect(() => arbitrageTrade({ ...ARBITRAGE, days: 0 })).toThrow(/days/);
+    expect(() => arbitrageTrade({ ...ARBITRAGE, contracts: 0 })).toThrow(
+      /contracts/,
+    );
+    expect(() => arbitrageMarginCall(8000, -0.01, 100, 25)).toThrow(/rise/);
+    expect(() => arbitrageMarginCall(8000, 0.05, 100, 0)).toThrow(/point/);
+    expect(() => arbitrageSide(Number.NaN, 3)).toThrow(/gap/);
+    expect(() => arbitrageSide(1, -1)).toThrow(/costs/);
   });
 });

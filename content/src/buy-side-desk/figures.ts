@@ -5,7 +5,14 @@
  */
 
 import { esc, num } from "../course/svg";
-import { aud, impactBps, shortfall, type Order } from "./book";
+import {
+  arbitrageTrade,
+  type ArbitrageCase,
+  aud,
+  impactBps,
+  shortfall,
+  type Order,
+} from "./book";
 
 const WIDTH = 340;
 const BLUE = "var(--blue)";
@@ -243,7 +250,15 @@ export function loopDrawing(steps: readonly LoopStep[] = LOOP): string {
 }
 
 // Session 4
-import { breakEvenHitRate } from "./book";
+import {
+  MANDATE,
+  REVIEW_MONTH,
+  breakEvenHitRate,
+  portfolioVolatility,
+  reviewAttribution,
+  type ReviewMonth,
+  volatilityFloor,
+} from "./book";
 
 /** The ends of the axes: the average win over the average loss, and the hit rate. */
 const [LOW_RATIO, HIGH_RATIO, LOW_HIT, HIGH_HIT] = [0.5, 4, 0.2, 0.8];
@@ -307,7 +322,6 @@ export function breakEvenLine({
 }
 
 // Session 5
-import { portfolioVolatility, volatilityFloor } from "./book";
 
 /** The drawing of the guide: each position at 30% volatility, up to 60 of them. */
 const [SINGLE, TOGETHER, MOST_NAMES, MOST_VOL] = [30, 0.3, 60, 30];
@@ -368,8 +382,7 @@ export function correlationFloor(): string {
 }
 
 // Session 10
-import { MANDATE } from "./book";
-import { SERIES, drawdowns } from "./series";
+import { SERIES, dailyReturns, drawdowns } from "./series";
 
 /** The ends of the axes: the days, the value of 100, and the drawdown in percent. */
 const PERFORMANCE_DAYS = 504;
@@ -461,7 +474,6 @@ export function performanceChart(values: readonly number[] = SERIES): string {
 }
 
 // Session 11
-import { dailyReturns } from "./series";
 
 /** The ends of the axes: the daily return in % of NAV, and the days in one bar's count. */
 const [RISK_LOW, RISK_HIGH, RISK_DAYS, RISK_BINS] = [-1.5, 1.5, 50, 40];
@@ -556,7 +568,6 @@ export function riskReturnHistogram(
 }
 
 // Session 12
-import { REVIEW_MONTH, reviewAttribution, type ReviewMonth } from "./book";
 
 /** The top of the axis of the month's result, in thousands, and the edges of the plot. */
 const REVIEW_MOST = 100;
@@ -631,5 +642,65 @@ export function reviewAttributionChart(
     REVIEW_BOTTOM + 40,
     "The month's result",
     axis + marks.join("") + text(0, 14, "A$ thousand"),
+  );
+}
+
+// Session 13
+
+const [BASIS_DAYS, BASIS_LOW, BASIS_HIGH] = [60, -5, 25];
+const [BASIS_LEFT, BASIS_RIGHT, BASIS_TOP, BASIS_BOTTOM] = [34, 326, 34, 274];
+
+/**
+ * Basis to expiry: fair value less the index, drawn straight to 0 at expiry, the band of the
+ * costs around it, and today's future. A case that does not fit the axes (60 days at most, -5 to
+ * 25 points) is a RangeError.
+ */
+export function arbitrageBasisChart(c: ArbitrageCase): string {
+  const gap = arbitrageTrade(c).fair - c.index;
+  const basis = c.future - c.index;
+  const fits = (v: number) => v >= BASIS_LOW && v <= BASIS_HIGH;
+  if (
+    c.days > BASIS_DAYS ||
+    ![-c.costs, c.costs, gap - c.costs, gap + c.costs, basis].every(fits)
+  ) {
+    throw new RangeError(
+      `the axis has ${String(BASIS_DAYS)} days and ${String(BASIS_LOW)} to ${String(BASIS_HIGH)} points, not ${String(c.days)} days, a gap of ${num(gap)} and ${num(basis)}`,
+    );
+  }
+  // Time runs left to right: the most days at the left edge, expiry at the right.
+  const x = (day: number) =>
+    BASIS_RIGHT - (day / BASIS_DAYS) * (BASIS_RIGHT - BASIS_LEFT);
+  const y = (points: number) =>
+    BASIS_BOTTOM -
+    ((points - BASIS_LOW) / (BASIS_HIGH - BASIS_LOW)) *
+      (BASIS_BOTTOM - BASIS_TOP);
+  const at = (day: number, points: number) =>
+    `${num(x(day))},${num(y(points))}`;
+  const grid = [-5, 0, 5, 10, 15, 20, 25]
+    .map(
+      (v) =>
+        line(BASIS_LEFT, y(v), BASIS_RIGHT, y(v)) +
+        text(BASIS_LEFT - 5, y(v) + 4, String(v).replace("-", "−"), "end", 12),
+    )
+    .join("");
+  const days = [0, 10, 20, 30, 40, 50, 60]
+    .map((d) => text(x(d), BASIS_BOTTOM + 17, String(d), "middle", 12))
+    .join("");
+  const [px, py] = [x(c.days), y(basis)];
+  return drawing(
+    BASIS_BOTTOM + 40,
+    "Futures minus index, by days to expiry",
+    `<polygon data-mark="band" points="${at(0, c.costs)} ${at(c.days, gap + c.costs)} ${at(c.days, gap - c.costs)} ${at(0, -c.costs)}" style="fill:${BLUE};fill-opacity:0.15"/>` +
+      grid +
+      days +
+      `<path data-mark="fair" d="M${at(0, 0)}L${at(c.days, gap)}" style="fill:none;stroke:${BLUE};stroke-width:2.5"/>` +
+      `<circle data-mark="today" cx="${num(px)}" cy="${num(py)}" r="4" style="fill:${BLUE}"/>` +
+      text(px + 10, py - 13, "futures today:") +
+      text(px + 10, py + 3, `${num(basis)} points over the index`) +
+      text(x(23), y(9), "fair value") +
+      text(BASIS_LEFT + 4, y(-1.5), "shaded: cost band,") +
+      text(BASIS_LEFT + 4, y(-3.8), "no trade inside it") +
+      text(0, 14, "Futures minus index, points") +
+      text(BASIS_RIGHT, BASIS_BOTTOM + 35, "Days to expiry", "end"),
   );
 }

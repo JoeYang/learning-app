@@ -5,6 +5,7 @@ import {
   impactBps,
   shortfall,
   type Order,
+  ARBITRAGE,
 } from "../src/buy-side-desk/book";
 import {
   LOOP,
@@ -13,6 +14,7 @@ import {
   loopDrawing,
   paperGainSteps,
   correlationFloor,
+  arbitrageBasisChart,
 } from "../src/buy-side-desk/figures";
 import { SERIES, drawdowns } from "../src/buy-side-desk/series";
 
@@ -176,8 +178,15 @@ describe("session 2: the daily loop", () => {
 });
 
 // Session 4
-import { breakEvenHitRate } from "../src/buy-side-desk/book";
-import { breakEvenLine } from "../src/buy-side-desk/figures";
+import {
+  REVIEW_MONTH as reviewMonth,
+  breakEvenHitRate,
+} from "../src/buy-side-desk/book";
+import {
+  breakEvenLine,
+  performanceChart,
+  reviewAttributionChart,
+} from "../src/buy-side-desk/figures";
 
 describe("session 4: the break-even line", () => {
   const svg = breakEvenLine({ winToLoss: 1.8, hitRate: 0.48 });
@@ -287,7 +296,6 @@ describe("session 5: the correlation floor", () => {
 });
 
 // Session 10
-import { performanceChart } from "../src/buy-side-desk/figures";
 
 describe("session 10: value and drawdown", () => {
   const svg = performanceChart();
@@ -432,8 +440,6 @@ describe("session 11: the histogram of daily returns", () => {
 });
 
 // Session 12
-import { REVIEW_MONTH as reviewMonth } from "../src/buy-side-desk/book";
-import { reviewAttributionChart } from "../src/buy-side-desk/figures";
 
 describe("session 12: the month's result", () => {
   const svg = reviewAttributionChart();
@@ -494,5 +500,85 @@ describe("session 12: the month's result", () => {
         longs: { ...reviewMonth.longs, actual: 400_000 },
       }),
     ).toThrow(/axis/);
+  });
+});
+
+describe("session 13: basis to expiry", () => {
+  const svg = arbitrageBasisChart(ARBITRAGE);
+  const at = (mark: string) => {
+    const found = new RegExp(
+      `data-mark="${mark}"[^>]*(?:points|d)="([^"]+)"`,
+    ).exec(svg)?.[1];
+    if (!found) throw new Error(`no ${mark} in the drawing`);
+    return found
+      .split(/[ ML]+/)
+      .filter(Boolean)
+      .map((pair) => pair.split(",").map(Number));
+  };
+
+  it("keeps the labels of the guide's drawing", () => {
+    const words = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(
+      (m) => m[1],
+    );
+    expect(words).toEqual(
+      expect.arrayContaining([
+        ...["0", "10", "20", "30", "40", "50", "60", "Days to expiry"],
+        ...["−5", "0", "5", "10", "15", "20", "25"],
+        "Futures minus index, points",
+        "futures today:",
+        "21 points over the index",
+        "fair value",
+        "shaded: cost band,",
+        "no trade inside it",
+      ]),
+    );
+  });
+
+  it("runs fair value to zero at expiry, inside a band of the costs", () => {
+    const [from, to] = at("fair");
+    const [dot] = [/data-mark="today" cx="([^"]+)" cy="([^"]+)"/.exec(svg)];
+    const band = at("band");
+    const zero = from?.[1] ?? 0;
+    const point = (zero - Number(dot?.[2])) / 21;
+    // Day 0 on the left, day 60 on the right, under today's mark.
+    expect(Number(dot?.[1])).toBe(to?.[0]);
+    expect((zero - (to?.[1] ?? 0)) / point).toBeCloseTo(12.9, 1);
+    expect(band.map(([, y]) => (zero - (y ?? 0)) / point)).toEqual(
+      [3, 15.9, 9.9, -3].map((v) => expect.closeTo(v, 1) as number),
+    );
+  });
+
+  it("runs time from 60 days at the left to expiry at the right", () => {
+    const ticks = [
+      ...svg.matchAll(
+        /<text x="([\d.]+)"[^>]*text-anchor="middle"[^>]*>(\d+)</g,
+      ),
+    ].map((m) => [Number(m[1]), Number(m[2])] as const);
+    expect([...ticks].sort(([a], [b]) => a - b).map(([, day]) => day)).toEqual([
+      60, 50, 40, 30, 20, 10, 0,
+    ]);
+    const [from, to] = at("fair");
+    expect(to?.[0]).toBeLessThan(from?.[0] ?? 0);
+    // Today's future sits on the left edge, its labels to its right.
+    expect(svg).toMatch(/data-mark="today" cx="34"/);
+    expect(svg).toMatch(/x="44"[^>]*text-anchor="start"[^>]*>futures today:</);
+  });
+
+  it("fits a phone and clashes with no other drawing", () => {
+    expect(widthOf(svg)).toBeLessThanOrEqual(340);
+    expect(Math.min(...fontSizes(svg))).toBeGreaterThanOrEqual(12);
+    expect(svg).not.toMatch(CLASH);
+  });
+
+  it("refuses a case that does not fit its axes", () => {
+    expect(() => arbitrageBasisChart({ ...ARBITRAGE, future: 8040 })).toThrow(
+      /axis/,
+    );
+    expect(() => arbitrageBasisChart({ ...ARBITRAGE, days: 90 })).toThrow(
+      /axis/,
+    );
+    expect(() => arbitrageBasisChart({ ...ARBITRAGE, dividends: 90 })).toThrow(
+      /axis/,
+    );
   });
 });
