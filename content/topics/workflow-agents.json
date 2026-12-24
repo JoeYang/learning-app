@@ -15,6 +15,10 @@
       ]
     },
     {
+      "title": "What is it like for each person?",
+      "items": ["workflow-agents-06-the-approver"]
+    },
+    {
       "title": "How is one built?",
       "items": ["workflow-agents-11-the-code"]
     }
