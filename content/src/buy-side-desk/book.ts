@@ -443,3 +443,99 @@ export function logGrowth(
   above0(leverage, "leverage");
   return leverage * excessReturn - (leverage * volatility) ** 2 / 2;
 }
+
+// Session 6: exposure and the pre-trade check.
+
+/** The dollars of one index point of a SPI 200 future (ASX contract specification). */
+export const SPI_POINT = 25;
+
+/** A position, or one side of the book: its value and how strongly it moves with the market. */
+export interface Leg {
+  readonly value: number;
+  readonly beta: number;
+}
+
+/** An exposure, in dollars and as a share of the capital (1.4 for 140%). */
+export interface Exposed {
+  readonly dollars: number;
+  readonly share: number;
+}
+
+export interface Exposure {
+  /** Longs plus shorts. */
+  readonly gross: Exposed;
+  /** Longs less shorts. */
+  readonly net: Exposed;
+  /** Longs less shorts, each weighted by its beta. */
+  readonly betaNet: Exposed;
+}
+
+/** The exposure numbers of a book. */
+export function exposure(
+  capital: number,
+  longs: readonly Leg[],
+  shorts: readonly Leg[],
+): Exposure {
+  above0(capital, "capital");
+  for (const { value, beta } of [...longs, ...shorts]) {
+    above0(value, "value");
+    finite(beta, "beta");
+  }
+  const sum = (legs: readonly Leg[], of: (leg: Leg) => number) =>
+    legs.reduce((total, leg) => total + of(leg), 0);
+  const value = (leg: Leg) => leg.value;
+  const moves = (leg: Leg) => leg.value * leg.beta;
+  const exposed = (dollars: number): Exposed => ({
+    dollars,
+    share: dollars / capital,
+  });
+  return {
+    gross: exposed(sum(longs, value) + sum(shorts, value)),
+    net: exposed(sum(longs, value) - sum(shorts, value)),
+    betaNet: exposed(sum(longs, moves) - sum(shorts, moves)),
+  };
+}
+
+/**
+ * The beta-adjusted net, as a share of the capital, if a buy of this value had already filled.
+ * `netNow` is the share before it.
+ */
+export function betaNetAfterBuy(
+  netNow: number,
+  buy: number,
+  beta: number,
+  capital: number,
+): number {
+  finite(netNow, "netNow");
+  above0(buy, "buy");
+  finite(beta, "beta");
+  above0(capital, "capital");
+  return netNow + (buy * beta) / capital;
+}
+
+/** Whole SPI 200 futures to sell to bring a long beta-adjusted net, in dollars, to about zero. */
+export function futuresToSell(betaNet: number, indexLevel: number): number {
+  if (!(Number.isFinite(betaNet) && betaNet >= 0)) {
+    throw new RangeError(
+      `betaNet is ${String(betaNet)}: selling futures hedges a long book only`,
+    );
+  }
+  above0(indexLevel, "indexLevel");
+  return Math.round(betaNet / (SPI_POINT * indexLevel));
+}
+
+/** Days to sell a position while being at most `volumeShare` of the average daily value traded. */
+export function daysToLiquidate(
+  position: number,
+  dailyValue: number,
+  volumeShare: number,
+): number {
+  above0(position, "position");
+  above0(dailyValue, "dailyValue");
+  if (!(volumeShare > 0 && volumeShare <= 1)) {
+    throw new RangeError(
+      `volumeShare is above 0 and at most 1, and is ${String(volumeShare)}`,
+    );
+  }
+  return position / (volumeShare * dailyValue);
+}

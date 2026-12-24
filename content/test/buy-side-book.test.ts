@@ -4,6 +4,10 @@ import {
   ORDER,
   alphaPercent,
   aud,
+  betaNetAfterBuy,
+  daysToLiquidate,
+  exposure,
+  futuresToSell,
   drawdownAction,
   gainToRecover,
   impactBps,
@@ -459,5 +463,74 @@ describe("session 5: sizing", () => {
     expect(() => kellyBet(0.45, 1)).toThrow("edge");
     expect(() => kellyLeverage(NaN, 0.06)).toThrow("excessReturn");
     expect(() => logGrowth(0.03, 0.06, NaN)).toThrow("leverage");
+  });
+});
+
+// Session 6
+describe("session 6: the exposure of the book and its hedge", () => {
+  const morning = exposure(
+    10_000_000,
+    [{ value: 8_000_000, beta: 1.1 }],
+    [{ value: 6_000_000, beta: 0.9 }],
+  );
+
+  it("gives gross, net and beta-adjusted net in dollars and as shares", () => {
+    expect(morning.gross.dollars).toBe(14_000_000);
+    expect(morning.gross.share).toBeCloseTo(1.4, 9);
+    expect(morning.net.dollars).toBe(2_000_000);
+    expect(morning.net.share).toBeCloseTo(0.2, 9);
+    expect(morning.betaNet.dollars).toBeCloseTo(3_400_000, 6);
+    expect(morning.betaNet.share).toBeCloseTo(0.34, 9);
+  });
+
+  it("sells 17 SPI 200 futures at an index of 8,000", () => {
+    expect(futuresToSell(morning.betaNet.dollars, 8_000)).toBe(17);
+    expect(futuresToSell(0, 8_000)).toBe(0);
+  });
+
+  it("counts the days to sell a position", () => {
+    expect(daysToLiquidate(500_000, 4_000_000, 0.1)).toBeCloseTo(1.25, 9);
+    expect(daysToLiquidate(1_200_000, 2_000_000, 0.15)).toBeCloseTo(4, 9);
+  });
+
+  it("tests the book as if a buy had filled", () => {
+    expect(betaNetAfterBuy(0.08, 150_000, 1.6, 10_000_000)).toBeCloseTo(
+      0.104,
+      9,
+    );
+  });
+
+  it.each([0, -1, NaN, Infinity])("refuses a capital of %d", (capital) => {
+    expect(() => exposure(capital, [], [])).toThrow("capital");
+    expect(() => betaNetAfterBuy(0, 1, 1, capital)).toThrow("capital");
+  });
+
+  it.each([0, -1, NaN])("refuses a position of %d", (value) => {
+    expect(() => exposure(1, [{ value, beta: 1 }], [])).toThrow("value");
+    expect(() => daysToLiquidate(value, 1, 0.1)).toThrow("position");
+  });
+
+  it.each([NaN, Infinity])("refuses a beta of %d", (beta) => {
+    expect(() => exposure(1, [], [{ value: 1, beta }])).toThrow("beta");
+    expect(() => betaNetAfterBuy(0, 1, beta, 1)).toThrow("beta");
+  });
+
+  it("refuses a buy of nothing and a net that is no number", () => {
+    expect(() => betaNetAfterBuy(0, 0, 1, 1)).toThrow("buy");
+    expect(() => betaNetAfterBuy(NaN, 1, 1, 1)).toThrow("netNow");
+  });
+
+  it.each([-1, NaN, Infinity])("has nothing to sell for %d", (net) => {
+    expect(() => futuresToSell(net, 8_000)).toThrow("betaNet");
+  });
+
+  it("refuses an index level of nothing", () => {
+    expect(() => futuresToSell(1, 0)).toThrow("indexLevel");
+  });
+
+  it("refuses a market that trades nothing, or a share of it over 1", () => {
+    expect(() => daysToLiquidate(1, 0, 0.1)).toThrow("dailyValue");
+    expect(() => daysToLiquidate(1, 1, 0)).toThrow("volumeShare");
+    expect(() => daysToLiquidate(1, 1, 1.5)).toThrow("volumeShare");
   });
 });
