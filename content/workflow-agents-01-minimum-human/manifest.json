@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-01-minimum-human",
+  "version": 1,
+  "title": "What “minimum human intervention” really means",
+  "track": "Agents that run the daily work",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa01-ten-steps",
+      "prompt": "The Berkeley and Stanford study: what share of deployed systems that answered run at most 10 steps before a person steps in?",
+      "options": [
+        "74%, so agents are short and supervised",
+        "68%, so most run alone after 10 steps",
+        "68%, so agents are short and supervised",
+        "80%, so most choose their own path"
+      ],
+      "answer": 2,
+      "why": "The study reports 68%. Production agents are short and supervised, so a design that assumes long unattended runs is ahead of the evidence.",
+      "slide": 4
+    },
+    {
+      "id": "wa01-two-rates",
+      "prompt": "Why can you not compare the 84% and the 63% resolution rates that Salesforce published?",
+      "options": [
+        "What counts as resolved is never explained",
+        "The later figure is newer, so it replaces the first",
+        "The two figures describe two different companies",
+        "A rate can be compared only when it goes up"
+      ],
+      "answer": 0,
+      "why": "What “resolved” counts, and why it moved, is not explained. With no definition, the two dates cannot be compared.",
+      "slide": 11
+    },
+    {
+      "id": "wa01-first-two",
+      "prompt": "Which pair comes first in the five questions to ask before you build?",
+      "options": [
+        "Policy written down; interaction kept short",
+        "High volume of cases; text in and text out",
+        "Short interaction; hand-off counts as success",
+        "A trusted database; mistakes undone or caught"
+      ],
+      "answer": 3,
+      "why": "First, a trusted database with an API and access rules. Second, a mistake can be undone or caught cheaply.",
+      "slide": 9
+    },
+    {
+      "id": "wa01-bookings",
+      "prompt": "A made-up case. A booking system has an API and permissions. A cancelled room cannot be restored, and nothing checks first. Policy is current, chats are short, hand-off is success. Verdict?",
+      "options": [
+        "Ready: it passes four of the five questions",
+        "Not ready: it fails the second question",
+        "Ready, if the strongest model does the work",
+        "Not ready: it fails the first question"
+      ],
+      "answer": 1,
+      "why": "The action cannot be undone and has no check before it takes effect. A workflow that fails either of the first two is not ready, however good the model is.",
+      "slide": 9
+    },
+    {
+      "id": "wa01-clerks",
+      "prompt": "A made-up case. An agent “replaced 12 clerks”, worked out from minutes per ticket. Monthly cost rose from 90,000 to 95,000 dollars. Which is right?",
+      "options": [
+        "Cost rose, so the agent saved nothing",
+        "The 12 is measured from ticket data",
+        "They clash, so one must be false",
+        "12 is modelled, cost is measured"
+      ],
+      "answer": 3,
+      "why": "A head count worked out from minutes is a model. The cost is what was spent. They answer different questions, so both can be true.",
+      "slide": 8
+    }
+  ]
+}
