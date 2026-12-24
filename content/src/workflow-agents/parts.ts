@@ -7,6 +7,7 @@ import part05 from "../workflow-agents-05-the-requester";
 import part06 from "../workflow-agents-06-the-approver";
 import part07 from "../workflow-agents-07-the-builder";
 import part08 from "../workflow-agents-08-the-supervisor";
+import part09 from "../workflow-agents-09-eight-boxes";
 import part11 from "../workflow-agents-11-the-code";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
@@ -19,5 +20,6 @@ export const PARTS: readonly DeckSource[] = [
   part06,
   part07,
   part08,
+  part09,
   part11,
 ];
