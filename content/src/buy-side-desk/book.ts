@@ -539,3 +539,28 @@ export function daysToLiquidate(
   }
   return position / (volumeShare * dailyValue);
 }
+
+// Session 9
+
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** The day shares and cash change hands, this many business days on, with no holidays. */
+export function settlementDay(trade: Weekday, businessDays: number): Weekday {
+  const from = WEEKDAYS.indexOf(trade);
+  if (from < 0) {
+    throw new RangeError(`no market trades on a ${trade}`);
+  }
+  if (!(Number.isInteger(businessDays) && businessDays >= 1)) {
+    throw new RangeError(
+      `a cycle is 1 or more business days, and is ${String(businessDays)}`,
+    );
+  }
+  return WEEKDAYS[(from + businessDays) % WEEKDAYS.length] ?? trade;
+}
