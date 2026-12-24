@@ -556,3 +556,123 @@ describe("session 9: the day a trade settles", () => {
     expect(() => settlementDay("Sunday" as Weekday, 2)).toThrow("Sunday");
   });
 });
+
+// Session 8
+import {
+  CAPITAL,
+  DAY,
+  FUND_YEARS,
+  PAID_IN,
+  dayPnl,
+  investorResult,
+  timeWeighted,
+  type Day,
+} from "../src/buy-side-desk/book";
+
+describe("session 8: booking, P&L and NAV", () => {
+  const day = dayPnl(DAY);
+
+  it("explains the worked day line by line", () => {
+    expect(day.position.map(Math.round)).toEqual([8_000, -3_000]);
+    expect(day.trading.map(Math.round)).toEqual([-250]);
+    expect(Math.round(day.interest)).toBe(-121);
+    expect(Math.round(day.borrowFee)).toBe(-33);
+    expect(Math.round(day.commission)).toBe(-25);
+    expect(Math.round(day.total)).toBe(4_571);
+    expect(((day.total / CAPITAL) * 10_000).toFixed(1)).toBe("4.6");
+  });
+
+  it("counts a sale from the fill to the close", () => {
+    const sale = dayPnl({
+      ...DAY,
+      positions: [{ shares: 10_000, from: 6, to: 6.5 }],
+      trades: [{ shares: -4_000, fill: 6.2, close: 6.5 }],
+      borrowedCash: { amount: 0, rate: 0 },
+      borrowedShares: { amount: 0, rate: 0 },
+      commissionBps: 0,
+    });
+    expect(Math.round(sale.total)).toBe(3_800);
+  });
+
+  it("shows a loss on a purchase that closes below its fill", () => {
+    const bought = dayPnl({
+      ...DAY,
+      positions: [{ shares: 8_000, from: 5, to: 5.5 }],
+      trades: [{ shares: 2_000, fill: 5.8, close: 5.5 }],
+      borrowedCash: { amount: 0, rate: 0 },
+      borrowedShares: { amount: 0, rate: 0 },
+      commissionBps: 0,
+    });
+    expect(Math.round(bought.position[0] ?? 0)).toBe(4_000);
+    expect(Math.round(bought.trading[0] ?? 0)).toBe(-600);
+    expect(Math.round(bought.total)).toBe(3_400);
+  });
+
+  it("chains the yearly returns for the time-weighted return", () => {
+    const fund = timeWeighted(FUND_YEARS);
+    expect((fund.total * 100).toFixed(1)).toBe("8.0");
+    expect((fund.yearly * 100).toFixed(1)).toBe("3.9");
+  });
+
+  it("counts every dollar for its time in the money-weighted return", () => {
+    const investor = investorResult(FUND_YEARS, PAID_IN);
+    expect(investor.paidIn).toBe(10_000_000);
+    expect(Math.round(investor.value)).toBe(9_180_000);
+    expect(Math.round(investor.gain)).toBe(-820_000);
+    expect((investor.yearly * 100).toFixed(1)).toBe("-7.5");
+  });
+
+  it("can put the investor above the manager", () => {
+    const investor = investorResult([-0.2, 0.3], PAID_IN);
+    expect(Math.round(investor.gain)).toBe(2_740_000);
+    expect(investor.yearly).toBeGreaterThan(timeWeighted([-0.2, 0.3]).yearly);
+  });
+
+  it("finds a money-weighted return above 100% a year", () => {
+    expect(investorResult([2], [1]).yearly).toBeCloseTo(2, 9);
+  });
+
+  const bad: [string, Partial<Day>, string][] = [
+    [
+      "a price of nothing",
+      { positions: [{ shares: 1, from: 0, to: 1 }] },
+      "from",
+    ],
+    ["no close", { positions: [{ shares: 1, from: 1, to: NaN }] }, "to"],
+    [
+      "a share count that is no number",
+      { positions: [{ shares: NaN, from: 1, to: 1 }] },
+      "shares",
+    ],
+    [
+      "a fill of nothing",
+      { trades: [{ shares: 1, fill: 0, close: 1 }] },
+      "fill",
+    ],
+    [
+      "a trade with no close",
+      { trades: [{ shares: 1, fill: 1, close: -1 }] },
+      "close",
+    ],
+    ["a negative loan", { borrowedCash: { amount: -1, rate: 0 } }, "amount"],
+    [
+      "a rate that is no number",
+      { borrowedShares: { amount: 1, rate: NaN } },
+      "rate",
+    ],
+    ["a negative commission", { commissionBps: -1 }, "commissionBps"],
+  ];
+
+  it.each(bad)("refuses %s", (_, change, name) => {
+    expect(() => dayPnl({ ...DAY, ...change })).toThrow(name);
+  });
+
+  it("refuses returns that cannot be", () => {
+    expect(() => timeWeighted([])).toThrow("returns");
+    expect(() => timeWeighted([-1])).toThrow("return");
+    expect(() => timeWeighted([NaN])).toThrow("return");
+    expect(() => investorResult([0.1], [1, 1])).toThrow("paidIn");
+    expect(() => investorResult([0.1], [-1])).toThrow("paidIn");
+    expect(() => investorResult([0.1], [0])).toThrow("paidIn");
+  });
+});

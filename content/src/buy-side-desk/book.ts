@@ -564,3 +564,163 @@ export function settlementDay(trade: Weekday, businessDays: number): Weekday {
   }
   return WEEKDAYS[(from + businessDays) % WEEKDAYS.length] ?? trade;
 }
+
+// Session 8: booking, P&L and NAV.
+
+/** The days of a year, for one day of a yearly rate. */
+const YEAR_DAYS = 365;
+
+/** A holding from yesterday, and its two closing prices. Short shares are below 0. */
+export interface Holding {
+  readonly shares: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** A trade of today. Shares sold are below 0. */
+export interface Trade {
+  readonly shares: number;
+  readonly fill: number;
+  readonly close: number;
+}
+
+/** Money or shares borrowed, with the yearly rate paid on them (0.044 for 4.4%). */
+export interface Borrowed {
+  readonly amount: number;
+  readonly rate: number;
+}
+
+export interface Day {
+  readonly positions: readonly Holding[];
+  readonly trades: readonly Trade[];
+  readonly borrowedCash: Borrowed;
+  readonly borrowedShares: Borrowed;
+  /** Commission, in basis points of the value traded. */
+  readonly commissionBps: number;
+}
+
+/** One day's profit and loss, line by line. A loss or a cost is below 0. */
+export interface DayPnl {
+  readonly position: readonly number[];
+  readonly trading: readonly number[];
+  readonly interest: number;
+  readonly borrowFee: number;
+  readonly commission: number;
+  readonly total: number;
+}
+
+/** The capital of the worked day. */
+export const CAPITAL = 10_000_000;
+
+/** The day of the guide's worked case: ABC long, XYZ short, DEF bought. */
+export const DAY: Day = {
+  positions: [
+    { shares: 20_000, from: 25, to: 25.4 },
+    { shares: -10_000, from: 40, to: 40.3 },
+  ],
+  trades: [{ shares: 5_000, fill: 10.1, close: 10.05 }],
+  borrowedCash: { amount: 1_000_000, rate: 0.044 },
+  borrowedShares: { amount: 400_000, rate: 0.03 },
+  commissionBps: 5,
+};
+
+function notBelow0(value: number, name: string): void {
+  if (!(Number.isFinite(value) && value >= 0)) {
+    throw new RangeError(
+      `${name} must not be below 0, and is ${String(value)}`,
+    );
+  }
+}
+
+/** One day's cost of something borrowed, below 0. */
+function oneDayCost({ amount, rate }: Borrowed): number {
+  notBelow0(amount, "amount");
+  notBelow0(rate, "rate");
+  return (-amount * rate) / YEAR_DAYS;
+}
+
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+/** The day's P&L from the bottom up: positions, trades, carry and costs. */
+export function dayPnl(day: Day): DayPnl {
+  const position = day.positions.map(({ shares, from, to }) => {
+    finite(shares, "shares");
+    above0(from, "from");
+    above0(to, "to");
+    return shares * (to - from);
+  });
+  const trading = day.trades.map(({ shares, fill, close }) => {
+    finite(shares, "shares");
+    above0(fill, "fill");
+    above0(close, "close");
+    return shares * (close - fill);
+  });
+  notBelow0(day.commissionBps, "commissionBps");
+  const traded = sum(day.trades.map((t) => Math.abs(t.shares) * t.fill));
+  const interest = oneDayCost(day.borrowedCash);
+  const borrowFee = oneDayCost(day.borrowedShares);
+  const commission = (-traded * day.commissionBps) / BPS;
+  const total =
+    sum(position) + sum(trading) + interest + borrowFee + commission;
+  return { position, trading, interest, borrowFee, commission, total };
+}
+
+/** The two yearly returns of the guide's fund. */
+export const FUND_YEARS: readonly number[] = [0.2, -0.1];
+/** What the guide's investor paid in, at the start of each year. */
+export const PAID_IN: readonly number[] = [1_000_000, 9_000_000];
+
+/** The time-weighted return: the years chained, whatever money came in or went out. */
+export function timeWeighted(returns: readonly number[]): {
+  readonly total: number;
+  readonly yearly: number;
+} {
+  if (returns.length === 0) {
+    throw new RangeError("returns must hold a year");
+  }
+  let growth = 1;
+  for (const value of returns) {
+    above0(1 + value, "1 + a return");
+    growth *= 1 + value;
+  }
+  return { total: growth - 1, yearly: growth ** (1 / returns.length) - 1 };
+}
+
+/**
+ * What an investor got who paid `paidIn[i]` in at the start of year i. `yearly` is the
+ * money-weighted return: the one rate at which the payments grow to the final value.
+ */
+export function investorResult(
+  returns: readonly number[],
+  paidIn: readonly number[],
+): {
+  readonly paidIn: number;
+  readonly value: number;
+  readonly gain: number;
+  readonly yearly: number;
+} {
+  timeWeighted(returns);
+  if (paidIn.length !== returns.length) {
+    throw new RangeError("paidIn must have one amount for each year");
+  }
+  paidIn.forEach((amount) => {
+    notBelow0(amount, "paidIn");
+  });
+  const put = sum(paidIn);
+  above0(put, "the total of paidIn");
+  const value = returns.reduce(
+    (held, r, i) => (held + (paidIn[i] ?? 0)) * (1 + r),
+    0,
+  );
+  const grown = (rate: number) =>
+    paidIn.reduce((held, amount) => (held + amount) * (1 + rate), 0);
+  let low = -1;
+  let high = 1;
+  while (grown(high) < value) high *= 2;
+  for (let step = 0; step < 100; step++) {
+    const middle = (low + high) / 2;
+    if (grown(middle) < value) low = middle;
+    else high = middle;
+  }
+  return { paidIn: put, value, gain: value - put, yearly: (low + high) / 2 };
+}
