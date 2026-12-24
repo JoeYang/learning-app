@@ -7,7 +7,10 @@
   "phases": [
     {
       "title": "Who is on the desk, and how is it paid?",
-      "items": ["buy-side-desk-01-the-buy-side"]
+      "items": [
+        "buy-side-desk-01-the-buy-side",
+        "buy-side-desk-02-the-daily-loop"
+      ]
     },
     {
       "title": "What did the trade cost, and what do we own?",

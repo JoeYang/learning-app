@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-02-the-daily-loop",
+  "version": 1,
+  "title": "The people and the daily loop",
+  "track": "How a buy-side desk works",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd2-shortfall-owner",
+      "prompt": "In the daily loop, whose work is measured by implementation shortfall?",
+      "options": [
+        "The risk manager's",
+        "The portfolio manager's",
+        "The trader's",
+        "The operations team's"
+      ],
+      "answer": 2,
+      "why": "Implementation shortfall answers step 4, what did getting in cost. It is the cost between the PM's decision and the fills, and the trader owns that step. A later session splits this cost; not all of it is the trader's.",
+      "slide": 6
+    },
+    {
+      "id": "bsd2-administrator",
+      "prompt": "Why does a fund pay an outside administrator to work out what it is worth?",
+      "options": [
+        "So those who earn fees on the value do not calculate it",
+        "Because only an administrator may hold the fund's assets",
+        "To get market access and algorithms at a lower cost",
+        "So that an outsider sets the limits of the PM"
+      ],
+      "answer": 0,
+      "why": "The people who earn fees on the value should not be the ones who calculate it. The prime broker holds the assets, executing brokers give access, and the risk manager owns the limits.",
+      "slide": 9
+    },
+    {
+      "id": "bsd2-three-records",
+      "prompt": "In step 6, which three records are compared?",
+      "options": [
+        "The fund's, the executing brokers' and the exchange's",
+        "The fund's, the prime broker's and the administrator's",
+        "The analyst's, the PM's and the trader's",
+        "The order system's, the risk manager's and compliance's"
+      ],
+      "answer": 1,
+      "why": "The fund's own records are matched with the prime broker's and the administrator's: two outside views of the same fund.",
+      "slide": 11
+    },
+    {
+      "id": "bsd2-break",
+      "prompt": "The fund's records show 40,000 shares of a stock, the prime broker shows 40,000 and the administrator 38,500. What is this, and whose step?",
+      "options": [
+        "No problem: two of the three records agree",
+        "A cost of execution, for the trader at step 4",
+        "A new size, for the PM to decide at step 2",
+        "A break of 1,500 shares, for operations at step 6"
+      ],
+      "answer": 3,
+      "why": "Reconciling asks if the world agrees with our records, and here it does not: 1,500 shares apart. Operations own step 6, and two agreeing does not close it.",
+      "slide": 5
+    },
+    {
+      "id": "bsd2-limit",
+      "prompt": "A limit lets the book hold A$4,000,000 of retailers. It holds A$3,800,000, and the PM wants A$400,000 more. What should happen?",
+      "options": [
+        "To the trader: the PM decides",
+        "Passes step 3: the order is small",
+        "Stops at step 3: 105% of limit",
+        "Booked, then checked at step 8"
+      ],
+      "answer": 2,
+      "why": "A$3,800,000 and A$400,000 make A$4,200,000, which is 105% of A$4,000,000. Step 3 asks if it is allowed before the trade, and the PM does not own the limits.",
+      "slide": 4
+    }
+  ]
+}
