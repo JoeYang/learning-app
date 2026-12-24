@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-14-practice-desk",
+  "version": 1,
+  "title": "A day on your practice desk",
+  "track": "How a buy-side desk works",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd14-own-ledger",
+      "prompt": "The paper broker shows your positions. Why keep a ledger too?",
+      "options": [
+        "Practice only: at stage 2 the statement takes its place",
+        "To compare two independent records; one cannot be checked",
+        "To correct the broker's fills to the price you had decided on",
+        "To keep the history when you reset the account after a loss"
+      ],
+      "answer": 1,
+      "why": "Reconciliation means comparing two independent records. With one record there is nothing to check.",
+      "slide": 3
+    },
+    {
+      "id": "bsd14-cheapest-stage",
+      "prompt": "You want to practise pre-trade limits as cheaply as possible. Which stage is enough?",
+      "options": [
+        "Stage 2: a paper account, for its real statement",
+        "Stage 3: your own event-driven engine",
+        "Stage 1: a spreadsheet or a notebook",
+        "A live account with very small orders"
+      ],
+      "answer": 2,
+      "why": "Limits need only positions, prices and volumes, and a spreadsheet with no account anywhere has them.",
+      "slide": 4
+    },
+    {
+      "id": "bsd14-no-reset",
+      "prompt": "Why should the paper account never be reset after a bad run?",
+      "options": [
+        "The drawdown rules are the lesson; a reset removes the one consequence",
+        "A reset switches on market impact and borrow fees in the simulator",
+        "A reset leaves a break that can never be closed",
+        "Paper brokers do not allow a reset"
+      ],
+      "answer": 0,
+      "why": "Pretend losses do not hurt, so you bind yourself in advance. A reset goes in the journal as a fund closing.",
+      "slide": 6
+    },
+    {
+      "id": "bsd14-next-open",
+      "prompt": "A made-up case. At stage 1 you decide in the evening to buy. That day's close was A$20.00, the next day's open is A$20.10, and your cost model says 30 basis points. At what price does the order fill?",
+      "options": [
+        "A$20.00",
+        "A$20.10",
+        "A$20.06",
+        "A$20.16"
+      ],
+      "answer": 3,
+      "why": "Every order fills at the next day's open plus your cost model: A$20.10 plus 30 basis points is about A$20.16.",
+      "slide": 4
+    },
+    {
+      "id": "bsd14-ticket",
+      "prompt": "A made-up case, with the DEF limits. An A$600,000 buy of a new stock: gross 140% to 146%, net 2% to 8%, 0.3 days to sell. What breaks?",
+      "options": [
+        "Gross, at 146% of capital",
+        "The position limit",
+        "Net beta, at 8%",
+        "Nothing: it passes"
+      ],
+      "answer": 1,
+      "why": "The position limit is A$500,000. Gross 146% is under 200%, net 8% is within ±10%, and 0.3 days is under 2.0.",
+      "slide": 9
+    }
+  ]
+}

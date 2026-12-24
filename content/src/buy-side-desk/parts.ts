@@ -12,6 +12,7 @@ import part10 from "../buy-side-desk-10-performance";
 import part11 from "../buy-side-desk-11-risk";
 import part12 from "../buy-side-desk-12-review";
 import part13 from "../buy-side-desk-13-index-arbitrage";
+import part14 from "../buy-side-desk-14-practice-desk";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -28,4 +29,5 @@ export const PARTS: readonly DeckSource[] = [
   part11,
   part12,
   part13,
+  part14,
 ];
