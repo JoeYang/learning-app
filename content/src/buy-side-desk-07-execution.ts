@@ -90,7 +90,7 @@ const calmGone = shareWhereImpactIs(EDGE_BPS, CALM);
 
 const deck: DeckSource = {
   id: "buy-side-desk-07-execution",
-  version: 1,
+  version: 2,
   title: "Execution: what getting in costs",
   track: TRACK,
   engine: ENGINE,
@@ -103,10 +103,10 @@ const deck: DeckSource = {
 
     principle(
       "Lost between decision and fill",
-      `<p>The buy-side scores execution as ${hl("money lost between the decision and the fill")}.</p>` +
+      `<p>The buy-side measures execution by the ${hl("money lost on the way from decision to fill")}.</p>` +
         `<p>The measure is <b>implementation shortfall</b>.</p>` +
         `<p>Imagine a <b>paper portfolio</b>: it bought everything at the decision price, for free. The shortfall is its gap to what really happened.</p>`,
-      "Here is the principle. The buy side scores execution as money lost between the decision and the fill. The measure is called implementation shortfall. Picture two portfolios. The first is on paper: it bought everything the manager wanted, at the price on the screen when they decided, and it paid nothing to do it. The second is the real one, with its real fills and its real fees. The gap between them is the shortfall. It is the price of turning an idea into shares.",
+      "Here is the principle. The buy side measures execution by the money lost on the way from the decision to the fill. The measure is called implementation shortfall. Picture two portfolios. The first is on paper: it bought everything the manager wanted, at the price on the screen when they decided, and it paid nothing to do it. The second is the real one, with its real fills and its real fees. The gap between them is the shortfall. It is the price of turning an idea into shares.",
     ),
 
     rule(
@@ -134,7 +134,7 @@ const deck: DeckSource = {
           owned("Explicit", "No owner named", "Commission, fees, taxes"),
         ],
       ),
-      "The gap splits into four parts. This is the standard textbook form. Delay: the price moved between the decision and the order reaching the market. That belongs to the portfolio manager and the process. Impact: the fills were worse than the price when the order arrived, because the order itself pushed the price. That belongs to the trader and the algorithm. Opportunity cost: part of the order never filled, and the stock went on without you. It is the price of being too patient. Last, explicit costs: commission, fees and taxes. The split matters because the parts have different owners.",
+      "The gap splits into four parts. This is the standard textbook form. Delay: after the decision, the price moved before the order got to the market. That belongs to the portfolio manager and the process. Impact: the order itself pushed the price, so its fills were worse than the price it found on arrival. That belongs to the trader and the algorithm. Opportunity cost: some shares were never filled, and the stock moved on without you. It is the price of being too patient. Last, explicit costs: commission, fees and taxes. The split matters because the parts have different owners.",
     ),
     rule(
       "Four benchmarks",
@@ -165,7 +165,7 @@ const deck: DeckSource = {
           1,
           `A stock with ${percent(VOLATILITY)} daily volatility. Four times the size, twice the cost per share.`,
         ),
-      "Now, why size costs. Many studies find that the price impact of an order is roughly the daily volatility of the stock, times the square root of the order's share of daily volume, times a constant near one. One of them is by Toth and co-authors, in twenty eleven, on futures trades by Capital Fund Management. Take a stock with two percent daily volatility. One percent of a day's volume costs about twenty basis points. Four percent costs forty. Ten percent, sixty-three. Twenty-five percent, a hundred. Four times the size costs twice as much per share.",
+      "Now, why size costs. Many studies find a pattern in the price impact of an order. It is roughly the daily volatility of the stock, multiplied by the square root of the order size as a share of a day's volume, and by a constant close to one. One of them is by Toth and co-authors, in twenty eleven, on futures trades by Capital Fund Management. Take a stock with two percent daily volatility. One percent of a day's volume costs about twenty basis points. Four percent costs forty. Ten percent, sixty-three. Twenty-five percent, a hundred. Four times the size costs twice as much per share.",
     ),
     rule(
       "A scale from real trades",
@@ -183,7 +183,7 @@ const deck: DeckSource = {
           `At ${percent(gone)}, impact reaches ${bps(impactBps(VOLATILITY, gone))} bps: nothing left`,
         ]) +
         `<p>This is why funds close to new money.</p>`,
-      "This leads to capacity. Cost per dollar rises with size, so every strategy has a size at which costs eat the whole edge. Take an idea worth thirty basis points a trade, in our stock with two percent volatility. Trade one percent of the daily volume, and impact is about twenty basis points, so money is left. Trade two and a quarter percent, and impact reaches thirty. Nothing is left. This is why funds close to new money.",
+      "This leads to capacity. Cost per dollar rises with size, so for any strategy there is a size where costs take all of the edge. Take an idea worth thirty basis points a trade, in our stock with two percent volatility. Trade one percent of the daily volume, and impact is about twenty basis points, so money is left. Trade two and a quarter percent, and impact reaches thirty. Nothing is left. This is why funds close to new money.",
     ),
 
     example(
@@ -253,14 +253,14 @@ const deck: DeckSource = {
     ),
     example(
       "On your practice desk",
-      `<p>${hl("Paper fills are too kind.")}</p>` +
+      `<p>${hl("Paper fills are too generous.")}</p>` +
         `<p>One paper broker's documentation says its simulator leaves out market impact, queue position and latency slippage.</p>` +
         steps([
-          "Add a cost model: half the spread plus the square-root rule",
+          "Add a cost model: the square-root rule plus half the spread",
           "Record three prices: decision, arrival, fill",
           "Compute the shortfall each evening",
         ]),
-      "On a practice desk, paper fills are too kind. One paper broker's documentation says its simulator does not model market impact, queue position or slippage from latency. Another fills from the top of the order book only. So add your own cost model: half the spread, plus the square root rule. Then record three prices for every order: the price at the decision, the price at arrival, and the price of the fill. Each evening, compute the shortfall. The split then shows where the money goes.",
+      "On a practice desk, fills on paper are too generous. According to one paper broker's documentation, market impact, queue position and latency slippage are all missing from its simulator. Another one fills only at the top of the order book. So add a cost model of your own, made of the square root rule plus half the spread. Then record three prices for every order: the price at the decision, the price at arrival, and the price of the fill. Each evening, compute the shortfall. The split then shows where the money goes.",
     ),
 
     questionSlide({
