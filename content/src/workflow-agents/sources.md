@@ -133,6 +133,28 @@ One row per fact. The course is made from a private study guide; "Guide 11" is i
 | Approval fatigue is like alert fatigue; track volume per person, time to decide, share overridden                                                                                                        | Guide 6                                  |                                                  |
 | A refund of 45.00 for a late parcel; a card for 12 tickets with 3 refunds                                                                                                                                | Made up for the questions                | "A made-up case"                                 |
 
+## Session 8: The supervisor: running it on Monday morning
+
+| Fact                                                                                                                                                         | Source                                       | Doubt                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | ------------------------ |
+| Session 8 of 18; facts as of December 2026                                                                                                                   | Course plan; guide's reading date            |                          |
+| A live agent has an owner who reads samples, sorts failures into content, behaviour or system, fixes causes and decides when the dial moves                  | Guide 8                                      |                          |
+| The dial, how much an agent may do alone, is taught in session 4                                                                                             | Course plan                                  |                          |
+| Fin, formerly Intercom and part of Salesforce since September 2026, names four jobs that surround a live agent; one person may hold them all in a small firm | Guide 8; Fin; Salesforce                     | "A vendor's description" |
+| No published data was found on how many agents one person can supervise                                                                                      | Guide 8 and "What the research did not find" | "no published figure"    |
+| Content: the policy says 14 days, the FAQ 30. Behaviour: correct but cold. System: the order lookup timed out. Each has its own fix                          | Guide 8, its table                           |                          |
+| GitHub's five signs for stepping in on coding agents, and its instruction not to wait for the finish                                                         | Guide 8; GitHub blog                         |                          |
+| The support desk versions of those signs: repeated tool errors, more handovers, a question asked again                                                       | Guide 8                                      |                          |
+| Bainbridge's 1983 paper Ironies of Automation: the operator may matter more as control systems advance, and gets less practice                               | Guide 8; the paper                           |                          |
+| Data and Society's 2026 report The Oversight Fallacy: knowledge, observation, control, means to intervene                                                    | Guide 8; the report                          |                          |
+| Keep the supervisor practised: some cases by hand, and rehearsals of turning the agent off                                                                   | Guide 8                                      |                          |
+| Priya's figures at 9:00 on Monday: tickets 212; share handled with no person 71%; automatic refunds 9; cards 31, of which rejected 4                         | Guide 8, its journey                         | "made-up"                |
+| 9:10 and 9:30: 20 sampled conversations and the 4 rejected cards; a delivery date without support in the order data; a system failure added to the test set  | Guide 8, its journey                         | "made-up"                |
+| 9:45 and Friday: gift orders are not in the policy, a content fix; the test set passes and the dial waits another week                                       | Guide 8, its journey                         | "made-up"                |
+| The supervisor as service owner, and the remedies of drills and hands-on work                                                                                | Guide 8, "In ops terms"                      |                          |
+| Made-up question case: delivery costs 6 dollars in the price list and 4 on an old help page                                                                  | Made up for a question                       |                          |
+| Made-up question case: by 10 on a Wednesday, 30 of 60 tickets handed over                                                                                    | Made up for a question                       |                          |
+
 ## Session 11: The refund desk, part 2: the code that matters
 
 | Fact                                                                                                                                                                                                                      | Source                                                     | Doubt                                                               |
