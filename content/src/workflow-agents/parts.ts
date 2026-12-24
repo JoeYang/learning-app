@@ -12,6 +12,7 @@ import part10 from "../workflow-agents-10-the-design";
 import part11 from "../workflow-agents-11-the-code";
 import part12 from "../workflow-agents-12-shadow-to-autonomy";
 import part13 from "../workflow-agents-13-seeing-what-it-did";
+import part14 from "../workflow-agents-14-evals";
 
 /** The sessions of the course that are written so far, in the order of the topic. */
 export const PARTS: readonly DeckSource[] = [
@@ -28,4 +29,5 @@ export const PARTS: readonly DeckSource[] = [
   part11,
   part12,
   part13,
+  part14,
 ];
