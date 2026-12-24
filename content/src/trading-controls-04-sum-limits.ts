@@ -31,7 +31,7 @@ const SOURCE_GS2 = `<span class="small">SEC order and press release, 2015</span>
 
 const deck: DeckSource = {
   id: "trading-controls-04-sum-limits",
-  version: 1,
+  version: 2,
   title: "Limits on the sum",
   track: TRACK,
   engine: ENGINE,
@@ -173,7 +173,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Count open buys as filled: 20,000 + 28,000 + 4,000 = 52,000, over the 50,000 limit. The order itself is inside the 5,000-share order limit, which is why the per-order check cannot catch it.",
-      say: "The limit is 50,000 shares, and the per-order limit is 5,000. A desk holds 20,000 shares and has 28,000 of buys open. A buy of 4,000 arrives. By our rule, what happens? Tap the answer you think is right.",
       teaches: heading("Rules", "Open orders count too"),
     }),
     questionSlide({
@@ -188,7 +187,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The loss is 30,000 shares times 4 dollars: 120,000 dollars, over the 100,000 loss limit. The size is still inside its limit, which is why a loss limit is a separate control.",
-      say: "A desk holds 30,000 shares, with a size limit of 50,000 and a loss limit of 100,000 dollars. ACME falls 4 dollars. What stops new risk? Tap the answer you think is right.",
       teaches: heading("Rules", "A loss limit for the day"),
     }),
     questionSlide({
@@ -203,7 +201,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Desk 3 would hold 16 million, inside its 20 million. But the firm would hold 18 + 17 + 12 + 4 = 51 million, over 50. Only the firm count sees the sum of the desks.",
-      say: "Three desks are long 18, 17 and 12 million dollars. Each desk may hold 20 million, and the firm may hold 50 million. Desk 3 sends a buy for 4 million. Which limit rejects it? Tap the answer you think is right.",
       teaches: heading("Rules", "A limit at every level"),
     }),
     questionSlide({
@@ -218,7 +215,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The fault buys 20,000 shares a second. 100,000 shares are reached after 5 seconds (200 orders), and order 201 is rejected. A limit twice as wide costs twice as much before it fires: 5 million dollars, not 2.5.",
-      say: "Same fault: 500 shares, forty orders a second. This time the desk's position limit is 100,000 shares. When does it first reject an order? Tap the answer you think is right.",
       teaches: heading("Cases", "The bad morning: the limit trips"),
     }),
     questionSlide({
@@ -233,7 +229,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A footnote says the firm would not have exceeded the threshold that day, even with the missing flows counted. The order still found the control deficient: a 30-minute count, no automated stop, and gaps in what was counted.",
-      say: "In the SEC's order on Goldman, what is said about the capital threshold on the twentieth of August, 2013? Tap the answer you think is right.",
       teaches: heading("Cases", "Goldman Sachs: the total-exposure control"),
     }),
   ],

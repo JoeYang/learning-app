@@ -27,7 +27,7 @@ import {
 
 const deck: DeckSource = {
   id: "trading-controls-11-exchange",
-  version: 1,
+  version: 2,
   title: "The exchange's own safeguards",
   track: TRACK,
   engine: ENGINE,
@@ -164,7 +164,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The exchange's automatic safeguards watch prices in the market: the bands, the pauses, the index. None of them knows your position or your loss, so your own limits stay.",
-      say: "A desk plans to drop its own position limit, because the exchange's price bands and pauses will stop any runaway algo. What is the flaw? Tap the answer you think is right.",
       teaches: heading("Principle", "The last layer"),
     }),
     questionSlide({
@@ -174,7 +173,6 @@ const deck: DeckSource = {
       options: ["$55.00", "$50.50", "$52.50", "$52.00"],
       answer: 2,
       why: "The band is 5% of the reference price either side: 5% of 50 dollars is 2.50, so the upper band is 52.50. Trades outside the bands are prevented.",
-      say: "ACME is a top-tier stock with a reference price of fifty dollars and a five percent band. What is the highest price at which it can trade? Tap the answer you think is right.",
       teaches: heading("Rules", "Price bands for one stock"),
     }),
     questionSlide({
@@ -189,7 +187,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The stock is in a limit state at 9:40:00. If it is not out within 15 seconds, the primary exchange declares a pause: at 9:40:15, for five minutes, which may be extended by five more.",
-      say: "ACME's national best bid reaches its upper band at nine forty exactly, and stays there, and nothing clears it. When does the pause start, and how long is it at first? Tap the answer you think is right.",
       teaches: heading("Rules", "Limit state, then a pause"),
     }),
     questionSlide({
@@ -204,7 +201,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The bands are 47.50 to 52.50, so 48 is inside them. In normal hours, a trade in an LULD stock is not reviewable under FINRA Rule 11892 unless it is on a short list, such as a trade outside the bands from a systems issue.",
-      say: "In normal hours a bug sells ACME at forty eight dollars off exchange, and the trade is reported to FINRA. The price bands are forty seven fifty to fifty two fifty. Can the firm get the trade cancelled as clearly erroneous? Tap the answer you think is right.",
       teaches: heading("Rules", "When a trade is cancelled"),
     }),
     questionSlide({
@@ -219,7 +215,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A market order takes the best price available, whatever it is. The staff report says that if the only liquidity available is a stub quote, the market order will execute against that price.",
-      say: "It is the sixth of May 2010, before price bands existed. The only bids left on a stock are stub quotes at one cent. A market sell order reaches the exchange. What happens? Tap the answer you think is right.",
       teaches: heading("Cases", "6 May 2010: stub quotes"),
     }),
   ],

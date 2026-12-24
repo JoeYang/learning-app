@@ -27,7 +27,7 @@ import {
 
 const deck: DeckSource = {
   id: "trading-controls-08-inputs",
-  version: 1,
+  version: 2,
   title: "Trusting the inputs",
   track: TRACK,
   engine: ENGINE,
@@ -161,7 +161,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Age is the clock now minus the exchange's stamp, not the arrival time. A late feed delivers old prices that look new, so this price is 5 seconds old, over the 2-second limit.",
-      say: "ACME's price arrives now, but the exchange stamped it five seconds ago. The staleness limit is two seconds, and the clocks agree. Is the price stale? Tap the answer you think is right.",
       teaches: heading("Rules", "How old is this price?"),
     }),
     questionSlide({
@@ -176,7 +175,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Outside an auction a bid above the offer cannot be real, so the data is wrong or old. Do not trade it and do not guess which side is right: flag it and stop quoting.",
-      say: "In continuous trading on one exchange, ACME's book shows a best bid of 50.10 and a best offer of 50.05. What should a quoting engine do? Tap the answer you think is right.",
       teaches: heading("Rules", "A book that is crossed"),
     }),
     questionSlide({
@@ -191,7 +189,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A 20 percent move between two updates is beyond what the check allows, and bad ticks are likelier than news. Hold the price and ask a second source or a person. Do not trade through it.",
-      say: "ACME's price jumps from fifty dollars to forty dollars in one update, with no news in sight. What does the input check do? Tap the answer you think is right.",
       teaches: heading("Rules", "A jump too big to believe"),
     }),
     questionSlide({
@@ -206,7 +203,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The stale-price check pulls the quotes at 9:45:02, when the last price is two seconds old. Only the fills in that one second after the drop are lost, not the 50,000 shares (about 100,000 dollars) taken before the position limit trips.",
-      say: "The quoting engine's feed stops at nine forty-five. Its stale price limit is two seconds. When does it pull its quotes? Tap the answer you think is right.",
       teaches: heading("Cases", "The bad morning's cousin: quoting blind"),
     }),
     questionSlide({
@@ -221,7 +217,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Nasdaq's alert says every participant approved a regulatory halt for all trading in Nasdaq-listed securities. Quoting and trading resumed at 15:25 the same day, so the exchange did not close.",
-      say: "On the twenty-second of August 2013 the consolidated quote feed for Nasdaq-listed stocks stopped, while the trade feeds kept working. What does Nasdaq's alert say happened to trading? Tap the answer you think is right.",
       teaches: heading("Cases", "22 August 2013: the shared feed went dark"),
     }),
   ],

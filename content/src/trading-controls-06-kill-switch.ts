@@ -30,7 +30,7 @@ const SOURCE_TSE = `<span class="small">TSE statement, 12 Dec 2005 (English, uno
 
 const deck: DeckSource = {
   id: "trading-controls-06-kill-switch",
-  version: 1,
+  version: 2,
   title: "The kill switch",
   track: TRACK,
   engine: ENGINE,
@@ -161,7 +161,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Pull the smallest level that surely holds the fault. Here the logs and the lack of shared code show where it is, so a bigger kill would only cost the other four strategies their trading.",
-      say: "Logs show clearly that only strategy 3, of the desk's five, sends the runaway orders. The strategies share no code. By our guidance, what do you pull? Tap the answer you think is right.",
       teaches: heading("Rules", "Levels"),
     }),
     questionSlide({
@@ -176,7 +175,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Blocking new orders does nothing to orders already at the exchange. Only a cancel removes them, which is why a kill blocks first and cancels second.",
-      say: "A kill blocks new orders but cancels nothing. Thirty orders are open at the exchange. What happens to them? Tap the answer you think is right.",
       teaches: heading("Rules", "What a kill does"),
     }),
     questionSlide({
@@ -191,7 +189,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Closing the position is a separate decision. A kill stops the harm growing; by our guidance, whether to sell now, sell slowly or hold is for a person, not for a system that may still be faulty.",
-      say: "After a kill, the desk is long 80,000 shares. By our guidance, what should the kill switch do about them? Tap the answer you think is right.",
       teaches: heading("Rules", "Closing is a separate decision"),
     }),
     questionSlide({
@@ -206,7 +203,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Cancel on disconnect makes the exchange cancel the session's open orders when it sees the session drop. It covers a dead system. It does not help when the system is alive and wrong.",
-      say: "At 10:00 the server that holds a firm's session with the exchange loses power, with 100 orders open. The session has cancel on disconnect turned on. What happens to the open orders? Tap the answer you think is right.",
       teaches: heading("Rules", "Cancel on disconnect"),
     }),
     questionSlide({
@@ -221,7 +217,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Mizuho sent cancels, and the order was not cancelled, because the exchange's system did not process them. A kill must check from the exchange's replies that each cancel worked. The exchange also said the direct cause of the price volatility was Mizuho's erroneous order.",
-      say: "Mizuho's cancels were sent while executions were being processed, and the exchange did not accept them. What does that show about a kill switch? Tap the answer you think is right.",
       teaches: heading("Cases", "Mizuho Securities, 2005: the cancel"),
     }),
   ],

@@ -1,9 +1,9 @@
 {
   "id": "trading-controls-02-how-systems-fail",
-  "version": 1,
+  "version": 2,
   "title": "How trading systems fail",
   "track": "Trading system controls",
-  "minutes": 9,
+  "minutes": 8,
   "kind": "deck",
   "entry": "index.html",
   "questions": [

@@ -41,7 +41,7 @@ const SERVERS = `<svg viewBox="0 0 360 66" width="360" role="img" aria-label="Ei
 
 const deck: DeckSource = {
   id: "trading-controls-09-change",
-  version: 1,
+  version: 2,
   title: "Change is the biggest risk",
   track: TRACK,
   engine: ENGINE,
@@ -165,7 +165,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A large order gets four questions: how big, who approved it, how fast does it go in, and how do I cancel it. A release gets the same four: start small, a second person, stages, and a way back.",
-      say: "A desk will release new algo code before Monday's open. Which plan treats the release like a large order? Tap the answer you think is right.",
       teaches: heading("Principle", "A release is a risk event"),
     }),
     questionSlide({
@@ -180,7 +179,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Dead code is still code something can run, so delete it. And a new meaning gets a new flag: reuse an old one, and any copy of the old code reads it with its old meaning.",
-      say: "A new feature needs a switch. An old switch, peg, is unused, but its old code is still on the servers. What does the rule say? Tap the answer you think is right.",
       teaches: heading("Rules", "Dead code, and flags never reused"),
     }),
     questionSlide({
@@ -195,7 +193,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Going back is itself a change. The old version has never run with today's settings and flags, so check what it does with them before you put it on a live system.",
-      say: "A release misbehaved at nine thirty-one, and trading is already stopped. Going back means old code on every server, while today's new flag stays switched on. What must be checked before the rollback? Tap the answer you think is right.",
       teaches: heading("Rules", "Know the way back"),
     }),
     questionSlide({
@@ -210,7 +207,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "5,000 shares at 500 a time is 10 orders. At 40 orders a second, 10 orders take a quarter of a second, with 250,000 dollars held. The normal 50,000-share limit would take 100 orders and 2.5 seconds.",
-      say: "The release's first day has a five thousand share position limit, a tenth of normal. The fault sends buys of five hundred shares, forty a second. When does the limit trip? Tap the answer you think is right.",
       teaches: heading("Cases", "The bad morning's release"),
     }),
     questionSlide({
@@ -225,7 +221,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The order says the action worsened the problem: with the new code gone, more incoming parent orders activated the Power Peg code that was still present on those servers.",
-      say: "In the SEC's order, one of Knight's attempts to fix the problem was to uninstall the new code from the seven servers that had it. What did that do? Tap the answer you think is right.",
       teaches: heading("Cases", "Knight: forty-five minutes"),
     }),
   ],

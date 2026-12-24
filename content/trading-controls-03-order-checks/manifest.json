@@ -1,6 +1,6 @@
 {
   "id": "trading-controls-03-order-checks",
-  "version": 1,
+  "version": 2,
   "title": "Checks on each order",
   "track": "Trading system controls",
   "minutes": 8,

@@ -40,7 +40,7 @@ const CHAIN = `<svg viewBox="0 0 360 80" width="360" role="img" aria-label="A ch
 
 const deck: DeckSource = {
   id: "trading-controls-10-watching",
-  version: 1,
+  version: 2,
   title: "Watching: alerts and people",
   track: TRACK,
   engine: ENGINE,
@@ -173,7 +173,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The alert reached a person, and they understood it, so two tests passed. The third failed: the person who saw it was not allowed to stop trading. Decide who may stop, in advance.",
-      say: "An alert reaches the support analyst within a second, and they understand it at once. But only the desk head may stop trading, and the head cannot be reached. Which test fails? Tap the answer you think is right.",
       teaches: heading("Principle", "Reach, read, allowed"),
     }),
     questionSlide({
@@ -183,7 +182,6 @@ const deck: DeckSource = {
       options: ["Position", "Profit and loss", "Reject rate", "Fill rate"],
       answer: 0,
       why: "A flat price leaves profit and loss flat. Fills and rejects look normal. Only the position grows.",
-      say: "A buy-only algo keeps buying ACME at a flat fifty dollars. Every order fills, as on a normal morning. Which number shows the fault? Tap the answer you think is right.",
       teaches: heading("Rules", "Four numbers to watch"),
     }),
     questionSlide({
@@ -198,7 +196,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "An alert that fires daily and needs no action teaches people to ignore alerts, including the one that matters. Keep few alerts, each with an owner and a next step. The rest become reports.",
-      say: "An alert fires about forty times a day. It has never needed any action, and the team has stopped reading it. By our guidance, what should happen to it? Tap the answer you think is right.",
       teaches: heading("Rules", "Few alerts, each with an owner"),
     }),
     questionSlide({
@@ -213,7 +210,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The buying runs at 1 million dollars a second, 20,000 shares at 50 dollars. Forty seconds is 40 million dollars. Each second spent asking for permission is paid for in the market.",
-      say: "In the bad morning, ACME is bought at one million dollars a second. The alert reaches the person within seconds, but they must ask the desk head first, and press stop forty seconds after the first order. How much has the desk bought? Tap the answer you think is right.",
       teaches: heading("Cases", "Who sees what, and when"),
     }),
     questionSlide({
@@ -228,7 +224,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The FCA's notice says the 711 messages were listed in a single alert where only the first 18 lines were immediately visible. A screen for a person with seconds puts the worst first, and does not bury it in a list.",
-      say: "Citi's pop-up mixed seven hundred and eleven hard and soft warnings in one list, eighteen lines visible at a time. Which rule of this session did that screen break? Tap the answer you think is right.",
       teaches: heading("Rules", "Readable in seconds"),
     }),
   ],

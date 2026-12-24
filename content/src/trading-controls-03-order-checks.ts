@@ -45,7 +45,7 @@ const COLLAR = `<svg viewBox="0 0 360 104" width="360" role="img" aria-label="A 
 
 const deck: DeckSource = {
   id: "trading-controls-03-order-checks",
-  version: 1,
+  version: 2,
   title: "Checks on each order",
   track: TRACK,
   engine: ENGINE,
@@ -168,7 +168,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The band is $47.50 to $52.50. A buy at $53.00 is above it, so it is rejected. A sell at $48.00, a buy at $52.00 and a sell at $50.50 are all inside the band.",
-      say: "A collar of five percent around a reference price of fifty dollars rejects any price outside its band. Which of these orders does it reject? Tap the answer you think is right.",
       teaches: heading("Rules", "Price collars"),
     }),
     questionSlide({
@@ -183,7 +182,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "4,000 shares is under the 5,000 size cap. But 4,000 shares at $500.00 is $2,000,000, over the $250,000 value cap. Only the value cap stops it.",
-      say: "Caps: five thousand shares and two hundred fifty thousand dollars an order. A trader means four thousand ACME at fifty dollars but types five hundred dollars. Which cap stops the order? Tap the answer you think is right.",
       teaches: heading("Rules", "Caps on size and value"),
     }),
     questionSlide({
@@ -198,7 +196,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The collar still runs from $47.50 to $52.50, so $52.00 passes, though it is about 18 percent over the market. The stale reference made the check wrong.",
-      say: "A five percent collar uses a reference price that froze at fifty dollars. ACME now trades at forty-four dollars. A buy at fifty-two dollars arrives. What does the check do? Tap the answer you think is right.",
       teaches: heading("Rules", "A stale reference price"),
     }),
     questionSlide({
@@ -213,7 +210,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Each order is 500 shares and $25,000, a market order in an allowed symbol. Suppose the collar moves with the last trade. Every check passes it. A check that reads one order cannot see the sum of 2,400 of them.",
-      say: "In the bad morning, every order meets all the checks of this session. Why can none of them stop it? Tap the answer you think is right.",
       teaches: heading("Cases", "The bad morning: every order passes"),
     }),
     questionSlide({
@@ -228,7 +224,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The notice says: “The main absence was a notional basket-level limit in the form of a hard block”. It would have cancelled all the orders. The New York desk had one; the desk in this case did not.",
-      say: "The FCA's final notice names the main missing control, one that would have cancelled the whole basket. Which one? Tap the answer you think is right.",
       teaches: heading("Cases", "Citigroup, 2022: hard and soft"),
     }),
   ],

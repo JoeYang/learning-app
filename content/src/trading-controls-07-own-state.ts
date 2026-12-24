@@ -44,7 +44,7 @@ const LIFE = `<svg viewBox="0 0 360 172" width="360" role="img" aria-label="The 
 
 const deck: DeckSource = {
   id: "trading-controls-07-own-state",
-  version: 1,
+  version: 2,
   title: "Knowing your own state",
   track: TRACK,
   engine: ENGINE,
@@ -175,7 +175,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Where the views may differ, assume the worse case: the larger position is the one that can hurt. The drop copy is the independent view. A limit that trusted the engine's own books would see no risk at all.",
-      say: "The engine's books say it is flat in ACME. The drop copy says it is long ten thousand shares. Which does the risk limit use? Tap the answer you think is right.",
       teaches: heading("Principle", "Assume the worse case"),
     }),
     questionSlide({
@@ -190,7 +189,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A timeout means you do not know. The order may have filled, with the report lost. Hold it as unknown, count it as traded for the limits because a buy adds to the position, and ask the exchange for its status.",
-      say: "The engine is flat in ACME and sends a buy of one thousand shares. Thirty seconds pass with no reply of any kind. How does it hold the order? Tap the answer you think is right.",
       teaches: heading("Rules", "After a timeout, unknown"),
     }),
     questionSlide({
@@ -205,7 +203,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A resend with the same id is recognised as the same order, and refused if the first one arrived. A fresh id looks like a new order, and the exchange accepts it.",
-      say: "The link dropped after the engine sent a buy of two thousand ACME shares, and it must resend. The exchange refuses ids it has already seen today. Which resend avoids a second order? Tap the answer you think is right.",
       teaches: heading("Rules", "One id per order"),
     }),
     questionSlide({
@@ -220,7 +217,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The limit counts what the books record, and the books record no fills, so it sees a flat position. Only a copy of the fills from outside the engine, the drop copy, shows the true position.",
-      say: "A position limit reads the engine's own books. A fault stops the engine recording its fills, and ACME buys keep filling. What does the limit see? Tap the answer you think is right.",
       teaches: heading("Cases", "The bad morning: a blind engine"),
     }),
     questionSlide({
@@ -235,7 +231,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Until you know, assume the worse case. A marketable buy that adds to the position may well have filled, so the limits should count it as traded until the exchange says what happened.",
-      say: "A firm, flat in Facebook, sent a marketable buy before the IPO cross and has no confirmation. For its limits, the order is which of these? Tap the answer you think is right.",
       teaches: heading("Cases", "Facebook: hours without confirmations"),
     }),
   ],
