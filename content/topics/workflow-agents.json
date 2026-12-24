@@ -37,7 +37,8 @@
       "items": [
         "workflow-agents-13-seeing-what-it-did",
         "workflow-agents-14-evals",
-        "workflow-agents-15-slos"
+        "workflow-agents-15-slos",
+        "workflow-agents-16-guardrails"
       ]
     }
   ]

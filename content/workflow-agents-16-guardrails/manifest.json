@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-16-guardrails",
+  "version": 1,
+  "title": "Guardrails: limiting the blast radius",
+  "track": "Agents that run the daily work",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa16-control",
+      "prompt": "A made-up case. An agent's prompt says never to delete the production database. Which change turns that rule into a control?",
+      "options": [
+        "Repeat the rule at the end of the prompt",
+        "Have the model restate the rule before each call",
+        "Give the agent no credential that reaches it",
+        "Add examples of the agent refusing to delete"
+      ],
+      "answer": 2,
+      "why": "Only this one lives outside the model, so it works even if the model errs. The other three still ask the model to remember.",
+      "slide": 2
+    },
+    {
+      "id": "wa16-three",
+      "prompt": "Which three properties does Meta's Agents Rule of Two name?",
+      "options": [
+        "A large model, a long context, many tools",
+        "Untrusted input, private access, power to act",
+        "No logs, no spending cap, no kill switch",
+        "A wrong model, a slow approver, a weak filter"
+      ],
+      "answer": 1,
+      "why": "Input you cannot trust, access to what is sensitive or private, and the power to change or send. No more than two in a session.",
+      "slide": 4
+    },
+    {
+      "id": "wa16-around",
+      "prompt": "In the Railway case, why would a policy check on the agent's tool calls not have stopped the deletion?",
+      "options": [
+        "The check would run only after the delete finished",
+        "The model would talk the check into approving it",
+        "The check would cover money but not databases",
+        "A token found on disk took the call around it"
+      ],
+      "answer": 3,
+      "why": "A check sees only the calls that pass through it. The agent used a token it found on disk, so keep credentials where the agent cannot read them.",
+      "slide": 7
+    },
+    {
+      "id": "wa16-mail",
+      "prompt": "A made-up case. An assistant reads incoming customer emails, looks up account records and sends replies. Which plan fits the Rule of Two?",
+      "options": [
+        "A person approves each reply before it goes",
+        "A filter strips instructions, then it sends alone",
+        "The prompt says to ignore orders found in emails",
+        "It sends alone, up to 20 replies a day"
+      ],
+      "answer": 0,
+      "why": "It has all three properties, so it should not run alone: it needs supervision, such as human approval. A filter is never enough alone, a prompt is guidance, and a cap only limits the total.",
+      "slide": 4
+    },
+    {
+      "id": "wa16-first",
+      "prompt": "A made-up case. A records agent has no guardrails yet. Which does this course's order put first?",
+      "options": [
+        "A filter for hostile instructions",
+        "A limit of 10 deletes in a day",
+        "A person's approval for each delete",
+        "A token that reaches only the task's records"
+      ],
+      "answer": 3,
+      "why": "Scoped credentials come first: they limit what the agent can reach. Approval, caps and filters come later in this course's order.",
+      "slide": 6
+    }
+  ]
+}
