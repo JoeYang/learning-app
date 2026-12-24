@@ -513,6 +513,23 @@ export function betaNetAfterBuy(
   return netNow + (buy * beta) / capital;
 }
 
+/**
+ * The beta-adjusted net, as a share of the capital, if a sell or a short of this value had already
+ * filled. `netNow` is the share before it.
+ */
+export function betaNetAfterSell(
+  netNow: number,
+  sell: number,
+  beta: number,
+  capital: number,
+): number {
+  finite(netNow, "netNow");
+  above0(sell, "sell");
+  finite(beta, "beta");
+  above0(capital, "capital");
+  return netNow - (sell * beta) / capital;
+}
+
 /** Whole SPI 200 futures to sell to bring a long beta-adjusted net, in dollars, to about zero. */
 export function futuresToSell(betaNet: number, indexLevel: number): number {
   if (!(Number.isFinite(betaNet) && betaNet >= 0)) {
