@@ -430,3 +430,69 @@ describe("session 11: the histogram of daily returns", () => {
     expect(() => riskReturnHistogram([])).toThrow(RangeError);
   });
 });
+
+// Session 12
+import { REVIEW_MONTH as reviewMonth } from "../src/buy-side-desk/book";
+import { reviewAttributionChart } from "../src/buy-side-desk/figures";
+
+describe("session 12: the month's result", () => {
+  const svg = reviewAttributionChart();
+  const bar = (name: string) => {
+    const found = new RegExp(
+      `data-bar="${name}" x="[\\d.]+" y="([\\d.]+)" width="[\\d.]+" height="([\\d.]+)"`,
+    ).exec(svg);
+    return { top: Number(found?.[1]), height: Number(found?.[2]) };
+  };
+
+  it("keeps the labels of the guide, word for word", () => {
+    for (const label of [
+      ...["Market", "(hedged)", "Long", "picks", "Short", "Costs", "Total"],
+      ...["P&amp;L", "0", "20", "40", "60", "80", "100", "A$ thousand"],
+      ...["+72", "+24", "−22", "74"],
+    ]) {
+      expect(svg).toContain(`>${label}</text>`);
+    }
+    expect(svg).not.toContain("marker");
+  });
+
+  it("draws each bar from the book, one step after another", () => {
+    const [long, short, costs, total] = ["long", "short", "costs", "total"].map(
+      bar,
+    );
+    const unit = (total?.height ?? 0) / 74;
+    expect(bar("market").height).toBe(0);
+    expect((long?.height ?? 0) / unit).toBeCloseTo(72, 1);
+    expect((short?.height ?? 0) / unit).toBeCloseTo(24, 1);
+    expect((costs?.height ?? 0) / unit).toBeCloseTo(22, 1);
+    expect((short?.top ?? 0) + (short?.height ?? 0)).toBeCloseTo(
+      long?.top ?? 0,
+      1,
+    );
+    expect(costs?.top).toBeCloseTo(short?.top ?? 0, 1);
+    expect((costs?.top ?? 0) + (costs?.height ?? 0)).toBeCloseTo(
+      total?.top ?? 0,
+      1,
+    );
+  });
+
+  it("marks the costs in the warning colour, and only them", () => {
+    const fill = (name: string) =>
+      new RegExp(`data-bar="${name}"[^>]*style="fill:([^;"]+)`).exec(svg)?.[1];
+    expect(fill("costs")).toBe("var(--red)");
+    for (const name of ["long", "short", "total"]) {
+      expect(fill(name)).toBe("var(--blue)");
+    }
+  });
+
+  it("refuses a month that leaves the axis", () => {
+    expect(() =>
+      reviewAttributionChart({ ...reviewMonth, costs: 200_000 }),
+    ).toThrow(RangeError);
+    expect(() =>
+      reviewAttributionChart({
+        ...reviewMonth,
+        longs: { ...reviewMonth.longs, actual: 400_000 },
+      }),
+    ).toThrow(/axis/);
+  });
+});

@@ -554,3 +554,82 @@ export function riskReturnHistogram(
       text(RISK_RIGHT, RISK_BOTTOM + 35, "Daily return, % of NAV", "end"),
   );
 }
+
+// Session 12
+import { REVIEW_MONTH, reviewAttribution, type ReviewMonth } from "./book";
+
+/** The top of the axis of the month's result, in thousands, and the edges of the plot. */
+const REVIEW_MOST = 100;
+const [REVIEW_LEFT, REVIEW_RIGHT, REVIEW_TOP, REVIEW_BOTTOM] = [
+  34, 336, 34, 214,
+];
+
+/**
+ * The month's result as a chart of bars in A$ thousand: the market after the hedge, the long picks,
+ * the short picks and the costs, each from where the one before ended, then the total. A month that
+ * leaves the axis of 0 to 100 is a RangeError.
+ */
+export function reviewAttributionChart(
+  month: ReviewMonth = REVIEW_MONTH,
+): string {
+  const a = reviewAttribution(month);
+  const changes = [
+    { key: "market", words: ["Market", "(hedged)"], size: a.market },
+    { key: "long", words: ["Long", "picks"], size: a.longs.selection },
+    { key: "short", words: ["Short", "picks"], size: a.shorts.selection },
+    { key: "costs", words: ["Costs"], size: -a.costs },
+  ];
+  const whole = (dollars: number) => Math.round(dollars / 1000);
+  const signed = (value: number) =>
+    value > 0 ? `+${String(value)}` : String(value).replace("-", "−");
+  let level = 0;
+  const bars = changes.map((c) => {
+    const from = level;
+    level += c.size;
+    return { ...c, from, to: level, label: signed(whole(c.size)) };
+  });
+  bars.push({
+    key: "total",
+    words: ["Total", "P&L"],
+    size: a.total,
+    from: 0,
+    to: a.total,
+    label: String(whole(a.total)),
+  });
+  // The ends are sums of fractions: a cent either side of the axis is on it.
+  const off = (v: number) => v < -0.01 || v > REVIEW_MOST * 1000 + 0.01;
+  if (bars.some((b) => off(b.from) || off(b.to))) {
+    throw new RangeError(
+      `the axis runs from 0 to ${String(REVIEW_MOST)} thousand, and the month leaves it`,
+    );
+  }
+  const y = (dollars: number) =>
+    REVIEW_BOTTOM -
+    (dollars / (REVIEW_MOST * 1000)) * (REVIEW_BOTTOM - REVIEW_TOP);
+  const column = (REVIEW_RIGHT - REVIEW_LEFT) / bars.length;
+  const axis = [0, 20, 40, 60, 80, 100]
+    .map(
+      (v) =>
+        line(REVIEW_LEFT, y(v * 1000), REVIEW_RIGHT, y(v * 1000)) +
+        text(REVIEW_LEFT - 5, y(v * 1000) + 4, String(v), "end", 12),
+    )
+    .join("");
+  const marks = bars.map((b, i) => {
+    const middle = REVIEW_LEFT + (i + 0.5) * column;
+    const top = y(Math.max(b.from, b.to));
+    return (
+      `<rect data-bar="${b.key}" x="${num(middle - 19)}" y="${num(top)}" width="38" height="${num(y(Math.min(b.from, b.to)) - top)}" style="fill:${b.key === "costs" ? "var(--red)" : BLUE};fill-opacity:${b.key === "long" || b.key === "short" ? "0.55" : "1"}"/>` +
+      text(middle, top - 5, b.label, "middle") +
+      b.words
+        .map((word, row) =>
+          text(middle, REVIEW_BOTTOM + 17 + row * 16, word, "middle"),
+        )
+        .join("")
+    );
+  });
+  return drawing(
+    REVIEW_BOTTOM + 40,
+    "The month's result",
+    axis + marks.join("") + text(0, 14, "A$ thousand"),
+  );
+}
