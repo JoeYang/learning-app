@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import exercisesDeck from "../src/buy-side-desk-15-exercises";
 import {
   MANDATE,
   ORDER,
@@ -944,5 +945,24 @@ describe("session 15: the guide's answers to its exercises", () => {
   it("works the fresh inputs of the two questions that are not the guide's", () => {
     expect(daysToLiquidate(2_400_000, 4_000_000, 0.2)).toBeCloseTo(3, 10);
     expect(performanceYearsNeeded(0.4)).toBeCloseTo(25, 10);
+  });
+});
+
+describe("session 15: the two questions on fresh inputs", () => {
+  const keyed = (id: string) => {
+    for (const slide of exercisesDeck.slides) {
+      if (slide.kind !== "question" || slide.question.id !== id) continue;
+      const { question } = slide;
+      return { stem: question.stem, key: question.options[question.answer] };
+    }
+    throw new Error(`the deck has no choice question ${id}`);
+  };
+
+  it.each([
+    ["bsd15-days", "3 days"],
+    ["bsd15-years", "25 years"],
+  ])("%s is a made-up case with the answer %s", (id, answer) => {
+    expect(keyed(id).stem).toMatch(/^A made-up case\./);
+    expect(keyed(id).key).toBe(answer);
   });
 });
