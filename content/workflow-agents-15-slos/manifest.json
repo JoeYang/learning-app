@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-15-slos",
+  "version": 1,
+  "title": "SLOs, error budgets and change you did not make",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa15-breaks",
+      "prompt": "Quality gets an error budget. Which pair names two places where that comparison fails?",
+      "options": [
+        "A target cannot be set, and nothing can be sampled",
+        "Quality only falls at a deploy, and a month is too short",
+        "The sensor is noisy, and failures are not equal",
+        "A judge has no error, and all failures cost the same"
+      ],
+      "answer": 2,
+      "why": "The four breaks: a noisy sensor, unequal failures, decline without a deploy, and slow drift that hides in a long window.",
+      "slide": 5
+    },
+    {
+      "id": "wa15-notice",
+      "prompt": "What notice does Anthropic commit to before it retires a public model?",
+      "options": [
+        "At least 14 days",
+        "At least 30 days",
+        "No set notice period",
+        "At least 60 days"
+      ],
+      "answer": 3,
+      "why": "The deprecations page promises 60 days or more. Once a model is retired, calls to it fail.",
+      "slide": 8
+    },
+    {
+      "id": "wa15-postmortem",
+      "prompt": "What did Anthropic's September 2025 postmortem show about your own release process?",
+      "options": [
+        "Quality can drop with no change by you, so evals also run on a schedule",
+        "Evals before each release are enough, if the eval set is large",
+        "Pinning the version stops every drop in quality",
+        "Users report nothing that the provider's evals have not caught"
+      ],
+      "answer": 0,
+      "why": "Customers had changed nothing, yet responses were worse for weeks. So testing only at release is not enough.",
+      "slide": 11
+    },
+    {
+      "id": "wa15-dial",
+      "prompt": "A made-up case. Target 90% good. A slice has 300 judged replies, 33 of them bad. Under this course's suggestion, what follows?",
+      "options": [
+        "Nothing changes, since 89% good is close to the target",
+        "That slice drops to approval until it recovers",
+        "Every slice drops to approval until this one recovers",
+        "The slice is switched off and is not turned on again"
+      ],
+      "answer": 1,
+      "why": "The budget is 10% of 300, which is 30 bad replies. 33 is more, so it is spent, and that slice goes from automatic down to approval.",
+      "slide": 4
+    },
+    {
+      "id": "wa15-severe",
+      "prompt": "A made-up case. Target 95% good, with a separate severe budget. In 200 sampled replies, 3 are cold and 1 is a wrong refund. What is the state?",
+      "options": [
+        "Both budgets hold: 4 bad is under 10",
+        "Both budgets are spent by the refund",
+        "Overall budget holds; severe is broken",
+        "Overall budget is spent; severe holds"
+      ],
+      "answer": 2,
+      "why": "The overall budget is 5% of 200, which is 10, and 4 bad is under it. The severe kind has a budget of zero, and one wrong refund breaks it.",
+      "slide": 6
+    }
+  ]
+}
