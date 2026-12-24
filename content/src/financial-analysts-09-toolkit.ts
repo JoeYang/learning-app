@@ -49,7 +49,7 @@ const queryYear = hoursAYear(QUERY_MINUTES);
 
 const deck: DeckSource = {
   id: "financial-analysts-09-toolkit",
-  version: 1,
+  version: 2,
   title: "The toolkit, and how it goes wrong",
   track: TRACK,
   engine: ENGINE,
@@ -216,7 +216,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The task comes back every month and its steps are always the same: written steps run again, and leave a trace. Planning software is for many people typing into one model.",
-      say: "Every month, a shop chain's analyst needs sales by shop, from the tills of 200 shops. Today each shop's file is copied in by hand. What is the best change? Tap the answer you think is right.",
       teaches: heading("Rules", "Shape: write the steps down, as a query"),
     }),
     questionSlide({
@@ -231,7 +230,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "0.25 is the tax rate, typed into the formula. If the rate changes, the input is updated and this cell is not. The others point only to named inputs and sums.",
-      say: "Which of these formulas in a profit model is unsafe? Tap the answer you think is right.",
       teaches: heading("Rules", "A safe model: inputs apart from the sums"),
     }),
     questionSlide({
@@ -246,7 +244,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A typed-in number does not move with the inputs, so the row and its total go quietly wrong later. With one formula across the row, checking one cell checks them all.",
-      say: "In a row of monthly costs, every month holds a formula except March, which holds a number someone typed in. The total is right today. What is the risk? Tap the answer you think is right.",
       teaches: heading("Rules", "One formula across each row"),
     }),
     questionSlide({
@@ -261,7 +258,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "AI writes just as fluently when it is wrong. A number goes into a note only after it is checked against its source.",
-      say: "An AI tool sums up a company's results call and says that profit rose 12 percent. Alex wants to quote it in a note. What should Alex do first? Tap the answer you think is right.",
       teaches: heading("Rules", "AI today: fast drafts, checked by you"),
     }),
     questionSlide({
@@ -276,7 +272,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Unpublished plans are confidential. Only a tool approved for the company's data may see them; a public tool may store what it is given.",
-      say: "Sam wants help drafting the board memo on a plan that is not yet announced. Which is acceptable? Tap the answer you think is right.",
       teaches: heading(
         "Rules",
         "AI: inside information stays inside, and you sign",

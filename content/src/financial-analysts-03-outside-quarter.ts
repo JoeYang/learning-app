@@ -67,7 +67,7 @@ const news = [
 
 const deck: DeckSource = {
   id: "financial-analysts-03-outside-quarter",
-  version: 1,
+  version: 2,
   title: "Outside: a quarter with Alex",
   track: TRACK,
   engine: ENGINE,
@@ -278,7 +278,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The price already held a rise of 30%. The news is the gap, and the gap is bad, though the profit is higher than last year.",
-      say: "An airline reports that profit is up twenty percent. Analysts had expected thirty. Nothing else is new. What is the share most likely to do? Tap the answer you think is right.",
       teaches: heading(
         "Principle",
         "The price already holds what people expect",
@@ -296,7 +295,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Take out what will not come again: 3 − 4 = −1. Without the tax bill it was a small miss. Always ask how it beat.",
-      say: "A company beat the consensus by three cents a share. A lower tax bill, this once, was worth four cents. What does that tell you? Tap the answer you think is right.",
       teaches: heading("Rules", "Ask how it beat"),
     }),
     questionSlide({
@@ -311,7 +309,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "Your own fixed order, set against what was expected, shows the news and what is missing. The top of the release shows what the company wants you to see.",
-      say: "It is seven in the morning, and the results of a company that you cover are out. What do you do first? Tap the answer you think is right.",
       teaches: heading("Rules", "Read every release in the same order"),
     }),
     questionSlide({
@@ -326,7 +323,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Its answer changes the forecast: growth from price alone is hard to repeat, and leavers may be hidden behind new members. The others bring a speech, or something you can look up.",
-      say: "A gym chain's sales grew, but its number of members was flat. You get one question on the call. Which is best? Tap the answer you think is right.",
       teaches: heading("Rules", "One question on the call"),
     }),
     questionSlide({
@@ -341,7 +337,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "It is important, and it is not public. Using it in any form, even in a quiet change to a forecast, crosses the line. Stop, and tell compliance.",
-      say: "A friend who works at a company you cover tells you next week's sales figure. It is very good. What do you do? Tap the answer you think is right.",
       teaches: heading("Rules", "In the quiet weeks, dig"),
     }),
   ],
