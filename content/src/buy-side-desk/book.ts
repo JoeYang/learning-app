@@ -867,3 +867,109 @@ export function riskBreachesExpected(days: number, level: number): number {
   }
   return days * (1 - level);
 }
+
+// Session 12: review, where the P&L came from.
+
+/** One side of the book over a period: its value (below 0 for shorts), its beta and its result. */
+export interface ReviewSide {
+  readonly value: number;
+  readonly beta: number;
+  readonly actual: number;
+}
+
+/** A period to attribute. The market's move is a share (0.02 for up 2%). */
+export interface ReviewMonth {
+  readonly capital: number;
+  readonly market: number;
+  readonly longs: ReviewSide;
+  readonly shorts: ReviewSide;
+  /** What the futures hedge made: all of it is the market. */
+  readonly hedge: number;
+  /** A size, 0 or above. */
+  readonly costs: number;
+}
+
+/** The month of the guide's worked case, on the A$10m practice book. */
+export const REVIEW_MONTH: ReviewMonth = {
+  capital: MANDATE.capital,
+  market: 0.02,
+  longs: { value: 8_000_000, beta: 1.1, actual: 248_000 },
+  shorts: { value: -6_000_000, beta: 0.9, actual: -84_000 },
+  hedge: -68_000,
+  costs: 22_000,
+};
+
+/** A result, split into the part the market explains and the rest. */
+export interface ReviewPart {
+  readonly actual: number;
+  readonly market: number;
+  readonly selection: number;
+}
+
+export interface Attribution {
+  readonly longs: ReviewPart;
+  readonly shorts: ReviewPart;
+  readonly hedge: ReviewPart;
+  readonly costs: number;
+  /** All the results, less costs. */
+  readonly total: number;
+  readonly market: number;
+  readonly selection: number;
+}
+
+/** Each side split into beta times the market's move, and selection; the hedge; less costs. */
+export function reviewAttribution(month: ReviewMonth): Attribution {
+  const { market, longs, shorts, hedge, costs } = month;
+  finite(market, "market");
+  if (!(longs.value > 0)) {
+    throw new RangeError(`longs are worth above 0, not ${String(longs.value)}`);
+  }
+  if (!(shorts.value < 0)) {
+    throw new RangeError(
+      `shorts are worth below 0, not ${String(shorts.value)}`,
+    );
+  }
+  finite(hedge, "hedge");
+  if (!(Number.isFinite(costs) && costs >= 0)) {
+    throw new RangeError(`costs cannot be ${String(costs)}`);
+  }
+  const part = ({ value, beta, actual }: ReviewSide): ReviewPart => {
+    finite(value, "value");
+    finite(beta, "beta");
+    finite(actual, "actual");
+    const explained = value * beta * market;
+    return { actual, market: explained, selection: actual - explained };
+  };
+  const long = part(longs);
+  const short = part(shorts);
+  return {
+    longs: long,
+    shorts: short,
+    hedge: { actual: hedge, market: hedge, selection: 0 },
+    costs,
+    total: long.actual + short.actual + hedge - costs,
+    market: long.market + short.market + hedge,
+    selection: long.selection + short.selection,
+  };
+}
+
+/** Costs as a share of the selection profit (0.23 for 23%). */
+export function reviewCostShare(costs: number, selection: number): number {
+  if (!(Number.isFinite(costs) && costs >= 0)) {
+    throw new RangeError(`costs cannot be ${String(costs)}`);
+  }
+  above0(selection, "selection");
+  return costs / selection;
+}
+
+/**
+ * The selection of a short book, in percent of its value: what the market should have cost it
+ * (beta times the market's rise) less what the shares shorted did cost it.
+ */
+export function reviewShortSelection(
+  rise: number,
+  beta: number,
+  market: number,
+): number {
+  return -alphaPercent(rise, beta, market);
+}
