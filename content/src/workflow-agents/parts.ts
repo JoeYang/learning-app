@@ -3,6 +3,7 @@ import part01 from "../workflow-agents-01-minimum-human";
 import part02 from "../workflow-agents-02-workflow-or-agent";
 import part03 from "../workflow-agents-03-what-an-agent-is";
 import part04 from "../workflow-agents-04-the-dial";
+import part05 from "../workflow-agents-05-the-requester";
 import part06 from "../workflow-agents-06-the-approver";
 import part11 from "../workflow-agents-11-the-code";
 
@@ -12,6 +13,7 @@ export const PARTS: readonly DeckSource[] = [
   part02,
   part03,
   part04,
+  part05,
   part06,
   part11,
 ];

@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-05-the-requester",
+  "version": 1,
+  "title": "The requester: asking and getting an answer",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa05-four-things",
+      "prompt": "Besides a result to check, which four things should the asker get?",
+      "options": [
+        "It is an AI, it is working, one question at most, a way to a person",
+        "It is an AI, its full logs, its model name, a way to a person",
+        "It is working, its cost, its confidence score, one question at most",
+        "Its plan, its full logs, every question it has, a way to a person"
+      ],
+      "answer": 0,
+      "why": "The person needs to know it is an AI and that it is working, to be asked one question at most, and to have a way to a person.",
+      "slide": 6
+    },
+    {
+      "id": "wa05-taobao",
+      "prompt": "In the field experiment at Alibaba's Taobao, a preprint, which handed-over chats were rated clearly lower than chats people took from the start?",
+      "options": [
+        "All chats that were handed over, for any reason",
+        "Those handed over for technical reasons",
+        "Those handed over because the customer was upset",
+        "Those handed over very early, in the first messages"
+      ],
+      "answer": 2,
+      "why": "With an upset customer, the rating fell by about 0.93 on a scale of five. Technical handovers scored about the same.",
+      "slide": 11
+    },
+    {
+      "id": "wa05-artefact",
+      "prompt": "Why should the answer come back as something like a reply, a table with its query or a pull request?",
+      "options": [
+        "So the agent uses fewer words",
+        "So a person can check it",
+        "So the request can stay one sentence",
+        "So nobody needs a way to a person"
+      ],
+      "answer": 1,
+      "why": "An artefact can be reviewed. A claim of “done” cannot.",
+      "slide": 4
+    },
+    {
+      "id": "wa05-late-parcel",
+      "prompt": "A made-up case. A cross customer asks an agent for 40 dollars for a late parcel. The policy says nothing on lateness. What should the agent do?",
+      "options": [
+        "Ask more until a rule fits",
+        "Repeat that there is no rule",
+        "Ask them to write to staff afresh",
+        "Hand over now, with history"
+      ],
+      "answer": 3,
+      "why": "Hand over early, with the context. The guide's own reading is that looping people first does the damage.",
+      "slide": 10
+    },
+    {
+      "id": "wa05-zero-target",
+      "prompt": "A made-up case. 60 of an agent's 1,000 chats went to a person. A manager wants zero. Best reply?",
+      "options": [
+        "Agree: each handover is a failure",
+        "Keep it: handing over is healthy, and loops are not",
+        "Agree: retry many times first",
+        "Stop counting handovers"
+      ],
+      "answer": 1,
+      "why": "Escalating is a proper end of a request. A zero target pushes the agent to keep people looping.",
+      "slide": 12
+    }
+  ]
+}
