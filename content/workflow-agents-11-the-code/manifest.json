@@ -1,6 +1,6 @@
 {
   "id": "workflow-agents-11-the-code",
-  "version": 1,
+  "version": 2,
   "title": "The refund desk, part 2: the code that matters",
   "track": "Agents that run the daily work",
   "minutes": 8,
@@ -17,12 +17,12 @@
         "It turns off tool search; without it tools load late"
       ],
       "answer": 2,
-      "why": "tools=[] removes the built-in tools. Without it the agent has a shell, file access and web tools. The desk's own tools come from its tool server.",
+      "why": "With tools=[] there are no built-in tools. Leave it out and the agent gets a shell, file access and web tools. The desk's own tools come from its tool server.",
       "slide": 5
     },
     {
       "id": "wa11-constant",
-      "prompt": "Why is the 30 dollar limit a constant in the tool and not a sentence in the prompt?",
+      "prompt": "The 30 dollar limit sits in the tool as a constant, not in the prompt as a sentence. Why?",
       "options": [
         "In code it always holds; a prompt is only guidance",
         "A constant costs fewer tokens on every model call",
@@ -30,7 +30,7 @@
         "The SDK refuses a prompt that names a money limit"
       ],
       "answer": 0,
-      "why": "In code the limit is a control that always holds. In the prompt it is guidance, which the model may not follow.",
+      "why": "A limit in code is a control: it holds every time. A limit written in the prompt only guides, and the model may not follow it.",
       "slide": 4
     },
     {
