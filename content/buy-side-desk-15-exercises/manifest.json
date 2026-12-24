@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-15-exercises",
+  "version": 1,
+  "title": "Exercises and a four-week plan",
+  "track": "How a buy-side desk works",
+  "minutes": 5,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd15-net-return",
+      "prompt": "Before fees a fund earns 10%. It takes 1.5% of assets, and after that 15% of the profit still there. What is the net return?",
+      "options": [
+        "7.0%",
+        "8.5%",
+        "7.2%",
+        "1.3%"
+      ],
+      "answer": 2,
+      "why": "The charge first: 10 − 1.5 = 8.5. The investor keeps 0.85 of that: 7.2%.",
+      "slide": 3
+    },
+    {
+      "id": "bsd15-recover",
+      "prompt": "A book has fallen 15% from its peak. What gain brings it back?",
+      "options": [
+        "17.6%",
+        "15.0%",
+        "13.0%",
+        "30.0%"
+      ],
+      "answer": 0,
+      "why": "0.15 ÷ 0.85 gives 17.6%. The gain works on the smaller amount that is left, so it is more than the fall.",
+      "slide": 4
+    },
+    {
+      "id": "bsd15-kelly",
+      "prompt": "At even odds, you win a bet 52% of the time. What share of capital is the full Kelly size?",
+      "options": [
+        "52%",
+        "2%",
+        "48%",
+        "4%"
+      ],
+      "answer": 3,
+      "why": "52% − 48% = 4% of capital. Half Kelly would be 2%.",
+      "slide": 5
+    },
+    {
+      "id": "bsd15-days",
+      "prompt": "A made-up case. You hold A$2.4 million of a stock. A$4 million of it trades each day, and you will be at most 20% of that. How many days to sell it all?",
+      "options": [
+        "0.6 days",
+        "3 days",
+        "5 days",
+        "12 days"
+      ],
+      "answer": 1,
+      "why": "20% of A$4 million is A$0.8 million a day. A$2.4 million ÷ A$0.8 million = 3 days.",
+      "slide": 6
+    },
+    {
+      "id": "bsd15-years",
+      "prompt": "A made-up case. A record has a Sharpe ratio of 0.4. After about how many years does its confidence score reach 2?",
+      "options": [
+        "5 years",
+        "12.5 years",
+        "25 years",
+        "0.8 years"
+      ],
+      "answer": 2,
+      "why": "2 ÷ 0.4 = 5, and 5 squared is 25 years.",
+      "slide": 7
+    }
+  ]
+}
