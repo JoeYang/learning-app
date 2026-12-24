@@ -1,6 +1,6 @@
 {
   "id": "agent-sdk-10-production",
-  "version": 2,
+  "version": 3,
   "title": "Running an agent for real",
   "track": "The Claude Agent SDK",
   "minutes": 9,

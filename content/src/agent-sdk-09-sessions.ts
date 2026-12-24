@@ -45,7 +45,7 @@ const OUTPUT_FORMAT = code(`outputFormat: {
 
 const deck: DeckSource = {
   id: "agent-sdk-09-sessions",
-  version: 2,
+  version: 3,
   title: "Sessions, state and output",
   track: TRACK,
   engine: ENGINE,
@@ -203,7 +203,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Resume takes a specific session ID, so it is how you return to a session that is not the most recent. Continue would find the latest one, and a fork starts a new session from a copy.",
-      say: "An engineer must return to their own incident session, which is not the most recent one in the directory. Which option does that? Tap the answer you think is right.",
       teaches: heading("Rules", "Continue, resume, fork"),
     }),
     questionSlide({
@@ -218,7 +217,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A session store mirrors transcripts to your own backend, so another host can resume them. The ID alone does not help: the session file still needs to exist on the machine that resumes, and continue only looks on local disk.",
-      say: "The team attached a session store to the assistant. The container that ran last night's investigation was replaced, and the session file lived only inside it. What lets a new container resume that session? Tap the answer you think is right.",
       teaches: heading("Rules", "Where a session lives"),
     }),
     questionSlide({
@@ -233,7 +231,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "A success subtype doesn't by itself mean the run produced an answer. A result with no structured output is a failure to handle, not data to use.",
-      say: "A run asked for structured output ends with the result subtype success, but no structured answer is attached. What should your code do? Tap the answer you think is right.",
       teaches: heading("Rules", "Success is not an answer"),
     }),
     questionSlide({
@@ -248,7 +245,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A rewind deletes files the agent created and restores the ones it modified with these tools. A subagent's edits are not undone, except in files the main conversation had already edited. The conversation is never rewound.",
-      say: "Checkpointing is on. The agent creates report dot m d and edits notes dot m d, both with Write or Edit tools. A subagent edits config dot y m l, which the main conversation never edited. After a rewind, what is true? Tap the answer you think is right.",
       teaches: heading("Rules", "What a rewind undoes"),
     }),
     questionSlide({
@@ -262,7 +258,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A fork branches the conversation history, not the filesystem. Edits a forked agent makes are real and visible to any session working in the same directory.",
-      say: "The team forks the incident session twice, to try two fixes. Both forks edit files in the same directory. What is true of those edits? Tap the answer you think is right.",
       teaches: heading("Cases", "Two fixes, one directory"),
     }),
   ],
