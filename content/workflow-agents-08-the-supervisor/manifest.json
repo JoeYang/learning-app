@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-08-the-supervisor",
+  "version": 1,
+  "title": "The supervisor: running it on Monday morning",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa08-three-kinds",
+      "prompt": "Into which three kinds does the supervisor sort each failure?",
+      "options": [
+        "Input, model and output",
+        "Read, write and send",
+        "Content, behaviour and system",
+        "Bug, outage and misuse"
+      ],
+      "answer": 2,
+      "why": "Content is a wrong or conflicting source, behaviour is how the agent acted, and system is a tool that failed. Each has its own fix.",
+      "slide": 4
+    },
+    {
+      "id": "wa08-irony",
+      "prompt": "What is Bainbridge's irony?",
+      "options": [
+        "Better automation makes the human operator matter less",
+        "The more automation does, the less practised its backup",
+        "A practised operator trusts the automation less each week",
+        "The more people watch, the less the automation gets done"
+      ],
+      "answer": 1,
+      "why": "The person who must take over when the automation fails gets less practice the more it does.",
+      "slide": 6
+    },
+    {
+      "id": "wa08-oversight",
+      "prompt": "By Data and Society's report The Oversight Fallacy, which four things does real oversight need?",
+      "options": [
+        "Action, reasoning, impact and history",
+        "Logs, alerts, dashboards and a pause button",
+        "Training, approval, audit and rollback",
+        "Knowledge, observation, control, means to intervene"
+      ],
+      "answer": 3,
+      "why": "A pause button alone does not help: the person must be able to tell what the agent has done and when to pause it.",
+      "slide": 7
+    },
+    {
+      "id": "wa08-delivery-price",
+      "prompt": "A made-up case. The current price list says delivery costs 6 dollars. An old help page says 4, and the agent quotes 4. What is the fix?",
+      "options": [
+        "Content: correct the old help page",
+        "Behaviour: tell the agent to distrust help pages",
+        "System: fix the lookup tool that read the page",
+        "The dial: send every delivery question to a person"
+      ],
+      "answer": 0,
+      "why": "The sources disagree, so it is a content failure, and the fix is to correct the source.",
+      "slide": 4
+    },
+    {
+      "id": "wa08-handovers",
+      "prompt": "A made-up case. By 10 on a Wednesday the desk has handed over 30 of 60 tickets, far above its usual share. What should the owner do?",
+      "options": [
+        "Wait for Monday's review of the samples",
+        "Nothing, since handing over is the safe path",
+        "Step in now and find out what is failing",
+        "Move the dial up so fewer tickets are handed over"
+      ],
+      "answer": 2,
+      "why": "A rising handover rate is a sign to step in while the agent runs, without waiting for the review.",
+      "slide": 5
+    }
+  ]
+}
