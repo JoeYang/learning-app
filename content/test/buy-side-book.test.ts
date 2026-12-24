@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  MANDATE,
   ORDER,
   alphaPercent,
   aud,
+  drawdownAction,
+  gainToRecover,
   impactBps,
   investorKeeps,
+  largestLong,
   limitUsage,
   recordGap,
   shareWhereImpactIs,
@@ -233,4 +237,84 @@ describe("session 2: the check before the trade and the match after it", () => {
   ])("refuses a record with %s", (_what, fund, broker, admin) => {
     expect(() => recordGap(fund, broker, admin)).toThrow(RangeError);
   });
+});
+
+describe("session 3: the mandate of the practice book", () => {
+  it("holds the limits of the guide's table", () => {
+    expect(MANDATE).toEqual({
+      capital: 10_000_000,
+      grossMax: 2,
+      netMax: 0.1,
+      longMax: 0.05,
+      shortMax: 0.03,
+      sellDays: 2,
+      volumeShare: 0.1,
+      varMax: 0.01,
+      flag: 0.03,
+      cut: 0.05,
+      stop: 0.075,
+    });
+  });
+
+  it.each([
+    [0.05, 5.3],
+    [0.1, 11.1],
+    [0.2, 25],
+    [0.33, 49.3],
+    [0.5, 100],
+  ])("needs, after a fall of %s, a gain of %s percent", (fall, gain) => {
+    expect(Number((gainToRecover(fall) * 100).toFixed(1))).toBe(gain);
+  });
+
+  it("needs no gain after no fall", () => {
+    expect(gainToRecover(0)).toBe(0);
+  });
+
+  it.each([1, 1.5, -0.1, Number.NaN])("refuses a fall of %s", (fall) => {
+    expect(() => gainToRecover(fall)).toThrow(RangeError);
+  });
+
+  it.each([
+    [10_000_000, "none"],
+    [9_700_001, "none"],
+    [9_700_000, "flag"],
+    [9_500_001, "flag"],
+    [9_500_000, "cut"],
+    [9_250_001, "cut"],
+    [9_250_000, "stop"],
+    [0, "stop"],
+  ])("answers a book worth %s under a peak of A$10m: %s", (value, action) => {
+    expect(drawdownAction(10_000_000, value)).toBe(action);
+  });
+
+  it("measures from the peak, not from the capital", () => {
+    expect(drawdownAction(10_800_000, 10_200_000)).toBe("cut");
+  });
+
+  it("takes a new high as no fall", () => {
+    expect(drawdownAction(10_000_000, 10_400_000)).toBe("none");
+  });
+
+  it.each([
+    [0, 1],
+    [Number.NaN, 1],
+    [10, -1],
+    [10, Number.NaN],
+  ])("refuses a peak of %s with a value of %s", (peak, value) => {
+    expect(() => drawdownAction(peak, value)).toThrow(RangeError);
+  });
+
+  it("takes the smaller of the two limits on a long position", () => {
+    // Thinly traded: 2 days at 10% of A$2m a day.
+    expect(largestLong(2_000_000)).toBe(400_000);
+    // Heavily traded: 5% of the capital.
+    expect(largestLong(50_000_000)).toBe(500_000);
+  });
+
+  it.each([0, -5, Number.NaN])(
+    "refuses a day's trading of %s dollars",
+    (value) => {
+      expect(() => largestLong(value)).toThrow(RangeError);
+    },
+  );
 });
