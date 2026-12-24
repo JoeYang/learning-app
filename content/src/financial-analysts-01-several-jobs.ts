@@ -44,7 +44,7 @@ const times = (n: number) => `${n.toFixed(1)}×`;
 
 const deck: DeckSource = {
   id: "financial-analysts-01-several-jobs",
-  version: 1,
+  version: 2,
   title: "One title, several jobs",
   track: TRACK,
   engine: ENGINE,
@@ -240,7 +240,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The question is about many loans going wrong together, not about one borrower. That is risk. Its reader sets the limits.",
-      say: "An analyst asks: we have lent to forty oil companies. What do we lose if the oil price halves? What kind of analyst is this? Tap the answer you think is right.",
       teaches: heading("Rules", "What if many go wrong at once? Risk"),
     }),
     questionSlide({
@@ -255,7 +254,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Many readers at many firms, and a target price: that is a broker's research. A fund's analyst writes for one portfolio manager, and publishes nothing.",
-      say: "A note on an airline goes to three hundred fund managers at seven in the morning, with a target price. Who wrote it? Tap the answer you think is right.",
       teaches: heading("Rules", "Outside, for many readers: the broker"),
     }),
     questionSlide({
@@ -270,7 +268,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The company's own analysts see the numbers first. In return they may not trade on them or hint at them. Brokers and funds wait for the public results.",
-      say: "A chain's results come out next week. Who may already know its sales, and what must they do? Tap the answer you think is right.",
       teaches: heading("Rules", "Know what each one may know"),
     }),
     questionSlide({
@@ -285,7 +282,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The lender shares the bad outcome and not the good one. So credit analysts look hardest at the worst year.",
-      say: "A company's plan could double its profit, or leave it unable to pay its debts. An owner likes it. Why might its lender not? Tap the answer you think is right.",
       teaches: heading("Rules", "Will we be paid back? Credit"),
     }),
     questionSlide({
@@ -300,7 +296,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "They have the same numbers and different questions. One answers a lender, the other the company. Both can be right.",
-      say: "Two good analysts study the same accounts. One says, lend less. The other says, open more shops. What should you ask first? Tap the answer you think is right.",
       teaches: heading("Cases", "Five answers, and nobody is wrong"),
     }),
   ],

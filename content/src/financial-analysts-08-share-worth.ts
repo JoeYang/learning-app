@@ -48,7 +48,7 @@ const perDollar = (paid: number) =>
 
 const deck: DeckSource = {
   id: "financial-analysts-08-share-worth",
-  version: 1,
+  version: 2,
   title: "Outside: what is the share worth?",
   track: TRACK,
   engine: ENGINE,
@@ -213,7 +213,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "$30 ÷ $2 = 15 times, below its peers. That may mean it is cheap, or that investors see slower growth or more risk. The comparison is where the questions start.",
-      say: "A share costs 30 dollars and should earn 2 dollars a share next year. Similar companies cost 20 times next year's profit. What does that suggest? Tap the answer you think is right.",
       teaches: heading("Rules", "Compare with companies like it"),
     }),
     questionSlide({
@@ -228,7 +227,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "With no growth it would be worth $1 ÷ 10% = $10. The other $15 of the price pays for growth that has not happened yet.",
-      say: "A share will earn 1 dollar a share next year. Investors expect 10 percent a year. It costs 25 dollars. What does the price assume? Tap the answer you think is right.",
       teaches: heading("Rules", "The gap is growth that the price assumes"),
     }),
     questionSlide({
@@ -243,7 +241,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Each shop is worth exactly what it costs, so the plan adds nothing today: the owners could have had the same return elsewhere. Growth adds value only when it earns more than the rate.",
-      say: "A company plans shops that will earn exactly the return its investors expect. Its profit will grow. Does the plan make a share worth more today? Tap the answer you think is right.",
       teaches: heading("Rules", "Growth adds value only above the rate"),
     }),
     questionSlide({
@@ -258,7 +255,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Putting public facts together, with a detail that is not important on its own, is the analyst's own work. What Alex may not use is important news that the company has told nobody else.",
-      say: "Alex puts together the published accounts, the cafés listed on the company's website, and a café manager's passing remark that mornings are slow. Alex concludes that orders are still falling, which the company has not said. May Alex publish that view? Tap the answer you think is right.",
       teaches: heading("Rules", "Never trade or write on inside information"),
     }),
     questionSlide({
@@ -273,7 +269,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Bankers may not review or approve research before it is published, and certainly may not push for a rating. Compliance, editors and fellow analysts may help.",
-      say: "Which of these is not allowed before Alex's note is published? Tap the answer you think is right.",
       teaches: heading(
         "Rules",
         "Kept apart: from bankers, and from your own trades",

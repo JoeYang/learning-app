@@ -56,7 +56,7 @@ const TARGET = [
 
 const deck: DeckSource = {
   id: "financial-analysts-04-reading-accounts",
-  version: 1,
+  version: 2,
   title: "Reading the accounts",
   track: TRACK,
   engine: ENGINE,
@@ -259,7 +259,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The sale counts when the posters are delivered. Until May, the $5,000 sits on the balance sheet as money owed by the customer.",
-      say: "A printer delivers five thousand dollars of posters in March. The customer will pay in May. What do March's statements show? Tap the answer you think is right.",
       teaches: heading("Principle", "One sale, three statements"),
     }),
     questionSlide({
@@ -274,7 +273,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "All the cash leaves on 1 January. Profit takes a charge of $60,000 ÷ 6 = $10,000 in each year that the oven lasts.",
-      say: "On the first of January a bakery pays sixty thousand dollars for an oven that lasts six years. What does that year show, for profit and for cash? Tap the answer you think is right.",
       teaches: heading("Rules", "Equipment is charged over its life"),
     }),
     questionSlide({
@@ -289,7 +287,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The plus is all in financing: cash from lenders or owners. The first group, running the business, used up $2m. More cash is not always good news.",
-      say: "A company's cash rose by five million dollars. Operations took away two million, investing took away one million, and financing added eight million. What happened? Tap the answer you think is right.",
       teaches: heading("Rules", "Sort cash into three groups"),
     }),
     questionSlide({
@@ -304,7 +301,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The money has gone, so cash falls. But toys on the shelf are stock, not a cost. They reach the profit statement when they are sold.",
-      say: "In October a toy shop buys and pays for twice its usual stock, ready for December. It sells no more than usual in October. How does October look? Tap the answer you think is right.",
       teaches: heading("Rules", "Watch the three quiet users of cash"),
     }),
     questionSlide({
@@ -319,7 +315,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Customers' debts should grow about as fast as sales. When they grow much faster, the profit is sitting in unpaid bills, and some may never be paid.",
-      say: "Four companies each grew sales by ten percent, and made the same profit. Which finding would you ask about first? Tap the answer you think is right.",
       teaches: heading("Cases", "Same profit, two companies"),
     }),
   ],

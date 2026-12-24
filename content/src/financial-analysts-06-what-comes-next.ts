@@ -70,7 +70,7 @@ const needed = ordersForProfit(NEXT.base, PROMISE);
 
 const deck: DeckSource = {
   id: "financial-analysts-06-what-comes-next",
-  version: 1,
+  version: 2,
   title: "Saying what comes next",
   track: TRACK,
   engine: ENGINE,
@@ -250,7 +250,6 @@ const deck: DeckSource = {
       options: ["$40m", "$44m", "$38m", "None: a forecast must be a range"],
       answer: 2,
       why: "$40m is the budget, fixed for the year. $44m is the target. $38m is today's best estimate, so it is the forecast.",
-      say: "In December the board approves sales of 40 million dollars for next year. The chief executive tells the staff to aim for 44 million. In June, finance expects 38 million. Which is the forecast? Tap the answer you think is right.",
       teaches: heading("Rules", "Budget, forecast, target: three numbers"),
     }),
     questionSlide({
@@ -265,7 +264,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Room prices are large but already fixed. Rooms filled are large and unsure: the conference may go. Check what is both large and unsure.",
-      say: "For a hotel, one percent on room prices moves profit fifteen percent, one percent on rooms filled ten percent, and one percent on laundry four percent. Prices are fixed by contract for the year, and a large conference may move to another city. What do you check first? Tap the answer you think is right.",
       teaches: heading("Rules", "Check first what is large and unsure"),
     }),
     questionSlide({
@@ -280,7 +278,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Rent and staff cost the same with fewer members, so the lost fees come straight off the profit. A thin profit can lose far more than 5%.",
-      say: "Almost all of a gym's costs are rent and staff, and its profit is about a tenth of its fees. Its members fall by five percent. What happens to its profit? Tap the answer you think is right.",
       teaches: heading("Cases", "Ten fewer orders a day"),
     }),
     questionSlide({
@@ -295,7 +292,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "Being wrong the same way every time is bias, not luck. A steady bias can be corrected, and it has a cause, such as a bonus for beating the forecast.",
-      say: "For eight quarters, a manager's sales forecasts were too low every time, by one to three percent. What is the most useful conclusion? Tap the answer you think is right.",
       teaches: heading("Cases", "Two regions, the same size of error"),
     }),
     questionSlide({
@@ -310,7 +306,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "About three in four large companies beat each quarter, so a small beat is no surprise. What was expected, and what the company said about the future, move the price.",
-      say: "A company reports profit one percent above the consensus. Its share price falls. Which is the likeliest reason? Tap the answer you think is right.",
       teaches: heading("Cases", "A real one: why most companies “beat”"),
     }),
   ],

@@ -54,7 +54,7 @@ import {
 
 const deck: DeckSource = {
   id: "financial-analysts-05-explaining",
-  version: 1,
+  version: 2,
   title: "Explaining what happened",
   track: TRACK,
   engine: ENGINE,
@@ -256,7 +256,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Orders first, at the planned price: 20 fewer × $5 = −$100. Then the price, on the orders that were served: 180 × $1 = +$180. The plan was $1,000 and the result $1,080, so the parts add up.",
-      say: "A kiosk planned two hundred orders at five dollars. It served a hundred and eighty at six dollars. Change the orders first, then the price. What was each one worth? Tap the answer you think is right.",
       teaches: heading("Rules", "Change one driver at a time"),
     }),
     questionSlide({
@@ -271,7 +270,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "An average can move with no price change: that is mix, what people chose. More visitors would raise total sales, not the average for each one.",
-      say: "A cinema's average sale per visitor rose from fourteen dollars to fifteen. No price on its list changed. What happened? Tap the answer you think is right.",
       teaches: heading("Rules", "Price or mix?"),
     }),
     questionSlide({
@@ -286,7 +284,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "This is timing. The cost moved from one month to the next, so September looks cheap and October looks dear. Over the year nothing has changed.",
-      say: "A company's year ends in December. A repair planned for September is done in October instead, at the same cost. September's costs are eighty thousand dollars under plan. What should the forecast for the full year say? Tap the answer you think is right.",
       teaches: heading("Rules", "Will it last?"),
     }),
     questionSlide({
@@ -301,7 +298,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "If the roadworks were the cause, streets without them should hold up. The same fall everywhere points to another cause. The other three are what the claim predicts.",
-      say: "A manager says that roadworks cut orders at the shops on one street. Which finding would count against that claim? Tap the answer you think is right.",
       teaches: heading("Rules", "A cause is a claim, so test it"),
     }),
     questionSlide({
@@ -316,7 +312,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Sales per café are orders × price. 1.01 ÷ 1.06 = 0.953, so orders fell by about 5%. Two public numbers were enough.",
-      say: "A chain's sales per café grew one percent. Its menu prices rose six percent, and people buy the same things. What happened to the orders per café? Tap the answer you think is right.",
       teaches: heading("Cases", "Alex works it out from outside"),
     }),
   ],

@@ -55,7 +55,7 @@ const byTime = (name: string, t: { plan: number; actual: number }) => [
 
 const deck: DeckSource = {
   id: "financial-analysts-02-inside-month",
-  version: 1,
+  version: 2,
   title: "Inside: a month with Sam",
   track: TRACK,
   engine: ENGINE,
@@ -296,7 +296,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The cost belongs to the month that used the power. Accounting puts in an estimate, an accrual, before the close, and corrects the small difference later.",
-      say: "A hotel uses electricity in March. The bill arrives on the twelfth of April, after March's books have closed. Where should the cost be? Tap the answer you think is right.",
       teaches: heading("Rules", "Know what the close does"),
     }),
     questionSlide({
@@ -311,7 +310,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "That is a flash: early, a range, and honest about the gap. Waiting leaves the reader blind, and one exact figure claims more than anyone can know on day 1.",
-      say: "It is the first working day. The finance chief asks for last month's profit. Supplier bills are still coming in. What is the best reply? Tap the answer you think is right.",
       teaches: heading("Rules", "Open with a flash"),
     }),
     questionSlide({
@@ -326,7 +324,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "People ask for data when they need an answer. The decision shows which data matters, by when, and how exact. It may be one number.",
-      say: "A marketing manager asks for five years of sales, by product, by shop. What should the analyst do first? Tap the answer you think is right.",
       teaches: heading("Rules", "Three questions before any request"),
     }),
     questionSlide({
@@ -341,7 +338,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "If the days and the sites match, ask whether both mean the same by a sale. Money taken for a later film is owed to the visitor until the film is shown.",
-      say: "A cinema's tills show forty thousand dollars more sales than its ledger. The days and the sites match. What is the most likely reason? Tap the answer you think is right.",
       teaches: heading("Cases", "Day 4: two systems disagree"),
     }),
     questionSlide({
@@ -356,7 +352,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "A decision that is made today beats the monthly cycle and whatever is nice to know. At five past three, the cost is of no use to the buyer.",
-      say: "Four things are waiting at one o'clock. Which comes first? Tap the answer you think is right.",
       teaches: heading("Rules", "When work clashes, rank it"),
     }),
   ],

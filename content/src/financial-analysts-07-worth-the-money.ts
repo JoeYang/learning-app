@@ -58,7 +58,7 @@ const breakEven = breakEvenOrders.toFixed(0);
 
 const deck: DeckSource = {
   id: "financial-analysts-07-worth-the-money",
-  version: 1,
+  version: 2,
   title: "Inside: is it worth the money?",
   track: TRACK,
   engine: ENGINE,
@@ -248,7 +248,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The $2m is spent whatever happens. From here, $3m buys $2.5m of value, so finishing loses another $0.5m.",
-      say: "A company has spent 2 million dollars designing a product. Finishing it would cost 3 million more, and bring in cash worth 2 and a half million today. What should it do? Tap the answer you think is right.",
       teaches: heading("Rules", "Leave out money already spent"),
     }),
     questionSlide({
@@ -263,7 +262,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Later money is worth less today. The same cash, arriving later, is discounted more, while the cost is not, so the value falls. Payback gets longer too.",
-      say: "The cost of a project is still paid today, but the cash it brings in will arrive two years later than planned. The total is the same. What happens to its net present value? Tap the answer you think is right.",
       teaches: heading("Rules", "Later money is worth less"),
     }),
     questionSlide({
@@ -278,7 +276,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "When cash is not short, pick the project that adds more value. A quick payback wins only when cash is short.",
-      say: "There is room for one machine. Each costs 50 thousand dollars. A pays back within a year, then stops, and adds 5 thousand dollars of value. B pays back in three years and runs for ten, and adds 52 thousand. Cash is not short. Which do you pick? Tap the answer you think is right.",
       teaches: heading("Rules", "Payback and value can disagree"),
     }),
     questionSlide({
@@ -293,7 +290,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The rate should match the risk of the project. A first café in a new country is less sure, so its cash is discounted more.",
-      say: "Two plans promise the same cash: a café in a city where the chain already has forty, and its first café in a new country. How should the analyst value them? Tap the answer you think is right.",
       teaches: heading("Rules", "Choose the rate for the risk"),
     }),
     questionSlide({
@@ -308,7 +304,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The case turns on orders, and so on rivals. A café near the rival is barely worth its cost. The surveys and the four cafés are already spent, and head office does not change.",
-      say: "Sam's yes rests on the 18 sites with no rival close by. Which news would most change it? Tap the answer you think is right.",
       teaches: heading("Cases", "Where the café is"),
     }),
   ],

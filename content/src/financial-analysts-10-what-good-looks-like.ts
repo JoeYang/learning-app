@@ -41,7 +41,7 @@ const secondStep = goesOn(SIX_MONTHS_ON);
 
 const deck: DeckSource = {
   id: "financial-analysts-10-what-good-looks-like",
-  version: 1,
+  version: 2,
   title: "What good looks like",
   track: TRACK,
   engine: ENGINE,
@@ -238,7 +238,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "People aim at what they are counted on. A count of reports rewards reports, whether or not anyone uses them.",
-      say: "A finance team ranks its analysts by how many reports each one sends a month. What is it most likely to get? Tap the answer you think is right.",
       teaches: heading("Principle", "Stand-ins shape what people do"),
     }),
     questionSlide({
@@ -253,7 +252,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Being asked while the choice is still open means the work reaches decisions. The others can be true of an analyst whose work nobody uses.",
-      say: "Which is the best sign that an analyst inside a company is doing well? Tap the answer you think is right.",
       teaches: heading("Rules", "Inside: asked before the decision"),
     }),
     questionSlide({
@@ -268,7 +266,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "In the survey, rankings and votes were named far more often than accurate forecasts, and the study of pay found no evidence that pay rose with accuracy, though less accurate analysts were more likely to leave.",
-      say: "At the same broker, one analyst has the most accurate forecasts in the industry. Another is ranked first by clients. On the evidence of this session, who is likely paid more? Tap the answer you think is right.",
       teaches: heading("Rules", "A study of pay at a large bank"),
     }),
     questionSlide({
@@ -283,7 +280,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The outcome was good for a reason the analyst did not foresee. A scorecard of reasons and outcomes shows whether the reasons tend to be right.",
-      say: "An analyst said buy because a new product would sell well. It flopped, but the share doubled when a rival bid for the company. How should the call be judged? Tap the answer you think is right.",
       teaches: heading("Rules", "Judge the decision, not only the outcome"),
     }),
     questionSlide({
@@ -298,7 +294,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A senior analyst is judged on running an area without being steered: the work is reviewed, not redone. Correct work is taken for granted at that level.",
-      say: "A senior analyst's forecasts are good, but each month a manager must tell them what to update and find the problems. What has the analyst not yet shown? Tap the answer you think is right.",
       teaches: heading("Rules", "By level: correct, then owned, then trusted"),
     }),
   ],
