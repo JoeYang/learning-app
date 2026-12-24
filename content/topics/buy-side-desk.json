@@ -28,6 +28,10 @@
         "buy-side-desk-08-booking-and-nav",
         "buy-side-desk-09-reconcile"
       ]
+    },
+    {
+      "title": "Was it any good, and what could it lose?",
+      "items": ["buy-side-desk-10-performance"]
     }
   ]
 }

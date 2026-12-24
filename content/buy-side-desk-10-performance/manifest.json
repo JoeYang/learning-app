@@ -1,0 +1,76 @@
+{
+  "id": "buy-side-desk-10-performance",
+  "version": 1,
+  "title": "Performance: was it skill?",
+  "track": "How a buy-side desk works",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd10-sharpe",
+      "prompt": "A book's return above cash is 6% a year and its volatility is 8%. What is its Sharpe ratio?",
+      "options": [
+        "0.75",
+        "1.33",
+        "0.48",
+        "−2"
+      ],
+      "answer": 0,
+      "why": "Sharpe is return above cash divided by volatility: 6 ÷ 8 = 0.75.",
+      "slide": 3
+    },
+    {
+      "id": "bsd10-years",
+      "prompt": "A book runs at a Sharpe ratio of 0.8. How long a record lifts its confidence score to 2?",
+      "options": [
+        "2.5 years",
+        "1.6 years",
+        "6.25 years",
+        "3.1 years"
+      ],
+      "answer": 2,
+      "why": "Years ≈ (2 ÷ 0.8)², which is 2.5 squared: 6.25 years.",
+      "slide": 6
+    },
+    {
+      "id": "bsd10-many-tries",
+      "prompt": "You tried 50 versions of a rule, and the one you kept backtests at a Sharpe ratio of 1.5. How should you read that?",
+      "options": [
+        "About 1.5: the other versions were thrown away",
+        "The true figure is well below 1.5",
+        "About 1.5 ÷ 50: share it across the versions",
+        "At least 1.5: the search found the real edge"
+      ],
+      "answer": 1,
+      "why": "Picking the winner of many tries flatters it. The more you tried, the more to take off.",
+      "slide": 7
+    },
+    {
+      "id": "bsd10-calmar",
+      "prompt": "A made-up case. Book A returns 9% a year with a maximum drawdown of 12%. Book B returns 6% with 4%. By the Calmar ratio, which is better?",
+      "options": [
+        "A, because it returns more",
+        "A: 1.33 against 0.67",
+        "Neither: both had a drawdown",
+        "B: 1.5 against 0.75"
+      ],
+      "answer": 3,
+      "why": "Calmar is annual return divided by maximum drawdown. A: 9 ÷ 12 = 0.75. B: 6 ÷ 4 = 1.5.",
+      "slide": 4
+    },
+    {
+      "id": "bsd10-information",
+      "prompt": "A made-up case. A benchmarked manager returns 8% in a year and the benchmark 6%. Tracking error is 5%. What is the information ratio?",
+      "options": [
+        "1.6",
+        "0.4",
+        "1.2",
+        "2.5"
+      ],
+      "answer": 1,
+      "why": "Return above the benchmark is 2%. Divided by the tracking error of 5%, that is 0.4.",
+      "slide": 3
+    }
+  ]
+}
