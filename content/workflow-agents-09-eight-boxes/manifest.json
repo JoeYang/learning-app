@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-09-eight-boxes",
+  "version": 1,
+  "title": "A reference architecture in eight boxes",
+  "track": "Agents that run the daily work",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa09-five-boxes",
+      "prompt": "Which list names five of the eight boxes?",
+      "options": [
+        "Model, prompt, tools, context, memory",
+        "Triggers, orchestration, tool gateway, sandbox, human inbox",
+        "Triggers, model, API keys, sandbox, dashboard",
+        "Managed product, hosted harness, library, gateway, inbox"
+      ],
+      "answer": 1,
+      "why": "The eight are: triggers, orchestration, agent runtime, tool gateway, sandbox, identity and policy, human inbox, and observability and evals.",
+      "slide": 3
+    },
+    {
+      "id": "wa09-never-access",
+      "prompt": "The IETF draft says the model must not have access to what?",
+      "options": [
+        "The names of the tools",
+        "The results of its tool calls",
+        "The agent's credentials",
+        "Any data from a system of record"
+      ],
+      "answer": 2,
+      "why": "Credentials stay in the gateway, which adds them to calls. No token reaches the model.",
+      "slide": 8
+    },
+    {
+      "id": "wa09-paying-for",
+      "prompt": "What are you paying a managed agent product for, beyond tokens?",
+      "options": [
+        "A model that cannot be bought by the token",
+        "Writing your policy and reviewing the work",
+        "The other seven boxes, such as approvals and hosting",
+        "Nothing: its price is the token price"
+      ],
+      "answer": 2,
+      "why": "The gap between token cost and price is what the product charges for the other seven boxes. Policy, content and review stay yours.",
+      "slide": 11
+    },
+    {
+      "id": "wa09-which-layer",
+      "prompt": "A made-up case. A team wants the loop and a sandbox run for it, and will keep its own tools, approvals and evals. Which layer fits?",
+      "options": [
+        "A managed agent product",
+        "A harness library",
+        "A hosted harness",
+        "A durable workflow alone"
+      ],
+      "answer": 2,
+      "why": "A hosted harness runs the loop and a sandbox for you. A library is hosted by you. A managed product is a finished agent for one job.",
+      "slide": 9
+    },
+    {
+      "id": "wa09-the-gap",
+      "prompt": "A made-up case. 300 tickets each end in one Fin outcome at 0.99 dollars. Take the illustration of 12 cents in tokens a ticket, before caching. How large is the gap?",
+      "options": [
+        "36 dollars",
+        "261 dollars",
+        "297 dollars",
+        "333 dollars"
+      ],
+      "answer": 1,
+      "why": "0.99 less 0.12 is 0.87 dollars a ticket, and 300 tickets make 261 dollars. That gap is the charge for the other seven boxes.",
+      "slide": 11
+    }
+  ]
+}
