@@ -1,0 +1,13 @@
+{
+  "id": "workflow-agents",
+  "version": 1,
+  "title": "Agents that run the daily work",
+  "summary": "Short sessions on building agents that do routine work, where code and people keep the decisions that matter.",
+  "screen": "phone",
+  "phases": [
+    {
+      "title": "How is one built?",
+      "items": ["workflow-agents-11-the-code"]
+    }
+  ]
+}
