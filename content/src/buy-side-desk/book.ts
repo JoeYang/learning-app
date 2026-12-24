@@ -973,3 +973,104 @@ export function reviewShortSelection(
 ): number {
   return -alphaPercent(rise, beta, market);
 }
+
+// Session 13
+
+/** One arbitrage of a future against the basket of shares of its index. */
+export interface ArbitrageCase {
+  readonly index: number;
+  /** Your own funding rate for a year, as a share. */
+  readonly rate: number;
+  /** Days to expiry. */
+  readonly days: number;
+  /** Dividends expected before expiry, in index points. */
+  readonly dividends: number;
+  readonly future: number;
+  /** All trading costs, in and out, in index points. */
+  readonly costs: number;
+  readonly contracts: number;
+  /** Dollars for each point of one contract. */
+  readonly pointValue: number;
+}
+
+/** The guide's case of sixty days to expiry. */
+export const ARBITRAGE: ArbitrageCase = {
+  index: 8_000,
+  rate: 0.044,
+  days: 60,
+  dividends: 45,
+  future: 8_021,
+  costs: 3,
+  contracts: 100,
+  pointValue: 25,
+};
+
+function atLeast0(value: number, name: string): void {
+  if (!(Number.isFinite(value) && value >= 0)) {
+    throw new RangeError(`${name} must be 0 or more, and is ${String(value)}`);
+  }
+}
+
+/** Fair value: the index, plus simple interest to expiry, less the dividends before it. */
+export function arbitrageFairValue(
+  index: number,
+  rate: number,
+  days: number,
+  dividends: number,
+): number {
+  above0(index, "index");
+  atLeast0(rate, "rate");
+  atLeast0(days, "days");
+  atLeast0(dividends, "dividends");
+  return index * (1 + (rate * days) / 365) - dividends;
+}
+
+/** The gap of a future to fair value, and what a rich one earns after costs. */
+export function arbitrageTrade(c: ArbitrageCase) {
+  above0(c.days, "days");
+  above0(c.contracts, "contracts");
+  above0(c.pointValue, "point value");
+  atLeast0(c.costs, "costs");
+  const fair = arbitrageFairValue(c.index, c.rate, c.days, c.dividends);
+  const rich = c.future - fair;
+  const net = rich - c.costs;
+  const perContract = net * c.pointValue;
+  const profit = perContract * c.contracts;
+  const basket = c.index * c.pointValue * c.contracts;
+  const bps = (profit / basket) * BPS;
+  return {
+    interest: (c.index * c.rate * c.days) / 365,
+    fair,
+    rich,
+    net,
+    perContract,
+    profit,
+    basket,
+    bps,
+    yearlyBps: (bps * 365) / c.days,
+  };
+}
+
+/** The cash that short futures call when the index rises by a share of itself. */
+export function arbitrageMarginCall(
+  index: number,
+  rise: number,
+  contracts: number,
+  pointValue: number,
+): number {
+  above0(index, "index");
+  atLeast0(rise, "rise");
+  above0(contracts, "contracts");
+  above0(pointValue, "point value");
+  return index * rise * pointValue * contracts;
+}
+
+/** What to do with the future, for its gap to fair value: inside the costs, nothing. */
+export function arbitrageSide(gap: number, costs: number) {
+  if (!Number.isFinite(gap)) {
+    throw new RangeError(`there is no gap of ${String(gap)} points`);
+  }
+  atLeast0(costs, "costs");
+  if (Math.abs(gap) <= costs) return "no trade";
+  return gap > 0 ? "sell the future" : "buy the future";
+}
