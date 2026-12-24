@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-17-when-it-goes-wrong",
+  "version": 1,
+  "title": "When it goes wrong, and who answers",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa17-facts",
+      "prompt": "An agent has caused an incident. Where do you get the facts about what happened?",
+      "options": [
+        "From the agent's own account of its steps",
+        "From the audit log and the systems of record",
+        "From a second run, asking the agent to explain",
+        "From the latency and error-rate charts alone"
+      ],
+      "answer": 1,
+      "why": "The records show what was done. The agent's account is generated text, so it is not a witness.",
+      "slide": 4
+    },
+    {
+      "id": "wa17-moffatt",
+      "prompt": "In Moffatt v. Air Canada, 2024 BCCRT 149, where did the tribunal put responsibility for what the chatbot said?",
+      "options": [
+        "On the chatbot, as a party apart from the airline",
+        "On the customer, for relying on a chatbot",
+        "On the airline, as for all of its website",
+        "On the firm that built the chatbot"
+      ],
+      "answer": 2,
+      "why": "The tribunal wrote that Air Canada is responsible for all the information on its website. It called the other argument a remarkable submission.",
+      "slide": 10
+    },
+    {
+      "id": "wa17-five-asks",
+      "prompt": "Which list is the five asks that this course draws from across the guidance?",
+      "options": [
+        "Model choice, prompt review, tool limits, caps, logs",
+        "Owned inventory, tiers, checks, monitoring, fallback",
+        "Licence, audit fee, insurance, appeal, deletion",
+        "Stop, contain, assess, repair, write up"
+      ],
+      "answer": 1,
+      "why": "A list of agents and their owners, tiers by risk, a person's check on risky actions, watching that goes on, and a way to work without the agent. The steps from stop to write-up are how to run an incident.",
+      "slide": 9
+    },
+    {
+      "id": "wa17-still-running",
+      "prompt": "A made-up case. A booking agent is sending wrong messages. The switch now blocks new runs, but a run begun earlier still sends. What next?",
+      "options": [
+        "Wait for that run to end, then write it up",
+        "Ask the agent in chat whether it has stopped",
+        "Press the switch again to block new runs",
+        "Revoke the credentials the agent works with"
+      ],
+      "answer": 3,
+      "why": "By this course's reasoning, blocking new runs does not stop a run already going. Containing it means taking away the agent's credentials.",
+      "slide": 3
+    },
+    {
+      "id": "wa17-before-the-edit",
+      "prompt": "A made-up case. An agent booked rooms twice. The bookings are put right, and a developer wants to edit its prompt now. What comes before that edit?",
+      "options": [
+        "The failed booking goes into the eval set",
+        "The agent is asked to draft the new prompt",
+        "The switch goes back on to see if it recurs",
+        "The audit log of the failed run is cleared"
+      ],
+      "answer": 0,
+      "why": "The case goes into the eval set before anything else changes, so the fix can be shown to work.",
+      "slide": 5
+    }
+  ]
+}
