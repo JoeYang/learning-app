@@ -26,6 +26,8 @@ import {
   positionByStop,
   positionByVolatility,
   volatilityFloor,
+  settlementDay,
+  type Weekday,
 } from "../src/buy-side-desk/book";
 
 const order = (change: Partial<Order>): Order => ({ ...ORDER, ...change });
@@ -532,5 +534,25 @@ describe("session 6: the exposure of the book and its hedge", () => {
     expect(() => daysToLiquidate(1, 0, 0.1)).toThrow("dailyValue");
     expect(() => daysToLiquidate(1, 1, 0)).toThrow("volumeShare");
     expect(() => daysToLiquidate(1, 1, 1.5)).toThrow("volumeShare");
+  });
+});
+
+describe("session 9: the day a trade settles", () => {
+  it.each([
+    ["Monday", 2, "Wednesday"],
+    ["Thursday", 2, "Monday"],
+    ["Friday", 2, "Tuesday"],
+    ["Thursday", 1, "Friday"],
+    ["Friday", 1, "Monday"],
+  ] as const)("a trade on %s at T+%d settles on %s", (day, cycle, settles) => {
+    expect(settlementDay(day, cycle)).toBe(settles);
+  });
+
+  it.each([0, -1, 1.5, NaN, Infinity])("refuses a cycle of %d days", (days) => {
+    expect(() => settlementDay("Monday", days)).toThrow("business days");
+  });
+
+  it("refuses a trade on a day with no market", () => {
+    expect(() => settlementDay("Sunday" as Weekday, 2)).toThrow("Sunday");
   });
 });
