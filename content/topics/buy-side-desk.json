@@ -43,7 +43,11 @@
     },
     {
       "title": "How do I practise with no real money?",
-      "items": ["buy-side-desk-14-practice-desk", "buy-side-desk-15-exercises"]
+      "items": [
+        "buy-side-desk-14-practice-desk",
+        "buy-side-desk-15-exercises",
+        "buy-side-desk-16-twelve-problems"
+      ]
     }
   ]
 }

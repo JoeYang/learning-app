@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { QUIZ } from "../src/buy-side-desk-quiz";
 import { TRACK } from "../src/buy-side-desk/common";
 import { PARTS } from "../src/buy-side-desk/parts";
 import { describeCourse } from "./course-shape";
@@ -10,6 +11,7 @@ describeCourse({
   track: TRACK,
   id: /^buy-side-desk-\d\d-[a-z0-9-]+$/,
   parts: PARTS,
+  extras: [{ id: QUIZ.id, after: "buy-side-desk-15-exercises" }],
 });
 
 describeGuideRules(PARTS);
