@@ -34,7 +34,10 @@
     },
     {
       "title": "How is it kept on the rails?",
-      "items": ["workflow-agents-13-seeing-what-it-did"]
+      "items": [
+        "workflow-agents-13-seeing-what-it-did",
+        "workflow-agents-14-evals"
+      ]
     }
   ]
 }

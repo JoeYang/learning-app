@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-14-evals",
+  "version": 1,
+  "title": "Evals: a test suite for behaviour",
+  "track": "Agents that run the daily work",
+  "minutes": 6,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa14-path-or-result",
+      "prompt": "A trial on the refund desk ends. Following Anthropic's advice as this session applies it, what should the grader check?",
+      "options": [
+        "That the tools were called in the expected order",
+        "The rows left in the approvals and drafts tables",
+        "That the last message says the task is done",
+        "That the run made as few tool calls as it could"
+      ],
+      "answer": 1,
+      "why": "Score the state the run left behind, not the route. For the tea shop that is the approvals and drafts tables after the run.",
+      "slide": 4
+    },
+    {
+      "id": "wa14-three-in-a-row",
+      "prompt": "For each single trial, an agent has a 75% chance to pass. About what is its chance to pass all of three trials?",
+      "options": [
+        "About 75%",
+        "About 56%",
+        "About 42%",
+        "About 25%"
+      ],
+      "answer": 2,
+      "why": "0.75 × 0.75 × 0.75 is 0.421875, about 42%. 56% is only two in a row.",
+      "slide": 9
+    },
+    {
+      "id": "wa14-why-calibrate",
+      "prompt": "Shopify reports that its first model judge matched humans hardly more often than chance would. Why does a model judge need calibrating?",
+      "options": [
+        "It has its own error rate, like any sensor",
+        "It can only grade facts that code cannot read",
+        "It stays exact once a strong model is chosen",
+        "It grades the path, so the result is missed"
+      ],
+      "answer": 0,
+      "why": "A judge is a sensor with its own error rate. A preprint audit also saw one of the stronger judge models it tested change 14.7% of verdicts on one benchmark when the answers were swapped.",
+      "slide": 12
+    },
+    {
+      "id": "wa14-ninety",
+      "prompt": "A made-up case. An agent passes 90% of single trials. What is its pass^3, by the same sum as in this session?",
+      "options": [
+        "About 90%",
+        "About 81%",
+        "About 70%",
+        "About 73%"
+      ],
+      "answer": 3,
+      "why": "0.9 × 0.9 × 0.9 is 0.729, about 73%. 81% is only two trials, and 70% takes 10 points off three times.",
+      "slide": 9
+    },
+    {
+      "id": "wa14-all-refunds",
+      "prompt": "A made-up case. All 40 tasks in a first eval set end in a refund. What should be added?",
+      "options": [
+        "Tasks that fix the order of tool calls",
+        "Tasks where to hand over or do nothing",
+        "Tasks that experts disagree about",
+        "Tasks that reuse the last database"
+      ],
+      "answer": 1,
+      "why": "A set should also test doing nothing and handing over.",
+      "slide": 6
+    }
+  ]
+}
