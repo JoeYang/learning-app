@@ -184,3 +184,78 @@ describe("listSnippets", () => {
     expect(() => listSnippets(dir)).toThrow(SnippetError);
   });
 });
+
+describe("markers written as # comments, as Python writes them", () => {
+  const PY = `import os
+
+# snippet:limit
+LIMIT = 30.00
+# end-snippet:limit
+
+
+def pay(amount):
+    # snippet:check
+    if amount > LIMIT:
+        return False
+    # end-snippet:check
+    return True
+`;
+
+  it("takes a region without its indent, and lists them all", async () => {
+    const path = await file(PY, "desk.py");
+    expect(snippet(path, "check")).toBe("if amount > LIMIT:\n    return False");
+    expect(listSnippets(path).map((s) => [s.name, s.line])).toEqual([
+      ["limit", 3],
+      ["check", 9],
+    ]);
+  });
+
+  it("drops the marker lines of a region inside it, and keeps other comments", async () => {
+    const path = await file(
+      "# snippet:outer\n# a note\n# snippet:inner\nx = 1\n# end-snippet:inner\n# end-snippet:outer\n",
+      "desk.py",
+    );
+    expect(snippet(path, "outer")).toBe("# a note\nx = 1");
+  });
+
+  it("names the # markers when a name is unknown", async () => {
+    const path = await file(PY, "desk.py");
+    expect(() => snippet(path, "nope")).toThrow(
+      /no snippet "nope".*limit, check.*# snippet:nope and # end-snippet:nope/,
+    );
+  });
+
+  it.each([
+    [
+      "opened twice",
+      "# snippet:a\nx\n# end-snippet:a\n# snippet:a\ny\n# end-snippet:a\n",
+      /desk\.py: line 4: the snippet "a" is opened twice/,
+    ],
+    [
+      "never closed",
+      "# snippet:a\nx\n",
+      /desk\.py: the snippet "a" \(line 1\) is never closed\. Add # end-snippet:a\./,
+    ],
+    [
+      "ended with no start",
+      "x\n# end-snippet:a\n",
+      /desk\.py: line 2: # end-snippet:a has no # snippet:a before it/,
+    ],
+    [
+      "empty",
+      "# snippet:a\n\n# end-snippet:a\n",
+      /desk\.py: the snippet "a" \(line 1\) is empty/,
+    ],
+  ])("refuses a region that is %s", async (_name, text, message) => {
+    const path = await file(text, "desk.py");
+    expect(() => snippet(path, "a")).toThrow(message);
+  });
+
+  it("is not fooled by a marker after code on the same line", async () => {
+    const path = await file(
+      'x = "# snippet:a"  # snippet:c\n# snippet:b\ny\n# end-snippet:b\n',
+      "desk.py",
+    );
+    expect(listSnippets(path).map((s) => s.name)).toEqual(["b"]);
+  });
+});

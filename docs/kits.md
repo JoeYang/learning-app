@@ -319,7 +319,7 @@ An answer that is not a whole number, a wrong option count and the like are not 
 
 ### The snippet helper (`src/deck/snippet.ts`)
 
-Code on a slide is taken from a source file that a test can compile. `snippet(file, name)` answers the lines between `// snippet:<name>` and `// end-snippet:<name>` in `file`. It takes off the indent that all the lines share, trims blank lines at both ends, and drops the marker lines of any region inside it (so a region may hold another). `listSnippets(file)` answers every region as `{ name, line, code }`, in the order of the opening markers.
+Code on a slide is taken from a source file that a test can compile. `snippet(file, name)` answers the lines between `// snippet:<name>` and `// end-snippet:<name>` in `file`, or between `# snippet:<name>` and `# end-snippet:<name>`, as Python writes comments (a message names the `#` form for a `.py` file). It takes off the indent that all the lines share, trims blank lines at both ends, and drops the marker lines of any region inside it (so a region may hold another). `listSnippets(file)` answers every region as `{ name, line, code }`, in the order of the opening markers.
 
 Both refuse, with a `SnippetError` whose message names the file and the region: an unknown name (it lists the names the file has), a region opened twice, a region never closed, an end with no start, and an empty region (no code, or only blank lines and inner markers). The whole file is read each time, so a fault in any region is refused. A marker is a line that holds only the comment, so the same text inside a string is not a marker.
 

@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 
-/** A code region of a source file, between `// snippet:<name>` and `// end-snippet:<name>`. */
+/**
+ * A code region of a source file, between `// snippet:<name>` and `// end-snippet:<name>`,
+ * or between `# snippet:<name>` and `# end-snippet:<name>` in a file such as Python's.
+ */
 export interface Snippet {
   name: string;
   /** The line of the opening marker, from 1. */
@@ -14,12 +17,17 @@ export class SnippetError extends Error {
   override name = "SnippetError";
 }
 
-const START = /^\s*\/\/\s*snippet:([A-Za-z0-9_-]+)\s*$/;
-const END = /^\s*\/\/\s*end-snippet:([A-Za-z0-9_-]+)\s*$/;
+const START = /^\s*(?:\/\/|#)\s*snippet:([A-Za-z0-9_-]+)\s*$/;
+const END = /^\s*(?:\/\/|#)\s*end-snippet:([A-Za-z0-9_-]+)\s*$/;
+
+/** How a message writes the comment of a marker, in the language of `file`. */
+function comment(file: string): string {
+  return file.endsWith(".py") ? "#" : "//";
+}
 
 /**
  * The lines of the region `name` in `file`: the lines between `// snippet:<name>` and
- * `// end-snippet:<name>`, with the indent that all of them share taken off, and with the marker
+ * `// end-snippet:<name>` (`#` in place of `//` in Python), with the indent that all of them share taken off, and with the marker
  * lines of any region inside it dropped. Code that a slide shows comes from here, never from a
  * string in the deck, so that a test can compile the file that it came from.
  *
@@ -32,7 +40,7 @@ export function snippet(file: string, name: string): string {
   if (found === undefined) {
     const known = listSnippets(file).map((s) => s.name);
     throw new SnippetError(
-      `${file}: there is no snippet "${name}". ${known.length === 0 ? "The file has no snippet regions." : `It has: ${known.join(", ")}.`} Mark one with // snippet:${name} and // end-snippet:${name}.`,
+      `${file}: there is no snippet "${name}". ${known.length === 0 ? "The file has no snippet regions." : `It has: ${known.join(", ")}.`} Mark one with ${comment(file)} snippet:${name} and ${comment(file)} end-snippet:${name}.`,
     );
   }
   return found.code;
@@ -81,7 +89,7 @@ function parse(file: string, lines: readonly string[]): Snippet[] {
     const open = opened.get(end);
     if (open === undefined) {
       throw new SnippetError(
-        `${file}: line ${String(line)}: // end-snippet:${end} has no // snippet:${end} before it.`,
+        `${file}: line ${String(line)}: ${comment(file)} end-snippet:${end} has no ${comment(file)} snippet:${end} before it.`,
       );
     }
     opened.delete(end);
@@ -103,7 +111,7 @@ function parse(file: string, lines: readonly string[]): Snippet[] {
   const [left] = opened.values();
   if (left !== undefined) {
     throw new SnippetError(
-      `${file}: the snippet "${left.name}" (line ${String(left.line)}) is never closed. Add // end-snippet:${left.name}.`,
+      `${file}: the snippet "${left.name}" (line ${String(left.line)}) is never closed. Add ${comment(file)} end-snippet:${left.name}.`,
     );
   }
   return out
