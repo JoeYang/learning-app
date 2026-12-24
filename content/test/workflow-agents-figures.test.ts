@@ -4,6 +4,7 @@ import {
   EIGHT_BOXES,
   FOUR_PEOPLE,
   ONE_AGENT_STEP,
+  STAIRCASE,
 } from "../src/workflow-agents/figures";
 
 describe("session 1: one case, four people's views", () => {
@@ -253,5 +254,69 @@ describe("session 10: where each decision is made", () => {
         "approve or reject pay_refund: re-checks the order, then pays once with " +
         "an idempotency key",
     );
+  });
+});
+
+describe("session 12: the staircase", () => {
+  const boxes = [
+    ...STAIRCASE.matchAll(
+      /<rect [^>]*x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"\/>((?:<text[^>]*>[^<]*<\/text>)+)/g,
+    ),
+  ].map(([, x, y, w, h, texts]) => ({
+    words: [...(texts ?? "").matchAll(/>([^<]+)</g)].map((m) => m[1]).join(" "),
+    left: Number(x),
+    top: Number(y),
+    right: Number(x) + Number(w),
+    bottom: Number(y) + Number(h),
+  }));
+  const boxAt = (x: number, y: number) =>
+    boxes.findIndex(
+      (b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom,
+    );
+
+  it("keeps the labels of the guide's drawing, lowest step first", () => {
+    expect(boxes.map((b) => b.words)).toEqual([
+      "Shadow Drafts only refunds recorded nothing paid",
+      "Approve all Every refund is a card for a person",
+      "Auto small Clear, small refunds paid rest are cards",
+      "Widen One more slice at a time, on evidence",
+    ]);
+    expect(STAIRCASE.match(/<text/g)).toHaveLength(16);
+  });
+
+  it("sets each step's name in bold, apart from its description", () => {
+    const bold = [
+      ...STAIRCASE.matchAll(/<text [^>]*font-weight="bold"[^>]*>([^<]*)</g),
+    ].map((m) => m[1]);
+    expect(bold).toEqual(["Shadow", "Approve all", "Auto small", "Widen"]);
+  });
+
+  it("rises: each step is higher than the one before, and further on", () => {
+    expect(boxes).toHaveLength(4);
+    boxes.slice(1).forEach((box, i) => {
+      expect(box.bottom).toBeLessThan(boxes[i]?.top ?? 0);
+      expect(box.left).toBeGreaterThan(boxes[i]?.left ?? Infinity);
+    });
+  });
+
+  it("draws three arrows, each one step up, and none down", () => {
+    const arrows = [
+      ...STAIRCASE.matchAll(
+        /<line [^>]*x1="(\d+)" y1="(\d+)"[^>]*\/><polygon points="[^"]* (\d+),(\d+)"\/>/g,
+      ),
+    ].map(
+      ([, x1, y1, x2, y2]) =>
+        `${String(boxAt(Number(x1), Number(y1)))} > ${String(boxAt(Number(x2), Number(y2)))}`,
+    );
+    expect(arrows).toEqual(["0 > 1", "1 > 2", "2 > 3"]);
+    expect(STAIRCASE.match(/<line /g)).toHaveLength(3);
+    expect(STAIRCASE.match(/<polygon /g)).toHaveLength(3);
+    expect(STAIRCASE).not.toContain("<path");
+  });
+
+  it("is as wide as a phone and describes itself", () => {
+    expect(STAIRCASE).toMatch(/^<svg viewBox="0 0 360 \d+" width="360" /);
+    expect(STAIRCASE).toMatch(/role="img" aria-label="[^"]+"/);
+    for (const box of boxes) expect(box.right).toBeLessThanOrEqual(358);
   });
 });

@@ -70,3 +70,14 @@ export const DESIGNED_DECISIONS = `<svg viewBox="0 0 360 468" width="360" role="
 <polygon points="294,390 306,390 300,402"/>
 <rect class="part on" x="2" y="402" width="356" height="64"/><text x="180" y="420" text-anchor="middle">pay_refund: re-checks the order,</text><text x="180" y="440" text-anchor="middle">then pays once with</text><text x="180" y="460" text-anchor="middle">an idempotency key</text>
 </svg>`;
+
+// Session 12
+export const STAIRCASE = `<svg viewBox="0 0 360 378" width="360" role="img" aria-label="Rollout as a staircase of four steps, lowest first: Shadow, Approve all, Auto small, Widen. An arrow goes from each step up to the next.">
+<rect class="part on" x="2" y="293" width="200" height="83"/><text x="102" y="312" text-anchor="middle" font-weight="bold">Shadow</text><text x="102" y="332" text-anchor="middle">Drafts only</text><text x="102" y="351" text-anchor="middle">refunds recorded</text><text x="102" y="370" text-anchor="middle">nothing paid</text>
+<line class="line" x1="128" y1="293" x2="128" y2="287"/><polygon points="122,288 134,288 128,279"/>
+<rect class="part" x="54" y="196" width="200" height="83"/><text x="154" y="215" text-anchor="middle" font-weight="bold">Approve all</text><text x="154" y="235" text-anchor="middle">Every refund</text><text x="154" y="254" text-anchor="middle">is a card for</text><text x="154" y="273" text-anchor="middle">a person</text>
+<line class="line" x1="180" y1="196" x2="180" y2="190"/><polygon points="174,191 186,191 180,182"/>
+<rect class="part" x="106" y="99" width="200" height="83"/><text x="206" y="118" text-anchor="middle" font-weight="bold">Auto small</text><text x="206" y="138" text-anchor="middle">Clear, small</text><text x="206" y="157" text-anchor="middle">refunds paid</text><text x="206" y="176" text-anchor="middle">rest are cards</text>
+<line class="line" x1="232" y1="99" x2="232" y2="93"/><polygon points="226,94 238,94 232,85"/>
+<rect class="part" x="158" y="2" width="200" height="83"/><text x="258" y="21" text-anchor="middle" font-weight="bold">Widen</text><text x="258" y="41" text-anchor="middle">One more slice</text><text x="258" y="60" text-anchor="middle">at a time, on</text><text x="258" y="79" text-anchor="middle">evidence</text>
+</svg>`;
