@@ -9,6 +9,7 @@ import {
 import {
   LOOP,
   impactCurve,
+  riskReturnHistogram,
   loopDrawing,
   paperGainSteps,
   correlationFloor,
@@ -374,5 +375,58 @@ describe("session 10: value and drawdown", () => {
     expect(() => performanceChart([101, 0, 103])).toThrow(RangeError);
     expect(() => performanceChart([])).toThrow(RangeError);
     expect(() => performanceChart([101, 120, 110, 121])).toThrow(/axes/);
+  });
+});
+
+describe("session 11: the histogram of daily returns", () => {
+  const svg = riskReturnHistogram();
+  const bars = [...svg.matchAll(/data-count="(\d+)" x="([\d.]+)"/g)].map(
+    (m) => ({ count: Number(m[1]), x: Number(m[2]) }),
+  );
+  const at = (name: string) =>
+    Number(new RegExp(`data-line="${name}" x1="([\\d.]+)"`).exec(svg)?.[1]);
+
+  it("keeps the labels of the guide's drawing", () => {
+    const words = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(
+      (m) => m[1],
+    );
+    expect(words).toEqual(
+      expect.arrayContaining([
+        ...["−1.5", "−1.0", "−0.5", "0.0", "0.5", "1.0", "1.5"],
+        ...["0", "10", "20", "30", "40", "50"],
+        "Daily return, % of NAV",
+        "Number of days",
+        "95% VaR",
+        "−0.62%",
+        "expected",
+        "shortfall",
+        "−0.87%",
+      ]),
+    );
+  });
+
+  it("counts every day of the series once, none above the axis", () => {
+    expect(bars.reduce((n, b) => n + b.count, 0)).toBe(SERIES.length);
+    expect(Math.max(...bars.map((b) => b.count))).toBeLessThanOrEqual(50);
+  });
+
+  it("shades no area to the right of the VaR line as beyond it", () => {
+    const ends = [
+      ...svg.matchAll(
+        /<rect[^>]* x="([\d.]+)"[^>]* width="([\d.]+)"[^>]*fill-opacity:1"/g,
+      ),
+    ].map((m) => Number(m[1]) + Number(m[2]));
+    expect(ends.length).toBeGreaterThan(0);
+    expect(Math.max(...ends)).toBeLessThanOrEqual(at("var") + 0.05);
+  });
+
+  it("puts expected shortfall further out than VaR", () => {
+    expect(at("es")).toBeLessThan(at("var"));
+  });
+
+  it("refuses a return that the axis does not reach", () => {
+    expect(() => riskReturnHistogram([0.02])).toThrow(RangeError);
+    expect(() => riskReturnHistogram([Number.NaN])).toThrow(RangeError);
+    expect(() => riskReturnHistogram([])).toThrow(RangeError);
   });
 });

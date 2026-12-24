@@ -791,3 +791,79 @@ export function performanceInformationRatio(
   above0(trackingError, "the tracking error");
   return (fundReturn - benchmarkReturn) / trackingError;
 }
+
+// Session 11: risk, how much can it lose.
+
+/** The practice book of the risk report: its volatility and its two sides before the hedge. */
+export const RISK = {
+  annualVolatility: 0.06,
+  /** Daily volatilities from the middle to the 95% and 99% lines of a normal curve. */
+  z95: 1.645,
+  z99: 2.326,
+  longs: 8_000_000,
+  shorts: 6_000_000,
+} as const;
+
+/** Trading days in a year. */
+const RISK_YEAR = 252;
+
+/** The volatility of one day, from that of a year, both as shares. */
+export function riskDailyVolatility(annual: number): number {
+  above0(annual, "annual volatility");
+  return annual / Math.sqrt(RISK_YEAR);
+}
+
+/** Value at risk in dollars: the multiplier times daily volatility times √days times capital. */
+export function riskValueAtRisk(
+  capital: number,
+  dailyVolatility: number,
+  multiplier: number,
+  days = 1,
+): number {
+  above0(capital, "capital");
+  above0(dailyVolatility, "daily volatility");
+  above0(multiplier, "multiplier");
+  above0(days, "days");
+  return multiplier * dailyVolatility * Math.sqrt(days) * capital;
+}
+
+/**
+ * The loss in dollars, above 0 for a loss, when the longs move by one share of their value and
+ * the shorts by another (−0.05 is a fall of 5%).
+ */
+export function riskSpreadLoss(
+  longs: number,
+  shorts: number,
+  longMove: number,
+  shortMove: number,
+): number {
+  above0(longs, "longs");
+  above0(shorts, "shorts");
+  finite(longMove, "longMove");
+  finite(shortMove, "shortMove");
+  return shorts * shortMove - longs * longMove;
+}
+
+/** Expected shortfall: the average loss of the days whose loss is beyond the line. */
+export function riskExpectedShortfall(
+  losses: readonly number[],
+  line: number,
+): number {
+  for (const loss of losses) finite(loss, "loss");
+  const beyond = losses.filter((loss) => loss > line);
+  if (beyond.length === 0) {
+    throw new RangeError(`no day lost more than ${String(line)}`);
+  }
+  return sum(beyond) / beyond.length;
+}
+
+/** How many of these days should lose more than a VaR of this level (0.95 for 95%). */
+export function riskBreachesExpected(days: number, level: number): number {
+  above0(days, "days");
+  if (!(level > 0 && level < 1)) {
+    throw new RangeError(
+      `level is above 0 and below 1, and is ${String(level)}`,
+    );
+  }
+  return days * (1 - level);
+}
