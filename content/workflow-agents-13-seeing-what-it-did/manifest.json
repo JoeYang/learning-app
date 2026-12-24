@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-13-seeing-what-it-did",
+  "version": 1,
+  "title": "Seeing what it did: traces, metrics and the audit record",
+  "track": "Agents that run the daily work",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa13-healthy",
+      "prompt": "Why can latency and error rate not tell you that an agent is failing?",
+      "options": [
+        "Both are sampled, so a rare failed request is usually dropped",
+        "A wrong answer comes back through a healthy request",
+        "Model calls are so slow that their latency tells nothing about them",
+        "An error inside a tool call never reaches the trace of its run"
+      ],
+      "answer": 1,
+      "why": "A 200 with a wrong answer looks healthy. Quality has to be tracked separately, by sampling.",
+      "slide": 2
+    },
+    {
+      "id": "wa13-three-kinds",
+      "prompt": "Which three kinds of metric are added to the plumbing signals?",
+      "options": [
+        "Latency of each call, error rate and saturation of the limits",
+        "Traces of the runs, logs of the tools and the audit records",
+        "Outcome quality, autonomy and behaviour shape",
+        "Accuracy of the model, cost per token and uptime of the service"
+      ],
+      "answer": 2,
+      "why": "Outcome quality asks if the result was right, autonomy how often people step in, and behaviour shape what a run looks like.",
+      "slide": 6
+    },
+    {
+      "id": "wa13-writer",
+      "prompt": "Who should write the audit record?",
+      "options": [
+        "The agent itself, in a full summary at the end of each of its runs",
+        "A second model that reads all the replies and writes what was done",
+        "The person who reviews the sampled replies, after each weekly check",
+        "The gate or the tool, where the rule is enforced"
+      ],
+      "answer": 3,
+      "why": "The record is written at the point of enforcement. The agent's own account of what it did is not evidence.",
+      "slide": 9
+    },
+    {
+      "id": "wa13-empty-filter",
+      "prompt": "A made-up case. A chart counts spans named execute_tool. The SDK desk ran 40 tool calls, traces arrive, the chart is empty. Why?",
+      "options": [
+        "The SDK names its spans its own way",
+        "The SDK makes spans for model calls but none for tools",
+        "Tool spans are sent only if prompt content is opted in",
+        "A collector drops any span that is still marked as beta"
+      ],
+      "answer": 0,
+      "why": "The SDK's span names start claude_code. and are not the gen_ai operation names.",
+      "slide": 5
+    },
+    {
+      "id": "wa13-first-week",
+      "prompt": "A made-up case. A new desk's manager wants an alert above 7 turns per ticket. Nobody has measured it. What fits?",
+      "options": [
+        "Use 7: turns are plumbing, with known limits",
+        "Record turns first and learn what is normal",
+        "Drop it: only latency and errors can alert",
+        "Use the published threshold for behaviour metrics"
+      ],
+      "answer": 1,
+      "why": "No source found publishes alert thresholds for behaviour metrics. Record them first and learn your own baseline.",
+      "slide": 7
+    }
+  ]
+}
