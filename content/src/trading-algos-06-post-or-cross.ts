@@ -26,7 +26,7 @@ import {
 
 const deck: DeckSource = {
   id: "trading-algos-06-post-or-cross",
-  version: 1,
+  version: 2,
   title: "Placing the child order: post or cross?",
   track: TRACK,
   engine: ENGINE,
@@ -131,7 +131,6 @@ const deck: DeckSource = {
       options: ["Nothing", "$60", "$120", "$240"],
       answer: 2,
       why: "Crossing pays 50.02 and posting pays 49.98: 4 cents a share less. Four cents on 3,000 shares is 120 dollars, if the order fills.",
-      say: "ACME bid forty-nine ninety-eight, offer fifty dollars and two cents. A posted buy of three thousand shares fills at forty-nine ninety-eight. How much less than crossing at once did it pay? Tap the answer you think is right.",
       teaches: heading("Principle", "Post or cross"),
     }),
     questionSlide({
@@ -141,7 +140,6 @@ const deck: DeckSource = {
       options: ["1 cent", "3 cents", "4 cents", "7 cents"],
       answer: 1,
       why: "Each fill at 49.99 is 1 cent under 50.00, and each chase at 50.07 is 7 cents over. Five fills at 1 under and five chases at 7 over add to 30 over ten orders: 3 cents on average. Crossing every time would cost 1 cent.",
-      say: "Suppose ten buys of two thousand again, but each move is six cents: five posted fills at forty-nine ninety-nine, five chased at fifty dollars and seven cents. What is posting's average cost against fifty dollars? Tap the answer you think is right.",
       teaches: heading("Cases", "Ten orders, posted or crossed"),
     }),
     questionSlide({
@@ -156,7 +154,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "8,000 ahead at 1,000 a minute is 8 minutes, longer than the 5 left. Even with no queue, 1,000 a minute for 5 minutes fills only 5,000 of the 20,000. A deadline and a long queue both say cross. Re-posting would send us to the back.",
-      say: "An ACME buy is twenty thousand shares behind, with five minutes to a deadline it must meet. About a thousand shares a minute sell into our bid, and eight thousand queue ahead of us. What is the best move? Tap the answer you think is right.",
       teaches: heading("Rules", "When to cross"),
     }),
     questionSlide({
@@ -170,7 +167,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "A new order gets a new time, so it joins the back of the queue behind everything resting at 49.99. Cancel and replace loses your place.",
-      say: "On most markets: our ACME buy at forty-nine ninety-nine has five hundred shares ahead of it. We cancel it and enter the same order again. Where does it sit? Tap the answer you think is right.",
       teaches: heading("Rules", "Cancel and replace loses your place"),
     }),
     questionSlide({
@@ -180,7 +176,6 @@ const deck: DeckSource = {
       options: ["50.00", "50.05", "50.08", "50.21"],
       answer: 2,
       why: "The midpoint is halfway between the bid 49.95 and the new offer 50.21: 50.08. The peg follows the quote up, and a limit price would have stopped it.",
-      say: "A buy is pegged to the ACME midpoint. Bid forty-nine ninety-five, offer fifty dollars and five cents, midpoint fifty dollars. A small buy takes the offer; the next offer is fifty twenty-one, and the bid is unchanged. Where is the peg now? Tap the answer you think is right.",
       teaches: heading("Cases", "A peg in a thin book"),
     }),
   ],

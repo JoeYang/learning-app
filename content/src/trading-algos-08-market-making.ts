@@ -27,7 +27,7 @@ import {
 
 const deck: DeckSource = {
   id: "trading-algos-08-market-making",
-  version: 1,
+  version: 2,
   title: "Market making: earn the spread",
   track: TRACK,
   engine: ENGINE,
@@ -157,7 +157,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The fills are one-sided, so the maker holds more shares than it planned, while the price can move. Nobody here is better informed, so this is inventory, not being picked off.",
-      say: "Through a quiet morning, ordinary investors happen to sell to a maker's bid three times as often as they buy from its offer. None of them knows anything the maker does not. Which risk is building? Tap the answer you think is right.",
       teaches: heading("Principle", "The spread pays for two risks"),
     }),
     questionSlide({
@@ -172,7 +171,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Leaning against a long position means lowering both quotes: bid 49.98, offer 50.00. The offer becomes likelier to sell, and the spread stays 2 cents. Raising them would make it buy more.",
-      say: "A maker is long three thousand ACME and quotes 49.99 and 50.01. Using our rule of thumb, a cent lower per three thousand held, where should it quote? Tap the answer you think is right.",
       teaches: heading("Rules", "Lean against your inventory"),
     }),
     questionSlide({
@@ -187,7 +185,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "A wider spread is less attractive, so fewer traders take it. Each round trip that does happen pays 6 cents instead of 2, which is what covers the bigger risk of a jump.",
-      say: "In a jumpy hour the maker widens its spread from 2 cents to 6. Other things equal, what does it get? Tap the answer you think is right.",
       teaches: heading("Rules", "Widen when volatile"),
     }),
     questionSlide({
@@ -202,7 +199,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "Without the feed it cannot say what fair value is, and the news may move it far. A standing quote is then an offer to anyone who knows more. Pulling costs a little spread; staying in can cost much more.",
-      say: "A maker with no duty to quote sees its price feed freeze at fourteen minutes past ten, a minute before ACME's results are due. Its quotes are 49.99 and 50.01. What does the rule say? Tap the answer you think is right.",
       teaches: heading("Rules", "Pull the quotes when you cannot see"),
     }),
     questionSlide({
@@ -212,7 +208,6 @@ const deck: DeckSource = {
       options: ["10 dollars", "50 dollars", "500 dollars", "5,000 dollars"],
       answer: 2,
       why: "The maker sold at 50.01 what is now worth 50.51: 50 cents a share, so 1,000 times 50 cents is 500 dollars. At 20 dollars a quiet round trip, that is 25 of them.",
-      say: "A maker offers a thousand ACME at 50.01. News lifts fair value to 50.51 before it cancels, and the offer is hit. What is the loss, before fees? Tap the answer you think is right.",
       teaches: heading("Cases", "News with the quotes left in"),
     }),
   ],

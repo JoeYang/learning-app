@@ -37,7 +37,7 @@ const MOVING_AVERAGE_RULE = `each day, after the close:
 
 const deck: DeckSource = {
   id: "trading-algos-11-signals",
-  version: 1,
+  version: 2,
   title: "Signals: momentum and mean reversion",
   track: TRACK,
   engine: ENGINE,
@@ -155,7 +155,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Trend following bets that the move goes on, so it buys the rise. Mean reversion bets that the move reverses, so it sells what rose, expecting a fall back toward the average.",
-      say: "A trend following rule and a mean reversion rule watch one stock, and each reads a rise as its signal. The stock rises four percent today. What do they do? Tap the answer you think is right.",
       teaches: heading("Rules", "Two opposite bets"),
     }),
     questionSlide({
@@ -165,7 +164,6 @@ const deck: DeckSource = {
       options: ["Size", "Signal", "Limits"],
       answer: 0,
       why: "A fixed 10,000 ignores how strong the signal is. The size step turns strength into a number of shares: more for a strong signal, fewer for a weak one. The signal step only says which way and how strongly.",
-      say: "A rule buys a fixed ten thousand ACME on every buy signal, weak or strong. Which of the three steps does it lack? Tap the answer you think is right.",
       teaches: heading("Rules", "Signal, size, limits"),
     }),
     questionSlide({
@@ -175,7 +173,6 @@ const deck: DeckSource = {
       options: ["$20,000", "$5,000", "$15,000", "Nothing"],
       answer: 1,
       why: "Before costs: 50 round trips at 4 cents on 10,000 shares is $20,000. Costs: 50 round trips at 3 cents on 10,000 shares is $15,000. It keeps $5,000, which is 1 cent a share a round trip.",
-      say: "A rule earns four cents a share on each round trip, before costs. It makes fifty round trips a year, on ten thousand shares. A round trip costs three cents a share. What does it keep in a year? Tap the answer you think is right.",
       teaches: heading("Cases", "The same rule, after costs"),
     }),
     questionSlide({
@@ -190,7 +187,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "The edge before costs is still 3 cents, so the rule still points the right way on average. But the 3 cent round trip cost takes all of it. A signal can stop paying while it still works.",
-      say: "As other firms copy a rule, its edge before costs falls to three cents a round trip. A round trip costs three cents. Which is true? Tap the answer you think is right.",
       teaches: heading("Cases", "When too much money follows"),
     }),
     questionSlide({
@@ -200,7 +196,6 @@ const deck: DeckSource = {
       options: ["50,000 shares", "10,000 shares", "30,000 shares"],
       answer: 2,
       why: "Profit is what you keep a share times the shares. At 10,000 shares: 2 cents, $200. At 30,000: 1 cent, $300. At 50,000: it loses 1 cent a share, $500. Profit peaks before capacity.",
-      say: "A rule's edge is five cents a share. Costs are three cents at ten thousand shares, four at thirty thousand, and six at fifty thousand. Which of these sizes earns the most? Tap the answer you think is right.",
       teaches: heading("Rules", "Watch the edge and the size"),
     }),
   ],

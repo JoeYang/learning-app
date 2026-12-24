@@ -25,7 +25,7 @@ import {
 
 const deck: DeckSource = {
   id: "trading-algos-10-arbitrage",
-  version: 1,
+  version: 2,
   title: "Arbitrage: one thing, two prices",
   track: TRACK,
   engine: ENGINE,
@@ -154,7 +154,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "The fund is the dear leg, so you sell it. The shares behind it are the cheap leg, so you buy them. The gap of 15 cents, less 5 cents of costs, leaves 10 cents a unit.",
-      say: "On a calm day, a fund's unit trades fifteen cents above the price of the shares it holds. All costs together are five cents. Which trade is the arbitrage? Tap the answer you think is right.",
       teaches: heading("Rules", "A fund against its basket"),
     }),
     questionSlide({
@@ -169,7 +168,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Each cent of fall comes off the 10 cents you expected to keep. A fall of 15 turns a gain of 10 into a loss of 5. Legging risk: until both legs fill, you hold a bet on the market.",
-      say: "A fund unit is fifteen cents above its shares, and costs are five cents. You buy the shares first. Before the unit sells, the market falls and the unit's bid is fifteen cents lower. What do you keep a unit? Tap the answer you think is right.",
       teaches: heading("Cases", "One leg slips"),
     }),
     questionSlide({
@@ -184,7 +182,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "You are paid the change in the gap. It went from 20 to 28 against you: down 8 cents a pair, with the bet still open. The usual gap of 7 only matters if the gap returns to it.",
-      say: "ACME is usually seven cents above BETA. At a twenty cent gap you sell ACME and buy BETA. The gap then grows to twenty eight cents. Where does the pair trade stand? Tap the answer you think is right.",
       teaches: heading("Rules", "A gap can widen first"),
     }),
     questionSlide({
@@ -194,7 +191,6 @@ const deck: DeckSource = {
       options: ["13 cents", "9 cents", "6 cents", "4 cents"],
       answer: 3,
       why: "Fees on every leg and the swap add up to 3 + 4 + 2 = 9 cents. Thirteen less nine leaves 4 cents. Counting only some of the legs gives a wrong, flattering answer.",
-      say: "A fund unit is thirteen cents above its shares, at prices you can really trade. Fees: three cents on the fund, four on the shares, two for the swap. What do you keep a unit? Tap the answer you think is right.",
       teaches: heading("Rules", "Count every leg's cost"),
     }),
     questionSlide({
@@ -209,7 +205,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "Unwinding a long-short trade sells the longs and buys back the shorts, which moves prices against everyone holding a similar trade: their gap widens. Khandani and Lo's tentative hypothesis is that such an unwind began the losses of August 2007.",
-      say: "Many funds hold the same long short trade, and one must unwind it fast. By the slide's reading of August two thousand seven, what happens first to the others? Tap the answer you think is right.",
       teaches: heading("Cases", "August 2007"),
     }),
   ],

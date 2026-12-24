@@ -33,7 +33,7 @@ const SOURCE_7TH = `<span class="small">United States v. Coscia, Seventh Circuit
 
 const deck: DeckSource = {
   id: "trading-algos-14-the-line",
-  version: 1,
+  version: 2,
   title: "The line: what an algo may not do",
   track: TRACK,
   engine: ENGINE,
@@ -164,7 +164,6 @@ const deck: DeckSource = {
       ],
       answer: 3,
       why: "An order must be one you are willing to have filled. Cancelling because the market moved is normal. An order placed with no wish to trade is a false message, and that is the line.",
-      say: "An ACME algo places a large buy order and then cancels it. In which case is it over the line? Tap the answer you think is right.",
       teaches: heading("Principle", "An order you would fill"),
     }),
     questionSlide({
@@ -179,7 +178,6 @@ const deck: DeckSource = {
       ],
       answer: 1,
       why: "No one can read a mind, so intent is read from the pattern: how big the orders are against those that trade, how fast they are cancelled, and what the program was built to do.",
-      say: "An algo's large orders almost never trade, while its small orders on the other side often do. What does the rule say about intent? Tap the answer you think is right.",
       teaches: heading("Rules", "Intent from the pattern"),
     }),
     questionSlide({
@@ -194,7 +192,6 @@ const deck: DeckSource = {
       ],
       answer: 0,
       why: "The statute deems an agent's act, within the scope of employment, to be the firm's act too. On our reading, an algo's orders are its firm's orders, and people who ran it with that intent answer as well.",
-      say: "A firm's algo sends spoofing pattern orders in a futures contract. A coder says the algo did it alone. Who answers, on our reading of US futures law? Tap the answer you think is right.",
       teaches: heading("Rules", "The firm answers"),
     }),
     questionSlide({
@@ -209,7 +206,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The court read Coscia's cancel rules, together, as clearly indicating an intent to cancel, and said his actual trading record further supported it. Rules built to cancel before a fill show it; they do not need a confession.",
-      say: "Suppose a program cancels its large orders after a set time, when its small orders fill, or when a large order fills. On the Coscia court's reasoning, what do these rules show? Tap the answer you think is right.",
       teaches: heading("Cases", "United States v. Coscia"),
     }),
     questionSlide({
@@ -223,7 +219,6 @@ const deck: DeckSource = {
       ],
       answer: 2,
       why: "The line is intent: an order you are willing to have filled. The algo wanted each bid to trade, and a price move set off the cancel. Who or what placed the orders does not change that.",
-      say: "ACME's buy algo stacks three bids and cancels them in thirty milliseconds as the price ticks up. What separates it from layering? Tap the answer you think is right.",
       teaches: heading("Cases", "A lookalike, by accident"),
     }),
   ],
