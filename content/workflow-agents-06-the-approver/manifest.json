@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-06-the-approver",
+  "version": 1,
+  "title": "The approver: one card, ten seconds",
+  "track": "Agents that run the daily work",
+  "minutes": 7,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa06-four-things",
+      "prompt": "By the AWS guidance, what four things does the approver need?",
+      "options": [
+        "The action, the reasoning, the impact, the history",
+        "The model, the prompt, the cost, the latency",
+        "The action, the confidence score, the cost, the time",
+        "The request, the full chat, the tool list, the logs"
+      ],
+      "answer": 0,
+      "why": "The list is the action, the reasoning, the impact and the history.",
+      "slide": 3
+    },
+    {
+      "id": "wa06-timeout",
+      "prompt": "An approval times out. What should happen under this session's default?",
+      "options": [
+        "The action goes ahead, and is logged for review",
+        "It waits for the first reviewer, however long",
+        "It hands off to another person or queue",
+        "The agent asks a second model and follows it"
+      ],
+      "answer": 2,
+      "why": "Hand off, and never go ahead. Silence must not become a yes.",
+      "slide": 4
+    },
+    {
+      "id": "wa06-ninety-nine",
+      "prompt": "Reviewers approve 99% of one kind of card. By this session's reading, what does that tell you?",
+      "options": [
+        "The reviewers are careful: keep the gate as it is",
+        "The agent is good: drop the gate and all checks",
+        "The card is too short, so add the whole ticket history to it",
+        "The gate is misplaced: move it, or spot check instead"
+      ],
+      "answer": 3,
+      "why": "Maybe nobody really looks, or maybe the step is safe. In both readings, a gate on every card is in the wrong place.",
+      "slide": 8
+    },
+    {
+      "id": "wa06-late-parcel",
+      "prompt": "A made-up case. A card reads: refund 45.00, parcel late. A new reviewer does not know the rule for late parcels. What helps most?",
+      "options": [
+        "A longer wait before the card moves on",
+        "The policy rule for late parcels, on the card",
+        "A note that the agent has usually been right about these",
+        "A button that opens an empty reply"
+      ],
+      "answer": 1,
+      "why": "Reviewers miss errors that need the task's rules, and may not remember them. Put the rule on the card.",
+      "slide": 7
+    },
+    {
+      "id": "wa06-whole-plan",
+      "prompt": "A made-up case. One card asks: approve my plan to close 12 tickets, with 3 refunds in it. What does the sound default change?",
+      "options": [
+        "Add a second approver for the whole plan",
+        "Let the person who asked for it approve the whole plan",
+        "Ask about each refund, with its exact values",
+        "Let the plan go ahead if nobody answers"
+      ],
+      "answer": 2,
+      "why": "The default is to approve one action with its exact arguments, not a plan.",
+      "slide": 4
+    }
+  ]
+}
