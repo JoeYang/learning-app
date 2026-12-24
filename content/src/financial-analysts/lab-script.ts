@@ -1,25 +1,13 @@
+import { LAB_SHELL_HEAD, LAB_SHELL_TAIL } from "../course/lab-shell";
+
 /**
- * The script of the lab page, as text for one inline `<script>`. It has no sums: it looks the
- * numbers up in the JSON block that `lab-page.ts` writes from `lab-tables.ts`. It opens the step
- * the app asks for; the steps before it are review, answered on an earlier visit, and send
- * nothing. Each question takes one answer per visit, which shows the right one and its reason,
- * opens the step's sliders and enables Next. Nothing waits on a slider, so the app's checker,
- * which only clicks, can finish the lab. The last Next calls `study.done()` once.
+ * The script of the lab page, as text for one inline `<script>`: the step logic of
+ * `course/lab-shell.ts` around this lab's own part, which holds its sliders and buttons. It has
+ * no sums: it looks the numbers up in the JSON block that `lab-page.ts` writes from
+ * `lab-tables.ts`. Nothing waits on a slider, so the app's checker, which only clicks, can
+ * finish the lab.
  */
-export const LAB_SCRIPT = String.raw`(function () {
-  "use strict";
-  var data = JSON.parse(document.getElementById("lab-data").textContent);
-  var $ = function (id) { return document.getElementById(id); };
-  var all = function (root, sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); };
-  var steps = all(document, "[data-step]");
-  var answered = steps.map(function () { return false; });
-  /** Whether the step of a tool is answered: until it is, the tool's controls stay disabled. */
-  var isOpen = function (tool) {
-    return answered[steps.findIndex(function (s) { return s.getAttribute("data-tool") === tool; })];
-  };
-  var current = 0, finished = false;
-  var next = $("next"), back = $("back");
-  var at = function (range, value) { return Math.round((Number(value) - range.min) / range.step); };
+const TOOLS = String.raw`  var at = function (range, value) { return Math.round((Number(value) - range.min) / range.step); };
 
   function slider(id, say, show, update) {
     var input = $(id);
@@ -107,59 +95,6 @@ export const LAB_SCRIPT = String.raw`(function () {
   })();
 
   tools.verdict = function () {};
-  Object.keys(tools).forEach(function (name) { tools[name](); });
+`;
 
-  function show(i) {
-    current = i;
-    steps.forEach(function (s, k) { s.hidden = k !== i; });
-    back.disabled = i === 0;
-    next.disabled = !answered[i];
-    next.textContent = i === steps.length - 1 ? "Finish the lab" : "Next";
-    window.scrollTo(0, 0);
-    study.progress({ at: i + 1, of: steps.length });
-  }
-
-  function open(i, review) {
-    var s = steps[i], key = Number(s.getAttribute("data-answer"));
-    answered[i] = true;
-    all(s, "[data-study-choice]").forEach(function (b, k) {
-      b.disabled = true;
-      if (k === key) b.classList.add("right");
-    });
-    s.querySelector(".why").hidden = false;
-    s.querySelector(".after").hidden = false;
-    s.querySelector(".locked").hidden = true;
-    s.querySelector(".review").hidden = !review;
-    all(s, ".tool input, .tool button").forEach(function (c) { c.disabled = false; });
-    tools[s.getAttribute("data-tool")]();
-    if (i === current) next.disabled = false;
-  }
-
-  steps.forEach(function (s, i) {
-    all(s, "[data-study-choice]").forEach(function (b, k) {
-      b.addEventListener("click", function () {
-        if (answered[i]) return;
-        var key = Number(s.getAttribute("data-answer"));
-        if (k !== key) b.classList.add("wrong");
-        study.answer({ q: s.getAttribute("data-q"), choice: k, correct: k === key, firstTry: true });
-        open(i, false);
-        s.querySelector(".why").focus();
-      });
-    });
-  });
-
-  next.addEventListener("click", function () {
-    if (!answered[current]) return;
-    if (current < steps.length - 1) { show(current + 1); return; }
-    if (!finished) { finished = true; study.done(); }
-  });
-  back.addEventListener("click", function () { if (current > 0) show(current - 1); });
-
-  study.onStart(function (start) {
-    document.documentElement.setAttribute("data-theme", start.theme === "night" ? "night" : "paper");
-    var first = Math.min(Math.max(1, start.at), steps.length) - 1;
-    for (var k = 0; k < first; k++) if (!answered[k]) open(k, true);
-    document.getElementById("bar").hidden = false;
-    show(first);
-  });
-})();`;
+export const LAB_SCRIPT = LAB_SHELL_HEAD + TOOLS + LAB_SHELL_TAIL;
