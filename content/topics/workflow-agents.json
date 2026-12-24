@@ -7,7 +7,10 @@
   "phases": [
     {
       "title": "What do agents really do today?",
-      "items": ["workflow-agents-03-what-an-agent-is"]
+      "items": [
+        "workflow-agents-01-minimum-human",
+        "workflow-agents-03-what-an-agent-is"
+      ]
     },
     {
       "title": "How is one built?",
