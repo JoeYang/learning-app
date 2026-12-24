@@ -1,0 +1,76 @@
+{
+  "id": "workflow-agents-03-what-an-agent-is",
+  "version": 1,
+  "title": "What an agent is made of",
+  "track": "Agents that run the daily work",
+  "minutes": 8,
+  "kind": "deck",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "wa03-five-parts",
+      "prompt": "Which list names the five parts of an agent in this session?",
+      "options": [
+        "Model, system prompt, tools, memory files, sandbox",
+        "Model, harness, MCP, A2A, skills",
+        "Model, harness, tools, context, durable runtime",
+        "Model, tools, context, summary, session log"
+      ],
+      "answer": 2,
+      "why": "The five are the model, the harness, the tools, the context and a durable runtime. MCP, A2A and skills are names that sit around tools.",
+      "slide": 3
+    },
+    {
+      "id": "wa03-compaction-risk",
+      "prompt": "Why is compaction a risk and not only a convenience?",
+      "options": [
+        "It is lossy: a summary can drop an instruction",
+        "It replays finished steps and repeats side effects",
+        "It deletes the memory files kept outside the window",
+        "It stops the run early when the window is full"
+      ],
+      "answer": 0,
+      "why": "Compaction summarises the history, and a summary loses things. A rule that exists only in the chat may not make it through.",
+      "slide": 6
+    },
+    {
+      "id": "wa03-two-cautions",
+      "prompt": "Which two cautions come with durable execution?",
+      "options": [
+        "Keep runs short, and never wait for an approval",
+        "Summarise the journal, and replay only the summary",
+        "Retry every failed call, and trust the log after a wait",
+        "Use idempotency keys, and re-check after a wait"
+      ],
+      "answer": 3,
+      "why": "Side effects need idempotency keys, so that running again does not pay again. The log records what the agent saw, so the world must be checked again after a wait.",
+      "slide": 10
+    },
+    {
+      "id": "wa03-search-loop",
+      "prompt": "A made-up case. An agent has run the same search 400 times and is still going. Which part failed at its job?",
+      "options": [
+        "The tools, which should be typed functions",
+        "The harness, which should enforce limits",
+        "The durable runtime, which should replay the journal",
+        "The protocol, which should be A2A"
+      ],
+      "answer": 1,
+      "why": "The harness is the loop. It calls the model, runs the tools and enforces limits. Without that, an agent runs for ever or stops early.",
+      "slide": 3
+    },
+    {
+      "id": "wa03-slow-approval",
+      "prompt": "A made-up case. An agent asked to refund an open 240 dollar order. Approval comes two days later. What first?",
+      "options": [
+        "Refund at once, since the log shows the order open",
+        "Replay the journal and trust what it recorded",
+        "Check the order's state again, then act",
+        "Compact the history, then refund from the summary"
+      ],
+      "answer": 2,
+      "why": "The log holds only what the agent observed, and the order may have changed since. Look at its real state before acting.",
+      "slide": 10
+    }
+  ]
+}
