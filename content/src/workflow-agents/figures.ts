@@ -28,3 +28,22 @@ export const ONE_AGENT_STEP = `<svg viewBox="0 0 360 384" width="360" role="img"
 <line class="line" x1="102" y1="300" x2="102" y2="316"/><polygon points="96,314 108,314 102,322"/>
 <rect class="part" x="2" y="322" width="200" height="58"/><text x="102" y="344" text-anchor="middle">Commit</text><text x="102" y="368" text-anchor="middle">fixed code</text>
 </svg>`;
+
+// Session 9
+export const EIGHT_BOXES = `<svg viewBox="0 0 360 478" width="360" role="img" aria-label="Reference architecture in eight boxes. Arrows go from 1 Triggers to 2 Orchestration, from 2 Orchestration to 7 Human inbox and to 3 Agent runtime, from 3 Agent runtime to 4 Tool gateway, and from 4 Tool gateway to 5 Sandbox and to Systems of record. 6 Identity and policy and 8 Observability and evals run across the bottom. The model is in box 3 only.">
+<rect class="part" x="2" y="2" width="170" height="48"/><text x="87" y="21" text-anchor="middle">1 Triggers</text><text x="87" y="42" text-anchor="middle">event, schedule, chat</text>
+<line class="line" x1="87" y1="50" x2="87" y2="56"/><polygon points="81,54 93,54 87,62"/>
+<rect class="part" x="2" y="62" width="170" height="70"/><text x="87" y="83" text-anchor="middle">2 Orchestration</text><text x="87" y="104" text-anchor="middle">durable workflow,</text><text x="87" y="125" text-anchor="middle">retries, waits</text>
+<line class="line" x1="172" y1="97" x2="182" y2="97"/><polygon points="180,91 180,103 188,97"/>
+<rect class="part" x="188" y="62" width="170" height="70"/><text x="273" y="83" text-anchor="middle">7 Human inbox</text><text x="273" y="104" text-anchor="middle">approve, answer,</text><text x="273" y="125" text-anchor="middle">take over</text>
+<line class="line" x1="87" y1="132" x2="87" y2="138"/><polygon points="81,136 93,136 87,144"/>
+<rect class="part on" x="2" y="144" width="170" height="70"/><text x="87" y="165" text-anchor="middle">3 Agent runtime</text><text x="87" y="186" text-anchor="middle">model, loop,</text><text x="87" y="207" text-anchor="middle">context, limits</text>
+<line class="line" x1="87" y1="214" x2="87" y2="220"/><polygon points="81,218 93,218 87,226"/>
+<rect class="part" x="2" y="226" width="170" height="70"/><text x="87" y="247" text-anchor="middle">4 Tool gateway</text><text x="87" y="268" text-anchor="middle">schemas, policy</text><text x="87" y="289" text-anchor="middle">checks, credentials</text>
+<line class="line" x1="172" y1="261" x2="182" y2="261"/><polygon points="180,255 180,267 188,261"/>
+<rect class="part" x="188" y="226" width="170" height="70"/><text x="273" y="247" text-anchor="middle">Systems of record</text><text x="273" y="268" text-anchor="middle">orders,</text><text x="273" y="289" text-anchor="middle">payments, CRM</text>
+<line class="line" x1="87" y1="296" x2="87" y2="302"/><polygon points="81,300 93,300 87,308"/>
+<rect class="part" x="2" y="308" width="170" height="48"/><text x="87" y="327" text-anchor="middle">5 Sandbox</text><text x="87" y="348" text-anchor="middle">files, network limits</text>
+<rect class="part" x="2" y="368" width="356" height="48"/><text x="180" y="387" text-anchor="middle">6 Identity and policy:</text><text x="180" y="408" text-anchor="middle">who the agent is, what it may do</text>
+<rect class="part" x="2" y="428" width="356" height="48"/><text x="180" y="447" text-anchor="middle">8 Observability and evals:</text><text x="180" y="468" text-anchor="middle">traces, metrics, tests</text>
+</svg>`;
