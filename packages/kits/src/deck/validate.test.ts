@@ -102,7 +102,9 @@ describe("validateDeck: slides and narration", () => {
 
   it("needs no narration on a question slide: question slides are not spoken", () => {
     const slides = sound();
-    slides[2] = ask(1, { say: undefined });
+    const silent = ask(1);
+    delete silent.say;
+    slides[2] = silent;
     expect(validateDeck(deck(slides))).toEqual([]);
   });
 
