@@ -67,6 +67,26 @@ One row per fact. The course is made from a private study guide; "Guide 11" is i
 | Ops reading: window = RAM, session log = write-ahead log, memory files = database, compaction = lossy snapshot; hard rules belong in code or settings              | Guide 3                                                                                |                                                                       |
 | Made-up question cases: a search run 400 times; a refund of 240 dollars approved two days later                                                                    | Made for this deck                                                                     |                                                                       |
 
+## Session 4: Autonomy is a dial, set per action
+
+| Fact                                                                                                                                        | Source                                              | Doubt                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | -------------------------- |
+| Session 4 of 18; facts as of December 2026                                                                                                  | Course plan                                         |                            |
+| Each action gets its own setting: act, act and tell, ask first, or not at all                                                               | Guide 4                                             |                            |
+| A 2025 University of Washington paper: five levels by the person’s role (operator, collaborator, consultant, approver, observer)            | Guide 4; Feng, McDonald and Zhang, arXiv 2506.12469 |                            |
+| The paper: autonomy can be a design choice, apart from how capable the model is                                                             | Guide 4; the same paper                             |                            |
+| Four questions per tool: read or write, can it be undone, inside or outside, money or a person                                              | Guide 4                                             |                            |
+| The dial: four rows from act to never, with refund desk examples in each                                                                    | Guide 4                                             |                            |
+| Moving an action between rows is a release, decided on evidence                                                                             | Guide 4                                             |                            |
+| The surest block on an action is that no tool can do it                                                                                     | Guide 4                                             |                            |
+| Anthropic: users of its coding tool accept 93% of permission prompts; it names this approval fatigue                                        | Guide 4; Anthropic, March 2026                      | “the company's own figure” |
+| A second model reviewing actions off the allow list: wrongly blocked 0.4% of real internal traffic, missed 17% of 52 real overeager actions | Guide 4; Anthropic, March 2026                      | “the company's own figure” |
+| Anthropic: 0.8% of actions on its API looked irreversible; oversight means being able to step in                                            | Guide 4; Anthropic, February 2026                   | “your share will differ”   |
+| OpenAI: tie an approval to the exact arguments; fail closed when review times out or is unavailable                                         | Guide 4; OpenAI, Guardrails and human review        |                            |
+| Third rule, re-check after the wait: it follows from durable execution, not from OpenAI’s page                                              | Guide 4                                             |                            |
+| In ops terms: the rows are change management classes                                                                                        | Guide 4                                             |                            |
+| Made-up cases: refunds of 180 and 200 dollars; a supplier order of 740 dollars; a refund of 65 dollars                                      | Made up for the deck                                |                            |
+
 ## Session 11: The refund desk, part 2: the code that matters
 
 | Fact                                                                                                                                                                                                                      | Source                                                     | Doubt                                                               |
