@@ -724,3 +724,70 @@ export function investorResult(
   }
   return { paidIn: put, value, gain: value - put, yearly: (low + high) / 2 };
 }
+
+// Session 10: performance, and whether it was skill.
+
+/** The two simulated years of the guide's worked case, as its table prints them. */
+export const PERFORMANCE = {
+  years: 2,
+  days: 504,
+  trueSharpe: 0.9,
+  trueVolatility: 6,
+  totalReturn: 10.2,
+  yearReturn: 5,
+  volatility: 6.1,
+  sharpe: 0.82,
+  sortino: 1.2,
+  maxDrawdown: -6.1,
+  calmar: 0.81,
+  upDays: 52.4,
+  upToDown: 1.05,
+  bestDay: 1.24,
+  worstDay: -1.34,
+  confidence: 1.16,
+} as const;
+
+/** The Sharpe ratio: return above cash over volatility, both per year in percent. */
+export function performanceSharpe(
+  returnAboveCash: number,
+  volatility: number,
+): number {
+  finite(returnAboveCash, "the return above cash");
+  above0(volatility, "the volatility");
+  return returnAboveCash / volatility;
+}
+
+/** Roughly how sure a track record is: the Sharpe ratio times √years. 2 is the usual bar. */
+export function performanceConfidence(sharpe: number, years: number): number {
+  finite(sharpe, "the Sharpe ratio");
+  above0(years, "the years");
+  return sharpe * Math.sqrt(years);
+}
+
+/** The years a Sharpe ratio above 0 needs to score 2: (2 ÷ Sharpe ratio)². */
+export function performanceYearsNeeded(sharpe: number): number {
+  above0(sharpe, "the Sharpe ratio");
+  return (2 / sharpe) ** 2;
+}
+
+/** The Calmar ratio: a year's return over the size of the maximum drawdown, which is below 0. */
+export function performanceCalmar(
+  yearReturn: number,
+  maxDrawdown: number,
+): number {
+  finite(yearReturn, "the return");
+  above0(-maxDrawdown, "the size of the maximum drawdown");
+  return yearReturn / -maxDrawdown;
+}
+
+/** Return above the benchmark over tracking error, all per year in percent. */
+export function performanceInformationRatio(
+  fundReturn: number,
+  benchmarkReturn: number,
+  trackingError: number,
+): number {
+  finite(fundReturn, "the return");
+  finite(benchmarkReturn, "the benchmark's return");
+  above0(trackingError, "the tracking error");
+  return (fundReturn - benchmarkReturn) / trackingError;
+}

@@ -676,3 +676,52 @@ describe("session 8: booking, P&L and NAV", () => {
     expect(() => investorResult([0.1], [0])).toThrow("paidIn");
   });
 });
+
+// Session 10
+import {
+  PERFORMANCE,
+  performanceCalmar,
+  performanceConfidence,
+  performanceInformationRatio,
+  performanceSharpe,
+  performanceYearsNeeded,
+} from "../src/buy-side-desk/book";
+
+describe("session 10: performance, and the test of luck", () => {
+  it("gives the guide's answers to its check questions and its levels", () => {
+    expect(performanceSharpe(6, 8)).toBe(0.75);
+    expect(performanceYearsNeeded(0.8)).toBeCloseTo(6.25, 10);
+    expect([0.5, 1, 2].map(performanceYearsNeeded)).toEqual([16, 4, 1]);
+  });
+
+  it("scores the two simulated years as the guide does, short of 2", () => {
+    const score = performanceConfidence(PERFORMANCE.sharpe, PERFORMANCE.years);
+    expect(score.toFixed(2)).toBe(PERFORMANCE.confidence.toFixed(2));
+    expect(score).toBeLessThan(2);
+  });
+
+  it("computes the ratios of the new questions", () => {
+    expect(performanceCalmar(9, -12)).toBe(0.75);
+    expect(performanceCalmar(6, -4)).toBe(1.5);
+    expect(performanceInformationRatio(8, 6, 5)).toBeCloseTo(0.4, 10);
+  });
+
+  it("keeps a loss of money negative", () => {
+    expect(performanceSharpe(-4, 8)).toBe(-0.5);
+    expect(performanceInformationRatio(3, 5, 4)).toBe(-0.5);
+  });
+
+  it.each([
+    ["a volatility of 0", () => performanceSharpe(6, 0), /volatility/],
+    ["a return of NaN", () => performanceSharpe(Number.NaN, 8), /return/],
+    ["a Sharpe ratio of 0", () => performanceYearsNeeded(0), /Sharpe/],
+    ["no years", () => performanceConfidence(1, 0), /years/],
+    ["an endless Sharpe", () => performanceConfidence(Infinity, 1), /Sharpe/],
+    ["a drawdown of 0", () => performanceCalmar(5, 0), /drawdown/],
+    ["a drawdown above 0", () => performanceCalmar(5, 6), /drawdown/],
+    ["no tracking error", () => performanceInformationRatio(8, 6, 0), /error/],
+  ])("refuses %s", (_name, call, message) => {
+    expect(call).toThrow(RangeError);
+    expect(call).toThrow(message);
+  });
+});
