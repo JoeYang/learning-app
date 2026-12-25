@@ -82,7 +82,8 @@ const TOOLS: Readonly<Record<string, Tool>> = {
             `<td class="n">${output(`check-after-${String(k)}`)}</td><td class="n" id="check-limit-${String(k)}"></td></tr>`,
         )
         .join("") +
-      `<tr><th scope="row">Result</th><td colspan="3">${output("check-result")}</td></tr></tbody></table>`,
+      `<tr><th scope="row">Result</th><td class="n" colspan="3">${output("check-result")}</td></tr></tbody></table>` +
+      `<p>The stock: beta ${check.stock.beta}, trading ${check.stock.volume} a day.</p>`,
   },
   hedge: {
     data: hedge,
@@ -94,12 +95,13 @@ const TOOLS: Readonly<Record<string, Tool>> = {
       ) +
       `<p><button type="button" class="send" id="hedge-go" disabled>Hedge with futures</button></p>` +
       readout([
+        ["Net before the buy", hedge.netBefore],
         ["The buy", hedge.buy],
         ["Net after the buy", output("hedge-after")],
         ["Futures sold", output("hedge-futures")],
         ["Net left", output("hedge-left")],
       ]) +
-      `<p>One SPI 200 future is ${hedge.future}: ${hedge.index} points at ${hedge.pointValue} a point.</p>`,
+      `<p>One SPI 200 future is ${hedge.future}: ${hedge.index} points, a round number for illustration, at ${hedge.pointValue} a point.</p>`,
   },
   exit: {
     data: exit,

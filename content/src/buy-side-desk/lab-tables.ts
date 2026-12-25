@@ -206,6 +206,10 @@ export const ticketLab = {
   },
   check: {
     sides: SIDES,
+    stock: {
+      beta: decimal(TICKET.beta),
+      volume: millions(TICKET.dailyValue),
+    },
     sizes: TICKET.sizes.map(aud),
     startSide: 1,
     startSize: 1,
@@ -215,6 +219,7 @@ export const ticketLab = {
     ),
   },
   hedge: {
+    netBefore: percent(TICKET.betaNetNow),
     buy: aud(TICKET.buy),
     index: TICKET.index.toLocaleString("en-US"),
     pointValue: aud(SPI_POINT),
