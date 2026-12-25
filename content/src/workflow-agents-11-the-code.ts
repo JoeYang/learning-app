@@ -33,7 +33,7 @@ const MADE_UP = `<p class="small">A made-up case</p>`;
 
 const deck: DeckSource = {
   id: "workflow-agents-11-the-code",
-  version: 2,
+  version: 3,
   title: "The refund desk, part 2: the code that matters",
   track: TRACK,
   engine: ENGINE,
@@ -48,8 +48,8 @@ const deck: DeckSource = {
       "Code takes the decision",
       `<p>${hl("The parts worth learning are those that remove a decision from the model.")}</p>` +
         `<p>Four of them: the refund tool, the agent's options, the gate, the fixed outcome.</p>` +
-        `<p class="small">The tools, gate, modes and approval path were run against a local database. The model loop was not run: the agent options are checked against the SDK's documentation and types, not a live run.</p>`,
-      "Here is the principle. The parts worth learning are those that remove a decision from the model. There are four: the refund tool, the agent's options, the gate, and then the fixed outcome. One warning first. The tools, the gate, the modes and the approval path were run against a local database. The model loop was not run. So for the agent options, the check was against the SDK's documentation and types, not a live run.",
+        `<p class="small">Run on a local database: the tools, gate, modes and approval path. Not run: the model loop. So the agent options are checked against the SDK's documentation and types, not a live run.</p>`,
+      "Here is the principle. The parts worth learning are those that remove a decision from the model. There are four: the refund tool, the agent's options, the gate, and then the fixed outcome. One warning first. A local database was used to run the tools, the gate, the modes and the approval path. The model loop was not run. So for the agent options, the check was against the SDK's documentation and types, not a live run.",
     ),
 
     rule(
@@ -65,7 +65,7 @@ const deck: DeckSource = {
       desk("ticket-order") +
         `<p>The limit is a constant too: <code>AUTO_REFUND_LIMIT</code> is 30 dollars.</p>` +
         `<p class="small">In a prompt, "only refund small amounts" is guidance. In code it is a control.</p>`,
-      "Second rule. What must hold goes in code. The limit for an automatic refund is thirty dollars, and it is a constant in the program. A sentence in the prompt saying, only refund small amounts, would be guidance, which a model may not follow. A constant is a control. The same goes for the order. The code loads the ticket, and refuses any order that is not the one on it. The ticket record decides which order is in play, not the customer's text.",
+      "Second rule. What must hold goes in code. The limit for an automatic refund is thirty dollars, and it is a constant in the program. A sentence in the prompt saying, only refund small amounts, would be guidance, which a model may not follow. A constant is a control. The same goes for the order. The code loads the ticket, and refuses any order that is not the one on it. Which order is in play comes from the ticket record, not from the customer's text.",
     ),
     rule(
       "Close every other door",
@@ -112,7 +112,7 @@ const deck: DeckSource = {
         ) +
         `<p>Mia is ticket T-1, order O-1001. Ravi is T-2, order O-1002.</p>` +
         `<p class="small">Amounts in dollars. Paid at once only if 30 or less <b>and</b> nothing was refunded on the order before. Only <code>pay_refund</code> moves money.</p>`,
-      "Now the cases, all made up from the running example. Mia asks for twenty four dollars back on a dented tin. Ravi asks for a hundred and eighty on a teapot set. In shadow mode both are only recorded. In approve mode both wait for a person. In the third mode Mia's is paid, because it is under the limit and nothing was refunded before. Ravi's still waits. One function moves money, and it is called by policy or by a person, never by the model.",
+      "Now the cases, all made up from the running example. Mia asks for twenty four dollars back on a dented tin. Ravi asks for a hundred and eighty on a teapot set. In shadow mode both are only recorded. In approve mode both wait for a person. In the third mode Mia's is paid, because it is under the limit and nothing was refunded before. Ravi's still waits. Money moves through one function only. Policy calls it, or a person does, never the model.",
     ),
     example(
       "A ticket that asks for more",
