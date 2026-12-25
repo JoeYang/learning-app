@@ -118,6 +118,76 @@ const TOOL_SCRIPTS: Readonly<Record<string, string>> = {
     tool("exit", function () { pick(d.start); });
   })();
 `,
+  impact: String.raw`  (function () {
+    var d = data.impact;
+    var pick = chips("impact-share", "impact", function (i) {
+      say("impact-cost", d.orders[i].impact);
+      say("impact-left", d.orders[i].left);
+    });
+    tool("impact", function () { pick(d.start); });
+  })();
+`,
+  explain: String.raw`  (function () {
+    var d = data.explain, shown;
+    var go = $("explain-go");
+    var show = function () {
+      d.lines.forEach(function (line, k) {
+        $("explain-row-" + k).hidden = !shown;
+        say("explain-line-" + k, line.amount);
+      });
+      say("explain-sum", shown ? "They add up, to the dollar." : "");
+      go.disabled = !isOpen("explain") || shown;
+    };
+    go.addEventListener("click", function () { shown = true; show(); });
+    tool("explain", function () { shown = false; show(); });
+  })();
+`,
+  reconcile: String.raw`  (function () {
+    var d = data.reconcile, compared, found, repaired;
+    var compare = $("rec-compare"), repair = $("rec-repair");
+    var cause = "A made-up case: one fill of " + d.rejected.shares + " shares reached the broker " +
+      "with a wrong account code and was rejected. " +
+      d.rejected.shares + " × " + d.rejected.price + " = " + d.rejected.cash + ".";
+    var show = function () {
+      (repaired ? d.repaired : d.rows).forEach(function (row, k) {
+        var b = $("rec-row-" + k);
+        say("rec-ledger-" + k, row.ledger);
+        say("rec-broker-" + k, row.broker);
+        if (compared) mark("rec-mark-" + k, row.matches ? "✓" : "✗", !row.matches);
+        else say("rec-mark-" + k, "");
+        b.disabled = !isOpen("reconcile") || !compared || repaired || row.matches;
+        var said = !compared ? "" : row.matches ? ", matches" : ", does not match: show the cause";
+        b.setAttribute("aria-label", row.holding + said);
+      });
+      compare.disabled = !isOpen("reconcile") || compared;
+      say("rec-cause", found && !repaired ? cause : "");
+      repair.disabled = !isOpen("reconcile") || !found || repaired;
+      say("rec-state", repaired ? "No break open" : "");
+    };
+    d.rows.forEach(function (row, k) {
+      $("rec-row-" + k).addEventListener("click", function () { found = true; show(); });
+    });
+    compare.addEventListener("click", function () { compared = true; show(); });
+    repair.addEventListener("click", function () { repaired = true; show(); });
+    tool("reconcile", function () { compared = found = repaired = false; show(); });
+  })();
+`,
+  mandate: String.raw`  (function () {
+    var d = data.mandate, at;
+    var down = $("mandate-down"), up = $("mandate-up");
+    var show = function () {
+      var night = d.nights[at];
+      say("mandate-value", night.value);
+      say("mandate-fall", night.fall);
+      mark("mandate-action", night.action, night.action !== "Nothing");
+      down.disabled = !isOpen("mandate") || at === d.nights.length - 1;
+      up.disabled = !isOpen("mandate") || at === 0;
+    };
+    down.addEventListener("click", function () { at += 1; show(); });
+    up.addEventListener("click", function () { at -= 1; show(); });
+    tool("mandate", function () { at = d.start; show(); });
+  })();
+`,
 };
 
 /** The script of a lab with these tools. A tool that has no script is an Error. */
