@@ -56,7 +56,7 @@ const from = (session: number, about: string) =>
 
 const deck: DeckSource = {
   id: "buy-side-desk-15-exercises",
-  version: 1,
+  version: 2,
   title: "Exercises and a four-week plan",
   track: TRACK,
   engine: ENGINE,
@@ -112,7 +112,7 @@ const deck: DeckSource = {
       formula("score ≈ Sharpe ratio × √years") +
         `<p>2 is the usual bar, so years ≈ (2 ÷ Sharpe ratio)², roughly.</p>` +
         from(10, "performance, and the Sharpe ratio"),
-      "Fifth formula, from session ten, which explains the Sharpe ratio. How sure is a track record? Roughly, the Sharpe ratio times the square root of the number of years. Two is the usual bar. So the years needed are roughly two divided by the Sharpe ratio, all squared.",
+      "Fifth formula, from session ten, which explains the Sharpe ratio. How sure is a track record? Roughly, it is the Sharpe ratio, multiplied by the square root of the number of years. Two is the usual bar. So the years needed are roughly two divided by the Sharpe ratio, all squared.",
     ),
 
     example(
