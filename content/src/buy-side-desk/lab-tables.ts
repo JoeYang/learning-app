@@ -327,6 +327,9 @@ const bps = (value: number) =>
 const count = (shares: number) =>
   shares.toLocaleString("en-US").replace("-", "−");
 
+/** A share's price, to the cent. */
+const price = (dollars: number) => `A$${dollars.toFixed(2)}`;
+
 /** The reconciliation's table: the three holdings, then the cash. */
 function ledgerRows(brokers: readonly number[], cashShort: number) {
   return [
@@ -364,6 +367,11 @@ export const closeLab = {
     }),
   },
   explain: {
+    trade: {
+      shares: count(def.shares),
+      price: price(def.fill),
+      close: price(def.close),
+    },
     total: signed(explained.total),
     lines: [
       { label: "Positions", amount: signed(explained.positions) },
@@ -376,7 +384,7 @@ export const closeLab = {
       CLOSE.holdings.map((h) => h.broker),
       cash,
     ),
-    rejected: { shares: count(gap), cash: aud(cash) },
+    rejected: { shares: count(gap), price: price(def.fill), cash: aud(cash) },
     /** The broker has the fill: its records are the ledger's. */
     repaired: ledgerRows(
       CLOSE.holdings.map((h) => h.ledger),
@@ -385,6 +393,12 @@ export const closeLab = {
   },
   mandate: {
     peak: millions(CLOSE.peak),
+    capital: millions(MANDATE.capital),
+    levels: {
+      flag: percent(MANDATE.flag),
+      cut: percent(MANDATE.cut),
+      stop: percent(MANDATE.stop),
+    },
     start: 0,
     nights: CLOSE.values.map((value) => mandateOn(CLOSE.peak, value)),
     question: mandateOn(CLOSE.peak, CLOSE.asked),
