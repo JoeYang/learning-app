@@ -2,9 +2,10 @@ import { LAB_SHELL_HEAD, LAB_SHELL_TAIL } from "../course/lab-shell";
 
 /**
  * The script of a lab page, as text for one inline `<script>`: the step logic of
- * `course/lab-shell.ts` around what every lab of this course shares (chips, and the folding of
- * the choices once a step is answered) and the lab's own tools. It has no sums: a tool looks its
- * values up, by an index, in the JSON block that `lab-page.ts` writes.
+ * `course/lab-shell.ts` around what every lab of this course shares (chips, the folding of
+ * the choices once a step is answered, and bringing a tapped tool into view) and the lab's own
+ * tools. It has no sums: a tool looks its values up, by an index, in the JSON block that
+ * `lab-page.ts` writes.
  */
 const COMMON = String.raw`  var tools = {};
   /** Adds a tool's reset. An answered step's other choices are folded away before it runs. */
@@ -23,6 +24,15 @@ const COMMON = String.raw`  var tools = {};
       var shown = b.closest("[data-step]").classList.toggle("unfolded");
       b.setAttribute("aria-expanded", String(shown));
       b.textContent = shown ? "Hide the other choices" : "Show all choices";
+    });
+  });
+  /** After a tap in a tool that the bar or the frame cuts off, its top goes to the frame's. */
+  all(document, ".tool").forEach(function (box) {
+    box.addEventListener("click", function (event) {
+      if (!event.target.closest("button")) return;
+      var at = box.getBoundingClientRect();
+      if (at.top >= 0 && at.bottom <= $("bar").getBoundingClientRect().top) return;
+      window.scrollBy({ top: at.top - 6, behavior: "instant" });
     });
   });
   /** A group of chips of which one is picked. Returns the function that picks one. */

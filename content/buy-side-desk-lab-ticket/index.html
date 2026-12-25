@@ -389,6 +389,15 @@ nav.bar #next { background: var(--ink); color: var(--paper); }
       b.textContent = shown ? "Hide the other choices" : "Show all choices";
     });
   });
+  /** After a tap in a tool that the bar or the frame cuts off, its top goes to the frame's. */
+  all(document, ".tool").forEach(function (box) {
+    box.addEventListener("click", function (event) {
+      if (!event.target.closest("button")) return;
+      var at = box.getBoundingClientRect();
+      if (at.top >= 0 && at.bottom <= $("bar").getBoundingClientRect().top) return;
+      window.scrollBy({ top: at.top - 6, behavior: "instant" });
+    });
+  });
   /** A group of chips of which one is picked. Returns the function that picks one. */
   var chips = function (id, name, picked) {
     var buttons = all($(id), "button");
