@@ -78,7 +78,7 @@ export const TICKET_LAB: Lab = {
     },
     {
       heading: "Free of the market?",
-      intro: `<p>An order adds its dollars times its beta to the book's beta-adjusted net. Beta says how strongly a stock moves with the market.</p>`,
+      intro: `<p>An order adds its dollars times its beta to the book's beta-adjusted net. Beta says how strongly a stock moves with the market. The book's net is ${hedge.netBefore} before the buy.</p>`,
       prompt: "Which buy adds the most?",
       question: {
         id: "bsd-lab-ticket-beta",
@@ -93,7 +93,7 @@ export const TICKET_LAB: Lab = {
         why: `${aud(250_000)} × 1.5 = ${added(250_000, 1.5)}. That is more than ${aud(300_000)} × 1.0, and more than ${hedge.buy} × ${low?.beta ?? ""} = ${added(TICKET.buy, TICKET.betas[0])}.`,
       },
       tool: "hedge",
-      after: `<p>Pick a beta for a ${hedge.buy} buy, then hedge it. Futures come whole, so a little net can be left.</p>`,
+      after: `<p>Pick a beta for a ${hedge.buy} buy, then hedge the book's net. Futures come whole, so a little net can be left.</p>`,
     },
     {
       heading: "Can you get out?",
@@ -104,7 +104,7 @@ export const TICKET_LAB: Lab = {
         stem: "The mandate says a position must be sellable in 2 days, selling at most 10% of the stock's daily volume. You want A$400,000 of one stock. Stock A trades A$20m a day, B A$4m and C A$1m. Which orders pass?",
         options: ["All three", "A and B", "Only A", "None"],
         answer: 1,
-        why: `The days to sell are ${days[0] ?? ""}, ${days[1] ?? ""} and ${days[2] ?? ""}. The limit is ${exit.volumes[0]?.limit ?? ""}, so only C is blocked.`,
+        why: `C: ${exit.order} ÷ (${whole(volumeShare)} × ${exit.volumes[2]?.volume ?? ""}) = ${days[2] ?? ""} days, over the limit of ${exit.volumes[2]?.limit ?? ""}. A takes ${days[0] ?? ""} days and B ${days[1] ?? ""}.`,
       },
       tool: "exit",
       after: `<p>Pick each stock's volume, and send the order where the ticket lets you.</p>`,

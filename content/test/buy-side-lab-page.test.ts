@@ -66,6 +66,20 @@ describe("the page of a buy-side lab", () => {
     expect(() => new Script(script)).not.toThrow();
   });
 
+  it("shows the facts that the tools' rows are worked out from", () => {
+    const [, check = "", hedge = ""] = sections;
+    expect(check).toContain("The stock: beta 1.0, trading A$20m a day.");
+    expect(check).toContain('<td class="n" colspan="3">');
+    expect(hedge.indexOf("Net before the buy")).toBeGreaterThan(-1);
+    expect(hedge.indexOf("Net before the buy")).toBeLessThan(
+      hedge.indexOf("Net after the buy"),
+    );
+    expect(hedge).toMatch(/Net before the buy<\/th><td class="n">2%</);
+    expect(hedge).toContain("The book's net is 2% before the buy.");
+    expect(hedge).toContain("then hedge the book's net.");
+    expect(hedge).toContain("a round number for illustration");
+  });
+
   it("escapes the words of a step", () => {
     const marked = labHtml(
       withSteps(([first, ...rest]) => [

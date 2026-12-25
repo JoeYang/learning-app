@@ -114,6 +114,13 @@ describe("the order-ticket lab", () => {
     }
   });
 
+  it("works the sum of the order that is blocked", () => {
+    const [first, second, third] = ticketLab.exit.volumes;
+    expect(exit.question.why).toBe(
+      `C: ${ticketLab.exit.order} ÷ (10% × ${there(third).volume}) = ${there(third).days} days, over the limit of ${there(third).limit}. A takes ${there(first).days} days and B ${there(second).days}.`,
+    );
+  });
+
   it("gives in each reason a number that the tables give", () => {
     const { check, hedge } = ticketLab;
     const wanted = [

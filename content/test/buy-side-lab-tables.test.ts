@@ -184,6 +184,8 @@ describe("step 3: free of the market?", () => {
   it("holds the net after the buy, the futures and the net left", () => {
     expect(hedge.buy).toBe("A$400,000");
     expect(hedge.index).toBe("8,000");
+    expect(hedge.netBefore).toBe("2%");
+    expect(check.stock).toEqual({ beta: "1.0", volume: "A$20m" });
     expect(hedge.pointValue).toBe(aud(SPI_POINT));
     expect(hedge.future).toBe(aud(SPI_POINT * 8_000));
     TICKET.betas.forEach((beta, i) => {
