@@ -14,6 +14,11 @@ describe("the script of a buy-side lab", () => {
     expect(() => new Script(script)).not.toThrow();
   });
 
+  it("parses as JavaScript with the tools of the evening close", () => {
+    const script = labScript(["impact", "explain", "reconcile", "mandate"]);
+    expect(() => new Script(script)).not.toThrow();
+  });
+
   it("refuses a tool that it has no script for", () => {
     expect(() => labScript(["size", "nope"])).toThrow(/no tool "nope"/);
   });
