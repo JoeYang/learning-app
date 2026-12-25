@@ -55,6 +55,7 @@ describe("step 2: explain the day", () => {
       carry: pnl.interest + pnl.borrowFee + pnl.commission,
     });
     expect(explain).toEqual({
+      trade: { shares: "5,000", price: "A$10.10", close: "A$10.05" },
       total: "+A$4,571",
       lines: [
         { label: "Positions", amount: "+A$5,000" },
@@ -96,7 +97,11 @@ describe("step 3: find the break", () => {
     const cash = cashForGap(gap, def?.fill ?? NaN);
     expect(closeNumbers.gap).toBe(gap);
     expect(closeNumbers.cash).toBe(cash);
-    expect(reconcile.rejected).toEqual({ shares: "600", cash: aud(cash) });
+    expect(reconcile.rejected).toEqual({
+      shares: "600",
+      price: "A$10.10",
+      cash: aud(cash),
+    });
     expect(reconcile.rejected.cash).toBe("A$6,060");
   });
 
@@ -117,6 +122,8 @@ describe("step 3: find the break", () => {
 describe("step 4: what does the mandate say tonight?", () => {
   it("steps from the peak down to A$9.6m", () => {
     expect(mandate.peak).toBe("A$10.4m");
+    expect(mandate.capital).toBe("A$10m");
+    expect(mandate.levels).toEqual({ flag: "3%", cut: "5%", stop: "7.5%" });
     expect(CLOSE.values).toEqual(
       [104, 103, 102, 101, 100, 99, 98, 97, 96].map((n) => n * 100_000),
     );
