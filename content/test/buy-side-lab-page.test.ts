@@ -151,8 +151,12 @@ describe("the page of the evening-close lab", () => {
   it("shows the facts that each tool's rows are worked out from", () => {
     expect(impact).toContain('<td class="n">2%</td>');
     expect(impact).toContain('<td class="n">30 bps</td>');
-    expect(impact).toContain("Left is the edge less the impact.");
-    expect(explain).toContain('<td class="n">+A$4,571</td>');
+    expect(impact).toContain(
+      "Left is the edge less the impact. Impact only: the spread and fees come on top.",
+    );
+    expect(explain).toContain(
+      `<th scope="row">Change in the fund's value</th><td class="n">+A$4,571</td>`,
+    );
     expect(reconcile).toContain("the price of the fill, A$10.10");
     expect(mandate).toContain('<td class="n">A$10.4m</td>');
     expect(mandate).toContain("flag at 3%, halve at 5%, stop at 7.5%");

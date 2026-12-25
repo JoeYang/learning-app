@@ -142,7 +142,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
         ["Edge", impact.edge],
         ["Left of the edge", output("impact-left")],
       ]) +
-      `<p>Left is the edge less the impact.</p>`,
+      `<p>Left is the edge less the impact. Impact only: the spread and fees come on top.</p>`,
     style:
       "#impact-share { display: grid; grid-template-columns: repeat(3, 1fr); }\n",
   },
@@ -150,7 +150,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
     data: explain,
     html:
       button("explain-go", "Show the explain") +
-      `<table><tbody><tr><th scope="row">The day's total</th><td class="n">${explain.total}</td></tr>` +
+      `<table><tbody><tr><th scope="row">Change in the fund's value</th><td class="n">${explain.total}</td></tr>` +
       explain.lines
         .map(
           ({ label }, k) =>

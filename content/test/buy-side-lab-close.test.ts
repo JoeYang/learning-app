@@ -57,6 +57,13 @@ describe("the evening-close lab", () => {
     expect(closeLab.impact.orders[5]?.impact).toBe("80 bps");
   });
 
+  it("says what the edge is, spelling its unit once", () => {
+    expect(impact.intro).toContain(
+      "Say the idea is worth 30 basis points (bps) a trade: the edge.",
+    );
+    expect(closeLab.impact.edge).toBe("30 bps");
+  });
+
   it("keys the explain question to the trading line", () => {
     expect(key(explain)).toBe(closeLab.explain.lines[1]?.amount);
   });
@@ -73,7 +80,9 @@ describe("the evening-close lab", () => {
 
   it("keys the mandate question to what the mandate says", () => {
     const { fall, action, value } = closeLab.mandate.question;
-    expect(key(mandate)).toBe(`${action}: it is ${fall} below its peak`);
+    // The row says what to do as well; the choice names the action alone.
+    expect(action).toBe("Flag: write down why");
+    expect(key(mandate)).toBe(`Flag: it is ${fall} below its peak`);
     expect(mandate.question.stem).toContain(value);
   });
 

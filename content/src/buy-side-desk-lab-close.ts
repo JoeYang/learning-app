@@ -32,7 +32,7 @@ export const CLOSE_LAB: Lab = {
   steps: [
     {
       heading: "What did the fill cost?",
-      intro: `<p>In a stock with ${impact.volatility} daily volatility, an order of ${small?.share ?? ""} of a day's volume has an impact of about ${String(smallBps)} basis points, by the square-root rule.</p>`,
+      intro: `<p>In a stock with ${impact.volatility} daily volatility, an order of ${small?.share ?? ""} of a day's volume has an impact of about ${String(smallBps)} basis points, by the square-root rule. Say the idea is worth ${impact.edge.replace(" bps", "")} basis points (bps) a trade: the edge.</p>`,
       prompt: `You trade 16 times as much: ${large?.share ?? ""} of the volume. About what impact a share?`,
       question: {
         id: "bsd-lab-close-impact",

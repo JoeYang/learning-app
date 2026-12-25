@@ -281,9 +281,9 @@ export const CLOSE = {
 
 const ACTIONS: Readonly<Record<DrawdownAction, string>> = {
   none: "Nothing",
-  flag: "Flag",
+  flag: "Flag: write down why",
   cut: "Halve every position",
-  stop: "Stop",
+  stop: "Stop: close everything and review",
 };
 
 /** What the mandate says of a book worth `value` tonight, after this peak. */

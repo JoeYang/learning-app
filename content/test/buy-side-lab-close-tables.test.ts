@@ -134,11 +134,11 @@ describe("step 4: what does the mandate say tonight?", () => {
         ["A$10.3m", "1.0%", "Nothing"],
         ["A$10.2m", "1.9%", "Nothing"],
         ["A$10.1m", "2.9%", "Nothing"],
-        ["A$10m", "3.8%", "Flag"],
-        ["A$9.9m", "4.8%", "Flag"],
+        ["A$10m", "3.8%", "Flag: write down why"],
+        ["A$9.9m", "4.8%", "Flag: write down why"],
         ["A$9.8m", "5.8%", "Halve every position"],
         ["A$9.7m", "6.7%", "Halve every position"],
-        ["A$9.6m", "7.7%", "Stop"],
+        ["A$9.6m", "7.7%", "Stop: close everything and review"],
       ].map(([value, fall, action]) => ({ value, fall, action })),
     );
     expect(closeNumbers.actions).toEqual(
@@ -150,14 +150,14 @@ describe("step 4: what does the mandate say tonight?", () => {
     expect(mandate.question).toEqual({
       value: "A$10.05m",
       fall: "3.4%",
-      action: "Flag",
+      action: "Flag: write down why",
     });
   });
 
   it.each([
-    [MANDATE.flag, "Flag"],
+    [MANDATE.flag, "Flag: write down why"],
     [MANDATE.cut, "Halve every position"],
-    [MANDATE.stop, "Stop"],
+    [MANDATE.stop, "Stop: close everything and review"],
   ])("counts a fall of exactly %d as over: %s", (fall, action) => {
     const value = 10_000_000 * (1 - fall);
     expect(mandateOn(10_000_000, value).action).toBe(action);
