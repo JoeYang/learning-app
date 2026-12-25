@@ -11,7 +11,10 @@ describeCourse({
   track: TRACK,
   id: /^buy-side-desk-\d\d-[a-z0-9-]+$/,
   parts: PARTS,
-  extras: [{ id: QUIZ.id, after: "buy-side-desk-15-exercises" }],
+  extras: [
+    { id: "buy-side-desk-lab-ticket", after: "buy-side-desk-06-exposure" },
+    { id: QUIZ.id, after: "buy-side-desk-15-exercises" },
+  ],
 });
 
 describeGuideRules(PARTS);

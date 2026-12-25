@@ -1,6 +1,6 @@
 {
   "id": "buy-side-desk",
-  "version": 9,
+  "version": 10,
   "title": "How a buy-side desk works",
   "summary": "Short sessions on the daily loop of a buy-side desk, from an idea to its review, with the numbers watched at each step, all on pretend money.",
   "screen": "phone",
@@ -18,7 +18,8 @@
         "buy-side-desk-03-the-mandate",
         "buy-side-desk-04-the-edge",
         "buy-side-desk-05-sizing",
-        "buy-side-desk-06-exposure"
+        "buy-side-desk-06-exposure",
+        "buy-side-desk-lab-ticket"
       ]
     },
     {

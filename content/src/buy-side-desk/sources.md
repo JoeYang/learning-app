@@ -343,3 +343,20 @@ The course teaches from a private study guide. One section for each session, one
 | Days to liquidate: A$6 million held, A$5 million a day, at most 10%: 12 days                                                    | Guide, session 6; session 15, problem 10, for the sum; inputs made up for this course, computed by book.ts; the wrong answers are ours |           |
 | Kelly at even odds, winning 58% of the time: 16% of capital                                                                     | Guide, session 5; session 15, problem 11, for the sum; inputs made up for this course, computed by book.ts; the wrong answers are ours |           |
 | Square-root rule: 3% daily volatility, 4% of daily volume: about 60 basis points                                                | Guide, session 7; session 15, problem 12, for the sum; inputs made up for this course, computed by book.ts; the wrong answers are ours | "about"   |
+
+## Lab: the order ticket
+
+The item `buy-side-desk-lab-ticket`, after session 6. `book.ts` computes every sum. "Ours" marks an input made up for the lab.
+
+| Fact                                                                                                                                                                                                        | Source                          | Doubt |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ----- |
+| Capital A$10m; gross at most 200%; beta-adjusted net within ±10%; one long at most 5% (A$500,000), one short at most 3% (A$300,000); sellable in 2 days at 10% of daily volume; a value at its limit passes | Session 3, the practice mandate |       |
+| Volatility sizing: position = risk budget a day ÷ daily volatility                                                                                                                                          | Session 5                       |       |
+| Gross, beta-adjusted net, hedging with SPI 200 futures (A$25 a point, so A$200,000 each at 8,000) and days to liquidate                                                                                     | Session 6                       |       |
+| Before the order: gross 140%, beta-adjusted net +2%                                                                                                                                                         | Session 14, its Tuesday         |       |
+| A capital of A$10m for that Tuesday                                                                                                                                                                         | Ours                            |       |
+| A risk budget of A$5,000 a day; three stocks moving 1.25%, 2.5% and 5% a day: A$400,000, A$200,000 and A$100,000                                                                                            | Ours; computed by book.ts       |       |
+| The order of step 2: a stock of beta 1.0 trading A$20m a day, A$100,000 to A$800,000; starts as a short of A$200,000, raised to A$400,000 (gross 144%)                                                      | Ours; computed by book.ts       |       |
+| A buy of A$400,000 at a beta of 0.6, 1.0 or 1.5: net 4.4%, 6% and 8%; 2, 3 and 4 futures sold; 0.4%, 0% and 0% left                                                                                         | Ours; computed by book.ts       |       |
+| The question of step 3: A$400,000 × 0.6 = A$240,000, A$300,000 × 1.0 = A$300,000, A$250,000 × 1.5 = A$375,000                                                                                               | Ours; computed by book.ts       |       |
+| A$400,000 of a stock trading A$20m, A$4m or A$1m a day: 0.2, 1.0 and 4.0 days to sell; an order that passes goes to a paper broker                                                                          | Ours; computed by book.ts       |       |

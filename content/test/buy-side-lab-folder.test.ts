@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import { labFiles } from "../src/buy-side-desk/lab-page";
 import { LABS, writeLab, writeLabs } from "../src/buy-side-desk/write-lab";
@@ -27,6 +28,24 @@ const read = async (folder: string) =>
         ),
     ),
   );
+
+describe.each(LABS.map((lab) => [lab.id, lab] as const))(
+  "the folder of %s",
+  (id, lab) => {
+    it("is what the writer makes today, file by file", async () => {
+      const folder = fileURLToPath(new URL(`../${id}`, import.meta.url));
+      const files = labFiles(lab);
+      const stale = "stale: run npx tsx content/src/buy-side-desk/write-lab.ts";
+      const committed: Record<string, string> = await read(folder).catch(
+        () => ({}),
+      );
+      expect(Object.keys(committed), stale).toEqual(Object.keys(files).sort());
+      for (const [name, text] of Object.entries(files)) {
+        expect(committed[name] === text, `${name} is ${stale}`).toBe(true);
+      }
+    });
+  },
+);
 
 describe("the folder writer of a buy-side lab", { timeout: TIMEOUT }, () => {
   let content: string;
