@@ -3,8 +3,9 @@ import { manifestSchema } from "@joes-learning-app/schema";
 import { describe, expect, it } from "vitest";
 import { labFiles, labHtml, labManifest } from "../src/buy-side-desk/lab-page";
 import { labScript } from "../src/buy-side-desk/lab-script";
-import { ticketLab } from "../src/buy-side-desk/lab-tables";
+import { closeLab, ticketLab } from "../src/buy-side-desk/lab-tables";
 import type { Lab, LabStep } from "../src/buy-side-desk/lab-types";
+import { CLOSE_LAB } from "../src/buy-side-desk-lab-close";
 import { TICKET_LAB } from "../src/buy-side-desk-lab-ticket";
 
 describe("the script of a buy-side lab", () => {
@@ -129,5 +130,44 @@ describe("the page of a buy-side lab", () => {
       "manifest.json": labManifest(TICKET_LAB),
       "index.html": html,
     });
+  });
+});
+
+describe("the page of the evening-close lab", () => {
+  const page = labHtml(CLOSE_LAB);
+  const [impact = "", explain = "", reconcile = "", mandate = ""] =
+    page.match(/<section [\s\S]*?<\/section>/g) ?? [];
+
+  it("holds its tables, its buttons and no address", () => {
+    const json = /id="lab-data">([\s\S]*?)<\/script>/.exec(page)?.[1] ?? "";
+    expect(JSON.parse(json)).toEqual(closeLab);
+    expect(page).not.toMatch(/https?:\/\//);
+    expect(page).not.toMatch(/<(input|select|textarea|a)[\s>]/);
+    expect(manifestSchema.parse(JSON.parse(labManifest(CLOSE_LAB))).id).toBe(
+      CLOSE_LAB.id,
+    );
+  });
+
+  it("shows the facts that each tool's rows are worked out from", () => {
+    expect(impact).toContain('<td class="n">2%</td>');
+    expect(impact).toContain('<td class="n">30 bps</td>');
+    expect(impact).toContain("Left is the edge less the impact.");
+    expect(explain).toContain('<td class="n">+A$4,571</td>');
+    expect(reconcile).toContain("the price of the fill, A$10.10");
+    expect(mandate).toContain('<td class="n">A$10.4m</td>');
+    expect(mandate).toContain("flag at 3%, halve at 5%, stop at 7.5%");
+  });
+
+  it("has a real button on each row that can be tapped", () => {
+    for (const k of [0, 1, 2, 3]) {
+      expect(reconcile).toContain(
+        `<button type="button" id="rec-row-${String(k)}" disabled>`,
+      );
+    }
+  });
+
+  it("adds a tool's styles only to a page that has the tool", () => {
+    expect(page).toContain("#impact-share {");
+    expect(html).not.toContain("#impact-share");
   });
 });
