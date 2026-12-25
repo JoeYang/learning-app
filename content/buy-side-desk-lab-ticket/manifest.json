@@ -1,0 +1,63 @@
+{
+  "id": "buy-side-desk-lab-ticket",
+  "version": 1,
+  "title": "Lab: the order ticket",
+  "track": "How a buy-side desk works",
+  "minutes": 8,
+  "kind": "html",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd-lab-ticket-size",
+      "prompt": "Two stocks get the same risk budget: A$5,000 a day each. Sizing by volatility, the position is the budget divided by the stock's daily volatility. Stock A moves 1.25% on a typical day and stock B 5%. How do the two positions compare?",
+      "options": [
+        "A is four times B: A$400,000 against A$100,000",
+        "B is four times A: A$400,000 against A$100,000",
+        "The same: A$5,000 each",
+        "A is twice B: A$200,000 against A$100,000"
+      ],
+      "answer": 0,
+      "why": "A: A$5,000 ÷ 1.25% = A$400,000. B: A$5,000 ÷ 5% = A$100,000.",
+      "slide": 1
+    },
+    {
+      "id": "bsd-lab-ticket-short",
+      "prompt": "A made-up case. The practice book has A$10m of capital. Its mandate allows one long of at most 5% of capital and one short of at most 3%. Gross is 140%, against a limit of 200%. The ticket proposes a short of A$200,000 and you raise it to A$400,000. What does the ticket say?",
+      "options": [
+        "Pass: it is under A$500,000",
+        "Block: one short may be at most A$300,000",
+        "Block: gross would pass 200%",
+        "Pass, with a smaller size next time"
+      ],
+      "answer": 1,
+      "why": "3% of A$10m is A$300,000, and A$400,000 is over it. Gross would be 144%, inside 200%.",
+      "slide": 2
+    },
+    {
+      "id": "bsd-lab-ticket-beta",
+      "prompt": "An order adds its dollars times its beta to the book's beta-adjusted net. Which buy adds the most?",
+      "options": [
+        "A$400,000 at a beta of 0.6",
+        "A$300,000 at a beta of 1.0",
+        "A$250,000 at a beta of 1.5",
+        "They add the same"
+      ],
+      "answer": 2,
+      "why": "A$250,000 × 1.5 = A$375,000. That is more than A$300,000 × 1.0, and more than A$400,000 × 0.6 = A$240,000.",
+      "slide": 3
+    },
+    {
+      "id": "bsd-lab-ticket-exit",
+      "prompt": "The mandate says a position must be sellable in 2 days, selling at most 10% of the stock's daily volume. You want A$400,000 of one stock. Stock A trades A$20m a day, B A$4m and C A$1m. Which orders pass?",
+      "options": [
+        "All three",
+        "A and B",
+        "Only A",
+        "None"
+      ],
+      "answer": 1,
+      "why": "The days to sell are 0.2, 1.0 and 4.0. The limit is 2.0, so only C is blocked.",
+      "slide": 4
+    }
+  ]
+}
