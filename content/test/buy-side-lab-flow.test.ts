@@ -147,6 +147,28 @@ describe("the order-ticket lab, under the app", { timeout: TIMEOUT }, () => {
     await lab.page.close();
   });
 
+  it("sends no second answer for a step, with its choices shown again", async () => {
+    const lab = await open();
+    await lab.answer(1, 0);
+    const other = lab.step(1).locator("[data-study-choice]").nth(2);
+    await lab.tap(1, "Show all choices");
+    await expect.poll(() => other.isVisible()).toBe(true);
+    // Forced: the choice is disabled, and a tap on it must still say nothing.
+    await other.click({ force: true });
+    await lab.next();
+    await lab.back();
+    await other.click({ force: true });
+    // A later answer arrives after anything that the forced taps would have sent.
+    await lab.next();
+    await lab.answer(2, 1);
+    await expect.poll(lab.answers).toHaveLength(2);
+    expect((await lab.answers()).map((m) => [m.q, m.choice])).toEqual([
+      [steps[0]?.question.id, 0],
+      [steps[1]?.question.id, 1],
+    ]);
+    await lab.page.close();
+  });
+
   it("brings the folded choices back, and folds them again", async () => {
     const lab = await open();
     await lab.answer(1, 0);
