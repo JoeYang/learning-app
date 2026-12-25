@@ -240,6 +240,31 @@ export function recordGap(
   return Math.max(...records) - Math.min(...records);
 }
 
+function wholeShares(value: number, name: string): void {
+  if (!Number.isInteger(value)) {
+    throw new RangeError(
+      `${name} must be a whole number of shares, and is ${String(value)}`,
+    );
+  }
+}
+
+/** The ledger's shares of one holding less the broker's. Shares below 0 are a short. */
+export function ledgerGap(ledger: number, broker: number): number {
+  wholeShares(ledger, "ledger");
+  wholeShares(broker, "broker");
+  return ledger - broker;
+}
+
+/**
+ * The cash that a gap in shares explains, at the price of the fill: above 0, the ledger has paid
+ * this much that the broker has not.
+ */
+export function cashForGap(gap: number, price: number): number {
+  wholeShares(gap, "gap");
+  above0(price, "price");
+  return gap * price;
+}
+
 // Session 3: the mandate, rules before trades.
 
 /** The mandate of the practice book. A limit is a share of the capital, a fall a share of the peak. */

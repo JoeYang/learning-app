@@ -7,6 +7,8 @@ import {
   aud,
   betaNetAfterBuy,
   betaNetAfterSell,
+  cashForGap,
+  ledgerGap,
   daysToLiquidate,
   exposure,
   futuresToSell,
@@ -265,6 +267,44 @@ describe("session 2: the check before the trade and the match after it", () => {
   ])("refuses a record with %s", (_what, fund, broker, admin) => {
     expect(() => recordGap(fund, broker, admin)).toThrow(RangeError);
   });
+});
+
+describe("a ledger against a broker", () => {
+  it("finds no gap between equal records, long or short", () => {
+    expect(ledgerGap(20_000, 20_000)).toBe(0);
+    expect(ledgerGap(-10_000, -10_000)).toBe(0);
+    expect(ledgerGap(0, 0)).toBe(0);
+  });
+
+  it("gives the ledger's shares less the broker's", () => {
+    expect(ledgerGap(5_000, 4_400)).toBe(600);
+    expect(ledgerGap(4_400, 5_000)).toBe(-600);
+    expect(ledgerGap(-10_000, -9_000)).toBe(-1_000);
+  });
+
+  it("prices the cash that a gap explains", () => {
+    expect(cashForGap(600, 10.1)).toBeCloseTo(6_060, 6);
+    expect(cashForGap(-600, 10.1)).toBeCloseTo(-6_060, 6);
+    expect(cashForGap(0, 10.1)).toBe(0);
+  });
+
+  it.each([1.5, Number.NaN, Infinity])(
+    "refuses records of %d shares",
+    (bad) => {
+      expect(() => ledgerGap(bad, 1)).toThrow(RangeError);
+      expect(() => ledgerGap(bad, 1)).toThrow("ledger must be");
+      expect(() => ledgerGap(1, bad)).toThrow("broker must be");
+      expect(() => cashForGap(bad, 1)).toThrow("gap must be");
+    },
+  );
+
+  it.each([0, -10.1, Number.NaN, Infinity])(
+    "refuses a price of %d",
+    (price) => {
+      expect(() => cashForGap(600, price)).toThrow(RangeError);
+      expect(() => cashForGap(600, price)).toThrow("price must be");
+    },
+  );
 });
 
 describe("session 3: the mandate of the practice book", () => {
