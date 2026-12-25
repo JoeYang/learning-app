@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { bridgeClientScript } from "@joes-learning-app/kits";
 import { labScript } from "./lab-script";
 import { LAB_STYLE } from "./lab-style";
-import { ticketLab } from "./lab-tables";
+import { closeLab, ticketLab } from "./lab-tables";
 import type { Lab, LabStep } from "./lab-types";
 
 /**
@@ -28,6 +28,8 @@ const escape = (text: string) =>
 interface Tool {
   readonly data: unknown;
   readonly html: string;
+  /** Styles of this tool alone, so that a page without it stays as it is. */
+  readonly style?: string;
 }
 
 const chips = (id: string, label: string, names: readonly string[]) =>
@@ -49,6 +51,11 @@ const readout = (rows: readonly (readonly [string, string])[]) =>
 
 const { size, check, hedge, exit } = ticketLab;
 const rowLabels = check.tickets[0]?.[0]?.rows.map((row) => row.label) ?? [];
+
+const button = (id: string, label: string) =>
+  `<p><button type="button" class="send" id="${id}" disabled>${label}</button></p>`;
+
+const { impact, explain, reconcile, mandate } = closeLab;
 
 /** Every tool of the course's labs, by the name that a step gives. Each has its script. */
 const TOOLS: Readonly<Record<string, Tool>> = {
@@ -120,6 +127,76 @@ const TOOLS: Readonly<Record<string, Tool>> = {
       `<p><button type="button" class="send" id="exit-send" disabled>Send</button></p>` +
       `<p>${output("exit-sent")}</p>`,
   },
+  impact: {
+    data: impact,
+    html:
+      `<p>The order, as a share of a day's volume:</p>` +
+      chips(
+        "impact-share",
+        "The order's share of a day's volume",
+        impact.orders.map((o) => o.share),
+      ) +
+      readout([
+        ["Daily volatility", impact.volatility],
+        ["Impact", output("impact-cost")],
+        ["Edge", impact.edge],
+        ["Left of the edge", output("impact-left")],
+      ]) +
+      `<p>Left is the edge less the impact.</p>`,
+    style:
+      "#impact-share { display: grid; grid-template-columns: repeat(3, 1fr); }\n",
+  },
+  explain: {
+    data: explain,
+    html:
+      button("explain-go", "Show the explain") +
+      `<table><tbody><tr><th scope="row">The day's total</th><td class="n">${explain.total}</td></tr>` +
+      explain.lines
+        .map(
+          ({ label }, k) =>
+            `<tr id="explain-row-${String(k)}" hidden><th scope="row">${label}</th><td class="n">${output(`explain-line-${String(k)}`)}</td></tr>`,
+        )
+        .join("") +
+      `</tbody></table><p>${output("explain-sum")}</p>`,
+  },
+  reconcile: {
+    data: reconcile,
+    html:
+      button("rec-compare", "Compare") +
+      `<table class="rec"><thead><tr><th>Holding</th><th class="n">Ledger</th><th class="n">Broker</th><th class="n">Match</th></tr></thead><tbody>` +
+      reconcile.rows
+        .map(({ holding }, k) => {
+          const n = String(k);
+          return (
+            `<tr><th scope="row"><button type="button" id="rec-row-${n}" disabled>${holding}</button></th>` +
+            `<td class="n" id="rec-ledger-${n}"></td><td class="n" id="rec-broker-${n}"></td><td class="n">${output(`rec-mark-${n}`)}</td></tr>`
+          );
+        })
+        .join("") +
+      `</tbody></table><p>${output("rec-cause")}</p>` +
+      button("rec-repair", "Repair") +
+      `<p>${output("rec-state")}</p>` +
+      `<p>Cash is shares times the price of the fill, ${reconcile.rejected.price}.</p>`,
+    style:
+      ".rec th, .rec td { vertical-align: middle; }\n" +
+      ".rec th button { width: 100%; text-align: left; }\n" +
+      ".rec th button:disabled { opacity: 1; border-color: transparent; background: none; }\n",
+  },
+  mandate: {
+    data: mandate,
+    html:
+      `<div class="stepper" role="group" aria-label="Tonight's value">` +
+      `<button type="button" id="mandate-down" aria-label="Lower value" disabled>−</button>` +
+      `<span>Tonight's value</span>` +
+      `<button type="button" id="mandate-up" aria-label="Higher value" disabled>+</button></div>` +
+      readout([
+        ["The peak", mandate.peak],
+        ["Tonight", output("mandate-value")],
+        ["Fall from the peak", output("mandate-fall")],
+        ["The mandate says", output("mandate-action")],
+      ]) +
+      `<p>From the peak: flag at ${mandate.levels.flag}, halve at ${mandate.levels.cut}, stop at ${mandate.levels.stop}.</p>`,
+  },
 };
 
 /** The tool of each step. A lab that would not make a working page is an Error. */
@@ -178,7 +255,7 @@ export function labHtml(lab: Lab): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escape(lab.title)}</title>
 <style>
-${PREPRINT}${LAB_STYLE}</style>
+${PREPRINT}${LAB_STYLE}${tools.map((t) => t.tool.style ?? "").join("")}</style>
 </head>
 <body>
 <main class="lab">
