@@ -113,6 +113,40 @@ describe("the order-ticket lab, under the app", { timeout: TIMEOUT }, () => {
     },
   );
 
+  // Every tool fits between the frame's top and the bar, so each must end up wholly there.
+  it("brings the whole tool into a 390×600 frame at a tap, without a jump on the answer", async () => {
+    const lab = await open();
+    const taps = ["Calm 1.25% a day", "Larger", "Beta 1.5", "A$1m a day"];
+    for (const [i, name] of taps.entries()) {
+      const n = i + 1;
+      const step = lab.step(n);
+      await lab.answer(n, miss(i));
+      expect((await place(step.locator(".tool"))).scrolled).toBe(0);
+      await lab.tap(n, name);
+      const bar = await place(lab.lab.locator("#bar"));
+      const shown = step.locator(".tool, .tool output, .tool tbody tr");
+      for (let k = 0; k < (await shown.count()); k++) {
+        const box = await place(shown.nth(k));
+        expect
+          .soft(box.top, `step ${String(n)}, ${String(k)}`)
+          .toBeGreaterThanOrEqual(0);
+        expect
+          .soft(box.bottom, `step ${String(n)}, ${String(k)}`)
+          .toBeLessThanOrEqual(bar.top);
+      }
+      if (n < taps.length) await lab.next();
+    }
+    await lab.page.close();
+  });
+
+  it("leaves the page where it is when the tool is already in view", async () => {
+    const lab = await open(1, "day", { width: 390, height: 844 });
+    await lab.answer(1, miss(0));
+    await lab.tap(1, "Calm 1.25% a day");
+    expect((await place(lab.step(1).locator(".tool"))).scrolled).toBe(0);
+    await lab.page.close();
+  });
+
   it("brings the folded choices back, and folds them again", async () => {
     const lab = await open();
     await lab.answer(1, 0);
