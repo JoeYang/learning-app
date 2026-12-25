@@ -11,12 +11,13 @@ import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkItem, type CheckResult } from "@joes-learning-app/kits";
+import { CLOSE_LAB } from "../buy-side-desk-lab-close";
 import { TICKET_LAB } from "../buy-side-desk-lab-ticket";
 import { labFiles } from "./lab-page";
 import type { Lab } from "./lab-types";
 
 /** The labs that the course has, in the order of the topic. */
-export const LABS: readonly Lab[] = [TICKET_LAB];
+export const LABS: readonly Lab[] = [TICKET_LAB, CLOSE_LAB];
 
 /** Where a line of the command goes: a test passes its own. */
 interface Io {

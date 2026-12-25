@@ -1,0 +1,63 @@
+{
+  "id": "buy-side-desk-lab-close",
+  "version": 1,
+  "title": "Lab: the evening close",
+  "track": "How a buy-side desk works",
+  "minutes": 8,
+  "kind": "html",
+  "entry": "index.html",
+  "questions": [
+    {
+      "id": "bsd-lab-close-impact",
+      "prompt": "In a stock with 2% daily volatility, an order of 1% of a day's volume has an impact of about 20 basis points, by the square-root rule. You trade 16 times as much: 16% of the volume. About what impact a share?",
+      "options": [
+        "20 basis points: the same",
+        "80 basis points: 4 times",
+        "160 basis points: 8 times",
+        "320 basis points: 16 times"
+      ],
+      "answer": 1,
+      "why": "Impact grows with the square root of the size. √16 = 4, and 4 × 20 = 80 basis points.",
+      "slide": 1
+    },
+    {
+      "id": "bsd-lab-close-explain",
+      "prompt": "A made-up day. Yesterday's holdings gained A$5,000 at today's closing prices. Today you bought 5,000 DEF at A$10.10, and DEF closed at A$10.05. Interest, borrow fees and commission came to A$179. The P&L explain has three lines: positions, trading, and carry and costs. What does the trading line show?",
+      "options": [
+        "+A$5,000",
+        "−A$179",
+        "−A$250",
+        "+A$4,571"
+      ],
+      "answer": 2,
+      "why": "5,000 × (A$10.05 − A$10.10) = −A$250. You bought above the close.",
+      "slide": 2
+    },
+    {
+      "id": "bsd-lab-close-break",
+      "prompt": "A made-up case. Today you bought DEF at A$10.10. Tonight your ledger shows 5,000 DEF and the broker's statement 4,400. Your ledger's cash is also A$6,060 lower than the broker's. What is the most likely story?",
+      "options": [
+        "One fill of 600 shares is in your ledger and not at the broker",
+        "Two separate mistakes, one in shares and one in cash",
+        "The broker used a different closing price",
+        "A dividend the broker has not booked"
+      ],
+      "answer": 0,
+      "why": "5,000 − 4,400 = 600 shares, and 600 × A$10.10 = A$6,060. One fill explains both.",
+      "slide": 3
+    },
+    {
+      "id": "bsd-lab-close-drawdown",
+      "prompt": "A made-up case. The practice book started the year at A$10.0m and reached a peak of A$10.4m. Tonight it is worth A$10.05m. Its mandate says: flag a fall of 3% from the peak, halve every position at 5%, stop at 7.5%. What does the close say?",
+      "options": [
+        "Nothing: the book is still up on the year",
+        "Halve every position",
+        "Stop trading",
+        "Flag: it is 3.4% below its peak"
+      ],
+      "answer": 3,
+      "why": "(A$10.4m − A$10.05m) ÷ A$10.4m = 3.4%. That is past the flag at 3% and short of the halving at 5%.",
+      "slide": 4
+    }
+  ]
+}
