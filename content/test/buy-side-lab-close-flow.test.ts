@@ -232,6 +232,36 @@ describe("the evening-close lab, under the app", { timeout: TIMEOUT }, () => {
     await lab.page.close();
   });
 
+  it("shows the cause of a break on the screen", async () => {
+    const lab = await open(3);
+    await lab.answer(3, 1);
+    await lab.tap(3, "Compare");
+    await lab.lab.locator("#rec-row-2").click();
+    const cause = lab.lab.locator("#rec-cause");
+    await expect.poll(() => cause.textContent()).not.toBe("");
+    const box = await place(cause);
+    const bar = await place(lab.lab.locator("#bar"));
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(bar.top);
+    await lab.page.close();
+  });
+
+  it("has no table wider than four columns", async () => {
+    const lab = await open();
+    const widths = await lab.lab
+      .locator("tr")
+      .evaluateAll((rows) =>
+        rows.map((row) =>
+          Array.from(
+            (row as unknown as { cells: ArrayLike<{ colSpan: number }> }).cells,
+          ).reduce((sum, cell) => sum + cell.colSpan, 0),
+        ),
+      );
+    expect(widths.length).toBeGreaterThan(0);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(4);
+    await lab.page.close();
+  });
+
   it("says what the mandate says, down to the last value and back", async () => {
     const lab = await open(4);
     await lab.answer(4, 3);
@@ -246,6 +276,9 @@ describe("the evening-close lab, under the app", { timeout: TIMEOUT }, () => {
     for (let k = 1; k < nights.length; k++) {
       await lab.tap(4, "Lower value");
       await shows(k);
+      expect(await scrollWidth(lab.lab.locator("html"))).toBeLessThanOrEqual(
+        390,
+      );
     }
     expect(await lab.off("mandate-down")()).toBe(true);
     await lab.tap(4, "Higher value");
