@@ -4,15 +4,24 @@
  * of its own. Pass or Block is the lab's own piece, and is here and tested too.
  */
 import {
+  DAY,
+  EDGE_BPS,
   MANDATE,
   SPI_POINT,
+  VOLATILITY,
   aud,
   betaNetAfterBuy,
   betaNetAfterSell,
+  cashForGap,
+  dayPnl,
   daysToLiquidate,
+  drawdownAction,
   futuresToSell,
+  impactBps,
+  ledgerGap,
   positionByVolatility,
   practiceGrossPercent,
+  type DrawdownAction,
 } from "./book";
 
 export type Side = "Buy" | "Short";
@@ -247,5 +256,137 @@ export const ticketLab = {
         blocked: overLimits(after).length > 0,
       };
     }),
+  },
+};
+
+const [abc, xyz] = DAY.positions;
+const [def] = DAY.trades;
+if (!abc || !xyz || !def) throw new Error("the worked day has lost a holding");
+
+/** The raw inputs of the evening-close lab. The day itself is the book's `DAY`. */
+export const CLOSE = {
+  /** The order's share of a day's volume. */
+  shares: [0.0025, 0.01, 0.0225, 0.04, 0.09, 0.16],
+  /** The broker's shares are the lab's own: it has not booked 600 shares of DEF. */
+  holdings: [
+    { name: "ABC", ledger: abc.shares, broker: 20_000 },
+    { name: "XYZ", ledger: xyz.shares, broker: -10_000 },
+    { name: "DEF", ledger: def.shares, broker: 4_400 },
+  ],
+  peak: 10_400_000,
+  values: [104, 103, 102, 101, 100, 99, 98, 97, 96].map((n) => n * 100_000),
+  /** The night that the lab's question asks about. */
+  asked: 10_050_000,
+} as const;
+
+const ACTIONS: Readonly<Record<DrawdownAction, string>> = {
+  none: "Nothing",
+  flag: "Flag",
+  cut: "Halve every position",
+  stop: "Stop",
+};
+
+/** What the mandate says of a book worth `value` tonight, after this peak. */
+export function mandateOn(peak: number, value: number) {
+  const action = ACTIONS[drawdownAction(peak, value)];
+  return {
+    value: millions(value),
+    fall: `${(((peak - value) / peak) * 100).toFixed(1)}%`,
+    action,
+  };
+}
+
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+const impacts = CLOSE.shares.map((share) => impactBps(VOLATILITY, share));
+const pnl = dayPnl(DAY);
+const explained = {
+  total: pnl.total,
+  positions: sum(pnl.position),
+  trading: sum(pnl.trading),
+  carry: pnl.interest + pnl.borrowFee + pnl.commission,
+};
+const gap = sum(CLOSE.holdings.map((h) => ledgerGap(h.ledger, h.broker)));
+// Only DEF has a gap, so its fill price is the price of the whole of it.
+const cash = cashForGap(gap, def.fill);
+
+/** The raw results behind the formatted tables, for the tests and the reasons of the lab. */
+export const closeNumbers = {
+  impacts,
+  left: impacts.map((impact) => EDGE_BPS - impact),
+  pnl: explained,
+  gap,
+  cash,
+  actions: CLOSE.values.map((value) => drawdownAction(CLOSE.peak, value)),
+};
+
+/** Dollars or basis points with their sign, as the decks sign a gain. */
+const plus = (value: number) => (Math.round(value) > 0 ? "+" : "");
+const signed = (dollars: number) => `${plus(dollars)}${aud(dollars)}`;
+const bps = (value: number) =>
+  `${String(Math.round(value)).replace("-", "−")} bps`;
+const count = (shares: number) =>
+  shares.toLocaleString("en-US").replace("-", "−");
+
+/** The reconciliation's table: the three holdings, then the cash. */
+function ledgerRows(brokers: readonly number[], cashShort: number) {
+  return [
+    ...CLOSE.holdings.map(({ name, ledger }, i) => {
+      const broker = brokers[i] ?? NaN;
+      return {
+        holding: name,
+        ledger: count(ledger),
+        broker: count(broker),
+        matches: ledgerGap(ledger, broker) === 0,
+      };
+    }),
+    {
+      holding: "Cash",
+      ledger: cashShort === 0 ? "Equal" : `${aud(cashShort)} lower`,
+      broker: "",
+      matches: cashShort === 0,
+    },
+  ];
+}
+
+/** The evening-close lab: what each step shows, and where its control starts. */
+export const closeLab = {
+  impact: {
+    volatility: percent(VOLATILITY),
+    edge: bps(EDGE_BPS),
+    start: 1,
+    orders: CLOSE.shares.map((share, i) => {
+      const cost = impacts[i] ?? NaN;
+      return {
+        share: percent(share),
+        impact: bps(cost),
+        left: `${plus(EDGE_BPS - cost)}${bps(EDGE_BPS - cost)}`,
+      };
+    }),
+  },
+  explain: {
+    total: signed(explained.total),
+    lines: [
+      { label: "Positions", amount: signed(explained.positions) },
+      { label: "Trading", amount: signed(explained.trading) },
+      { label: "Carry and costs", amount: signed(explained.carry) },
+    ],
+  },
+  reconcile: {
+    rows: ledgerRows(
+      CLOSE.holdings.map((h) => h.broker),
+      cash,
+    ),
+    rejected: { shares: count(gap), cash: aud(cash) },
+    /** The broker has the fill: its records are the ledger's. */
+    repaired: ledgerRows(
+      CLOSE.holdings.map((h) => h.ledger),
+      0,
+    ),
+  },
+  mandate: {
+    peak: millions(CLOSE.peak),
+    start: 0,
+    nights: CLOSE.values.map((value) => mandateOn(CLOSE.peak, value)),
+    question: mandateOn(CLOSE.peak, CLOSE.asked),
   },
 };
