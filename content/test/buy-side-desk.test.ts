@@ -13,6 +13,7 @@ describeCourse({
   parts: PARTS,
   extras: [
     { id: "buy-side-desk-lab-ticket", after: "buy-side-desk-06-exposure" },
+    { id: "buy-side-desk-lab-close", after: "buy-side-desk-09-reconcile" },
     { id: QUIZ.id, after: "buy-side-desk-15-exercises" },
   ],
 });

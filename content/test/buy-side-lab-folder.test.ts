@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import { labFiles } from "../src/buy-side-desk/lab-page";
 import { LABS, writeLab, writeLabs } from "../src/buy-side-desk/write-lab";
+import { CLOSE_LAB } from "../src/buy-side-desk-lab-close";
 import { TICKET_LAB } from "../src/buy-side-desk-lab-ticket";
 
 /** The writer runs the app's checker, which starts Chromium. */
@@ -55,8 +56,8 @@ describe("the folder writer of a buy-side lab", { timeout: TIMEOUT }, () => {
     out = join(content, TICKET_LAB.id);
   });
 
-  it("writes the order ticket, its two files and nothing else", async () => {
-    expect(LABS).toEqual([TICKET_LAB]);
+  it("writes a lab, its two files and nothing else", async () => {
+    expect(LABS).toEqual([TICKET_LAB, CLOSE_LAB]);
     await expect(writeLab(TICKET_LAB, content)).resolves.toEqual({
       out,
       problems: [],
