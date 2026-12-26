@@ -102,8 +102,12 @@ export function reduce(
     case "listenEnded":
       return itemFinished(state, isListen(state), change, event);
     case "finishMain":
+      // Finish counts as done: the done screen that follows and the item's tick must agree.
       return isItemStep(state) && !state.mainFinished
-        ? { state: advance(change({ mainFinished: true }), now), events: [] }
+        ? {
+            state: advance(change({ mainFinished: true }), now),
+            events: [event({ type: "done", item: state.manifest.id })],
+          }
         : unchanged(state);
     case "listenPosition":
       return isListen(state) &&
