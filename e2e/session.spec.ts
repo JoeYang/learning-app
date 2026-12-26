@@ -13,6 +13,7 @@ import {
   title,
 } from "./support/drive";
 import { readOutbox, readSession } from "./support/idb";
+import { serveTopics } from "./support/progress-fixture";
 
 /** A short text of what an event says, so that a test can compare the events as a set. */
 function say(event: {
@@ -169,18 +170,24 @@ test.describe("a deck session", () => {
     );
   });
 
-  test("finishes with the Finish button when the item never calls done, with no done event", async ({
+  test("counts the item as done when the person leaves with the Finish button, though the item never called done", async ({
     page,
     context,
   }) => {
-    await mockApi(context);
+    const api = await mockApi(context);
+    serveTopics(api, []);
     await page.goto("/#/start/observer-deck");
     await expect(frame(page).locator("h1")).toBeVisible();
     await button(page, "Finish").click();
     await expect(title(page)).toHaveText("Check");
-    expect((await eventsSaid(page)).some((e) => e.startsWith("done"))).toBe(
-      false,
-    );
+    expect(
+      (await eventsSaid(page)).filter((e) => e.startsWith("done")),
+    ).toEqual(["done observer-deck"]);
+    // The tick: the server has no done yet, and the one that waits in the outbox counts.
+    await page.goto("/#/progress");
+    await expect(
+      page.getByRole("list", { name: "Topics" }).getByRole("listitem").first(),
+    ).toContainText("1 of 2 done");
   });
 });
 

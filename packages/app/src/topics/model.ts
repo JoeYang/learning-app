@@ -20,8 +20,8 @@ function stateOf(items: readonly CatalogItem[]): TopicState {
  * outbox and current session (see `types.ts`). The done rule: an item is done when the server
  * counts a done of it since its latest reset, or when a `done` event of it still waits in the
  * outbox. Nothing is compared by time: the server orders by when it gets an event, so a waiting
- * done will count there too, and a session that sent no done (Finish, or a done the server
- * refused) never does. The topics keep the server's order, and the phases and their items
+ * done will count there too, and a session that sent no done (it was left with Close, or the
+ * server refused its done) never does. The topics keep the server's order, and the phases and their items
  * the topic's. An id that a topic lists and that is not a live item (a retired one) is left out
  * and named in `missing`; a phase with no live item is left out, and a topic is kept even with
  * none. An item that two topics list (the server never answers that) goes to the first. The live

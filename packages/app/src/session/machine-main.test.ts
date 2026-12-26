@@ -351,14 +351,39 @@ describe("leaving the main step", () => {
     expect(state.check).toEqual(["q-1", "q-2"]);
   });
 
-  it("lets the person leave with Finish when the item never calls done, with no done event", () => {
+  it("counts the item as done when the person leaves with Finish, though the item never said so", () => {
     const { state, events } = run(deck(), { type: "finishMain" });
-    expect(events).toEqual([]);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: "done",
+      item: "observer-1",
+      data: {},
+    });
     expect(state).toMatchObject({
       step: "check",
       mainFinished: true,
       check: ["q-1", "q-2", "q-3"],
     });
+  });
+
+  it("makes the done event at any slide: a deck left at slide 13 of 17 is done", () => {
+    const { state, events } = run(deck(), progress(13, 17), {
+      type: "finishMain",
+    });
+    expect(state.step).toBe("check");
+    expect(events.map((e) => e.type)).toEqual(["progress", "done"]);
+  });
+
+  it("makes one done event only: a done from the item after Finish is ignored, and so is a second Finish", () => {
+    const toCheck = run(deck(), { type: "finishMain" }).state;
+    ignored(toCheck, itemDone);
+    ignored(toCheck, { type: "finishMain" });
+    const toDone = run(
+      deck({ manifest: htmlManifest({ questions: undefined }) }),
+      { type: "finishMain" },
+    ).state;
+    ignored(toDone, itemDone);
+    ignored(toDone, { type: "finishMain" });
   });
 
   it("takes the next 3 unasked questions when the person leaves with Finish after 2", () => {
@@ -389,14 +414,15 @@ describe("leaving the main step", () => {
     expect(state).toMatchObject({ step: "done", check: [] });
   });
 
-  it("goes from Finish to the done screen when there is no check", () => {
-    const { state } = run(
+  it("goes from Finish to the done screen when there is no check, with its done event", () => {
+    const { state, events } = run(
       deck({ manifest: htmlManifest({ questions: undefined }) }),
       {
         type: "finishMain",
       },
     );
     expect(state.step).toBe("done");
+    expect(events.map((e) => e.type)).toEqual(["done"]);
   });
 
   it("ignores Finish once the item is finished, in a quiz and in other steps", () => {
@@ -408,8 +434,10 @@ describe("leaving the main step", () => {
     });
   });
 
-  it("lets the person finish a listen with Finish too", () => {
-    expect(run(listen(), { type: "finishMain" }).state.step).toBe("check");
+  it("counts a listen as done with Finish too", () => {
+    const { state, events } = run(listen(), { type: "finishMain" });
+    expect(state.step).toBe("check");
+    expect(events.map((e) => e.type)).toEqual(["done"]);
   });
 });
 

@@ -36,7 +36,7 @@ function actionOf(message: BridgeMessage): SessionAction {
  * QuestionStep). The entry file is fetched, and a failure shows its words with Retry (and a link
  * to the login page when the gate said no). A page runs in the sandboxed frame, a listen is
  * played by the app. When the item is finished the person taps Continue; Finish leaves an item
- * that never says it is done.
+ * before it says it is done, and counts it as done all the same.
  */
 export function MainStep({
   state,
